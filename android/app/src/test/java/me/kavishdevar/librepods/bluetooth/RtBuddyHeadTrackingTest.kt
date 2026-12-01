@@ -89,6 +89,26 @@ class RtBuddyHeadTrackingTest {
         assertNull(RtBuddyHeadTracking.parse(live.copyOf() + 0)?.motion)
     }
 
+    @Test fun legacyStartAndStopPreserveEveryBareAndFramedByte() {
+        val manager = AACPManager()
+        val fixtures = listOf(
+            "17 00 00 00 10 00 10 00 08 a1 02 42 0b 08 0e 10 02 1a 05 01 40 9c 00 00",
+            "17 00 00 00 10 00 0f 00 08 73 42 0b 08 10 10 02 1a 05 01 40 9c 00 00",
+            "17 00 00 00 10 00 11 00 08 7e 10 02 42 0b 08 4e 10 02 1a 05 01 00 00 00 00",
+            "17 00 00 00 10 00 0f 00 08 75 42 0b 08 10 10 02 1a 05 01 00 00 00 00",
+        )
+        val barePackets = listOf(
+            manager.createStartHeadTrackingPacket(), manager.createAlternateStartHeadTrackingPacket(),
+            manager.createStopHeadTrackingPacket(), manager.createAlternateStopHeadTrackingPacket(),
+        )
+        for ((index, fixture) in fixtures.withIndex()) {
+            val expected = fixture.replace(" ", "").hexToByteArray()
+            assertArrayEquals(expected, barePackets[index])
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0) + expected,
+                manager.createFramedHeadTrackingPacket(enabled = index < 2, alternate = index % 2 == 1))
+        }
+    }
+
     @Test fun dynamicallyDiscoveredStartAndStopUseTheSameServiceAndValidEnvelope() {
         for (service in listOf(6, 15, 16, 128, 255)) {
             val start = RtBuddyHeadTracking.settingPacket(service, true)
@@ -98,6 +118,10 @@ class RtBuddyHeadTrackingTest {
             assertArrayEquals(start.copyOfRange(0, start.size - 4), stop.copyOfRange(0, stop.size - 4))
             assertArrayEquals(byteArrayOf(0, 0, 0, 0), stop.takeLast(4).toByteArray())
         }
+        assertArrayEquals(
+            "0400040017000000100010000801420c08ff0110021a0501409c0000".hexToByteArray(),
+            RtBuddyHeadTracking.settingPacket(255, true),
+        )
         val manager = AACPManager()
         assertNull(manager.headTrackingService)
         manager.resetDeviceState()

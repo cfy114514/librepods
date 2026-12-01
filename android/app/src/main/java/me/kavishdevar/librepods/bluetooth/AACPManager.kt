@@ -607,21 +607,26 @@ class AACPManager {
 
     fun createHandshakePacket(): ByteArray = NativeAacp.handshakePacket()
 
-    fun sendStartHeadTracking(): Boolean = sendDataPacket(createStartHeadTrackingPacket())
+    fun sendStartHeadTracking(): Boolean =
+        sendPacket(createFramedHeadTrackingPacket(enabled = true, alternate = false))
 
     fun createStartHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.settingData(service = 14, enabled = true, request = byteArrayOf(8, 0xA1.toByte(), 2))
+        RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = false, framed = false)
 
     fun createAlternateStartHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.settingData(service = 16, enabled = true, request = byteArrayOf(8, 0x73))
+        RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = true, framed = false)
 
-    fun sendStopHeadTracking(): Boolean = sendDataPacket(createStopHeadTrackingPacket())
+    fun sendStopHeadTracking(): Boolean =
+        sendPacket(createFramedHeadTrackingPacket(enabled = false, alternate = false))
 
     fun createStopHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.settingData(service = 78, enabled = false, request = byteArrayOf(8, 0x7E, 0x10, 2))
+        RtBuddyHeadTracking.legacySettingPacket(enabled = false, alternate = false, framed = false)
 
     fun createAlternateStopHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.settingData(service = 16, enabled = false, request = byteArrayOf(8, 0x75))
+        RtBuddyHeadTracking.legacySettingPacket(enabled = false, alternate = true, framed = false)
+
+    internal fun createFramedHeadTrackingPacket(enabled: Boolean, alternate: Boolean): ByteArray =
+        RtBuddyHeadTracking.legacySettingPacket(enabled, alternate, framed = true)
 
     fun sendRename(name: String): Boolean {
         return sendPacket(createFramedRenamePacket(name))

@@ -1,8 +1,9 @@
 //! SensorDataWX contains nested, length-delimited protobuf fields. Borrow payloads
 //! from the frame so decoding a motion report never copies individual fields.
+use crate::aacp::HEADER;
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JIntArray, JObject};
-use jni::sys::{jbyteArray, jint};
+use jni::sys::{jboolean, jbyteArray, jint};
 use std::ptr;
 
 const DESCRIPTOR: &[u8] = b"\x10\0\0\x09AccessoryService\x0a\0\0\x09devmotion6";
@@ -150,37 +151,66 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
     })
 }
 
-fn setting(service: u8, enabled: bool, request: &[u8]) -> Vec<u8> {
-    let wide = service >= 128;
-    let size = if wide { 12 } else { 11 };
-    let mut frame = Vec::with_capacity(request.len() + size + 10);
-    frame.extend_from_slice(&[0x17, 0, 0, 0, 0x10, 0, (request.len() + size + 2) as u8, 0]);
-    frame.extend_from_slice(request);
-    frame.extend_from_slice(&[0x42, size as u8, 8, service]);
-    if wide {
-        frame.push(1);
+fn setting(
+    env: &JNIEnv,
+    service: u8,
+    enabled: bool,
+    request: &[u8],
+    framed: bool,
+) -> jni::errors::Result<jbyteArray> {
+    let service_bytes = if service >= 128 { 2 } else { 1 };
+    let setting_size = 10 + service_bytes;
+    let payload_size = request.len() + 2 + setting_size;
+    let mut frame = [0; HEADER.len() + 8 + 4 + 2 + 12];
+    let (header, body) = frame.split_at_mut(HEADER.len());
+    header.copy_from_slice(&HEADER);
+    let (envelope, payload) = body.split_at_mut(8);
+    envelope.copy_from_slice(&[0x17, 0, 0, 0, 0x10, 0, payload_size as u8, 0]);
+    let (prefix, setting) = payload[..payload_size].split_at_mut(request.len());
+    prefix.copy_from_slice(request);
+    setting[..4].copy_from_slice(&[0x42, setting_size as u8, 8, service]);
+    if service_bytes == 2 {
+        setting[4] = 1;
     }
-    frame.extend_from_slice(&[0x10, 2, 0x1a, 5, 1]);
-    frame.extend_from_slice(if enabled {
-        &[0x40, 0x9c, 0, 0]
-    } else {
-        &[0; 4]
-    });
-    frame
+    let (fields, rate) = setting[3 + service_bytes..].split_at_mut(5);
+    fields.copy_from_slice(&[0x10, 2, 0x1a, 5, 1]);
+    if enabled {
+        rate.copy_from_slice(&[0x40, 0x9c, 0, 0]);
+    }
+    let start = if framed { 0 } else { HEADER.len() };
+    let end = HEADER.len() + 8 + payload_size;
+    Ok(env.byte_array_from_slice(&frame[start..end])?.into_raw())
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracking_encodeSetting(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracking_encodeSettingPacket(
     env: JNIEnv,
     _: JObject,
-    service: i32,
-    enabled: jni::sys::jboolean,
-    request: JByteArray,
+    service: jint,
+    enabled: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        let request = env.convert_byte_array(request)?;
-        Ok(env
-            .byte_array_from_slice(&setting(service as u8, enabled != 0, &request))?
-            .into_raw())
+        setting(env, service as u8, enabled != 0, &[8, 1], true)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracking_legacySettingPacket(
+    env: JNIEnv,
+    _: JObject,
+    enabled: jboolean,
+    alternate: jboolean,
+    framed: jboolean,
+) -> jbyteArray {
+    let enabled = enabled != 0;
+    let (service, request): (u8, &[u8]) = if alternate != 0 {
+        (16, if enabled { &[8, 0x73] } else { &[8, 0x75] })
+    } else if enabled {
+        (14, &[8, 0xa1, 2])
+    } else {
+        (78, &[8, 0x7e, 0x10, 2])
+    };
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        setting(env, service, enabled, request, framed != 0)
     })
 }

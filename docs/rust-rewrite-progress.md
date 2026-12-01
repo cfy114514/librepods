@@ -23,14 +23,15 @@
 - The Android release build keeps Cargo's default optimization profile. With Rust 1.100.1 and FOSS API 33, the stripped libraries across four ABIs totaled 2,067,372 bytes. Thin LTO with an explicit `cdylib` build saved 1,800 bytes in total and increased `armeabi-v7a` by 19,340 bytes. All 40 JNI exports and 16 KiB load alignment matched. The existing mixed `cdylib`/`rlib` invocation did not pass an LTO flag to `rustc`.
 - Rust checks the AACP header and minimum payload size and returns the unsigned opcode in one call for normal dispatch. The short-packet diagnostics, unknown opcode callbacks and borrowed head-motion fast path preserve their previous behavior.
 - Custom EQ writes now build the full wire frame in Rust, removing the extra JVM byte array from direct sends and queued slider updates. Exact bare packet bytes remain available. Custom EQ readback returns its fields as a JNI primitive, preserving the unsigned length, signed state and band values, and tolerance for trailing bytes.
-- The FOSS and Play debug APKs built and each passed all 637 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
-- The FOSS release APK (46,133,416 bytes) and Play release bundle (22,452,515 bytes) built with four ABIs, the updated JNI entry points and 16 KiB ELF load alignment. The FOSS APK passed v2 signature and ZIP alignment verification. The Play bundle passed bundletool validation.
+- Rust builds the four legacy head-tracking start and stop variants and the discovered-service request in a single JNI output. The discovered path skips preparing a legacy packet. Exact bare and framed fixtures cover all legacy variants and the two-byte service ID.
+- The FOSS and Play debug APKs built and each passed all 638 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
+- At `fa76002`, the FOSS release APK (46,133,416 bytes) and Play release bundle (22,452,515 bytes) built with four ABIs, the updated JNI entry points and 16 KiB ELF load alignment. The FOSS APK passed v2 signature and ZIP alignment verification. The Play bundle passed bundletool validation.
 - A disposable Android 36 x86_64 emulator installed the FOSS release APK, completed onboarding, and loaded the packaged Rust library while displaying the release notes.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Move the four outgoing head-tracking start and stop frames to the Rust transport codec. Keep their bare fixtures, attempt order, and the borrowed motion receive path intact.
+Review the full-packet copy in the Rust AACP device-information decoder against the existing padding and UTF-8 fixtures. Rebuild the local release artifacts from the final source before the end of the work window.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

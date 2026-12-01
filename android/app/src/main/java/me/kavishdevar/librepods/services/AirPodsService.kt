@@ -3226,14 +3226,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         if (appliedHeadTrackingRequest == request) return
         if (request.retryOf != null && (appliedHeadTrackingRequest?.attempt != request.retryOf ||
                 headTrackingStatus.value == HeadTrackingStatus.RECEIVING)) return
-        val data = if (request.ticket.enabled) {
-            if (request.alternate) aacpManager.createAlternateStartHeadTrackingPacket() else aacpManager.createStartHeadTrackingPacket()
-        } else {
-            if (request.alternate) aacpManager.createAlternateStopHeadTrackingPacket() else aacpManager.createStopHeadTrackingPacket()
-        }
         val packet = request.motionService?.let {
             me.kavishdevar.librepods.bluetooth.RtBuddyHeadTracking.settingPacket(it, request.ticket.enabled)
-        } ?: aacpManager.createDataPacket(data)
+        } ?: aacpManager.createFramedHeadTrackingPacket(request.ticket.enabled, request.alternate)
         val sent = aacpManager.sendPacket(packet, request.socket) { headTrackingRequestCurrent(request) }
         if (!sent) {
             if (headTrackingRequestCurrent(request)) {

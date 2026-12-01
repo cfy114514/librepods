@@ -8,7 +8,8 @@ internal object RtBuddyHeadTracking {
     private const val MOTION_PRESENT = 1 shl 8
     private val decoded = ThreadLocal.withInitial { IntArray(6) }
     private external fun decodeEnvelope(frame: ByteArray, payloadSize: Int, output: IntArray): Int
-    private external fun encodeSetting(service: Int, enabled: Boolean, request: ByteArray): ByteArray
+    private external fun encodeSettingPacket(service: Int, enabled: Boolean): ByteArray
+    external fun legacySettingPacket(enabled: Boolean, alternate: Boolean, framed: Boolean): ByteArray
 
     fun complete(packet: ByteArray, size: Int = packet.size): Boolean = size in 12..packet.size &&
         AACPManager.hasExpectedHeader(packet) && packet[4] == 0x17.toByte() && packet[5] == 0.toByte() &&
@@ -31,12 +32,8 @@ internal object RtBuddyHeadTracking {
 
     fun discoveryPacket(): ByteArray = byteArrayOf(4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0, 4, 0, 8, 1, 0x22, 0)
 
-    fun settingPacket(service: Int, enabled: Boolean): ByteArray =
-        byteArrayOf(4, 0, 4, 0) + settingData(service, enabled, request = byteArrayOf(8, 1))
-
-    /** The legacy firmware variants use the same sensor setting with different request prefixes. */
-    fun settingData(service: Int, enabled: Boolean, request: ByteArray): ByteArray {
+    fun settingPacket(service: Int, enabled: Boolean): ByteArray {
         require(service in 1..255)
-        return encodeSetting(service, enabled, request)
+        return encodeSettingPacket(service, enabled)
     }
 }
