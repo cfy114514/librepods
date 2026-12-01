@@ -3,7 +3,7 @@ package me.kavishdevar.librepods
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 
-internal class QueuedTestDispatcher(
+internal open class QueuedTestDispatcher(
     private val maxTasksPerDrain: Int = 1000,
     private val limitMessage: String = "Check failed.",
 ) : CoroutineDispatcher() {

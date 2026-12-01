@@ -5,13 +5,14 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from regression_jvm import between, print_sources, render, replace_once, run
+from regression_sources import battery_identity_source, virtual_time_sources
 
 
 def collect_sources(here, source, args, build):
     service_path = source / "services/AirPodsService.kt"
     aacp_path = source / "bluetooth/AACPManager.kt"
     identity_path = source / "data/BatteryHistory.kt"
-    service, aacp, identity = (path.read_text() for path in (service_path, aacp_path, identity_path))
+    service, aacp = service_path.read_text(), aacp_path.read_text()
 
     # Unique, complete declaration boundaries avoid counting braces in Kotlin strings/comments.
     request = between(service, "    private data class HeadTrackingRequest(", "    @Volatile private var appliedHeadTrackingRequest:")
@@ -35,17 +36,18 @@ def collect_sources(here, source, args, build):
     data_packet = between(aacp, "    fun createDataPacket(", "    fun createControlCommandPacket(")
     packets = between(aacp, "    fun createStartHeadTrackingPacket()", "    fun sendStopHeadTracking()")
     packets += "\n" + between(aacp, "    fun createStopHeadTrackingPacket()", "    fun sendRename(")
-    identity = between(identity, "internal fun batteryHistoryIdentity(", "internal fun canRecordBleBattery(")
     substitutions = {"REQUEST": request, "ENQUEUE": enqueue, "GUARD": guard, "WRITE": write,
                      "DISCOVERY": discovery, "RECEIVE": admission + "\n" + receive, "HEADER": header,
-                     "DATA_PACKET": data_packet, "PACKETS": packets, "IDENTITY": identity}
+                     "DATA_PACKET": data_packet, "PACKETS": packets}
     sources = [source / path for path in (
         "services/HeadTrackingSession.kt", "services/HeadTrackingStartup.kt", "utils/KeyedWorkSession.kt",
         "bluetooth/RtBuddyHeadTracking.kt", "bluetooth/HeadTrackingMotion.kt", "utils/HeadOrientation.kt")]
+    sources.extend(virtual_time_sources(here))
     print_sources(service_path, aacp_path, identity_path, *sources)
+    sources.append(battery_identity_source(identity_path, build))
     templates = sorted(here.glob("*.kt.in"))
-    if len(templates) != 4:
-        raise ValueError("Expected four JVM harness templates")
+    if len(templates) != 2:
+        raise ValueError("Expected two JVM harness templates")
     for template in templates:
         content = template.read_text()
         values = {key: value for key, value in substitutions.items() if f"@@{key}@@" in content}

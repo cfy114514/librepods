@@ -5,16 +5,11 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from regression_jvm import run
+from regression_sources import ble_manager_sources
 
 
 def collect_sources(here, source, args, build):
-    sources = [source / ('bluetooth/' + name + '.kt') for name in (
-        'BLEManager', 'BleAdvertisementDeduplicator', 'BleLidState', 'BleMaintenanceTask',
-        'AirPodsProximityModels', 'CachedRpaVerifier', 'CachedProximityDecryptor')]
-    # The harness can also verify the pre-fix tree, which has no observation helper.
-    sources += sorted((source / 'bluetooth').glob('BleObservationOrder.kt'))
-    sources += [source / 'utils/BluetoothCryptography.kt', *sorted((here / 'stubs').glob('*.kt')),
-                here / 'BleScanOrderingRegression.kt']
+    sources = [*ble_manager_sources(source, here.parent), here / "BleScanOrderingRegression.kt"]
     print(f"Compiling production source: {sources[0]}", flush=True)
     return sources
 

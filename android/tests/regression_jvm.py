@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-def run(script, description, main_class, collect_sources, *, path_options=(), libraries=(), rust_bridge=None):
+def run(script, description, main_class, collect_sources, *, path_options=(), libraries=(), rust_bridge=None, requires_rust=False):
     here = Path(script).resolve().parent
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--android-root", type=Path, default=here.parents[1])
@@ -38,13 +38,15 @@ def run(script, description, main_class, collect_sources, *, path_options=(), li
     source = args.android_root.resolve() / "app/src/main/java/me/kavishdevar/librepods"
     with tempfile.TemporaryDirectory(prefix=f"librepods-{here.name}-") as temporary:
         build = Path(temporary)
-        sources = collect_sources(here, source, args, build)
+        sources = [here.parent / "platform/Log.kt", *collect_sources(here, source, args, build)]
         jvm_options = []
         bridge = source / rust_bridge if rust_bridge else None
         crate = args.android_root.resolve() / "app/src/main/rust"
         if bridge and bridge.is_file() and crate.is_dir():
             if bridge not in sources:
                 sources.append(bridge)
+            requires_rust = True
+        if requires_rust:
             target = build / "cargo-target"
             subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(target)],
                            cwd=crate, env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)

@@ -20,8 +20,9 @@ completion, revocation, stale-watch cleanup, and control retirement. Method bodi
 and synchronization annotations are unchanged; the extracted operation completion
 callback is assigned to a local variable for invocation. It also compiles the actual
 `AudioProfileOwnership`, `PendingProfileRequests`, and `AudioConnectDeadline` classes.
-Android collaborators are small JVM fakes; profile policy and connect calls still
-go through the production reflection path and real pending-request dispatch loop.
+BLE state, battery address matching, head-tracking tickets, and service resource ownership use production Kotlin.
+The service and publication harnesses share their JVM Bluetooth, socket, and preference substitutes.
+Profile policy and connect calls go through the production reflection path and real pending-request dispatch loop.
 
 Cases place BLE disappearance before selection, between selection and ticket,
 between ticket and profile offer, after offer, and during policy execution. They

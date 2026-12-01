@@ -1,52 +1,19 @@
 package me.kavishdevar.librepods.services
 
-import java.util.PriorityQueue
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.resume
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Delay
-import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import me.kavishdevar.librepods.VirtualTimeDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
-@OptIn(InternalCoroutinesApi::class)
 class AudioConnectDeadlineTest {
     private val peer = "AA:BB:CC:DD:EE:FF"
     private val a2dp = 2
     private val headset = 1
 
-    /** Virtual dispatcher exercises real coroutine delay/cancellation without wall-clock waits. */
-    private class Scheduler : CoroutineDispatcher(), Delay {
-        private data class Wake(val at: Long, val id: Long, val continuation: CancellableContinuation<Unit>)
-        private val ready = ArrayDeque<Runnable>()
-        private val wakes = PriorityQueue(compareBy<Wake> { it.at }.thenBy { it.id })
-        private var nextId = 0L
-        var now = 0L
-            private set
-        val pendingDelays: Int get() = wakes.size
-        override fun dispatch(context: CoroutineContext, block: Runnable) { ready.addLast(block) }
-        override fun scheduleResumeAfterDelay(timeMillis: Long, continuation: CancellableContinuation<Unit>) {
-            val wake = Wake(now + timeMillis, ++nextId, continuation)
-            wakes.add(wake)
-            continuation.invokeOnCancellation { wakes.remove(wake) }
-        }
-        fun runCurrent() { while (ready.isNotEmpty()) ready.removeFirst().run() }
-        fun queueDueAt(time: Long) {
-            now = time
-            while (wakes.peek()?.at?.let { it <= time } == true) {
-                val wake = wakes.remove()
-                if (wake.continuation.isActive) wake.continuation.resume(Unit)
-            }
-        }
-        fun advanceTo(time: Long) { runCurrent(); queueDueAt(time); runCurrent() }
-    }
-
     private open inner class Scenario(val profiles: Set<Int>) : AutoCloseable {
-        val time = Scheduler()
+        val time = VirtualTimeDispatcher()
         val scope = CoroutineScope(SupervisorJob() + time)
         val owner = AudioProfileOwnership(profiles).apply { select(peer) }
         val deadline = AudioConnectDeadline(owner, scope)
@@ -56,7 +23,7 @@ class AudioConnectDeadlineTest {
         override fun close() {
             deadline.close()
             scope.cancel()
-            time.runCurrent()
+            time.drain()
         }
     }
 
@@ -79,7 +46,7 @@ class AudioConnectDeadlineTest {
         val ticket = startConnect()
         time.advanceTo(5_000)
         repeat(100) { deadline.start(ticket) }
-        time.runCurrent()
+        time.drain()
         assertEquals(1, time.pendingDelays)
         time.advanceTo(10_000)
         assertFalse(owner.isCurrent(ticket))
@@ -87,7 +54,7 @@ class AudioConnectDeadlineTest {
 
     @Test fun firstProfileCompletionKeepsDeadlineAndFinalCompletionCancelsIt() = fixture {
         val ticket = startConnect()
-        time.runCurrent()
+        time.drain()
         deadline.complete(ticket, a2dp)
         assertTrue(owner.isCurrent(ticket))
         assertEquals(1, time.pendingDelays)
@@ -103,7 +70,7 @@ class AudioConnectDeadlineTest {
         val old = startConnect()
         time.advanceTo(2_000)
         val current = startConnect()
-        time.runCurrent()
+        time.drain()
         deadline.start(old)
         assertEquals(1, time.pendingDelays)
         time.advanceTo(10_000)
@@ -115,7 +82,7 @@ class AudioConnectDeadlineTest {
     @Test fun staleCompletionAndAbandonCannotCancelNewerDeadline() = fixture {
         val old = startConnect()
         val current = startConnect()
-        time.runCurrent()
+        time.drain()
         deadline.complete(old, a2dp)
         deadline.complete(old, headset)
         deadline.abandon(old)
@@ -127,10 +94,10 @@ class AudioConnectDeadlineTest {
 
     @Test fun queuedOldTimeoutCannotRetireItsReplacement() = fixture {
         val old = startConnect()
-        time.runCurrent()
+        time.drain()
         time.queueDueAt(10_000) // The timeout continuation is ready but has not run.
         val current = startConnect()
-        time.runCurrent()
+        time.drain()
         assertTrue(owner.isCurrent(current))
         assertEquals(1, time.pendingDelays)
         time.advanceTo(20_000)
@@ -139,7 +106,7 @@ class AudioConnectDeadlineTest {
 
     @Test fun closeRetiresItsTicketAndPreventsNewTimers() = fixture {
         val old = startConnect()
-        time.runCurrent()
+        time.drain()
         deadline.close()
         deadline.close()
         assertFalse(owner.isCurrent(old))
@@ -153,7 +120,7 @@ class AudioConnectDeadlineTest {
     @Test fun cancelledParentRetiresRequestEvenBeforeLazyBodyRuns() = fixture {
         scope.cancel()
         val ticket = startConnect()
-        time.runCurrent()
+        time.drain()
         assertFalse(owner.isCurrent(ticket))
         assertEquals(0, time.pendingDelays)
     }
@@ -207,7 +174,7 @@ class AudioConnectDeadlineTest {
                 assertTrue(acquisitions.start(acquired.ticket) { requests.contains(it) }.ready)
                 registrations.getValue(profile).add(acquired.ticket)
             }
-            time.runCurrent()
+            time.drain()
             assertEquals(1, time.pendingDelays)
             return ticket
         }

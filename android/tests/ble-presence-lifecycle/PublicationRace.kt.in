@@ -9,29 +9,14 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
+import me.kavishdevar.librepods.services.AacpState
+import me.kavishdevar.librepods.services.BatteryNotification
+import me.kavishdevar.librepods.services.BluetoothConnectionManager
+import me.kavishdevar.librepods.services.BluetoothDevice
+import me.kavishdevar.librepods.services.BluetoothSocket
 import me.kavishdevar.librepods.services.CloseableResourceScope
 import me.kavishdevar.librepods.services.ConnectionAttempts
-
-private const val PEER = "AA:BB:CC:DD:EE:FF"
-private class BluetoothDevice(val address: String = PEER)
-private class BluetoothSocket(val remoteDevice: BluetoothDevice = BluetoothDevice()) : Closeable {
-    override fun close() {}
-}
-private object BluetoothConnectionManager {
-    var aacpSocket: BluetoothSocket? = null
-    var attSocket: BluetoothSocket? = null
-}
-private class Preferences {
-    fun getString(key: String, default: String): String = if (key == "mac_address") PEER else default
-}
-private class BatteryNotification {
-    var invalidations = 0
-    fun invalidate() { invalidations++ }
-}
-private class AacpManager {
-    var sessions = 0L
-    fun beginDeviceSession(): Long = ++sessions
-}
+import me.kavishdevar.librepods.services.Preferences
 
 /** Only collaborators are substituted; the publication body is current production source. */
 private class AirPodsService : Closeable {
@@ -39,7 +24,7 @@ private class AirPodsService : Closeable {
     val connectionAttempts = ConnectionAttempts(serviceResources)
     val sharedPreferences = Preferences()
     val batteryNotification = BatteryNotification()
-    val aacpManager = AacpManager()
+    val aacpManager = AacpState()
     val originalControl = BluetoothSocket()
     val originalAtt = BluetoothSocket()
     val ownedControlSocket = AtomicReference<BluetoothSocket?>(originalControl)

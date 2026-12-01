@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from regression_jvm import between, print_sources, render, run
+from regression_sources import battery_identity_source, ble_manager_sources, virtual_time_sources
 
 
 def function(text, marker):
@@ -44,7 +45,7 @@ def collect_sources(here, source, args, build):
     service_path = args.service_source or source / "AirPodsService.kt"
     ownership_path = args.ownership_source or source / "AudioProfileOwnership.kt"
     sources = [ownership_path, args.queue_source or source / "PendingProfileRequests.kt",
-               source / "ConnectionAttempts.kt", source / "CloseableResourceScope.kt"]
+               source / "ConnectionAttempts.kt", source / "CloseableResourceScope.kt", source / "HeadTrackingSession.kt"]
     service = service_path.read_text()
     deadline_marker = "    private val audioConnectDeadline = serviceResources.track(AudioConnectDeadline(audioProfileOwnership, serviceScope))"
     if "private val audioConnectDeadline" in service:
@@ -77,7 +78,11 @@ def collect_sources(here, source, args, build):
             "    private fun expireBlePresence()", "    private fun clearConnectionNotification()"
         ) if marker in service
     )
-    print_sources(service_path, *sources)
+    sources.extend(virtual_time_sources(here))
+    identity_path = source.parent / "data/BatteryHistory.kt"
+    sources.extend(ble_manager_sources(source.parent, here.parent))
+    print_sources(service_path, identity_path, *sources)
+    sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
     content = render((here / "BlePresenceLifecycleRegression.kt.in").read_text(), replacements)
     publication = render((here / "PublicationRace.kt.in").read_text(), {"PUBLICATION": between(service,
         "            // Publish AACP without waiting for the optional hearing-feature channel.",
@@ -90,14 +95,12 @@ def collect_sources(here, source, args, build):
     generated.write_text(content)
     publication_file = build / "PublicationRace.kt"
     publication_file.write_text(publication)
-    identity = build / "Identity.kt"
-    identity.write_text('package me.kavishdevar.librepods.data\nfun batteryHistoryIdentity(value: String?): String? = value?.takeIf { it.isNotBlank() }?.uppercase()\n')
-    return [*sources, identity, generated, publication_file]
+    return [*sources, battery_identity_source(identity_path, build), generated, publication_file]
 
 
 if __name__ == "__main__":
     run(__file__, __doc__, "me.kavishdevar.librepods.services.BlePresenceLifecycleRegressionKt", collect_sources,
-        libraries=("kotlinx-coroutines-core*.jar",), path_options=(
+        libraries=("kotlinx-coroutines-core*.jar",), rust_bridge="bluetooth/NativeBleStatus.kt", path_options=(
             ("--service-source", "Immutable service snapshot for regression proof"),
             ("--ownership-source", "Matching ownership snapshot, when replaying an old service"),
             ("--queue-source", "Matching profile queue snapshot, when replaying an old service"),

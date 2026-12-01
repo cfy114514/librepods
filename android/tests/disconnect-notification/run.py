@@ -29,8 +29,10 @@ def collect_sources(here, source, args, build):
         finish = between(service, "    private fun finishControlDisconnection()", "    fun disconnectForCD()")
     replacements = dict(RECEIVER=receiver, FILTER=intent_filter, REGISTRATION=registration, SENDER=sender, WATCH=stale_watch,
                         POPUP=popup, DISPATCH=dispatch, REVOKE=revoke, FINISH=finish, REQUEST=request)
-    sources = [source / "services/AudioProfileOwnership.kt", source / "services/PendingProfileRequests.kt"]
+    sources = [source / "services/AudioProfileOwnership.kt", source / "services/PendingProfileRequests.kt",
+               source / "services/CloseableResourceScope.kt"]
     print_sources(service_path, *sources)
+    sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
     generated = build / "DisconnectNotificationRegression.kt"
     generated.write_text(render((here / "DisconnectNotificationRegression.kt.in").read_text(), replacements))
     return [*sources, generated]
