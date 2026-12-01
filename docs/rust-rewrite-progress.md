@@ -20,6 +20,7 @@
 - BLE proximity decoding now returns the model ID, color and connection code alongside battery and wear status in the same JNI value. Known labels and signed/unsigned unknown-code fallbacks match the existing scan behavior.
 - Expired, duplicate and superseded BLE observations now skip address verification, encryption-key lookup and payload decoding. Final admission still checks the current identity and timestamp after decoding.
 - Rust PCM conversion now selects the sample format once per block. The optimized Windows i5-13400F host benchmark lowered median PCM16 conversion from 28.1 to 15.5 ns per 1,024-sample block. PCM8 and float32 timings were close to baseline. All PCM8 and PCM16 values and one million float bit patterns matched exactly. This measured the conversion kernel and did not measure Android playback or JNI overhead.
+- The Android release build keeps Cargo's default optimization profile. With Rust 1.100.1 and FOSS API 33, the stripped libraries across four ABIs totaled 2,067,372 bytes. Thin LTO with an explicit `cdylib` build saved 1,800 bytes in total and increased `armeabi-v7a` by 19,340 bytes. All 40 JNI exports and 16 KiB load alignment matched. The existing mixed `cdylib`/`rlib` invocation did not pass an LTO flag to `rustc`.
 - The FOSS and Play debug APKs built and each passed all 635 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
@@ -27,6 +28,6 @@
 
 ## Next batch
 
-Measure the Android Rust release-library footprint with the default compiler profile and a thin-LTO candidate. Compare the four ABIs after normal stripping, check required JNI exports and load-segment alignment, and keep the profile change only if the size reduction justifies it.
+Continue with AACP receive framing. Consolidate header validation and minimum payload admission, preserve unknown opcode handling and short-packet diagnostics, and keep the borrowed head-motion path free of an extra JNI call.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.
