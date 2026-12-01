@@ -5,6 +5,8 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.IOException
+import java.io.InputStream
 
 class WavePcmReaderTest {
     private fun ByteArrayOutputStream.u16(value: Int) { write(value); write(value shr 8) }
@@ -72,5 +74,28 @@ class WavePcmReaderTest {
         val corrupted = valid.copyOf().apply { this[40] = 255.toByte(); this[41] = 255.toByte(); this[42] = 255.toByte(); this[43] = 127 }
         invalid { WavePcmReader(ByteArrayInputStream(corrupted)) }
         invalid { WavePcmReader(ByteArrayInputStream(valid.copyOf(valid.size - 1))).read(ShortArray(4)) }
+    }
+
+    @Test fun fragmentedHeadersUseTheReadLimitWithoutSwallowingIoErrors() {
+        val data = wav(byteArrayOf(-1, -1, 0, 0), extra = true)
+        val fragments = object : ByteArrayInputStream(data) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int) =
+                super.read(bytes, offset, minOf(length, 1))
+
+            override fun skip(count: Long): Long = 0
+        }
+        WavePcmReader(fragments, maxDataBytes = Long.MAX_VALUE).use { reader ->
+            val samples = ShortArray(2)
+            assertEquals(2, reader.read(samples))
+            assertArrayEquals(shortArrayOf(-1, 0), samples)
+            assertEquals(0, reader.read(samples))
+        }
+
+        val failure = IOException("synthesis input")
+        val prefix = ByteArrayInputStream(data.copyOf(13))
+        val broken = object : InputStream() {
+            override fun read(): Int = prefix.read().also { if (it < 0) throw failure }
+        }
+        assertSame(failure, assertThrows(IOException::class.java) { WavePcmReader(broken) })
     }
 }

@@ -2,13 +2,14 @@
 //! and its reusable buffers. Native code never retains them between calls.
 use jni::JNIEnv;
 use jni::errors::{Error, Result};
-use jni::objects::{JByteArray, JObject, JShortArray, JThrowable};
+use jni::objects::{JByteArray, JObject, JShortArray, JThrowable, JValue};
 use jni::sys::{jint, jlong, jlongArray};
 use std::ptr;
 
 struct Header<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
     stream: JObject<'local>,
+    scratch: JByteArray<'local>,
 }
 
 impl Header<'_, '_> {
@@ -16,12 +17,18 @@ impl Header<'_, '_> {
         self.env.call_method(&self.stream, method, "()I", &[])?.i()
     }
 
-    fn u32(&mut self) -> Result<u32> {
-        Ok((self.read_int("readInt")? as u32).swap_bytes())
-    }
-
-    fn u16(&mut self) -> Result<u16> {
-        Ok((self.read_int("readUnsignedShort")? as u16).swap_bytes())
+    fn read<const N: usize>(&mut self) -> Result<[u8; N]> {
+        // Reuse the Kotlin reader's PCM buffer while reading the header.
+        self.env.call_method(
+            &self.stream,
+            "readFully",
+            "([BII)V",
+            &[JValue::Object(&self.scratch), 0.into(), (N as i32).into()],
+        )?;
+        let mut bytes = [0_i8; N];
+        self.env
+            .get_byte_array_region(&self.scratch, 0, &mut bytes)?;
+        Ok(bytes.map(|byte| byte as u8))
     }
 
     fn invalid<T>(&mut self, message: &str) -> Result<T> {
@@ -60,9 +67,9 @@ impl Header<'_, '_> {
     fn parse(&mut self, limit: i64) -> Result<[i64; 4]> {
         let tag = self.read_int("readInt")?.to_be_bytes();
         self.require(&tag == b"RIFF", "Not RIFF")?;
-        let size = i64::from(self.u32()?);
+        let size = i64::from((self.read_int("readInt")? as u32).swap_bytes());
         self.require(
-            (36..=limit.wrapping_add(65536)).contains(&size),
+            (36..=limit.saturating_add(65536)).contains(&size),
             "WAV too large",
         )?;
         let tag = self.read_int("readInt")?.to_be_bytes();
@@ -71,8 +78,9 @@ impl Header<'_, '_> {
         let mut header_bytes = 12_i64;
         let mut format = None;
         loop {
-            let tag = self.read_int("readInt")?.to_be_bytes();
-            let size = i64::from(self.u32()?);
+            let [a, b, c, d, e, f, g, h] = self.read::<8>()?;
+            let tag = [a, b, c, d];
+            let size = i64::from(u32::from_le_bytes([e, f, g, h]));
             header_bytes += 8;
             self.require(header_bytes <= 65536, "WAV header too large")?;
             if &tag == b"data" {
@@ -86,12 +94,15 @@ impl Header<'_, '_> {
             self.require(size <= 65536 - header_bytes, "WAV header chunk too large")?;
             if &tag == b"fmt " {
                 self.require(format.is_none() && size >= 16, "Invalid WAV format")?;
-                let encoding = self.u16()?;
-                let channels = i64::from(self.u16()?);
-                let rate = i64::from(self.u32()?);
-                let byte_rate = i64::from(self.u32()?);
-                let alignment = i64::from(self.u16()?);
-                let bits = i64::from(self.u16()?);
+                let fields = self.read::<16>()?;
+                let word = |i| u16::from_le_bytes([fields[i], fields[i + 1]]);
+                let dword = |i| i64::from(word(i)) | (i64::from(word(i + 2)) << 16);
+                let encoding = word(0);
+                let channels = i64::from(word(2));
+                let rate = dword(4);
+                let byte_rate = dword(8);
+                let alignment = i64::from(word(12));
+                let bits = i64::from(word(14));
                 self.require(
                     (1..=2).contains(&channels) && (8000..=48000).contains(&rate),
                     "Unsupported WAV layout",
@@ -120,10 +131,16 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_readHeader
     env: JNIEnv<'local>,
     _: JObject<'local>,
     input: JObject<'local>,
+    scratch: JByteArray<'local>,
     limit: jlong,
 ) -> jlongArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        let values = Header { env, stream: input }.parse(limit)?;
+        let values = Header {
+            env,
+            stream: input,
+            scratch,
+        }
+        .parse(limit)?;
         let array = env.new_long_array(4)?;
         env.set_long_array_region(&array, 0, &values)?;
         Ok(array.into_raw())

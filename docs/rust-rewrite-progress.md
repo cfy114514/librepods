@@ -6,8 +6,10 @@
 - The preview already ships the Rust JNI core for audio, battery display, BLE status, equalizer, card geometry, hearing settings, gestures, head tracking, orientation and boot events.
 - AACP headphone accommodation now uses a Rust frame codec. The readback fixture distinguishes the first of four EQ blocks, and the wire fixture checks signed zero and raw float bits. TiPi routing replies now identify device names and event tags in binary Rust code. Normal release builds no longer decode the whole routing reply as UTF-8.
 - Live head-tracking reads now pass the socket buffer and exact payload length to Rust. Normal motion reports skip the full-packet JVM copy and diagnostic log, including reports with multi-byte sequence numbers. Descriptor and malformed frames remain available for diagnostics.
-- The FOSS and Play debug APKs built and each passed all 616 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases. The first FOSS APK check found the three added JNI symbols on all four Android ABIs, each with load-segment alignment of at least 16 KiB. Windows host `cargo test --locked` and formatting checks also passed.
+- The Rust WAV decoder reads chunk headers and format fields in blocks through the caller's reusable buffer. The new regression covers fragmented reads, a skip fallback, a large caller limit, and propagation of the original I/O exception.
+- The FOSS and Play debug APKs built and each passed all 617 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases. The first FOSS APK check found the three added JNI symbols on all four Android ABIs, each with load-segment alignment of at least 16 KiB. Windows host `cargo test --locked` and formatting checks also passed.
+- A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
-- No Android app was installed. ADB reported a phone in recovery mode, so Bluetooth and on-device verification require a running Android device and AirPods.
+- The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

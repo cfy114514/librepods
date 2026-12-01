@@ -14,7 +14,7 @@ internal class WavePcmReader(input: InputStream, maxDataBytes: Long = 8L * 1024 
     private val bytes = ByteArray(4096)
     init {
         require(maxDataBytes > 0)
-        val header = NativeWave.readHeader(this.input, maxDataBytes)
+        val header = NativeWave.readHeader(this.input, bytes, maxDataBytes)
         sampleRate = header[0].toInt()
         channels = header[1].toInt()
         bits = header[2].toInt()
@@ -36,6 +36,6 @@ internal class WavePcmReader(input: InputStream, maxDataBytes: Long = 8L * 1024 
 private object NativeWave {
     init { System.loadLibrary("librepods_core") }
 
-    external fun readHeader(input: DataInputStream, maxDataBytes: Long): LongArray
+    external fun readHeader(input: DataInputStream, scratch: ByteArray, maxDataBytes: Long): LongArray
     external fun decode(bytes: ByteArray, output: ShortArray, samples: Int, bits: Int)
 }
