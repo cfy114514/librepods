@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
@@ -100,7 +99,7 @@ private fun ToggleRow(
         }
     }
     SettingsRow(label, description, material, index, count, enabled, toggle, header = header) {
-        if (material) Switch(checked, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.clearAndSetSemantics {})
+        if (material) Switch(checked, onCheckedChange = null, enabled = enabled)
         else AppleSwitch(checked, enabled, onChange, standalone = false)
     }
 }
