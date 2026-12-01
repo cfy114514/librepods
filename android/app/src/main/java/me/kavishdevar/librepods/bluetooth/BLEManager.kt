@@ -265,7 +265,7 @@ class BLEManager(private val context: Context) {
                 null else storedEncryptionKey
             val decryptedData = proximityDecryptor.decryptLastBlock(manufacturerData, encryptionKey)
             val parsedStatus = parseProximityMessage(address, manufacturerData,
-                decryptedData?.takeIf { it.size == 16 }, irkOwner, result.timestampNanos / 1_000_000)
+                decryptedData, irkOwner, result.timestampNanos / 1_000_000)
             if (irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
             // Batch ordering is only local, and the same AirPods can rotate addresses.
             // Admit once across that identity before updating presence or any listener.
@@ -349,14 +349,14 @@ class BLEManager(private val context: Context) {
         address: String, data: ByteArray, decrypted: ByteArray?, owner: String?, lastSeen: Long
     ): AirPodsStatus {
         val fields = NativeBleStatus.decode(data, decrypted)
-        val connection = data[10].toInt()
+        val connection = fields.connectionCode.toInt()
         return AirPodsStatus(
             address = address, ownerAddress = owner, lastSeen = lastSeen,
-            paired = fields.paired, model = AirPodsProximityModels.getModelName(data),
+            paired = fields.paired, model = AirPodsProximityModels.getModelName(fields.modelId),
             leftBattery = fields.left.level, rightBattery = fields.right.level, caseBattery = fields.case.level,
             isLeftCharging = fields.left.charging, isRightCharging = fields.right.charging, isCaseCharging = fields.case.charging,
             isLeftInEar = fields.leftInEar, isRightInEar = fields.rightInEar, lidOpen = fields.lidOpen,
-            color = colorNames[data[9].toInt()] ?: "Unknown",
+            color = colorNames[fields.colorCode.toInt()] ?: "Unknown",
             connectionState = connStates[connection and 0xFF] ?: "Unknown ($connection)"
         )
     }

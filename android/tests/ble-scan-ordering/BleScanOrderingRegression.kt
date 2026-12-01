@@ -58,11 +58,13 @@ private class Fixture : AutoCloseable {
 }
 
 private fun result(address: String = ADDRESS, seen: Long, state: Int = 5, percent: Int = 80,
-    lidOpen: Boolean = true, nanos: Long = seen * 1_000_000, valid: Boolean = true): ScanResult {
+    lidOpen: Boolean = true, nanos: Long = seen * 1_000_000, valid: Boolean = true,
+    model: Int = 0x3020, color: Int = 0): ScanResult {
     val data = ByteArray(27)
-    data[0] = 7; data[1] = if (valid) 25 else 24; data[2] = 1; data[3] = 0x30; data[4] = 0x20
+    data[0] = 7; data[1] = if (valid) 25 else 24; data[2] = 1
+    data[3] = (model ushr 8).toByte(); data[4] = model.toByte()
     data[5] = 0x20; data[6] = ((percent / 10) * 17).toByte(); data[7] = 8
-    data[8] = if (lidOpen) 0 else 8; data[10] = state.toByte()
+    data[8] = if (lidOpen) 0 else 8; data[9] = color.toByte(); data[10] = state.toByte()
     return ScanResult(BluetoothDevice(address), ScanRecord(data), nanos)
 }
 
@@ -242,6 +244,19 @@ private fun newestNanosecondWinsAcrossAddressesInTheSameMillisecond() {
     }
 }
 
+private fun scanMetadataKeepsKnownAndUnknownLabels() = Fixture().use { f ->
+    val callback = checkNotNull(f.scanner.callback)
+    SystemClock.now = 1_000
+    callback.onScanResult(1, result(seen = 1_000, model = 0x3620, color = 0x0c, state = 0xff))
+    val known = checkNotNull(f.manager.getMostRecentStatus())
+    check(known.model == "AirPods 5" && known.color == "Yellow" && known.connectionState == "Unknown")
+    SystemClock.now = 2_000
+    callback.onScanResult(1, result(seen = 2_000, model = 0xff20, color = 0x80, state = 0x80))
+    val unknown = checkNotNull(f.manager.getMostRecentStatus())
+    check(unknown.model == "Unknown (65312)" && unknown.color == "Unknown" && unknown.connectionState == "Unknown (-128)")
+    check(f.changed.single() == unknown)
+}
+
 fun main() {
     check(BluetoothCryptography.verifyRPA(ADDRESS, KEY) && BluetoothCryptography.verifyRPA(rotatingAddress(), KEY))
     val cases = listOf(
@@ -261,7 +276,8 @@ fun main() {
         "timeout cleanup does not revive delayed presence" to ::timeoutCleanupDoesNotRestoreDelayedPresence,
         "new IRK resets ordering" to ::changingIrkResetsOrderingForTheNewIdentity,
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,
-        "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond
+        "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond,
+        "scan metadata retains known and unknown labels" to ::scanMetadataKeepsKnownAndUnknownLabels
     )
     var failures = 0
     for ((name, test) in cases) {

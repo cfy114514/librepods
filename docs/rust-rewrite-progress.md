@@ -17,13 +17,14 @@
 - Rust builds the AACP handshake, feature flags, notification, proximity-key requests, equalizer-enable frames and rename commands. Startup sends retain their ordering and timing. Rename validation counts UTF-8 bytes without allocating a temporary array, and real sends build the final packet in one step.
 - Rust builds the seven outbound TiPi layouts. Their bare and framed bytes match a fixture captured from the prior Kotlin writer, including case-sensitive source text, fixed padding and the nearby-UI offset. Kotlin still chooses the peers and sequences the sends.
 - Rust builds ATT read/write requests and decodes receive headers without copying their bodies. The Android mailbox retains one matching reply, and notifications with a high handle byte never alias a supported one-byte handle.
-- The FOSS and Play debug APKs built and each passed all 632 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7 with the Rust bridge. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
+- BLE proximity decoding now returns the model ID, color and connection code alongside battery and wear status in the same JNI value. Known labels and signed/unsigned unknown-code fallbacks match the existing scan behavior.
+- The FOSS and Play debug APKs built and each passed all 633 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 18, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with BLE proximity advertisement metadata. The Rust decoder already reads the bytes for model, color and connection state. Return those fields with battery and wear status in one JNI value, preserving Kotlin's display-name mapping and the current identity, encryption and scan ordering rules.
+Continue with BLE scan work avoidance. Check whether stale or already superseded observations can skip key lookup and decryption before the existing final admission step. Keep the final timestamp, current identity, and callback checks in place.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

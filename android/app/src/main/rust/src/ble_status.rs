@@ -1,9 +1,9 @@
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JObject};
 
-// Each battery byte follows the decrypted format: high bit charging, low seven
-// bits percentage (101..127 unavailable). The top byte holds the four flags.
-fn decode(data: &[u8; 11], decrypted: Option<&[u8; 4]>) -> i32 {
+// Battery bytes use a charging bit and seven level bits (101..127 unavailable).
+// They are followed by flags, the model ID, color and connection code.
+fn decode(data: &[u8; 11], decrypted: Option<&[u8; 4]>) -> i64 {
     fn coarse(nibble: u8, charging: bool) -> u8 {
         let level = if nibble == 15 {
             127
@@ -37,16 +37,19 @@ fn decode(data: &[u8; 11], decrypted: Option<&[u8; 4]>) -> i32 {
         | (u8::from(status & left_bit != 0) << 1)
         | (u8::from(status & right_bit != 0) << 2)
         | (u8::from(data[8] & 8 == 0) << 3);
-    i32::from_le_bytes([left, right, case, flags])
+    // The existing model table reads the two wire bytes in big-endian order.
+    i64::from_le_bytes([
+        left, right, case, flags, data[4], data[3], data[9], data[10],
+    ])
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeBleStatus_read(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeBleStatus_readPacked(
     env: JNIEnv,
     _object: JObject,
     data: JByteArray,
     decrypted: JByteArray,
-) -> i32 {
+) -> i64 {
     crate::jni_or(env, 0, |env| {
         let mut clear = [0_i8; 11];
         env.get_byte_array_region(&data, 0, &mut clear)?;
@@ -72,20 +75,24 @@ mod tests {
         data[5] = 0x28;
         data[6] = 0xF9;
         data[7] = 0x3A;
+        data[3] = 0xFF;
+        data[4] = 0x20;
+        data[9] = 0x04;
+        data[10] = 0xFF;
         assert_eq!(
             decode(&data, None).to_le_bytes(),
-            [90 | 128, 127 | 128, 100, 0b1011]
+            [90 | 128, 127 | 128, 100, 0b1011, 0x20, 0xFF, 0x04, 0xFF]
         );
         data[5] ^= 0x20;
         data[8] = 8;
         assert_eq!(
             decode(&data, None).to_le_bytes(),
-            [127 | 128, 90 | 128, 100, 0b0101]
+            [127 | 128, 90 | 128, 100, 0b0101, 0x20, 0xFF, 0x04, 0xFF]
         );
         let precise = [0, 22, 77 | 128, 123 | 128];
         assert_eq!(
             decode(&data, Some(&precise)).to_le_bytes(),
-            [77 | 128, 22, 123 | 128, 0b0101]
+            [77 | 128, 22, 123 | 128, 0b0101, 0x20, 0xFF, 0x04, 0xFF]
         );
     }
 }

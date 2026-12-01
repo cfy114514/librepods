@@ -3,22 +3,24 @@ package me.kavishdevar.librepods.bluetooth
 internal object NativeBleStatus {
     init { System.loadLibrary("librepods_core") }
 
-    private external fun read(data: ByteArray, decrypted: ByteArray?): Int
+    private external fun readPacked(data: ByteArray, decrypted: ByteArray?): Long
 
-    fun decode(data: ByteArray, decrypted: ByteArray?) = BleStatusFields(read(data, decrypted))
+    fun decode(data: ByteArray, decrypted: ByteArray?) = BleStatusFields(readPacked(data, decrypted))
 }
 
-/** The native decoder returns three battery bytes (level in bits 0–6, charging in bit 7)
- * and a flags byte. A single primitive crosses JNI for each admitted advertisement. */
+/** Three battery bytes, flags, model ID, color and connection code in one JNI value. */
 @JvmInline
-internal value class BleStatusFields(private val bits: Int) {
-    val left get() = BleBatteryReading(bits)
-    val right get() = BleBatteryReading(bits ushr 8)
-    val case get() = BleBatteryReading(bits ushr 16)
-    val paired get() = bits and (1 shl 24) != 0
-    val leftInEar get() = bits and (1 shl 25) != 0
-    val rightInEar get() = bits and (1 shl 26) != 0
-    val lidOpen get() = bits and (1 shl 27) != 0
+internal value class BleStatusFields(private val bits: Long) {
+    val left get() = BleBatteryReading(bits.toInt())
+    val right get() = BleBatteryReading((bits ushr 8).toInt())
+    val case get() = BleBatteryReading((bits ushr 16).toInt())
+    val paired get() = bits and (1L shl 24) != 0L
+    val leftInEar get() = bits and (1L shl 25) != 0L
+    val rightInEar get() = bits and (1L shl 26) != 0L
+    val lidOpen get() = bits and (1L shl 27) != 0L
+    val modelId get() = (bits ushr 32).toInt() and 0xffff
+    val colorCode get() = (bits ushr 48).toByte()
+    val connectionCode get() = (bits ushr 56).toByte()
 }
 
 @JvmInline

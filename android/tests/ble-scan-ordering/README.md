@@ -8,7 +8,7 @@ python3 /path/to/librepods/android/tests/ble-scan-ordering/run.py
 
 The script compiles the actual production BLE manager, timestamp gate, batch
 deduplicator, lid state, maintenance task, proximity parser, and cryptographic
-helpers. Seventeen JVM cases exercise the registered scan callbacks with controlled
+helpers. Eighteen JVM cases exercise the registered scan callbacks with controlled
 observation and delivery times. Both rotating addresses pass the production RPA
 verifier with the configured IRK; the harness does not replace authentication or
 copy scan-processing logic.
@@ -16,9 +16,9 @@ copy scan-processing logic.
 Coverage includes older and equal observations, rotating addresses within one
 batch, the existing 15-second presence boundary, future/negative timestamps,
 invalid advertisements, failed RPA verification, scan restart, timeout cleanup,
-IRK changes, newer unchanged observations, and nanosecond ordering when two
-addresses have the same millisecond observation time. Accepted delayed batches retain
-the existing arrival-based lid grace period.
+IRK changes, newer unchanged observations, metadata labels, and nanosecond ordering
+when two addresses have the same millisecond observation time. Accepted delayed
+batches retain the existing arrival-based lid grace period.
 
 Identity transition cases also verify that a current disconnected observation on
 a new address reaches the status listener, known addresses compare against the

@@ -62,6 +62,28 @@ class AirPodsProximityModelsTest {
     }
 
     @Test
+    fun advertisementMetadataSurvivesBothBatteryDecodingPaths() {
+        val data = frame(0xFF20).apply {
+            this[5] = 0x20
+            this[6] = 0x98.toByte()
+            this[7] = 0x07
+            this[9] = 0x0c
+            this[10] = 0x80.toByte()
+        }
+        val precise = ByteArray(16).apply { this[1] = 87 }
+        val coarse = NativeBleStatus.decode(data, null)
+        val decoded = NativeBleStatus.decode(data, precise)
+        assertEquals(80, coarse.left.level)
+        assertEquals(87, decoded.left.level)
+        for (status in listOf(coarse, decoded)) {
+            assertEquals(0xFF20, status.modelId)
+            assertEquals(0x0c.toByte(), status.colorCode)
+            assertEquals(0x80.toByte(), status.connectionCode)
+            assertTrue(status.paired)
+        }
+    }
+
+    @Test
     fun doesNotMistakeReversedWireBytesForAirPods5() {
         for (id in listOf(0x2030, 0x2036)) {
             assertNotEquals("AirPods 5", AirPodsProximityModels.getModelName(frame(id)))

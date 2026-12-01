@@ -30,8 +30,8 @@ internal object AirPodsProximityModels {
 
     fun getModelName(data: ByteArray): String {
         require(isValid(data)) { "Expected a complete AirPods proximity message" }
-        val modelId = ((data[3].toInt() and 0xFF) shl 8) or (data[4].toInt() and 0xFF)
-        // Do not reject new models merely because their ID is not in this table.
-        return modelNames[modelId] ?: "Unknown ($modelId)"
+        return getModelName(NativeBleStatus.decode(data, null).modelId)
     }
+
+    fun getModelName(modelId: Int): String = modelNames[modelId] ?: "Unknown ($modelId)"
 }
