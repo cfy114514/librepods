@@ -10,15 +10,19 @@ internal object RtBuddyHeadTracking {
     private external fun decodeEnvelope(frame: ByteArray, payloadSize: Int, output: IntArray): Int
     private external fun encodeSetting(service: Int, enabled: Boolean, request: ByteArray): ByteArray
 
-    fun complete(packet: ByteArray): Boolean = packet.size >= 12 &&
+    fun complete(packet: ByteArray, size: Int = packet.size): Boolean = size in 12..packet.size &&
         AACPManager.hasExpectedHeader(packet) && packet[4] == 0x17.toByte() && packet[5] == 0.toByte() &&
-        ((packet[10].toInt() and 255) or ((packet[11].toInt() and 255) shl 8)) == packet.size - 12
+        ((packet[10].toInt() and 255) or ((packet[11].toInt() and 255) shl 8)) == size - 12
 
-    fun parse(packet: ByteArray): Report? {
-        if (!complete(packet) || packet[6] != 0.toByte() || packet[7] != 0.toByte() ||
+    fun parse(packet: ByteArray): Report? =
+        if (complete(packet)) parseComplete(packet, packet.size) else null
+
+    /** Parses an already length-checked frame, which may be in a larger socket buffer. */
+    fun parseComplete(packet: ByteArray, size: Int): Report? {
+        if (packet[6] != 0.toByte() || packet[7] != 0.toByte() ||
             packet[8] != 0x10.toByte() || packet[9] != 0.toByte()) return null
         val values = checkNotNull(decoded.get())
-        val result = decodeEnvelope(packet, packet.size - 12, values)
+        val result = decodeEnvelope(packet, size - 12, values)
         if (result < 0) return null
         val motion = if (result and MOTION_PRESENT != 0)
             HeadTrackingMotion(values[0], values[1], values[2], values[3], values[4], values[5]) else null

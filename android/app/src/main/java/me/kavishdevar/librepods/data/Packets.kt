@@ -201,9 +201,3 @@ class AirPodsNotifications {
         }
     }
 }
-
-private val headTrackingPrefix = byteArrayOf(0x04, 0, 0x04, 0, 0x17, 0, 0, 0, 0x10, 0)
-
-fun isHeadTrackingData(data: ByteArray): Boolean =
-    data.size > 60 && data.hasPrefix(headTrackingPrefix) &&
-        (data[10] == 0x44.toByte() || data[10] == 0x45.toByte()) && data[11] == 0.toByte()

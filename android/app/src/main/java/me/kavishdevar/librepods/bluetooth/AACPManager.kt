@@ -433,6 +433,18 @@ class AACPManager {
         return byteArrayOf(Opcodes.PROXIMITY_KEYS_REQ, 0, type, 0)
     }
 
+    /** Dispatches a socket read and returns an owned packet only when it needs a diagnostic log. */
+    internal fun receiveSocketPacket(
+        buffer: ByteArray, size: Int, generation: Long, canReceive: () -> Boolean
+    ): ByteArray? {
+        if (size < 6 || buffer[4] != Opcodes.HEADTRACKING || !RtBuddyHeadTracking.complete(buffer, size)) {
+            return buffer.copyOf(size).also { receivePacket(it, generation, canReceive) }
+        }
+        val current = { isCurrentDeviceSession(generation) && canReceive() }
+        if (!current() || receiveHeadTracking(buffer, size, current)) return null
+        return buffer.copyOf(size)
+    }
+
     @OptIn(ExperimentalStdlibApi::class)
     @JvmOverloads
     fun receivePacket(packet: ByteArray, generation: Long = deviceStateGeneration, canReceive: () -> Boolean = { true }) {
@@ -489,19 +501,7 @@ class AACPManager {
                 Opcodes.CONVERSATION_AWARENESS -> receiver()?.onConversationAwarenessReceived(packet)
 
                 Opcodes.HEADTRACKING -> {
-                    val report = RtBuddyHeadTracking.parse(packet) ?: return
-                    val discovered = report.discoveredService
-                    if (discovered != null && discovered != headTrackingService && updateDeviceState(current) {
-                            headTrackingService = discovered
-                        }) {
-                        receiver()?.onHeadTrackingServiceDiscovered()
-                    }
-                    val motion = report.motion ?: return
-                    val service = headTrackingService
-                    if ((service != null && motion.service == service ||
-                            service == null && (motion.service == 14 || motion.service == 16)) && current()) {
-                        callback?.onHeadTrackingReceived(motion)
-                    }
+                    receiveHeadTracking(packet, packet.size, current)
                 }
 
                 Opcodes.PROXIMITY_KEYS_RSP -> receiver()?.onProximityKeysReceived(packet)
@@ -598,6 +598,24 @@ class AACPManager {
         } catch (e: IllegalArgumentException) {
             Log.w(TAG, "Invalid AACP packet for opcode ${packet[4]}", e)
         }
+    }
+
+    /** Returns true when this frame contains a motion sample, even if its service is filtered. */
+    private fun receiveHeadTracking(packet: ByteArray, size: Int, current: () -> Boolean): Boolean {
+        val report = RtBuddyHeadTracking.parseComplete(packet, size) ?: return false
+        val discovered = report.discoveredService
+        if (discovered != null && discovered != headTrackingService && updateDeviceState(current) {
+                headTrackingService = discovered
+            } && current()) {
+            callback?.onHeadTrackingServiceDiscovered()
+        }
+        val motion = report.motion ?: return false
+        val service = headTrackingService
+        if ((service != null && motion.service == service ||
+                service == null && (motion.service == 14 || motion.service == 16)) && current()) {
+            callback?.onHeadTrackingReceived(motion)
+        }
+        return true
     }
 
     fun sendNotificationRequest(): Boolean {

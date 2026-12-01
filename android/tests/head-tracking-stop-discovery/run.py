@@ -25,19 +25,16 @@ def collect_sources(here, source, args, build):
     enqueue = replace_once(enqueue, "private fun enqueueHeadTrackingCommand", "fun enqueueHeadTrackingCommand")
     guard = replace_once(guard, "private fun headTrackingRequestCurrent", "fun headTrackingRequestCurrent")
     discovery = replace_once(discovery, "override fun", "fun")
-    admission = between(aacp, "        val current = { isCurrentDeviceSession(generation) && canReceive() }",
+    admission = between(aacp, "        val current = { isCurrentDeviceSession(generation) && canReceive() }\n"
+                        "        fun receiver() = if (current()) callback else null",
                         "        if (!hasExpectedHeader(packet))")
-    receive = between(aacp, "                Opcodes.HEADTRACKING -> {", "                Opcodes.PROXIMITY_KEYS_RSP ->")
-    receive = replace_once(receive, "                Opcodes.HEADTRACKING -> {", "")
-    if not receive.endswith("}"):
-        raise ValueError("HEADTRACKING branch has no closing brace")
-    receive = receive[:-1].rstrip()
+    receive = between(aacp, "    private fun receiveHeadTracking(", "    fun sendNotificationRequest(")
     header = between(aacp, "        private val HEADER_BYTES =", "        data class ControlCommandStatus(")
     data_packet = between(aacp, "    fun createDataPacket(", "    fun createControlCommandPacket(")
     packets = between(aacp, "    fun createStartHeadTrackingPacket()", "    fun sendStopHeadTracking()")
     packets += "\n" + between(aacp, "    fun createStopHeadTrackingPacket()", "    fun sendRename(")
     substitutions = {"REQUEST": request, "ENQUEUE": enqueue, "GUARD": guard, "WRITE": write,
-                     "DISCOVERY": discovery, "RECEIVE": admission + "\n" + receive, "HEADER": header,
+                     "DISCOVERY": discovery, "ADMISSION": admission, "RECEIVE": receive, "HEADER": header,
                      "DATA_PACKET": data_packet, "PACKETS": packets}
     sources = [source / path for path in (
         "services/HeadTrackingSession.kt", "services/HeadTrackingStartup.kt", "utils/KeyedWorkSession.kt",

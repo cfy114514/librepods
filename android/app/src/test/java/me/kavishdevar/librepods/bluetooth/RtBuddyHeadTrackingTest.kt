@@ -44,6 +44,31 @@ class RtBuddyHeadTrackingTest {
         assertEquals(expected, RtBuddyHeadTracking.parse(sequence16384)?.motion)
     }
 
+    @Test fun socketReadReusesItsBufferForMotionAndKeepsAnOwnedCopyForDiagnostics() {
+        val manager = AACPManager()
+        val samples = mutableListOf<HeadTrackingMotion>()
+        manager.observe(motion = { samples.add(it) })
+        val session = manager.beginDeviceSession()
+        val buffer = ByteArray(1024) { 0x7f }
+        val discover = frame(descriptor(14))
+        discover.copyInto(buffer)
+        val diagnostic = manager.receiveSocketPacket(buffer, discover.size, session) { true }
+        assertEquals(14, manager.headTrackingService)
+
+        val sequence = byteArrayOf(8, 0x80.toByte(), 0x80.toByte(), 1)
+        val payload = sequence + motionPacket(14).copyOfRange(14, live.size)
+        val padded = byteArrayOf(0x52, 80) + ByteArray(80) + payload
+        for (packet in listOf(frame(padded), frame(payload))) {
+            packet.copyInto(buffer)
+            assertNull(manager.receiveSocketPacket(buffer, packet.size, session) { true })
+        }
+        assertArrayEquals(discover, diagnostic)
+        assertEquals(List(2) { HeadTrackingMotion(14, -20877, 17088, -1412, 76, -2) }, samples)
+
+        assertNull(manager.receiveSocketPacket(buffer, frame(payload).size, session) { false })
+        assertEquals(2, samples.size)
+    }
+
     @Test fun acknowledgementsAndDescriptorsNeverBecomeMotion() {
         val ack = frame(byteArrayOf(8, 1, 0x10, 1, 0x4a, 2, 8, 15))
         assertTrue(hasCompleteAacpPayload(ack))

@@ -123,17 +123,23 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
     output: JIntArray,
 ) -> jint {
     crate::jni_or(env, -1, |env| {
-        let size = payload_size as usize;
-        let mut bytes = [0i8; 128];
-        let report = if let Some(payload) = bytes.get_mut(..size) {
-            // Motion and descriptor payloads normally fit here. JNI byte arrays use signed octets.
-            env.get_byte_array_region(frame, 12, payload)?;
-            decode(&bytes.map(|byte| byte as u8)[..size])
-        } else {
-            let data = env.convert_byte_array(frame)?;
-            data.get(12..).and_then(decode)
+        let Ok(size) = u16::try_from(payload_size) else {
+            return Ok(-1);
         };
-        let Some((service, motion)) = report else {
+        let size = usize::from(size);
+        let mut storage = [0i8; 128];
+        let mut large;
+        let payload = if let Some(bytes) = storage.get_mut(..size) {
+            bytes
+        } else {
+            large = vec![0; size];
+            &mut large[..]
+        };
+        // The socket buffer can contain bytes from an earlier frame after this payload.
+        env.get_byte_array_region(frame, 12, payload)?;
+        // SAFETY: u8 and i8 have identical layout and every bit pattern is valid for both.
+        let payload = unsafe { std::slice::from_raw_parts(payload.as_ptr().cast(), payload.len()) };
+        let Some((service, motion)) = decode(payload) else {
             return Ok(-1);
         };
         if let Some(values) = motion {

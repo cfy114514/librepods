@@ -34,8 +34,11 @@ internal class AACPManager {
         return allowed
     }
     fun receivePacket(packet: ByteArray, generation: Long = this.generation, canReceive: () -> Boolean = { true }) {
-@@RECEIVE@@
+@@ADMISSION@@
+        if (!RtBuddyHeadTracking.complete(packet)) return
+        receiveHeadTracking(packet, packet.size, current)
     }
+@@RECEIVE@@
 @@DATA_PACKET@@
 @@PACKETS@@
 }

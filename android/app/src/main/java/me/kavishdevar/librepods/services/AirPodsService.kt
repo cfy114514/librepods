@@ -107,7 +107,6 @@ import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.StemAction
 import me.kavishdevar.librepods.data.XposedRemotePrefProvider
 import me.kavishdevar.librepods.data.AirPodsBase
-import me.kavishdevar.librepods.data.isHeadTrackingData
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.PopupWindow
@@ -2594,17 +2593,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                         val bytesRead = connectedSocket.inputStream.read(buffer)
                         if (bytesRead == -1) break
                         if (bytesRead > 0 && isCurrentConnection()) {
-                            val data = buffer.copyOfRange(0, bytesRead)
-                            // AACP dispatches typed state callbacks; the former package-only
-                            // raw-data broadcast had no consumers and caused IPC per sample.
-                            // Notifications change on connection/name/battery events, not sensor samples.
                             packetSourceSocket.set(connectedSocket)
-                            try {
-                                aacpManager.receivePacket(data, packetGeneration) {
+                            val diagnosticPacket = try {
+                                aacpManager.receiveSocketPacket(buffer, bytesRead, packetGeneration) {
                                     isCurrentConnection() && isCurrentControlSocket(connectedSocket)
                                 }
                             } finally { packetSourceSocket.remove() }
-                            if (!isHeadTrackingData(data)) logPacket(data, "AirPods")
+                            if (diagnosticPacket != null) logPacket(diagnosticPacket, "AirPods")
                         }
                     }
                 } catch (e: CancellationException) {
