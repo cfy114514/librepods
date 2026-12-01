@@ -19,13 +19,14 @@
 - Rust builds ATT read/write requests and decodes receive headers without copying their bodies. The Android mailbox retains one matching reply, and notifications with a high handle byte never alias a supported one-byte handle.
 - BLE proximity decoding now returns the model ID, color and connection code alongside battery and wear status in the same JNI value. Known labels and signed/unsigned unknown-code fallbacks match the existing scan behavior.
 - Expired, duplicate and superseded BLE observations now skip address verification, encryption-key lookup and payload decoding. Final admission still checks the current identity and timestamp after decoding.
-- The FOSS and Play debug APKs built and each passed all 634 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
+- Rust PCM conversion now selects the sample format once per block. The optimized Windows i5-13400F host benchmark lowered median PCM16 conversion from 28.1 to 15.5 ns per 1,024-sample block. PCM8 and float32 timings were close to baseline. All PCM8 and PCM16 values and one million float bit patterns matched exactly. This measured the conversion kernel and did not measure Android playback or JNI overhead.
+- The FOSS and Play debug APKs built and each passed all 635 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with the Rust PCM sample conversion hot loop. Measure the current and proposed implementation with the same 8-, 16- and 32-bit sample blocks. Keep bit-for-bit PCM output and bound any performance claim to the measured host.
+Measure the Android Rust release-library footprint with the default compiler profile and a thin-LTO candidate. Compare the four ABIs after normal stripping, check required JNI exports and load-segment alignment, and keep the profile change only if the size reduction justifies it.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

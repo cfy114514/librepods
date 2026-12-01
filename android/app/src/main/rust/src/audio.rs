@@ -148,21 +148,29 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_readHeader
 }
 
 fn convert(bytes: &[i8], dest: &mut [i16], width: usize) {
-    for (sample, data) in dest.iter_mut().zip(bytes.chunks_exact(width)) {
-        *sample = match data {
-            [b] => (i16::from(*b as u8) - 128) << 8,
-            [a, b] => i16::from_le_bytes([*a as u8, *b as u8]),
-            [a, b, c, d] => {
-                let value = f32::from_le_bytes([*a as u8, *b as u8, *c as u8, *d as u8]);
-                if value.is_finite() {
+    match width {
+        1 => {
+            for (sample, &byte) in dest.iter_mut().zip(bytes) {
+                *sample = (i16::from(byte as u8) - 128) << 8;
+            }
+        }
+        2 => {
+            for (sample, bytes) in dest.iter_mut().zip(bytes.as_chunks::<2>().0) {
+                *sample = i16::from_le_bytes(bytes.map(|byte| byte as u8));
+            }
+        }
+        4 => {
+            for (sample, bytes) in dest.iter_mut().zip(bytes.as_chunks::<4>().0) {
+                let value = f32::from_le_bytes(bytes.map(|byte| byte as u8));
+                *sample = if value.is_finite() {
                     // Kotlin roundToInt rounds ties toward +infinity, including negative ties.
                     (f64::from(value.clamp(-1., 1.) * 32768.) + 0.5).floor() as i16
                 } else {
                     0
-                }
+                };
             }
-            _ => unreachable!("validated sample width"),
-        };
+        }
+        _ => unreachable!("validated sample width"),
     }
 }
 

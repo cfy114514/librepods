@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
+import kotlin.math.roundToInt
 
 class WavePcmReaderTest {
     private fun ByteArrayOutputStream.u16(value: Int) { write(value); write(value shr 8) }
@@ -46,6 +47,21 @@ class WavePcmReaderTest {
         WavePcmReader(ByteArrayInputStream(wav(bytes, bits = 32, format = 3))).use { reader ->
             val output = ShortArray(floats.size); reader.read(output)
             assertArrayEquals(shortArrayOf(-32768, -32768, 0, 32767, 32767, 0, 0), output)
+        }
+    }
+
+    @Test fun floatPcmMatchesKotlinOnBothSidesOfRoundingTies() {
+        val scaledTies = floatArrayOf(-32767.5f, -123.5f, -0.5f, 0.5f, 123.5f, 32766.5f)
+        val samples = scaledTies.flatMap { listOf(Math.nextDown(it), it, Math.nextUp(it)) }
+            .map { it / 32768f }
+        val bytes = ByteArrayOutputStream().apply { samples.forEach { u32(it.toRawBits()) } }.toByteArray()
+        val expected = samples.map {
+            (it * 32768f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }.toShortArray()
+        WavePcmReader(ByteArrayInputStream(wav(bytes, bits = 32, format = 3))).use { reader ->
+            val output = ShortArray(samples.size)
+            assertEquals(output.size, reader.read(output))
+            assertArrayEquals(expected, output)
         }
     }
     @Test fun streamingStereoChunksNeverSplitFramesOrAllocateTheWholeUtterance() {
