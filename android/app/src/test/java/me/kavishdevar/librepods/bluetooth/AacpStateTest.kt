@@ -6,6 +6,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,6 +157,28 @@ class AacpStateTest {
             val corrupted = header.copyOf()
             corrupted[index] = 0x7F
             assertFalse(AACPManager.hasExpectedHeader(corrupted))
+        }
+    }
+
+    @Test fun controlCodecKeepsFramingValueWidthAndZeroTrimming() {
+        val header = byteArrayOf(4, 0, 4, 0)
+        val identifier = 0xfe.toByte()
+        val input = byteArrayOf(-1, 0, -128, 0, 3)
+        val unframed = byteArrayOf(9, 0, identifier, -1, 0, -128, 0)
+        assertArrayEquals(unframed, manager.createControlCommandPacket(identifier, input))
+        assertArrayEquals(header + unframed, manager.createFramedControlCommandPacket(identifier, input))
+        for (packet in listOf(unframed, header + unframed, header + header + header + unframed + 5.toByte())) {
+            val command = AACPManager.ControlCommand.fromByteArray(packet)
+            assertEquals(identifier, command.identifier)
+            assertArrayEquals(byteArrayOf(-1, 0, -128), command.value)
+        }
+        val zero = manager.createControlCommandPacket(identifier, byteArrayOf())
+        assertArrayEquals(byteArrayOf(0), AACPManager.ControlCommand.fromByteArray(zero).value)
+        assertThrows(IllegalArgumentException::class.java) {
+            AACPManager.ControlCommand.fromByteArray(header + unframed.copyOf(6))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AACPManager.ControlCommand.fromByteArray(unframed.copyOf().apply { this[0] = 8 })
         }
     }
 }

@@ -484,7 +484,7 @@ class AirPodsViewModel : ViewModel() {
                 if (writer != null) service.enqueueInteractiveCommand(identifier.value, ownedValue,
                     valid = { !writer.isClosed && !isDemoMode && settingsVersion.get() == version })
             } else enqueueSetting(identifier.value.toInt() and 0xFF,
-                service.aacpManager.createDataPacket(service.aacpManager.createControlCommandPacket(identifier.value, ownedValue)))
+                service.aacpManager.createFramedControlCommandPacket(identifier.value, ownedValue))
         }
         _uiState.update { it.withControlValue(identifier, ownedValue, fromDevice = false) }
     }

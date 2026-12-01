@@ -886,24 +886,23 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
 
-            override fun onControlCommandReceived(controlCommand: ByteArray) {
+            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
                 val peer = currentPacketPeer() ?: return
-                val command = AACPManager.ControlCommand.fromByteArray(controlCommand)
-                when (command.identifier) {
+                when (controlCommand.identifier) {
                     ControlCommandIdentifiers.LISTENING_MODE.value -> {
-                        ancNotification.setStatus(byteArrayOf(command.value.firstOrNull() ?: 0))
+                        ancNotification.setStatus(byteArrayOf(controlCommand.value.firstOrNull() ?: 0))
                         publishListeningMode()
                     }
                     ControlCommandIdentifiers.ALLOW_OFF_OPTION.value -> {
                         synchronized(BluetoothConnectionManager) {
                             if (currentPacketPeer() != peer) return
                             me.kavishdevar.librepods.data.saveOffListeningMode(sharedPreferences, peer,
-                                command.value.firstOrNull() == 0x01.toByte())
+                                controlCommand.value.firstOrNull() == 0x01.toByte())
                         }
                         publishListeningMode()
                         requestSleepTimerDelivery()
                     }
-                    ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value -> if (command.value.firstOrNull() == 0x02.toByte()) {
+                    ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value -> if (controlCommand.value.firstOrNull() == 0x02.toByte()) {
                         resetConversation(resumeMedia = true, peer = peer, socket = packetSourceSocket.get())
                     }
                 }
@@ -2146,9 +2145,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val record = SleepTimerManager.prepareDelivery(this) ?: return
         val socket = BluetoothConnectionManager.aacpSocket ?: return
         if (!isCurrentControlSocket(socket) || !record.matches(macAddress)) return
-        val packet = aacpManager.createDataPacket(aacpManager.createControlCommandPacket(
+        val packet = aacpManager.createFramedControlCommandPacket(
             AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE.value,
-            byteArrayOf(record.mode.toByte())))
+            byteArrayOf(record.mode.toByte()))
         val written = aacpManager.sendPacket(packet, socket) {
             ServiceManager.getService() === this@AirPodsService && isCurrentControlSocket(socket) &&
                 SleepTimerManager.canDeliver(this, record, macAddress)
@@ -2177,8 +2176,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             return false
         }
         val session = aacpManager.captureDeviceSession()
-        val packet = aacpManager.createDataPacket(aacpManager.createControlCommandPacket(
-            identifier, value.copyOf()))
+        val packet = aacpManager.createFramedControlCommandPacket(identifier, value)
         return interactiveCommands.offer(identifier, InteractiveCommand(packet, socket, session), valid) { onComplete?.invoke() }
     }
 

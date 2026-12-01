@@ -8,6 +8,11 @@ internal object NativeAacp {
     const val SHOW_NEARBY_UI = 4
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
+    external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray
+
+    /** Low byte is the identifier, followed by four value bytes and one length byte. */
+    external fun decodeControlCommand(packet: ByteArray): Long
+
     external fun routingFlags(packet: ByteArray): Int
 
     /** Each reading packs unsigned component, level and status bytes, in that order. */

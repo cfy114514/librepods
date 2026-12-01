@@ -319,7 +319,7 @@ class AACPManager {
         fun onBatteryInfoReceived(batteryInfo: ByteArray)
         fun onEarDetectionReceived(earDetection: ByteArray)
         fun onConversationAwarenessReceived(conversationAwareness: ByteArray)
-        fun onControlCommandReceived(controlCommand: ByteArray)
+        fun onControlCommandReceived(controlCommand: ControlCommand)
         fun onDeviceInformationReceived(deviceInformation: AirPodsInformation)
         fun onHeadTrackingReceived(motion: HeadTrackingMotion)
         fun onHeadTrackingServiceDiscovered() {}
@@ -377,18 +377,16 @@ class AACPManager {
 
     fun createDataPacket(data: ByteArray): ByteArray = HEADER_BYTES + data
 
-    fun createControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray {
-        val packet = ByteArray(7)
-        packet[0] = Opcodes.CONTROL_COMMAND
-        packet[2] = identifier
-        data.copyInto(packet, destinationOffset = 3, endIndex = minOf(4, data.size))
-        return packet
-    }
+    fun createControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
+        NativeAacp.encodeControlCommand(identifier, data, framed = false)
+
+    internal fun createFramedControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
+        NativeAacp.encodeControlCommand(identifier, data, framed = true)
 
     fun sendDataPacket(data: ByteArray): Boolean = sendPacket(createDataPacket(data))
 
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean =
-        sendDataPacket(createControlCommandPacket(identifier, value))
+        sendPacket(createFramedControlCommandPacket(identifier, value))
 
     fun sendControlCommand(identifier: Byte, value: Byte): Boolean = sendControlCommand(identifier, byteArrayOf(value))
 
@@ -493,7 +491,7 @@ class AACPManager {
                         callback?.onOwnershipChangeReceived(owns)
                     }
 
-                    receiver()?.onControlCommandReceived(packet)
+                    receiver()?.onControlCommandReceived(controlCommand)
                 }
 
                 Opcodes.EAR_DETECTION -> receiver()?.onEarDetectionReceived(packet)
@@ -749,7 +747,7 @@ class AACPManager {
         val targets = connectedDevices.mapNotNull { me.kavishdevar.librepods.data.batteryHistoryIdentity(it.mac) }
             .filter { it != self }.distinct()
         return buildList {
-            add(createDataPacket(createControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1))))
+            add(createFramedControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1)))
             targets.firstOrNull()?.let { target ->
                 add(createDataPacket(createMediaInformationPacket(self, target, false)))
                 if (!reverse) add(createDataPacket(createSmartRoutingShowUIPacket(target)))
@@ -862,26 +860,9 @@ class AACPManager {
 
         companion object {
             fun fromByteArray(data: ByteArray): ControlCommand {
-                var offset = 0
-                while (data.size - offset >= 4 &&
-                    data[offset] == 0x04.toByte() &&
-                    data[offset + 1] == 0x00.toByte() &&
-                    data[offset + 2] == 0x04.toByte() &&
-                    data[offset + 3] == 0x00.toByte()
-                ) {
-                    offset += 4
-                }
-                if (data.size - offset < 7) {
-                    throw IllegalArgumentException("Too short for ControlCommand")
-                }
-                if (data[offset] != Opcodes.CONTROL_COMMAND) {
-                    throw IllegalArgumentException("Invalid opcode")
-                }
-                val start = offset + 3
-                var end = start + 4
-                // A zero command is represented by a single byte.
-                while (end > start + 1 && data[end - 1] == 0.toByte()) end--
-                return ControlCommand(data[offset + 2], data.copyOfRange(start, end))
+                val decoded = NativeAacp.decodeControlCommand(data)
+                val value = ByteArray((decoded ushr 40).toInt()) { (decoded ushr (8 * (it + 1))).toByte() }
+                return ControlCommand(decoded.toByte(), value)
             }
         }
     }
