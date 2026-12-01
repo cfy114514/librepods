@@ -144,6 +144,23 @@ class AacpPacketValidationTest {
             "S", "V1", "V2", "H", "U", "L", "R", "V3"), manager.parseInformationPacket(full))
     }
 
+    @Test fun informationRangesRetainOffsetsAcrossTheNativeBufferLimit() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x1d, 0, 0, 4, 0)
+        val suffix = "\u0000\u0000A3048".encodeToByteArray()
+        val nameEnding = "耳🎧"
+        val fixedSize = header.size + suffix.size + nameEnding.encodeToByteArray().size
+        for (packetSize in listOf(261, 262, 263, 1024)) {
+            val name = "A".repeat(packetSize - fixedSize) + nameEnding
+            val packet = header + name.encodeToByteArray() + suffix
+            val information = manager.parseInformationPacket(packet)
+            assertEquals(name, information.name)
+            assertEquals("A3048", information.modelNumber)
+            assertEquals("", information.manufacturer)
+            assertArrayEquals(intArrayOf(header.size, packetSize - suffix.size),
+                NativeAacp.informationRanges(packet).copyOfRange(0, 2))
+        }
+    }
+
     @Test fun connectedDevicesUseWireOrderAndRejectTruncatedRecords() {
         val header = byteArrayOf(4, 0, 4, 0, 0x2e, 0, 0, 0, 2)
         val first = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66, -1, -128)

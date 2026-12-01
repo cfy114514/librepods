@@ -24,7 +24,8 @@
 - Rust checks the AACP header and minimum payload size and returns the unsigned opcode in one call for normal dispatch. The short-packet diagnostics, unknown opcode callbacks and borrowed head-motion fast path preserve their previous behavior.
 - Custom EQ writes now build the full wire frame in Rust, removing the extra JVM byte array from direct sends and queued slider updates. Exact bare packet bytes remain available. Custom EQ readback returns its fields as a JNI primitive, preserving the unsigned length, signed state and band values, and tolerance for trailing bytes.
 - Rust builds the four legacy head-tracking start and stop variants and the discovered-service request in a single JNI output. The discovered path skips preparing a legacy packet. Exact bare and framed fixtures cover all legacy variants and the two-byte service ID.
-- The FOSS and Play debug APKs built and each passed all 638 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
+- The AACP device-information decoder reads the payload into a 256-byte Rust stack buffer, which fits the documented 222-byte frame. Longer frames use one allocation, with the same field offsets, padding rules and Kotlin UTF-8 decoding.
+- The FOSS and Play debug APKs built and each passed all 639 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
 - At `fa76002`, the FOSS release APK (46,133,416 bytes) and Play release bundle (22,452,515 bytes) built with four ABIs, the updated JNI entry points and 16 KiB ELF load alignment. The FOSS APK passed v2 signature and ZIP alignment verification. The Play bundle passed bundletool validation.
 - A disposable Android 36 x86_64 emulator installed the FOSS release APK, completed onboarding, and loaded the packaged Rust library while displaying the release notes.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
@@ -32,6 +33,6 @@
 
 ## Next batch
 
-Review the full-packet copy in the Rust AACP device-information decoder against the existing padding and UTF-8 fixtures. Rebuild the local release artifacts from the final source before the end of the work window.
+Rebuild the FOSS release APK and Play release AAB from the current source. Verify signatures, the four Android ABIs, JNI exports and 16 KiB alignment, then record the final artifacts and the remaining physical-device check.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

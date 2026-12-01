@@ -350,23 +350,24 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_batter
 }
 
 const INFORMATION_FIELDS: usize = 11;
+const INFORMATION_PAYLOAD_OFFSET: usize = 6;
 
-fn information_ranges(packet: &[u8]) -> Result<[jint; INFORMATION_FIELDS * 2], &'static str> {
-    if packet.len() < 7 {
-        return Err("Truncated information packet");
-    }
-    let mut cursor = 6 + packet[6..].iter().take_while(|&&byte| byte != 0).count();
+fn information_ranges(payload: &[i8]) -> Result<[jint; INFORMATION_FIELDS * 2], &'static str> {
+    let mut cursor = payload.iter().take_while(|&&byte| byte != 0).count();
     let mut next_field = || {
-        cursor += packet[cursor..]
+        cursor += payload[cursor..]
             .iter()
             .take_while(|&&byte| byte == 0)
             .count();
         let start = cursor;
-        cursor += packet[cursor..]
+        cursor += payload[cursor..]
             .iter()
             .take_while(|&&byte| byte != 0)
             .count();
-        [start as jint, cursor as jint]
+        [
+            (INFORMATION_PAYLOAD_OFFSET + start) as jint,
+            (INFORMATION_PAYLOAD_OFFSET + cursor) as jint,
+        ]
     };
     // The first field after the binary prefix precedes the device name.
     let [start, end] = next_field();
@@ -387,8 +388,21 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inform
     packet: JByteArray,
 ) -> jintArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        let packet = env.convert_byte_array(packet)?;
-        let ranges = information_ranges(&packet).or_else(|message| invalid_packet(env, message))?;
+        let size = env.get_array_length(&packet)? as usize;
+        if size <= INFORMATION_PAYLOAD_OFFSET {
+            return invalid_packet(env, "Truncated information packet");
+        }
+        let payload_size = size - INFORMATION_PAYLOAD_OFFSET;
+        let mut storage = [0; 256];
+        let mut oversized;
+        let payload = if let Some(bytes) = storage.get_mut(..payload_size) {
+            bytes
+        } else {
+            oversized = vec![0; payload_size];
+            &mut oversized[..]
+        };
+        env.get_byte_array_region(packet, INFORMATION_PAYLOAD_OFFSET as jint, payload)?;
+        let ranges = information_ranges(payload).or_else(|message| invalid_packet(env, message))?;
         let output = env.new_int_array(ranges.len() as jint)?;
         env.set_int_array_region(&output, 0, &ranges)?;
         Ok(output.into_raw())
