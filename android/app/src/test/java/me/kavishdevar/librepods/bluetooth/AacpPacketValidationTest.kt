@@ -34,15 +34,32 @@ class AacpPacketValidationTest {
         for ((opcode, minimum) in minimums) {
             val packet = manager.createDataPacket(byteArrayOf(opcode.toByte(), 0) + ByteArray(minimum - 6))
             for (length in 0 until minimum) {
-                assertFalse("opcode=$opcode length=$length", hasCompleteAacpPayload(packet.copyOf(length)))
+                assertTrue("opcode=$opcode length=$length", NativeAacp.receivedOpcode(packet.copyOf(length)) < 0)
             }
-            assertTrue(hasCompleteAacpPayload(packet))
+            assertEquals(opcode, NativeAacp.receivedOpcode(packet))
         }
     }
 
-    @Test fun badHeaderAndEmptyInputAreRejected() {
-        assertFalse(hasCompleteAacpPayload(byteArrayOf()))
-        assertFalse(hasCompleteAacpPayload(ByteArray(200)))
+    @Test fun invalidHeadersAndUnknownOpcodesRetainTheirSeparateAdmissionRules() {
+        val header = byteArrayOf(4, 0, 4, 0)
+        assertEquals(NativeAacp.INVALID_HEADER, NativeAacp.receivedOpcode(byteArrayOf()))
+        assertEquals(NativeAacp.INVALID_HEADER, NativeAacp.receivedOpcode(ByteArray(200)))
+        assertEquals(NativeAacp.SHORT_HEADER, NativeAacp.receivedOpcode(header))
+        assertEquals(NativeAacp.SHORT_HEADER, NativeAacp.receivedOpcode(header + (-1).toByte()))
+        assertEquals(255, NativeAacp.receivedOpcode(header + byteArrayOf(-1, -1)))
+        assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.receivedOpcode(header + byteArrayOf(0x09, 0)))
+    }
+
+    @Test fun generalAdmissionMatchesTheBorrowedHeadTrackingEnvelope() {
+        val report = byteArrayOf(4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0, 0, 1) + ByteArray(256)
+        assertEquals(0x17, NativeAacp.receivedOpcode(report))
+        assertTrue(RtBuddyHeadTracking.complete(report))
+        for (bad in listOf(report.copyOf(11), report.copyOf(report.size - 1),
+            report.copyOf().apply { this[5] = 1 },
+            report.copyOf().apply { this[10] = 1 })) {
+            assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.receivedOpcode(bad))
+            assertFalse(RtBuddyHeadTracking.complete(bad))
+        }
     }
 
     @Test fun validProximityKeysAndFirmwareSingleKeyReplyAreAccepted() {

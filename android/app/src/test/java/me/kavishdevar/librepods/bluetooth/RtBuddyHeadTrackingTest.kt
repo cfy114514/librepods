@@ -71,7 +71,7 @@ class RtBuddyHeadTrackingTest {
 
     @Test fun acknowledgementsAndDescriptorsNeverBecomeMotion() {
         val ack = frame(byteArrayOf(8, 1, 0x10, 1, 0x4a, 2, 8, 15))
-        assertTrue(hasCompleteAacpPayload(ack))
+        assertEquals(0x17, NativeAacp.receivedOpcode(ack))
         assertNull(RtBuddyHeadTracking.parse(ack)?.motion)
         for (id in listOf(6, 15, 16)) {
             val packet = frame(byteArrayOf(8, 1, 0x10, 1) + descriptor(id))

@@ -8,19 +8,74 @@ use std::ptr;
 mod routing;
 
 const HEADER: [u8; 4] = [4, 0, 4, 0];
+const BATTERY_INFO: u8 = 4;
+const EAR_DETECTION: u8 = 6;
 const CONTROL_COMMAND: u8 = 9;
-const EAR_DETECTION: i8 = 6;
 const AUDIO_SOURCE: u8 = 0x0e;
 const REQUEST_NOTIFICATIONS: u8 = 0x0f;
-const STEM_PRESS: i8 = 0x19;
+const SMART_ROUTING_RESPONSE: u8 = 0x11;
+const HEAD_TRACKING: u8 = 0x17;
+const STEM_PRESS: u8 = 0x19;
 const RENAME: u8 = 0x1a;
+const INFORMATION: u8 = 0x1d;
 const ENABLE_HEADPHONE_EQ: u8 = 0x29;
-const CONNECTED_DEVICES: i8 = 0x2e;
+const CONNECTED_DEVICES: u8 = 0x2e;
 const REQUEST_PROXIMITY_KEYS: u8 = 0x30;
-const PROXIMITY_KEYS_RESPONSE: i8 = 0x31;
-const CONVERSATION_AWARENESS: i8 = 0x4b;
+const PROXIMITY_KEYS_RESPONSE: u8 = 0x31;
+const CONVERSATION_AWARENESS: u8 = 0x4b;
 const SET_FEATURE_FLAGS: u8 = 0x4d;
+const HEADPHONE_ACCOMMODATION: u8 = 0x53;
+const CUSTOM_EQ: u8 = 0x63;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
+
+const INVALID_HEADER: jint = -1;
+const SHORT_HEADER: jint = -2;
+const TRUNCATED_PAYLOAD: jint = -3;
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_receivedOpcode(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jint {
+    crate::jni_or(env, INVALID_HEADER, |env| {
+        let size = env.get_array_length(&packet)? as usize;
+        let mut header = [0; 6];
+        let available = size.min(header.len());
+        env.get_byte_array_region(&packet, 0, &mut header[..available])?;
+        if !has_header(&header[..available]) {
+            return Ok(INVALID_HEADER);
+        }
+        if size < header.len() {
+            return Ok(SHORT_HEADER);
+        }
+        let opcode = header[4] as u8;
+        let minimum = match opcode {
+            BATTERY_INFO => 22,
+            CONTROL_COMMAND => 11,
+            EAR_DETECTION | STEM_PRESS => 8,
+            CONVERSATION_AWARENESS => 10,
+            INFORMATION | PROXIMITY_KEYS_RESPONSE => 7,
+            AUDIO_SOURCE | CUSTOM_EQ => 13,
+            CONNECTED_DEVICES => 9,
+            SMART_ROUTING_RESPONSE | HEAD_TRACKING => 12,
+            HEADPHONE_ACCOMMODATION => 140,
+            _ => 6,
+        };
+        if size < minimum {
+            return Ok(TRUNCATED_PAYLOAD);
+        }
+        if opcode == HEAD_TRACKING {
+            let mut payload_size = [0; 2];
+            env.get_byte_array_region(packet, 10, &mut payload_size)?;
+            let declared = u16::from_le_bytes(payload_size.map(|byte| byte as u8));
+            if header[5] != 0 || usize::from(declared) != size - minimum {
+                return Ok(TRUNCATED_PAYLOAD);
+            }
+        }
+        Ok(jint::from(opcode))
+    })
+}
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
     while let Some(payload) = packet.strip_prefix(&HEADER) {
@@ -212,7 +267,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         let mut payload = [0; 4];
         env.get_byte_array_region(packet, 4, &mut payload)?;
         let [opcode, _, kind, bud] = payload;
-        if opcode != STEM_PRESS {
+        if opcode as u8 != STEM_PRESS {
             return invalid_packet(env, "Data array does not start with STEM_PRESS opcode");
         }
         Ok(jint::from(u16::from_le_bytes([kind as u8, bud as u8])))
@@ -236,7 +291,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         }
         let mut frame = [0; 8];
         env.get_byte_array_region(&packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4] != EAR_DETECTION {
+        if !has_header(&frame) || frame[4] as u8 != EAR_DETECTION {
             return Ok(-1);
         }
         let standard = length == 8;
@@ -263,7 +318,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         }
         let mut frame = [0; 10];
         env.get_byte_array_region(packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4..8] != [CONVERSATION_AWARENESS, 0, 2, 0] {
+        if !has_header(&frame) || frame[4..8] != [CONVERSATION_AWARENESS as i8, 0, 2, 0] {
             return Ok(-1);
         }
         Ok(i32::from(frame[9] as u8))
@@ -354,7 +409,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_connec
         } else {
             env.get_byte_array_region(packet, 0, &mut header)?;
             let count = header[8] as u8;
-            if header[4] != CONNECTED_DEVICES {
+            if header[4] as u8 != CONNECTED_DEVICES {
                 "Data array does not start with CONNECTED_DEVICES opcode"
             } else if usize::from(count) > (size - header.len()) / 8 {
                 "Truncated connected devices list"
@@ -384,7 +439,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
             return invalid_packet(env, "Invalid proximity keys header");
         }
         env.get_byte_array_region(&packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4] != PROXIMITY_KEYS_RESPONSE {
+        if !has_header(&frame) || frame[4] as u8 != PROXIMITY_KEYS_RESPONSE {
             return invalid_packet(env, "Invalid proximity keys header");
         }
 

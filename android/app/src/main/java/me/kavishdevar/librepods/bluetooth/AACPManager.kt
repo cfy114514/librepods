@@ -428,28 +428,22 @@ class AACPManager {
         val current = { isCurrentDeviceSession(generation) && canReceive() }
         fun receiver() = if (current()) callback else null
         if (!current()) return
-        if (!hasExpectedHeader(packet)) {
-            Log.w(
-                TAG, "Received packet does not start with expected header: ${
-                aacpDiagnosticPayload(packet, packetHex)
-            }")
-            return
-        }
-        if (packet.size < 6) {
-            Log.w(
-                TAG, "Received packet too short: ${aacpDiagnosticPayload(packet, packetHex)}"
-            )
+        val opcode = NativeAacp.receivedOpcode(packet)
+        if (opcode < 0) {
+            val message = when (opcode) {
+                NativeAacp.INVALID_HEADER ->
+                    "Received packet does not start with expected header: ${aacpDiagnosticPayload(packet, packetHex)}"
+                NativeAacp.SHORT_HEADER ->
+                    "Received packet too short: ${aacpDiagnosticPayload(packet, packetHex)}"
+                NativeAacp.TRUNCATED_PAYLOAD -> "Truncated opcode ${packet[4]}: ${packet.size} bytes"
+                else -> "Invalid AACP frame"
+            }
+            Log.w(TAG, message)
             return
         }
 
-        // Validate before dispatch: several service callbacks read fixed offsets.
-        // A truncated packet must not escape into the socket reader and end a session.
-        if (!hasCompleteAacpPayload(packet)) {
-            Log.w(TAG, "Truncated opcode ${packet[4]}: ${packet.size} bytes")
-            return
-        }
         try {
-            when (val opcode = packet[4]) {
+            when (val wireOpcode = opcode.toByte()) {
                 Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet)
 
                 Opcodes.CONTROL_COMMAND -> {
@@ -571,7 +565,7 @@ class AACPManager {
                 }
 
                 else -> {
-                    if (BuildConfig.DEBUG) Log.d(TAG, "Unhandled opcode received: ${opcode.toHexString()}")
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Unhandled opcode received: ${wireOpcode.toHexString()}")
                     receiver()?.onUnknownPacketReceived(packet)
                 }
             }
