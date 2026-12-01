@@ -37,11 +37,12 @@ internal class AttResponseMailbox {
         return response
     }
 
-    fun offer(data: ByteArray) {
+    /** Read only the valid bytes of the socket buffer and take ownership of a matching reply. */
+    fun offer(data: ByteArray, size: Int = data.size) {
         val response = pending.get() ?: return
-        if (data.isNotEmpty() && (data[0] == response.opcode ||
-                (data.size == 5 && data[0] == 0x01.toByte() && data[1] == response.requestOpcode))) {
-            response.offer(data)
+        if (size > 0 && (data[0] == response.opcode ||
+                (size == 5 && data[0] == 0x01.toByte() && data[1] == response.requestOpcode))) {
+            response.offer(data.copyOf(size))
         }
     }
 

@@ -298,23 +298,22 @@ class ATTManagerv2 {
                     break
                 }
                 if (activeReader !== session) break
-                val data = buffer.copyOfRange(0, len)
-                if (data.isEmpty()) continue
+                if (len == 0) continue
 
-                val opcode = data[0]
-                if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${data.toHexString(packetHex)}")
+                val opcode = buffer[0]
+                if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${buffer.toHexString(0, len, packetHex)}")
 
-                session.responses.offer(data)
+                session.responses.offer(buffer, len)
 
                 if (opcode != 0x1B.toByte()) continue
-                if (data.size < 3) {
-                    Log.w(TAG, "notification PDU too short: ${data.toHexString(packetHex)}")
+                if (len < 3) {
+                    Log.w(TAG, "notification PDU too short: ${buffer.toHexString(0, len, packetHex)}")
                     continue
                 }
                 // Attribute handles are 16-bit; don't alias an unknown high byte.
-                if (data[2] != 0.toByte()) continue
-                val handle = data[1]
-                val value = data.copyOfRange(3, data.size)
+                if (buffer[2] != 0.toByte()) continue
+                val handle = buffer[1]
+                val value = buffer.copyOfRange(3, len)
                 ATTHandles.entries.find { it.value == (handle.toInt() and 0xFF) }?.let {
                     synchronized(session.cacheLock) {
                         if (isCurrent(session)) {

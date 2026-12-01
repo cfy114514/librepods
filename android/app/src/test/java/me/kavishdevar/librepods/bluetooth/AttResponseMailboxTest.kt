@@ -39,6 +39,20 @@ class AttResponseMailboxTest {
         mailbox.finish(pending)
     }
 
+    @Test fun reusableSocketBufferIsCopiedOnlyForACompleteMatchingReply() {
+        val pending = mailbox.expect(0x0B, 0x0A)
+        val scratch = byteArrayOf(1, 0x0A, 0x18, 0, 3)
+        mailbox.offer(scratch, 2)
+        assertNull(pending.await(0))
+
+        scratch[0] = 0x0B
+        scratch[1] = 42
+        mailbox.offer(scratch, 2)
+        scratch.fill(0)
+        assertArrayEquals(byteArrayOf(0x0B, 42), pending.await(0))
+        mailbox.finish(pending)
+    }
+
     @Test fun duplicateRepliesCannotBuildAnUnboundedBacklog() {
         val pending = mailbox.expect(0x0B)
         mailbox.offer(byteArrayOf(0x0B, 42))
