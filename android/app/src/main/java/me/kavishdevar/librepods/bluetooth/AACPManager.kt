@@ -29,7 +29,6 @@ import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.NativeEqualizer
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
@@ -249,11 +248,9 @@ class AACPManager {
     }
 
     internal fun parseAndStoreHeadphoneEq(packet: ByteArray, canStore: () -> Boolean = { true }): FloatArray? {
-        require(packet.size == 140 && packet[6] == 0x84.toByte()) { "Invalid headphone accommodation packet" }
-        // Preserve the first of the four little-endian EQ blocks; their other roles are unknown.
-        val buffer = ByteBuffer.wrap(packet, 12, 32).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-        val receivedEq = FloatArray(8) { buffer.get(it) }
-        return if (setHeadphoneEqState(receivedEq, packet[10] == 0x01.toByte(), packet[11] == 0x01.toByte(), canStore)) {
+        val receivedEq = FloatArray(8)
+        val flags = NativeEqualizer.decodeHeadphone(packet, receivedEq)
+        return if (setHeadphoneEqState(receivedEq, flags and 1 != 0, flags and 2 != 0, canStore)) {
             receivedEq
         } else null
     }
@@ -531,33 +528,25 @@ class AACPManager {
                 }
 
                 Opcodes.SMART_ROUTING_RESP -> {
-                    val packetString = packet.decodeToString()
+                    val flags = NativeAacp.routingFlags(packet)
                     val sender =
                         packet.sliceArray(6..11).reversedArray().toHexString(addressHex)
 
-                    // if (connectedDevices.find { it.mac == sender }?.type == null && packetString.contains("btName")) {
-                    //     val nameStartIndex = packetString.indexOf("btName") + 8
-                    //     val nameEndIndex = if (packetString.contains("other")) (packetString.indexOf("otherDevice") - 1) else (packetString.indexOf("nearbyAudio") - 1)
-                    //     val name = packet.sliceArray(nameStartIndex..nameEndIndex).decodeToString()
-                    //     connectedDevices.find { it.mac == sender }?.type = name
-                    //     Log.d(TAG, "Device $sender is named $name")
-                    // } // doesn't work, it's different for Mac and iPad. just hardcoding for now
-                    val reportedType = listOf("iPad", "Mac", "iPhone", "Linux", "Android")
-                        .firstOrNull { it in packetString }
+                    val reportedType = NativeAacp.routingDeviceType(flags)
                     if (!updateDeviceState(current) {
                         if (reportedType != null) connectedDevices.find { it.mac == sender }?.type = reportedType
                     }) return
                     if (BuildConfig.DEBUG) Log.d(
                         TAG,
-                        "Smart Routing Response from $sender: $packetString, type: ${connectedDevices.find { it.mac == sender }?.type}"
+                        "Smart Routing Response from $sender: ${packet.decodeToString()}, type: ${connectedDevices.find { it.mac == sender }?.type}"
                     )
-                    if (current() && packetString.contains("SetOwnershipToFalse")) {
+                    if (current() && flags and NativeAacp.SET_OWNERSHIP_TO_FALSE != 0) {
                         callback?.onOwnershipToFalseRequest(
                             sender,
-                            packetString.contains("ReverseBannerTapped")
+                            flags and NativeAacp.REVERSE_BANNER_TAPPED != 0
                         )
                     }
-                    if (current() && packetString.contains("ShowNearbyUI")) {
+                    if (current() && flags and NativeAacp.SHOW_NEARBY_UI != 0) {
                         callback?.onShowNearbyUI(sender)
                     }
                 }
@@ -950,12 +939,7 @@ class AACPManager {
         val socket = BluetoothConnectionManager.aacpSocket ?: return
         val generation = deviceStateGeneration
         val ownedEq = eq.copyOf()
-        val buffer = ByteBuffer.allocate(140).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.put(HEADER_BYTES)
-        buffer.put(byteArrayOf(Opcodes.HEADPHONE_ACCOMMODATION, 0, 0x84.toByte(), 0, 2, 2, phone, media))
-        val bands = buffer.asFloatBuffer()
-        repeat(4) { bands.put(ownedEq) }
-        if (sendPacket(buffer.array(), socket)) {
+        if (sendPacket(NativeEqualizer.encodeHeadphone(ownedEq, phone, media), socket)) {
             setHeadphoneEqState(ownedEq, phone == 0x01.toByte(), media == 0x01.toByte()) {
                 isCurrentDeviceSession(generation) && socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
             }

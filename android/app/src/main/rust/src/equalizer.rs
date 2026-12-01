@@ -1,5 +1,5 @@
 use jni::JNIEnv;
-use jni::objects::{JByteArray, JObject};
+use jni::objects::{JByteArray, JFloatArray, JObject};
 use jni::sys::{jbyte, jbyteArray, jfloat, jint, jintArray};
 use std::ptr;
 
@@ -126,6 +126,70 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_decode
         let array = env.new_int_array(values.len() as i32)?;
         env.set_int_array_region(&array, 0, &values)?;
         Ok(array.into_raw())
+    })
+}
+
+const HEADPHONE_HEADER: [u8; 10] = [4, 0, 4, 0, 0x53, 0, 0x84, 0, 2, 2];
+const HEADPHONE_DATA_START: usize = HEADPHONE_HEADER.len() + 2;
+const BAND_BLOCK_SIZE: usize = 8 * size_of::<f32>();
+const HEADPHONE_FRAME_SIZE: usize = HEADPHONE_DATA_START + 4 * BAND_BLOCK_SIZE;
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_encodeHeadphone(
+    env: JNIEnv,
+    _: JObject,
+    bands: JFloatArray,
+    phone: jbyte,
+    media: jbyte,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let mut gains = [0.0; 8];
+        env.get_float_array_region(bands, 0, &mut gains)?;
+        let mut packet = [0; HEADPHONE_FRAME_SIZE];
+        packet[..HEADPHONE_HEADER.len()].copy_from_slice(&HEADPHONE_HEADER);
+        packet[HEADPHONE_HEADER.len()..HEADPHONE_DATA_START]
+            .copy_from_slice(&[phone as u8, media as u8]);
+        let mut block = [0; BAND_BLOCK_SIZE];
+        for (bytes, gain) in block.chunks_exact_mut(4).zip(gains) {
+            bytes.copy_from_slice(&gain.to_le_bytes());
+        }
+        for destination in packet[HEADPHONE_DATA_START..].chunks_exact_mut(BAND_BLOCK_SIZE) {
+            destination.copy_from_slice(&block);
+        }
+        Ok(env.byte_array_from_slice(&packet)?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_decodeHeadphone(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+    bands: JFloatArray,
+) -> jint {
+    crate::jni_or(env, 0, |env| {
+        let mut prefix = [0; HEADPHONE_DATA_START + BAND_BLOCK_SIZE];
+        let valid_size = env.get_array_length(&packet)? as usize == HEADPHONE_FRAME_SIZE;
+        if valid_size {
+            // The first block is the readback; the remaining three have unknown roles.
+            env.get_byte_array_region(packet, 0, &mut prefix)?;
+        }
+        if !valid_size || prefix[6] as u8 != HEADPHONE_HEADER[6] {
+            env.throw_new(
+                "java/lang/IllegalArgumentException",
+                "Invalid headphone accommodation packet",
+            )?;
+            return Ok(0);
+        }
+        let mut gains = [0.0; 8];
+        for (gain, bytes) in gains
+            .iter_mut()
+            .zip(prefix[HEADPHONE_DATA_START..].as_chunks::<4>().0)
+        {
+            *gain = f32::from_le_bytes(bytes.map(|byte| byte as u8));
+        }
+        env.set_float_array_region(bands, 0, &gains)?;
+        Ok(i32::from(prefix[10] == 1) | (i32::from(prefix[11] == 1) << 1))
     })
 }
 

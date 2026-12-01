@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.bluetooth
 
 import me.kavishdevar.librepods.data.CustomEq
+import me.kavishdevar.librepods.data.NativeEqualizer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.*
@@ -13,7 +14,8 @@ class EqStateTest {
         // docs/AAP Definitions.md: 53 00 84 00 02 02 [Phone] [Media], then four EQ blocks.
         val expectedEq = FloatArray(8) { it * 0.125f }
         val payload = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN).apply {
-            repeat(4) { expectedEq.forEach { putFloat(it) } }
+            expectedEq.forEach { putFloat(it) }
+            repeat(24) { putFloat(42f) }
         }.array()
         for (phone in listOf(false, true)) for (media in listOf(false, true)) {
             val manager = AACPManager()
@@ -31,6 +33,20 @@ class EqStateTest {
             assertEquals(media, manager.eqOnMedia)
             assertArrayEquals(expectedEq, decoded, 0f)
             assertArrayEquals(expectedEq, manager.eqData, 0f)
+        }
+    }
+
+    @Test fun headphoneEqEncodingPreservesEveryWireByteAndRejectsMalformedReadback() {
+        val gains = floatArrayOf(0f, -0f, 0.25f, -0.5f, 1f, -2f, 3.125f, Float.fromBits(0x7fc01234))
+        val expected = ByteBuffer.allocate(140).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put(byteArrayOf(4, 0, 4, 0, 0x53, 0, 0x84.toByte(), 0, 2, 2, 2, 1))
+            repeat(4) { gains.forEach { putInt(it.toRawBits()) } }
+        }.array()
+        val encoded = NativeEqualizer.encodeHeadphone(gains, 2, 1)
+        assertArrayEquals(expected, encoded)
+        for (malformed in listOf(encoded.copyOf(139), encoded.copyOf(141),
+            encoded.copyOf().apply { this[6] = 0 })) {
+            assertThrows(IllegalArgumentException::class.java) { manager.parseAndStoreHeadphoneEq(malformed) }
         }
     }
 

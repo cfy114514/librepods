@@ -14,4 +14,8 @@ internal object NativeEqualizer : EqualizerScale {
     external override fun drag(offset: Float, delta: Float, limit: Float): Float
     external fun encode(opcode: Byte, state: Int, low: Int, mid: Int, high: Int): ByteArray
     external fun decode(packet: ByteArray): IntArray
+    external fun encodeHeadphone(bands: FloatArray, phone: Byte, media: Byte): ByteArray
+
+    /** Fills the eight bands and returns the phone and media flags in bits 0 and 1. */
+    external fun decodeHeadphone(packet: ByteArray, bands: FloatArray): Int
 }

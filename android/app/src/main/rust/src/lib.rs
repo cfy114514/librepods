@@ -1,4 +1,5 @@
 //! Native implementations shared by the Android runtime and host JVM tests.
+mod aacp;
 mod audio;
 mod battery_view;
 mod ble_status;

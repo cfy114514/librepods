@@ -65,4 +65,21 @@ class AacpPacketValidationTest {
             fail("Accepted information with no fields")
         } catch (_: IllegalArgumentException) { }
     }
+
+    @Test fun binaryRoutingReplyPreservesDeviceTypePriorityAndIndependentTags() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x11, 0, 0xff.toByte(), 5, 4, 3, 2, 1)
+        fun flags(tags: String) = NativeAacp.routingFlags(header + tags.encodeToByteArray())
+
+        val both = flags("Android\u0000iPad\u0000SetOwnershipToFalse\u0000ReverseBannerTapped\u0000ShowNearbyUI")
+        assertEquals("iPad", NativeAacp.routingDeviceType(both))
+        assertEquals(7, both and 7)
+        for (name in listOf("iPad", "Mac", "iPhone", "Linux", "Android")) {
+            assertEquals(name, NativeAacp.routingDeviceType(flags(name)))
+        }
+        assertEquals(NativeAacp.SET_OWNERSHIP_TO_FALSE, flags("SetOwnershipToFalse"))
+        assertEquals(NativeAacp.REVERSE_BANNER_TAPPED, flags("ReverseBannerTapped"))
+        assertEquals(NativeAacp.SHOW_NEARBY_UI, flags("ShowNearbyUI"))
+        assertEquals(0, flags("setOwnershipToFalse\u0000ShowNearby"))
+        assertNull(NativeAacp.routingDeviceType(0))
+    }
 }
