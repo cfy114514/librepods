@@ -1,17 +1,23 @@
 use jni::JNIEnv;
 use jni::errors::{Error, Result as JniResult};
-use jni::objects::{JByteArray, JObject};
+use jni::objects::{JByteArray, JObject, JString};
 use jni::sys::{jboolean, jbyte, jbyteArray, jint, jintArray, jlong};
+use std::borrow::Cow;
 use std::ptr;
 
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
 const EAR_DETECTION: i8 = 6;
 const AUDIO_SOURCE: u8 = 0x0e;
+const REQUEST_NOTIFICATIONS: u8 = 0x0f;
 const STEM_PRESS: i8 = 0x19;
+const RENAME: u8 = 0x1a;
+const ENABLE_HEADPHONE_EQ: u8 = 0x29;
 const CONNECTED_DEVICES: i8 = 0x2e;
+const REQUEST_PROXIMITY_KEYS: u8 = 0x30;
 const PROXIMITY_KEYS_RESPONSE: i8 = 0x31;
 const CONVERSATION_AWARENESS: i8 = 0x4b;
+const SET_FEATURE_FLAGS: u8 = 0x4d;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
@@ -69,6 +75,72 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
         packet[7..].copy_from_slice(&data.map(|byte| byte as u8));
         let start = if framed != 0 { 0 } else { HEADER.len() };
         Ok(env.byte_array_from_slice(&packet[start..])?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_handshakePacket(
+    env: JNIEnv,
+    _: JObject,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        // The handshake is already complete and has a distinct header.
+        let packet = [0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        Ok(env.byte_array_from_slice(&packet)?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeStartupRequest(
+    env: JNIEnv,
+    _: JObject,
+    opcode: jbyte,
+    key_mask: jbyte,
+    framed: jboolean,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let request_keys = [REQUEST_PROXIMITY_KEYS, 0, key_mask as u8, 0];
+        let payload: &[u8] = match opcode as u8 {
+            REQUEST_NOTIFICATIONS => &[REQUEST_NOTIFICATIONS, 0, 255, 255, 255, 255],
+            SET_FEATURE_FLAGS => &[SET_FEATURE_FLAGS, 0, 0xd7, 0, 0, 0, 0, 0, 0, 0],
+            REQUEST_PROXIMITY_KEYS => &request_keys,
+            ENABLE_HEADPHONE_EQ => &[ENABLE_HEADPHONE_EQ, 0, 0, 255, 255, 255, 255, 255, 255, 255],
+            _ => return invalid_packet(env, "Unsupported AACP startup request"),
+        };
+        if framed == 0 {
+            return Ok(env.byte_array_from_slice(payload)?.into_raw());
+        }
+        let mut packet = [0; HEADER.len() + 10];
+        let length = HEADER.len() + payload.len();
+        packet[..HEADER.len()].copy_from_slice(&HEADER);
+        packet[HEADER.len()..length].copy_from_slice(payload);
+        Ok(env.byte_array_from_slice(&packet[..length])?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeRename(
+    env: JNIEnv,
+    _: JObject,
+    name: JString,
+    framed: jboolean,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let java_name = env.get_string(&name)?;
+        let utf8: Cow<'_, str> = (&java_name).into();
+        let bytes = utf8.as_bytes();
+        let Ok(byte_count) = u8::try_from(bytes.len()) else {
+            return invalid_packet(env, "Invalid AirPods name");
+        };
+        let command_start = HEADER.len();
+        let name_start = command_start + 5;
+        let end = name_start + bytes.len();
+        let mut packet = [0; HEADER.len() + 5 + u8::MAX as usize];
+        packet[..command_start].copy_from_slice(&HEADER);
+        packet[command_start..name_start].copy_from_slice(&[RENAME, 0, 1, byte_count, 0]);
+        packet[name_start..end].copy_from_slice(bytes);
+        let start = if framed != 0 { 0 } else { command_start };
+        Ok(env.byte_array_from_slice(&packet[start..end])?.into_raw())
     })
 }
 

@@ -3049,7 +3049,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     private fun writeRenameRequest(request: RenameRequest) {
         if (!renameRequestCurrent(request) || appliedRename === request) return
-        val packet = aacpManager.createDataPacket(aacpManager.createRenamePacket(request.name))
+        val packet = aacpManager.createFramedRenamePacket(request.name)
         if (!aacpManager.sendPacket(packet, request.socket) { renameRequestCurrent(request) } || !renameRequestCurrent(request)) return
         try {
             request.target?.let {

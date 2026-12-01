@@ -56,6 +56,7 @@ class AACPManager {
             const val PROXIMITY_KEYS_RSP: Byte = 0x31
             const val STEM_PRESS: Byte = 0x19
             const val HEADPHONE_ACCOMMODATION: Byte = 0x53
+            const val ENABLE_HEADPHONE_EQ: Byte = 0x29
             const val CONNECTED_DEVICES: Byte = 0x2E // TiPi 1
             const val AUDIO_SOURCE: Byte = 0x0E // TiPi 2
             const val SMART_ROUTING: Byte = 0x10
@@ -404,12 +405,11 @@ class AACPManager {
 
     fun sendRequestProximityKeys(type: Byte): Boolean {
         Log.d(TAG, "Requesting proximity keys of type: ${type.toString(16)}")
-        return sendDataPacket(createRequestProximityKeysPacket(type))
+        return sendPacket(NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type, framed = true))
     }
 
-    fun createRequestProximityKeysPacket(type: Byte): ByteArray {
-        return byteArrayOf(Opcodes.PROXIMITY_KEYS_REQ, 0, type, 0)
-    }
+    fun createRequestProximityKeysPacket(type: Byte): ByteArray =
+        NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type, framed = false)
 
     /** Dispatches a socket read and returns an owned packet only when it needs a diagnostic log. */
     internal fun receiveSocketPacket(
@@ -599,18 +599,20 @@ class AACPManager {
         return true
     }
 
-    fun sendNotificationRequest(): Boolean {
-        return sendDataPacket(createRequestNotificationPacket())
-    }
+    fun sendNotificationRequest(): Boolean =
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0, framed = true))
 
     // A notification request is valid throughout the connection. All four flags are enabled.
-    fun createRequestNotificationPacket(): ByteArray = byteArrayOf(Opcodes.REQUEST_NOTIFICATIONS, 0, -1, -1, -1, -1)
+    fun createRequestNotificationPacket(): ByteArray =
+        NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0, framed = false)
 
-    fun sendSetFeatureFlagsPacket(): Boolean = sendDataPacket(createSetFeatureFlagsPacket())
+    fun sendSetFeatureFlagsPacket(): Boolean =
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0, framed = true))
 
-    fun createSetFeatureFlagsPacket(): ByteArray = byteArrayOf(Opcodes.SET_FEATURE_FLAGS, 0, 0xD7.toByte()).copyOf(10)
+    fun createSetFeatureFlagsPacket(): ByteArray =
+        NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0, framed = false)
 
-    fun createHandshakePacket(): ByteArray = byteArrayOf(0, 0, 4, 0, 1, 0, 2).copyOf(16)
+    fun createHandshakePacket(): ByteArray = NativeAacp.handshakePacket()
 
     fun sendStartHeadTracking(): Boolean = sendDataPacket(createStartHeadTrackingPacket())
 
@@ -629,13 +631,16 @@ class AACPManager {
         RtBuddyHeadTracking.settingData(service = 16, enabled = false, request = byteArrayOf(8, 0x75))
 
     fun sendRename(name: String): Boolean {
-        return sendDataPacket(createRenamePacket(name))
+        return sendPacket(createFramedRenamePacket(name))
     }
 
-    fun createRenamePacket(name: String): ByteArray {
+    fun createRenamePacket(name: String): ByteArray = createRenamePacket(name, framed = false)
+
+    internal fun createFramedRenamePacket(name: String): ByteArray = createRenamePacket(name, framed = true)
+
+    private fun createRenamePacket(name: String, framed: Boolean): ByteArray {
         require(me.kavishdevar.librepods.data.airPodsNameProblem(name) == null) { "Invalid AirPods name" }
-        val nameBytes = name.toByteArray()
-        return byteArrayOf(Opcodes.RENAME, 0, 1, nameBytes.size.toByte(), 0) + nameBytes
+        return NativeAacp.encodeRename(name, framed)
     }
 
     private val routingAddress = Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
@@ -948,7 +953,7 @@ class AACPManager {
 
     fun sendSomePacketIDontKnowWhatItIs() {
         // Enable equalizer settings on the device.
-        sendDataPacket(byteArrayOf(0x29, 0, 0, -1, -1, -1, -1, -1, -1, -1))
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.ENABLE_HEADPHONE_EQ, 0, framed = true))
     }
 
     fun disconnected() {

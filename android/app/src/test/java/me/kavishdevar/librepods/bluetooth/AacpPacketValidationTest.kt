@@ -9,6 +9,24 @@ import org.junit.Test
 class AacpPacketValidationTest {
     private val manager = AACPManager()
 
+    @Test fun outboundStartupKeepsHandshakeAndFramedRequestsDistinct() {
+        val header = byteArrayOf(4, 0, 4, 0)
+        val handshake = byteArrayOf(0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        assertArrayEquals(handshake, manager.createHandshakePacket())
+        val notification = byteArrayOf(0x0f, 0, -1, -1, -1, -1)
+        val features = byteArrayOf(0x4d, 0, -41, 0, 0, 0, 0, 0, 0, 0)
+        val allKeys = byteArrayOf(0x30, 0, 5, 0)
+        val equalizer = byteArrayOf(0x29, 0, 0, -1, -1, -1, -1, -1, -1, -1)
+        assertArrayEquals(notification, manager.createRequestNotificationPacket())
+        assertArrayEquals(features, manager.createSetFeatureFlagsPacket())
+        assertArrayEquals(allKeys, manager.createRequestProximityKeysPacket(5))
+        for ((payload, keyMask) in listOf(notification to 0, features to 0, allKeys to 5, equalizer to 0)) {
+            assertArrayEquals(header + payload, NativeAacp.encodeStartupRequest(payload[0], keyMask.toByte(), framed = true))
+        }
+        assertArrayEquals(header + byteArrayOf(0x30, 0, 1, 0),
+            NativeAacp.encodeStartupRequest(0x30, 1, framed = true))
+    }
+
     @Test fun truncatedPacketsNeverReachFixedOffsetCallbacks() {
         val minimums = mapOf(0x04 to 22, 0x09 to 11, 0x06 to 8, 0x19 to 8,
             0x4B to 10, 0x31 to 7, 0x0E to 13, 0x2E to 9, 0x11 to 12,
