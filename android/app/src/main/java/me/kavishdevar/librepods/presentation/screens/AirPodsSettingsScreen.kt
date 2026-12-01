@@ -23,12 +23,9 @@ package me.kavishdevar.librepods.presentation.screens
 import android.annotation.SuppressLint
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -54,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -72,7 +70,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -80,7 +78,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -457,36 +454,13 @@ private fun DisconnectedButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReconnectIndicator(
     hasSavedDevice: Boolean, preferences: SharedPreferences, working: MutableState<Boolean>, reconnect: () -> Unit
 ) {
     var reconnecting by working
-    val morphs = remember {
-        val shapes = with(MaterialShapes) {
-            listOf(Cookie9Sided, Clover4Leaf, SoftBurst, Sunny, Pentagon, Cookie4Sided, Oval).map { it.normalized() }
-        }
-        shapes.indices.map { i -> Morph(shapes[i], shapes[(i + 1) % shapes.size]) }
-    }
-    var index by remember { mutableIntStateOf(0) }
-    val progress = remember { Animatable(0f) }
-    val pressSpring = remember { spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow) }
-    val outline = remember { CenteredMorphPath() }
-    LaunchedEffect(reconnecting) {
-        if (!reconnecting) {
-            index = 0
-            progress.snapTo(0f)
-            return@LaunchedEffect
-        }
-        while (reconnecting) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
-            index = (index + 1) % morphs.size
-        }
-    }
     val colors = MaterialTheme.colorScheme
-    val shapeColor by animateColorAsState(if (reconnecting) colors.tertiaryContainer else colors.secondaryContainer)
     if (!hasSavedDevice) {
         Text(stringResource(R.string.airpods_not_connected), style = MaterialTheme.typography.headlineMedium,
             color = colors.primary)
@@ -497,42 +471,30 @@ private fun ReconnectIndicator(
         }
         return
     }
+    val label = stringResource(if (reconnecting) R.string.reconnecting else R.string.tap_to_reconnect)
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val shapes = remember {
+        with(MaterialShapes) { listOf(Cookie9Sided, Clover4Leaf, SoftBurst, Sunny, Pentagon, Cookie4Sided, Oval) }
+    }
+    val pressProgress by animateFloatAsState(if (pressed) 1f / shapes.lastIndex else 0f)
     Box(
-        modifier = Modifier.size(240.dp).background(colors.surfaceBright, CircleShape)
-            .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 120.dp),
-                enabled = !reconnecting, onClick = {})
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = {
-                        if (!reconnecting) {
-                            index = 1
-                            reconnecting = true
-                            reconnect()
-                        }
-                    },
-                    onPress = {
-                        if (!reconnecting) {
-                            progress.animateTo(1f, pressSpring)
-                            tryAwaitRelease()
-                            progress.animateTo(0f, pressSpring)
-                        }
-                    }
-                )
-            }
-            .drawWithContent {
-                drawPath(outline.get(morphs[index], progress.value, size, 0.8f), shapeColor)
-                drawContent()
+        Modifier.size(240.dp).background(colors.surfaceBright, CircleShape)
+            .clickable(interactionSource = interactions, indication = ripple(bounded = false, radius = 120.dp),
+                enabled = !reconnecting, role = Role.Button, onClickLabel = label) {
+                reconnecting = true
+                reconnect()
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (reconnecting) MaterialIcons.bluetooth_searching else MaterialIcons.headset_off,
-            contentDescription = null, modifier = Modifier.size(84.dp),
-            tint = if (reconnecting) colors.onPrimaryContainer else colors.onSecondaryContainer
-        )
+        val shapeColor = if (reconnecting) colors.tertiaryContainer else colors.secondaryContainer
+        AnimatedPolygons(Modifier.size(192.dp), shapes, shapeColor, animate = reconnecting) { pressProgress }
+        Icon(if (reconnecting) MaterialIcons.bluetooth_searching else MaterialIcons.headset_off,
+            contentDescription = label, modifier = Modifier.size(84.dp),
+            tint = if (reconnecting) colors.onPrimaryContainer else colors.onSecondaryContainer)
     }
     Spacer(Modifier.height(40.dp))
-    Text(stringResource(if (reconnecting) R.string.reconnecting else R.string.tap_to_reconnect),
+    Text(label,
         style = MaterialTheme.typography.labelSmallEmphasized, color = colors.primary)
 }
 

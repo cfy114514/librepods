@@ -1,10 +1,9 @@
 package me.kavishdevar.librepods.presentation.screens
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,24 +36,19 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalDensity
@@ -75,7 +69,6 @@ import androidx.compose.ui.tooling.preview.Wallpapers.GREEN_DOMINATED_EXAMPLE
 import androidx.compose.ui.tooling.preview.Wallpapers.RED_DOMINATED_EXAMPLE
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.updates.UpdateItem
@@ -190,46 +183,25 @@ private fun ReleaseNoteCard(item: UpdateItem, demoDesign: DesignSystem) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReleaseNotesContinue(onContinue: () -> Unit) {
-    var pressed by remember { mutableStateOf(false) }
-    val morph = remember { Morph(MaterialShapes.Cookie7Sided.normalized(), MaterialShapes.SoftBurst.normalized()) }
-    val morphProgress by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
-        label = "morph"
-    )
-    val rotationSpeed by animateFloatAsState(if (pressed) 0f else 1f, tween(1200), label = "rotationSpeed")
-    var rotation by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        var previous = withFrameNanos { it }
-        while (true) {
-            val frame = withFrameNanos { it }
-            val elapsedSeconds = (frame - previous) / 1_000_000_000f
-            previous = frame
-            rotation += 60f * rotationSpeed * elapsedSeconds
-        }
-    }
-
-    fun Modifier.handlePress(onTap: ((Offset) -> Unit)? = null) = pointerInput(Unit) {
-        detectTapGestures(onTap = onTap, onPress = {
-            pressed = true
-            tryAwaitRelease()
-            pressed = false
+    var backgroundPressed by remember { mutableStateOf(false) }
+    val interactions = remember { MutableInteractionSource() }
+    val buttonPressed by interactions.collectIsPressedAsState()
+    val shapes = remember { listOf(MaterialShapes.Cookie7Sided, MaterialShapes.SoftBurst) }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        detectTapGestures(onPress = {
+            backgroundPressed = true
+            try { tryAwaitRelease() } finally { backgroundPressed = false }
         })
-    }
-
-    val path = remember { CenteredMorphPath() }
-    val color = MaterialTheme.colorScheme.tertiary
-    Box(Modifier.fillMaxSize().handlePress(), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.size(260.dp).handlePress { onContinue() }.drawBehind {
-                val outline = path.get(morph, morphProgress, size, 0.9f)
-                rotate(rotation) { drawPath(outline, color) }
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = null,
+    }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(260.dp).clickable(
+            interactionSource = interactions, indication = null, role = Role.Button, onClick = onContinue
+        ), contentAlignment = Alignment.Center) {
+            AnimatedPolygons(Modifier.size(234.dp), shapes, MaterialTheme.colorScheme.tertiary,
+                animate = !buttonPressed && !backgroundPressed)
+            Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = stringResource(android.R.string.ok),
                 modifier = Modifier.size(100.dp), tint = MaterialTheme.colorScheme.onTertiary)
         }
     }
