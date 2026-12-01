@@ -103,7 +103,7 @@ fun ReleaseNotesScreen(
             )
 
             val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
-            val url = "https://github.com/kavishdevar/librepods/releases/v$versionName"
+            val url = "https://github.com/cfy114514/librepods/releases/tag/v$versionName"
             val link = LinkAnnotation.Url(url, TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)))
             val versionLabel = "${stringResource(R.string.version)} $versionName"
             Text(
