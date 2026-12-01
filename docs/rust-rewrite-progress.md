@@ -26,13 +26,20 @@
 - Rust builds the four legacy head-tracking start and stop variants and the discovered-service request in a single JNI output. The discovered path skips preparing a legacy packet. Exact bare and framed fixtures cover all legacy variants and the two-byte service ID.
 - The AACP device-information decoder reads the payload into a 256-byte Rust stack buffer, which fits the documented 222-byte frame. Longer frames use one allocation, with the same field offsets, padding rules and Kotlin UTF-8 decoding.
 - The FOSS and Play debug APKs built and each passed all 639 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
-- At `fa76002`, the FOSS release APK (46,133,416 bytes) and Play release bundle (22,452,515 bytes) built with four ABIs, the updated JNI entry points and 16 KiB ELF load alignment. The FOSS APK passed v2 signature and ZIP alignment verification. The Play bundle passed bundletool validation.
-- A disposable Android 36 x86_64 emulator installed the FOSS release APK, completed onboarding, and loaded the packaged Rust library while displaying the release notes.
-- Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
-- The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
-## Next batch
+## Final local release candidates
 
-Rebuild the FOSS release APK and Play release AAB from the current source. Verify signatures, the four Android ABIs, JNI exports and 16 KiB alignment, then record the final artifacts and the remaining physical-device check.
+The candidates were built from source commit `e63f6b0` as `1.0.6-airpods5.8-preview.1`.
 
-The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.
+| Variant | Local artifact | Bytes | Verification |
+| --- | --- | ---: | --- |
+| FOSS | `android/app/build/outputs/apk/foss/release/app-foss-release.apk` | 46,132,936 | APK signature v2 and 16 KiB ZIP alignment |
+| Play | `android/app/build/outputs/bundle/playRelease/app-play-release.aab` | 22,448,123 | JAR signature integrity and `bundletool validate` |
+
+Both candidates contain the same 42 Rust JNI exports in each of the four Android ABIs. The four Rust libraries in each candidate total 2,066,876 bytes and their ELF load segments are aligned to 16 KiB. The FOSS release APK updated successfully on an isolated Android 36 x86_64 emulator. A cold start displayed the release notes and loaded the packaged Rust library.
+
+The physical phone was still in recovery over ADB at 07:32 on 2026-12-02. End-to-end Bluetooth checks still require Android to boot normally and connect to AirPods.
+
+Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
+
+The overnight work window ends on 2026-12-02 at 08:00 Asia/Shanghai.
