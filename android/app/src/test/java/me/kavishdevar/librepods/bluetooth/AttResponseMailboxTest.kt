@@ -3,11 +3,37 @@ package me.kavishdevar.librepods.bluetooth
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AttResponseMailboxTest {
     private val mailbox = AttResponseMailbox()
+
+    @Test fun attRequestsKeepBothHandleBytesAndDistinguishEmptyWritesFromReads() {
+        assertArrayEquals(byteArrayOf(0x0a, 0x34, 0x12), NativeAtt.encodeRequest(0x1234, null))
+        assertArrayEquals(byteArrayOf(0x12, 0x34, 0x12), NativeAtt.encodeRequest(0x1234, byteArrayOf()))
+        val longValue = ByteArray(650) { it.toByte() }
+        assertArrayEquals(byteArrayOf(0x12, -1, -1) + longValue, NativeAtt.encodeRequest(0xffff, longValue))
+        assertThrows(IllegalArgumentException::class.java) { NativeAtt.encodeRequest(0x10000, null) }
+    }
+
+    @Test fun frameClassificationUsesTheDeclaredLengthAndFullLittleEndianHandle() {
+        val notification = byteArrayOf(0x1b, 0x34, 0x12, 0x55, 0x66)
+        assertEquals(0x1234, NativeAtt.frameHeader(notification, 3).notificationHandle)
+        val short = NativeAtt.frameHeader(notification, 2)
+        assertTrue(short.truncatedNotification)
+        assertEquals(-1, short.notificationHandle)
+        assertEquals(-1, NativeAtt.frameHeader(notification, 6).notificationHandle)
+
+        val error = byteArrayOf(0x01, 0x0a, 0x34, 0x12, 0x01, 0)
+        assertTrue(NativeAtt.frameHeader(error, 5).matchesReply(0x0b, 0x0a))
+        assertFalse(NativeAtt.frameHeader(error, 6).matchesReply(0x0b, 0x0a))
+        assertFalse(NativeAtt.frameHeader(error, 5).matchesReply(0x0b, 0x12))
+    }
 
     @Test fun matchingErrorReleasesRequestButUnrelatedAndShortErrorsDoNot() {
         val pending = mailbox.expect(0x0B, 0x0A)

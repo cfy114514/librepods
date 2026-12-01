@@ -203,7 +203,7 @@ class ATTManagerv2 {
         canRead: () -> Boolean): ByteArray? {
         try {
             val version = synchronized(session.cacheLock) { session.notificationVersions[handle.ordinal] }
-            val pdu = byteArrayOf(0x0A, handle.value.toByte(), 0x00)
+            val pdu = NativeAtt.encodeRequest(handle.value, null)
             val resp = sendRequest(session, pdu, 0x0B, timeoutMillis, canRead) ?: run {
                 Log.d(TAG, "ATT read not completed for handle ${handle.value}")
                 return null
@@ -248,7 +248,7 @@ class ATTManagerv2 {
     private fun writeCharacteristic(session: ReaderSession, handle: Byte, data: ByteArray, timeoutMillis: Long,
         canSend: () -> Boolean): Boolean {
         try {
-            val pdu = byteArrayOf(0x12, handle, 0x00) + data // 0x00 for LE
+            val pdu = NativeAtt.encodeRequest(handle.toInt() and 0xff, data)
             val resp = sendRequest(session, pdu, 0x13, timeoutMillis, canSend) ?: run {
                 Log.d(TAG, "ATT write not completed for handle ${handle.toInt() and 0xFF}")
                 return false
@@ -300,21 +300,21 @@ class ATTManagerv2 {
                 if (activeReader !== session) break
                 if (len == 0) continue
 
-                val opcode = buffer[0]
+                val frame = NativeAtt.frameHeader(buffer, len)
                 if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${buffer.toHexString(0, len, packetHex)}")
 
-                session.responses.offer(buffer, len)
+                session.responses.offer(buffer, len, frame)
 
-                if (opcode != 0x1B.toByte()) continue
-                if (len < 3) {
+                if (frame.truncatedNotification) {
                     Log.w(TAG, "notification PDU too short: ${buffer.toHexString(0, len, packetHex)}")
                     continue
                 }
-                // Attribute handles are 16-bit; don't alias an unknown high byte.
-                if (buffer[2] != 0.toByte()) continue
-                val handle = buffer[1]
+                val attribute = frame.notificationHandle
+                // Current callback consumers accept one-byte handles.
+                if (attribute !in 0..0xff) continue
+                val handle = attribute.toByte()
                 val value = buffer.copyOfRange(3, len)
-                ATTHandles.entries.find { it.value == (handle.toInt() and 0xFF) }?.let {
+                ATTHandles.entries.find { it.value == attribute }?.let {
                     synchronized(session.cacheLock) {
                         if (isCurrent(session)) {
                             session.notificationVersions[it.ordinal]++

@@ -16,4 +16,5 @@ def collect_sources(here, source, args, build):
 
 
 if __name__ == "__main__":
-    run(__file__, __doc__, "me.kavishdevar.librepods.bluetooth.AttReaderLifecycleRegressionKt", collect_sources)
+    run(__file__, __doc__, "me.kavishdevar.librepods.bluetooth.AttReaderLifecycleRegressionKt", collect_sources,
+        rust_bridge="bluetooth/NativeAtt.kt")

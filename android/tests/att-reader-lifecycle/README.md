@@ -10,13 +10,16 @@ The Android Debug CI workflow runs this harness after the JVM unit tests.
 
 The script compiles the current production `ATTManager.kt`, `AttResponseMailbox.kt`,
 `BoundPacketWriter.kt`, and `OwnedCallbackSlot.kt` directly, then runs seven JVM
-assertion tests. It does not invoke Gradle, download dependencies, or access
+assertion tests. When the source tree uses `NativeAtt.kt`, it also builds and loads
+the Rust JNI library in Cargo's offline mode. The harness runs without Gradle or
 Bluetooth hardware. Compilation output is temporary and removed when the script
 exits.
 
 A JDK and cached Kotlin compiler jars version 2.2 or newer (for `toHexString`)
 from a Gradle distribution are required. Discovery checks `GRADLE_USER_HOME` (or `~/.gradle`) and
-`/workspace/gradle-cache`. For another location, pass
+`/workspace/gradle-cache`. The pinned Rust toolchain and Cargo dependencies must
+already be available locally when running the JNI cases. For another compiler
+location, pass
 `--compiler-lib /path/to/gradle/lib`. To check a separate source tree, pass
 `--android-root /path/to/other/android`.
 
