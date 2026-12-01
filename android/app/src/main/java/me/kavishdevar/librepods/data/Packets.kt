@@ -22,6 +22,7 @@ import android.os.Parcelable
 import android.util.Log
 import kotlinx.parcelize.Parcelize
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.bluetooth.EarDetectionReading
 import me.kavishdevar.librepods.bluetooth.NativeAacp
 
 enum class Enums(val value: ByteArray) {
@@ -104,17 +105,15 @@ class AirPodsNotifications {
     }
 
     class EarDetection {
-        private val notificationBit = 6.toByte()
-        private val notificationPrefix = Enums.PREFIX.value + notificationBit
-
         var status: List<Byte> = listOf(0x01, 0x01)
 
-        fun setStatus(data: ByteArray) {
-            if (!isEarDetectionData(data)) return
-            status = listOf(data[6], data[7])
+        fun setStatus(data: ByteArray) = updateStatus(NativeAacp.readEarDetection(data))
+
+        internal fun updateStatus(reading: EarDetectionReading) {
+            if (reading.hasStandardStatus) status = listOf(reading.left, reading.right)
         }
 
-        fun isEarDetectionData(data: ByteArray): Boolean = data.size == 8 && data.hasPrefix(notificationPrefix)
+        fun isEarDetectionData(data: ByteArray): Boolean = NativeAacp.readEarDetection(data).hasStandardStatus
     }
 
     class ANC {
@@ -195,18 +194,17 @@ class AirPodsNotifications {
     }
 
     class ConversationalAwarenessNotification {
-        @Suppress("PrivatePropertyName")
-        private val NOTIFICATION_PREFIX = Enums.CONVERSATION_AWARENESS_RECEIVE_PREFIX.value
-
         var status: Byte = 0
             private set
 
-        fun isConversationalAwarenessData(data: ByteArray): Boolean = data.size == 10 && data.hasPrefix(NOTIFICATION_PREFIX)
+        fun isConversationalAwarenessData(data: ByteArray): Boolean = NativeAacp.decodeConversationAwareness(data) >= 0
 
-        fun setData(data: ByteArray): Boolean {
-            if (!isConversationalAwarenessData(data)) return false
-            status = data[9]
-            return true
+        fun setData(data: ByteArray): Boolean = updateFromPacket(data) >= 0
+
+        internal fun updateFromPacket(data: ByteArray): Int {
+            val level = NativeAacp.decodeConversationAwareness(data)
+            if (level >= 0) status = level.toByte()
+            return level
         }
     }
 }

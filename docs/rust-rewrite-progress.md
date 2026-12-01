@@ -13,13 +13,14 @@
 - Rust locates AACP device-information fields and validates connected-device framing. Kotlin still applies its UTF-8 replacement rules, formats addresses in wire order, and owns the session snapshot.
 - Rust validates proximity-key entry headers without reading the key values. Android copies the selected keys only after validation and still accepts the firmware's complete single-key reply. New packet diagnostics hide the key payload and existing app history is redacted when loaded. Previously exported logs are outside this change.
 - Rust decodes AACP audio-source and stem events. Audio-source and TiPi routing replies now carry the sender address and metadata in one JNI return value, avoiding both temporary arrays previously used to reverse the address.
-- The FOSS and Play debug APKs built and each passed all 626 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
+- Rust decodes ear detection and conversation awareness once per notification. Android keeps its existing broadcast values and media policy, including the different broadcast positions and policy tail in extended ear-detection frames.
+- The FOSS and Play debug APKs built and each passed all 628 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with AACP ear-detection and conversation-awareness notifications. Decode wire fields once through Rust while keeping Android broadcast payloads, connection checks, and audio policy compatible with the existing callers.
+Continue with the outbound AACP startup and rename packets. Preserve byte-for-byte handshake, feature and notification requests, the rename UTF-8 byte limit, and the distinction between bare commands and AACP-framed send paths.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.bluetooth.NativeAacp
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -78,6 +79,39 @@ class PacketNotificationsTest {
         val conversation = AirPodsNotifications.ConversationalAwarenessNotification()
         conversation.setData(byteArrayOf())
         assertEquals(0.toByte(), conversation.status)
+    }
+
+    @Test fun extendedEarFramesKeepBroadcastPositionsAndMediaPolicyTail() {
+        val notification = AirPodsNotifications.EarDetection()
+        val standard = byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1)
+        val standardReading = NativeAacp.readEarDetection(standard)
+        assertTrue(standardReading.hasStandardStatus)
+        assertEquals(1, standardReading.wornCount)
+        notification.updateStatus(standardReading)
+        assertEquals(listOf<Byte>(0, 1), notification.status)
+
+        val extended = standard.copyOf().apply { this[6] = -1; this[7] = -2 } + byteArrayOf(0, 0)
+        val reading = NativeAacp.readEarDetection(extended)
+        assertTrue(reading.isValid)
+        assertFalse(reading.hasStandardStatus)
+        assertArrayEquals(byteArrayOf(-1, -2), byteArrayOf(reading.left, reading.right))
+        assertEquals(2, reading.wornCount)
+        notification.updateStatus(reading)
+        assertEquals(listOf<Byte>(0, 1), notification.status)
+    }
+
+    @Test fun conversationLevelIsUnsignedAndOnlyValidFramesUpdateState() {
+        val notification = AirPodsNotifications.ConversationalAwarenessNotification()
+        val valid = byteArrayOf(4, 0, 4, 0, 0x4b, 0, 2, 0, -99, -1)
+        assertEquals(255, notification.updateFromPacket(valid))
+        assertEquals((-1).toByte(), notification.status)
+        for (invalid in listOf(valid.copyOf(9), valid.copyOf(11),
+            valid.copyOf().apply { this[6] = 3 })) {
+            assertEquals(-1, notification.updateFromPacket(invalid))
+            assertEquals((-1).toByte(), notification.status)
+        }
+        assertTrue(notification.setData(valid.copyOf().apply { this[9] = 0 }))
+        assertEquals(0.toByte(), notification.status)
     }
 
     @Test fun deviceOffReplyOverridesStalePreferenceInEitherDirection() {

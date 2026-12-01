@@ -21,6 +21,12 @@ internal object NativeAacp {
     /** Low byte is the press event, followed by the bud identifier. */
     external fun decodeStemPress(packet: ByteArray): Int
 
+    private external fun decodeEarDetection(packet: ByteArray): Int
+    fun readEarDetection(packet: ByteArray): EarDetectionReading = EarDetectionReading(decodeEarDetection(packet))
+
+    /** Returns the unsigned level or -1 for a packet outside the supported format. */
+    external fun decodeConversationAwareness(packet: ByteArray): Int
+
     /** Each reading packs unsigned component, level and status bytes, in that order. */
     external fun batteryReadings(packet: ByteArray): IntArray?
 
@@ -45,4 +51,13 @@ internal object NativeAacp {
     }
 
     fun routingDeviceType(flags: Int): String? = routingDeviceTypes.getOrNull((flags ushr 3) - 1)
+}
+
+@JvmInline
+internal value class EarDetectionReading(private val decoded: Int) {
+    val isValid: Boolean get() = decoded >= 0
+    val hasStandardStatus: Boolean get() = isValid && decoded and (1 shl 18) != 0
+    val left: Byte get() = decoded.toByte()
+    val right: Byte get() = (decoded ushr 8).toByte()
+    val wornCount: Int get() = (decoded ushr 16) and 3
 }

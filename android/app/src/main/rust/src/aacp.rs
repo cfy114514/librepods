@@ -6,10 +6,12 @@ use std::ptr;
 
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
+const EAR_DETECTION: i8 = 6;
 const AUDIO_SOURCE: u8 = 0x0e;
 const STEM_PRESS: i8 = 0x19;
 const CONNECTED_DEVICES: i8 = 0x2e;
 const PROXIMITY_KEYS_RESPONSE: i8 = 0x31;
+const CONVERSATION_AWARENESS: i8 = 0x4b;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
@@ -143,6 +145,57 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
     })
 }
 
+fn has_header(frame: &[i8]) -> bool {
+    frame.starts_with(&HEADER.map(|byte| byte as i8))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeEarDetection(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jint {
+    crate::jni_or(env, -1, |env| {
+        let length = env.get_array_length(&packet)?;
+        if length < 8 {
+            return Ok(-1);
+        }
+        let mut frame = [0; 8];
+        env.get_byte_array_region(&packet, 0, &mut frame)?;
+        if !has_header(&frame) || frame[4] != EAR_DETECTION {
+            return Ok(-1);
+        }
+        let standard = length == 8;
+        let mut policy = [frame[6], frame[7]];
+        // Extended frames broadcast the original positions but use their final pair for media policy.
+        if !standard {
+            env.get_byte_array_region(packet, length - 2, &mut policy)?;
+        }
+        let worn = i32::from(policy[0] == 0) + i32::from(policy[1] == 0);
+        let reported = i32::from(u16::from_le_bytes([frame[6] as u8, frame[7] as u8]));
+        Ok(reported | (worn << 16) | (i32::from(standard) << 18))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeConversationAwareness(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jint {
+    crate::jni_or(env, -1, |env| {
+        if env.get_array_length(&packet)? != 10 {
+            return Ok(-1);
+        }
+        let mut frame = [0; 10];
+        env.get_byte_array_region(packet, 0, &mut frame)?;
+        if !has_header(&frame) || frame[4..8] != [CONVERSATION_AWARENESS, 0, 2, 0] {
+            return Ok(-1);
+        }
+        Ok(i32::from(frame[9] as u8))
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_batteryReadings(
     env: JNIEnv,
@@ -257,9 +310,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
             return invalid_packet(env, "Invalid proximity keys header");
         }
         env.get_byte_array_region(&packet, 0, &mut frame)?;
-        if frame[..HEADER.len()] != HEADER.map(|byte| byte as i8)
-            || frame[4] != PROXIMITY_KEYS_RESPONSE
-        {
+        if !has_header(&frame) || frame[4] != PROXIMITY_KEYS_RESPONSE {
             return invalid_packet(env, "Invalid proximity keys header");
         }
 

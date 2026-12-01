@@ -86,6 +86,8 @@ import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandId
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AirPodsInformation
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
+import me.kavishdevar.librepods.bluetooth.EarDetectionReading
+import me.kavishdevar.librepods.bluetooth.NativeAacp
 import me.kavishdevar.librepods.bluetooth.ATTHandles
 import me.kavishdevar.librepods.bluetooth.ATTManagerv2
 import me.kavishdevar.librepods.bluetooth.BLEManager
@@ -861,23 +863,25 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
             override fun onEarDetectionReceived(earDetection: ByteArray) {
                 currentPacketPeer() ?: return
+                val reading = NativeAacp.readEarDetection(earDetection)
+                if (!reading.isValid) return
                 broadcastToApp(AirPodsNotifications.EAR_DETECTION_DATA) {
-                    putExtra("data", earDetection.copyOfRange(6, 8))
+                    putExtra("data", byteArrayOf(reading.left, reading.right))
                 }
                 Log.d(
                     "AirPodsParser",
                     "Ear Detection: ${earDetectionNotification.status[0]} ${earDetectionNotification.status[1]}"
                 )
-                processEarDetectionChange(earDetection)
+                processEarDetectionChange(reading)
             }
 
             override fun onConversationAwarenessReceived(conversationAwareness: ByteArray) {
                 val peer = currentPacketPeer() ?: return
-                if (!conversationAwarenessNotification.setData(conversationAwareness)) return
+                val level = conversationAwarenessNotification.updateFromPacket(conversationAwareness)
+                if (level < 0) return
                 val socket = packetSourceSocket.get() ?: return
                 synchronized(conversationQueueLock) {
                     if (socket !== BluetoothConnectionManager.aacpSocket || !socket.isConnected || !peer.equals(macAddress, true)) return
-                    val level = conversationAwareness[9].toInt() and 0xFF
                     incomingConversationState.update(level)
                     // Intermediate packets may replace the start packet in the Main queue;
                     // retain the speech phase derived from every accepted packet.
@@ -1208,13 +1212,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    private fun processEarDetectionChange(earDetection: ByteArray) {
+    private fun processEarDetectionChange(reading: EarDetectionReading) {
         fun worn(left: Byte, right: Byte) = (if (left == 0.toByte()) 1 else 0) + (if (right == 0.toByte()) 1 else 0)
         val previous = earDetectionNotification.status.let { worn(it[0], it[1]) }
-        earDetectionNotification.setStatus(earDetection)
+        earDetectionNotification.updateStatus(reading)
         if (!audioProfileOwnership.allowsMediaControl(macAddress) || !config.earDetectionEnabled) return
 
-        val current = worn(earDetection[earDetection.size - 2], earDetection.last())
+        val current = reading.wornCount
         var restoring = false
         if (previous == 0 && current > 0) {
             if (islandWindow?.isVisible != true) showIsland(this, earbudBatteryLevel())
