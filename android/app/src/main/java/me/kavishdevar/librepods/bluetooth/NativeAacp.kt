@@ -17,6 +17,7 @@ internal object NativeAacp {
     external fun handshakePacket(): ByteArray
     external fun encodeStartupRequest(opcode: Byte, keyMask: Byte, framed: Boolean): ByteArray
     external fun encodeRename(name: String, framed: Boolean): ByteArray
+    external fun encodeRoutingRequest(request: Int, target: String, source: String?, framed: Boolean): ByteArray
 
     /** Each returns the sender address in the low six bytes and event metadata above it. */
     external fun decodeRoutingReply(packet: ByteArray): Long

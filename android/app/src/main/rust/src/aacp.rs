@@ -5,6 +5,8 @@ use jni::sys::{jboolean, jbyte, jbyteArray, jint, jintArray, jlong};
 use std::borrow::Cow;
 use std::ptr;
 
+mod routing;
+
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
 const EAR_DETECTION: i8 = 6;

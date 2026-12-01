@@ -14,6 +14,36 @@ class TakeoverPacketsTest {
     private fun owns(manager: AACPManager) = manager.createDataPacket(manager.createControlCommandPacket(
         AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1)))
 
+    @Test fun tipiDictionariesKeepEveryByteFromThePreviousWriter() {
+        val source = "a0:B1:c2:D3:e4:F5"
+        val target = "01:23:45:67:89:ab"
+        val manager = AACPManager()
+        val output = listOf(
+            "media_new" to manager.createMediaInformationNewDevicePacket(source, target),
+            "media_no" to manager.createMediaInformationPacket(source, target, false),
+            "media_yes" to manager.createMediaInformationPacket(source, target, true),
+            "takeover" to manager.createHijackRequestPacket(target),
+            "nearby_ui" to manager.createSmartRoutingShowUIPacket(target),
+            "reverse" to manager.createHijackReversedPacket(target),
+            "add_peer" to manager.createAddTiPiDevicePacket(source, target),
+        )
+        val expected = checkNotNull(javaClass.getResourceAsStream("/tipi-routing-packets.txt")).bufferedReader().useLines { lines ->
+            lines.filterNot { it.isBlank() || it.startsWith("#") }.associate { line ->
+                val (name, bytes) = line.split(' ')
+                name to bytes.hexToByteArray()
+            }
+        }
+        assertEquals(expected.keys, output.map { it.first }.toSet())
+        for ((request, result) in output.withIndex()) {
+            val (name, packet) = result
+            val bare = expected.getValue(name)
+            assertArrayEquals("$name (bare)", bare, packet)
+            val sender = source.takeIf { name.startsWith("media_") || name == "add_peer" }
+            assertArrayEquals("$name (framed)", byteArrayOf(4, 0, 4, 0) + bare,
+                NativeAacp.encodeRoutingRequest(request, target, sender, framed = true))
+        }
+    }
+
     @Test fun normalTakeoverKeepsProtocolOrderAndAddressesEveryOtherHost() {
         val manager = manager(self, other, third)
         val packets = manager.createTakeoverPackets(self, false)!!

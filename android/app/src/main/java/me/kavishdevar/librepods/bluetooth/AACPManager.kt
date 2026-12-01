@@ -28,7 +28,6 @@ import java.io.Closeable
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.NativeEqualizer
-import java.nio.ByteBuffer
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
@@ -652,44 +651,28 @@ class AACPManager {
         return false
     }
 
-    /** Legacy routing dictionaries have fixed lengths, padding and explicit string tags. */
-    private inline fun routingPacket(
-        target: String, size: Int, dictionaryTag: Int, fields: ByteBuffer.() -> Unit
-    ): ByteArray {
-        val buffer = ByteBuffer.allocate(size)
-        buffer.put(target.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray())
-        buffer.put(byteArrayOf((size - 8).toByte(), 0, 1, dictionaryTag.toByte()))
-        buffer.fields()
-        return byteArrayOf(Opcodes.SMART_ROUTING, 0) + buffer.array()
+    private enum class RoutingRequest(val code: Int) {
+        NEW_DEVICE_MEDIA(0), MEDIA_STOPPED(1), MEDIA_PLAYING(2), TAKEOVER(3),
+        SHOW_NEARBY_UI(4), REVERSE_TAKEOVER(5), ADD_DEVICE(6)
     }
 
-    private fun ByteBuffer.taggedText(tag: Int, value: String) {
-        put(tag.toByte())
-        put(value.toByteArray())
-    }
+    private fun routingPacket(request: RoutingRequest, target: String, source: String? = null, framed: Boolean): ByteArray =
+        NativeAacp.encodeRoutingRequest(request.code, target, source, framed)
+
+    private fun mediaRoutingRequest(streamingState: Boolean): RoutingRequest =
+        if (streamingState) RoutingRequest.MEDIA_PLAYING else RoutingRequest.MEDIA_STOPPED
 
     fun sendMediaInformationNewDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
         if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "SELFMAC: ${selfMacAddress}, TARGETMAC: $targetMacAddress")
         Log.d(TAG, "Sending Media Information packet to $targetMacAddress")
-        return sendDataPacket(createMediaInformationNewDevicePacket(selfMacAddress, targetMacAddress))
+        return sendPacket(routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress, framed = true))
     }
 
     fun createMediaInformationNewDevicePacket(
         selfMacAddress: String,
         targetMacAddress: String
-    ): ByteArray = routingPacket(targetMacAddress, 116, 0xE5) {
-        taggedText(0x4A, "playingApp")
-        taggedText(0x42, "NA")
-        taggedText(0x52, "hostStreamingState")
-        taggedText(0x42, "NO")
-        taggedText(0x49, "btAddress")
-        taggedText(0x51, selfMacAddress)
-        taggedText(0x46, "btName")
-        taggedText(0x47, "Android")
-        taggedText(0x58, "otherDeviceAudioCategory")
-        put(byteArrayOf(0x30, 0x64))
-    }
+    ): ByteArray = routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress, framed = false)
 
     fun sendHijackRequest(selfMacAddress: String): Boolean {
         if (!validRoutingAddresses(selfMacAddress)) return false
@@ -697,24 +680,14 @@ class AACPManager {
         for (connectedDevice in connectedDevices) {
             if (connectedDevice.mac != selfMacAddress) {
                 Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac}")
-                success = sendDataPacket(createHijackRequestPacket(connectedDevice.mac)) || success
+                success = sendPacket(routingPacket(RoutingRequest.TAKEOVER, connectedDevice.mac, framed = true)) || success
             }
         }
         return success
     }
 
-    fun createHijackRequestPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 106, 0xE5) {
-        taggedText(0x4A, "localscore")
-        put(byteArrayOf(0x30, 0x64))
-        taggedText(0x46, "reason")
-        taggedText(0x48, "Hijackv2")
-        taggedText(0x51, "audioRoutingScore")
-        put(byteArrayOf(0x31, 0x2D, 0x01))
-        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
-        put(0x01)
-        taggedText(0x4B, "remotescore")
-        put(0xA5.toByte())
-    }
+    fun createHijackRequestPacket(targetMacAddress: String): ByteArray =
+        routingPacket(RoutingRequest.TAKEOVER, targetMacAddress, framed = false)
 
     fun sendMediaInformataion(selfMacAddress: String, streamingState: Boolean = false): Boolean {
         val packet = createMediaInformationData(selfMacAddress, streamingState) ?: return false
@@ -726,7 +699,7 @@ class AACPManager {
         val target = connectedDevices.asSequence()
             .mapNotNull { me.kavishdevar.librepods.data.batteryHistoryIdentity(it.mac) }
             .firstOrNull { it != self } ?: return null
-        return createDataPacket(createMediaInformationPacket(self, target, streamingState))
+        return routingPacket(mediaRoutingRequest(streamingState), target, self, framed = true)
     }
 
     /** Capture one host list and preserve the established routing packet order. */
@@ -737,12 +710,11 @@ class AACPManager {
         return buildList {
             add(createFramedControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1)))
             targets.firstOrNull()?.let { target ->
-                add(createDataPacket(createMediaInformationPacket(self, target, false)))
-                if (!reverse) add(createDataPacket(createSmartRoutingShowUIPacket(target)))
+                add(routingPacket(RoutingRequest.MEDIA_STOPPED, target, self, framed = true))
+                if (!reverse) add(routingPacket(RoutingRequest.SHOW_NEARBY_UI, target, framed = true))
             }
-            for (target in targets) add(createDataPacket(
-                if (reverse) createHijackReversedPacket(target) else createHijackRequestPacket(target)
-            ))
+            val request = if (reverse) RoutingRequest.REVERSE_TAKEOVER else RoutingRequest.TAKEOVER
+            for (target in targets) add(routingPacket(request, target, framed = true))
         }
     }
 
@@ -758,18 +730,7 @@ class AACPManager {
 
     fun createMediaInformationPacket(
         selfMacAddress: String, targetMacAddress: String, streamingState: Boolean = true
-    ): ByteArray = routingPacket(targetMacAddress, 138, 0xE5) {
-        taggedText(0x4A, "PlayingApp")
-        taggedText(0x56, "com.google.ios.youtube")
-        taggedText(0x52, "HostStreamingState")
-        taggedText(0x42, if (streamingState) "YES" else "NO")
-        taggedText(0x49, "btAddress")
-        taggedText(0x51, selfMacAddress)
-        put("btName".toByteArray())
-        taggedText(0x47, "Android")
-        taggedText(0x58, "otherDeviceAudioCategory")
-        put(byteArrayOf(0x31, 0x2D, 0x01))
-    }
+    ): ByteArray = routingPacket(mediaRoutingRequest(streamingState), targetMacAddress, selfMacAddress, framed = false)
 
     fun sendSmartRoutingShowUI(selfMacAddress: String): Boolean {
         if (!validRoutingAddresses(selfMacAddress)) return false
@@ -780,63 +741,35 @@ class AACPManager {
             return false
         }
         Log.d(TAG, "Sending Smart Routing Show UI packet to $targetMac")
-        return sendDataPacket(createSmartRoutingShowUIPacket(targetMac))
+        return sendPacket(routingPacket(RoutingRequest.SHOW_NEARBY_UI, targetMac, framed = true))
     }
 
-    fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 134, 0xE6) {
-        taggedText(0x5B, "SmartRoutingKeyShowNearbyUI")
-        put(0x01)
-        taggedText(0x4A, "localscore")
-        put(0x31, 0x2D) // The existing wire format overwrites index 0x31 without advancing the cursor.
-        put(0x01)
-        taggedText(0x46, "reasonHhijackv2")
-        taggedText(0x51, "audioRoutingScore")
-        put(0xA2.toByte())
-        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
-        put(0x01)
-        taggedText(0x4B, "remotescore")
-        put(0xA2.toByte())
-    }
+    fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray =
+        routingPacket(RoutingRequest.SHOW_NEARBY_UI, targetMacAddress, framed = false)
 
     fun sendHijackReversed(selfMacAddress: String): Boolean {
         var success = false
         for (connectedDevice in connectedDevices) {
             if (connectedDevice.mac != selfMacAddress) {
                 Log.d(TAG, "Sending Hijack Reversed packet to ${connectedDevice.mac}")
-                success = sendDataPacket(createHijackReversedPacket(connectedDevice.mac)) || success
+                success = sendPacket(routingPacket(RoutingRequest.REVERSE_TAKEOVER, connectedDevice.mac, framed = true)) || success
             }
         }
         return success
     }
 
-    fun createHijackReversedPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 97, 0xE3) {
-        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
-        put(0x01)
-        taggedText(0x59, "audioRoutingShowReverseUI")
-        put(0x01)
-        taggedText(0x46, "reason")
-        taggedText(0x53, "ReverseBannerTapped")
-    }
+    fun createHijackReversedPacket(targetMacAddress: String): ByteArray =
+        routingPacket(RoutingRequest.REVERSE_TAKEOVER, targetMacAddress, framed = false)
 
 
     fun sendAddTiPiDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
         if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
-        return sendDataPacket(createAddTiPiDevicePacket(selfMacAddress, targetMacAddress))
+        return sendPacket(routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress, framed = true))
     }
 
-    fun createAddTiPiDevicePacket(selfMacAddress: String, targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 90, 0xE5) {
-        taggedText(0x48, "idleTime")
-        put(0x08)
-        taggedText(0x47, "newTipi")
-        put(0x01)
-        taggedText(0x49, "btAddress")
-        taggedText(0x51, selfMacAddress)
-        taggedText(0x46, "btName")
-        taggedText(0x47, "Android")
-        taggedText(0x50, "nearbyAudioScore")
-        put(0x0E)
-    }
+    fun createAddTiPiDevicePacket(selfMacAddress: String, targetMacAddress: String): ByteArray =
+        routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress, framed = false)
 
     data class ControlCommand(
         val identifier: Byte, val value: ByteArray
