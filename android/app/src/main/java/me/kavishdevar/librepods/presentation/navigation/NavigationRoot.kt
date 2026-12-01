@@ -51,97 +51,52 @@ fun NavigationRoot(
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
 
     val title = when (currentScreen) {
-        Screen.Onboarding -> ""
+        Screen.Onboarding, Screen.ReleaseNotes -> ""
         Screen.AirPodsSettings -> if (state.isLocallyConnected) state.deviceName else stringResource(R.string.app_name)
-        Screen.Accessibility -> stringResource(R.string.accessibility)
-        Screen.AdaptiveStrength -> stringResource(R.string.customize_adaptive_audio)
-        Screen.AppSettings -> stringResource(R.string.settings)
-//        Screen.CameraControl -> stringResource(R.string.camera_control)
-        Screen.Equalizer -> stringResource(R.string.equalizer)
-        Screen.HeadTracking -> stringResource(R.string.head_tracking)
-        Screen.HearingAid -> stringResource(R.string.hearing_aid)
-        Screen.HearingAidAdjustments -> stringResource(R.string.adjustments)
-        Screen.HearingProtection -> stringResource(R.string.hearing_protection)
         is Screen.LongPress -> currentScreen.bud
-        Screen.OpenSourceLicenses -> stringResource(R.string.open_source_licenses)
-        Screen.Purchase -> stringResource(R.string.unlock_advanced_features)
-        Screen.Rename -> stringResource(R.string.name)
-        Screen.TransparencyCustomization -> stringResource(R.string.customize_transparency_mode)
-        Screen.Troubleshooting -> stringResource(R.string.troubleshooting)
-        Screen.UpdateHearingTest -> stringResource(R.string.update_hearing_test)
-        Screen.VersionInfo -> stringResource(R.string.version)
         is Screen.CallControl -> currentScreen.action
-        Screen.MicrophoneSettings -> stringResource(R.string.microphone_mode)
-        Screen.LiveListen -> stringResource(R.string.live_listen)
-        Screen.LiveTranslation -> stringResource(R.string.live_translation)
-        Screen.BatteryHistory -> stringResource(R.string.battery_history)
-        Screen.CameraControl -> stringResource(R.string.camera_control)
-        Screen.ReleaseNotes -> ""
+        is Screen.WithTitle -> stringResource(currentScreen.titleResource)
     }
 
-    // is this a bad idea? probably. I can't think of a better way without having to pass around a shouldShowBackButton to each screen to pass to each scaffold
-    val actionButtons = when (currentScreen) {
-        Screen.AirPodsSettings -> listOf<@Composable (backdrop: LayerBackdrop) -> Unit>(
-                { scaffoldBackdrop ->
-                    if (m3eEnabled) {
-                        FilledTonalIconButton(
-                            onClick = { backStack.add(Screen.AppSettings) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
-
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = "settings",
-                                modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                            )
-                        }
-                    } else {
-                        StyledIconButton(
-                            onClick = { backStack.add(Screen.AppSettings) },
-                            icon = "􀍟",
-                            backdrop = scaffoldBackdrop
-                        )
-                    }
-                }
-            )
-        Screen.HeadTracking -> listOf<@Composable (backdrop: LayerBackdrop) -> Unit>(
-            { scaffoldBackdrop ->
-                if (m3eEnabled) {
-                    FilledTonalIconToggleButton(
-                        checked = state.headTrackingActive,
-                        onCheckedChange = { if (it) airPodsViewModel.startHeadTracking() else airPodsViewModel.stopHeadTracking() },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
-                        shape = IconButtonDefaults.mediumRoundShape
-                    ) {
-                        Icon(
-                            imageVector = if (state.headTrackingActive) MaterialIcons.pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
-                            modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
-                        )
-                    }
-                } else {
-                    StyledIconButton(
-                        onClick = {
-                            if (!state.headTrackingActive) {
-                                airPodsViewModel.startHeadTracking()
-                                Log.d("HeadTrackingScreen", "Head tracking started")
-                            } else {
-                                airPodsViewModel.stopHeadTracking()
-                                Log.d("HeadTrackingScreen", "Head tracking stopped")
-                            }
-                        },
-                        icon = if (state.headTrackingActive) "􀊅" else "􀊃",
-                        backdrop = scaffoldBackdrop
-                    )
+    val actionButtons: List<@Composable (LayerBackdrop) -> Unit> =
+        if (currentScreen != Screen.AirPodsSettings && currentScreen != Screen.HeadTracking) emptyList()
+        else listOf { backdrop ->
+            val settings = currentScreen == Screen.AirPodsSettings
+            val active = state.headTrackingActive
+            fun toggle(enabled: Boolean) {
+                if (enabled) airPodsViewModel.startHeadTracking() else airPodsViewModel.stopHeadTracking()
+            }
+            fun performAction() {
+                if (settings) backStack.add(Screen.AppSettings)
+                else {
+                    val enable = !state.headTrackingActive
+                    toggle(enable)
+                    if (!m3eEnabled) Log.d("HeadTrackingScreen", if (enable) "Head tracking started" else "Head tracking stopped")
                 }
             }
-        )
-        else -> listOf()
-    }
+
+            if (m3eEnabled) {
+                val modifier = Modifier.minimumInteractiveComponentSize()
+                    .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform))
+                val icon: @Composable () -> Unit = {
+                    Icon(
+                        imageVector = if (settings) Icons.Outlined.Settings else if (active) MaterialIcons.pause else Icons.Default.PlayArrow,
+                        contentDescription = if (settings) "settings" else "Play/Pause",
+                        modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
+                    )
+                }
+                if (settings) FilledTonalIconButton(onClick = ::performAction, modifier = modifier, content = icon)
+                else FilledTonalIconToggleButton(
+                    checked = active, onCheckedChange = ::toggle, modifier = modifier,
+                    shape = IconButtonDefaults.mediumRoundShape, content = icon
+                )
+            } else {
+                StyledIconButton(
+                    onClick = ::performAction, icon = if (settings) "􀍟" else if (active) "􀊅" else "􀊃",
+                    backdrop = backdrop
+                )
+            }
+        }
 
     StyledScaffold(
         visible = currentScreen.showTopBar,

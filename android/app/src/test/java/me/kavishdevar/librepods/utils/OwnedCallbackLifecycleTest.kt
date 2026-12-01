@@ -6,9 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OwnedCallbackLifecycleTest {
+    private val lifecycle = OwnedCallbackLifecycle()
+
     @Test
     fun repeatedInitializationDoesNotRegisterDuplicateSystemCallbacks() {
-        val lifecycle = OwnedCallbackLifecycle()
         val owner = Any()
         var registrations = 0
         var unregistrations = 0
@@ -27,7 +28,6 @@ class OwnedCallbackLifecycleTest {
 
     @Test
     fun callbacksQueuedBeforeStopCannotActOnTheNextService() {
-        val lifecycle = OwnedCallbackLifecycle()
         val oldOwner = Any()
         val newOwner = Any()
         val queued = mutableListOf<() -> Unit>()
@@ -49,7 +49,6 @@ class OwnedCallbackLifecycleTest {
 
     @Test
     fun replacingOwnerInvalidatesOldTokenBeforeUnregistering() {
-        val lifecycle = OwnedCallbackLifecycle()
         val first = Any()
         var oldUnregistered = false
         lifecycle.start(first) { session ->
@@ -69,7 +68,6 @@ class OwnedCallbackLifecycleTest {
 
     @Test
     fun failedRegistrationInvalidatesCallbacksAndAllowsRetry() {
-        val lifecycle = OwnedCallbackLifecycle()
         val owner = Any()
         var failedToken: OwnedCallbackLifecycle.Session? = null
         try {

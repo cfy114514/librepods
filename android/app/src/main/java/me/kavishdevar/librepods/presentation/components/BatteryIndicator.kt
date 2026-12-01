@@ -40,25 +40,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.BatteryStatus
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
+import me.kavishdevar.librepods.presentation.theme.appleColors
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 @Composable
 fun BatteryIndicator(
@@ -68,7 +65,7 @@ fun BatteryIndicator(
     previousCharging: Boolean = false,
 ) {
     val isDarkTheme = isSystemInDarkTheme()
-    val batteryTextColor = if (isDarkTheme) Color.White else Color.Black
+    val batteryTextColor = appleColors(isDarkTheme).onSurface
     val batteryFillColor =
         if (batteryPercentage > 25) if (isDarkTheme) Color(0xFF2ED158) else Color(0xFF35C759)
         else if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
@@ -99,77 +96,23 @@ fun BatteryIndicator(
             Canvas(modifier = Modifier.size(34.dp)) {
                 val startAngle = -90f
                 val stroke = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
-                val inset = strokeWidthPx / 2
-                Rect(
-                    left = inset,
-                    top = inset,
-                    right = size.width - inset,
-                    bottom = size.height - inset
-                )
-                val radius = size.minDimension / 2
+                val optimized = status == BatteryStatus.OPTIMIZED_CHARGING
+                val limit = if (optimized) optimizedLimit else 1f
+                val charge = if (optimized) min(progress, limit) else progress
+                drawArc(trackColor, if (optimized) startAngle else 0f, 360f * limit, false, style = stroke)
+                drawArc(batteryFillColor, startAngle, 360f * charge, false, style = stroke)
 
-                if (status == BatteryStatus.OPTIMIZED_CHARGING) {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = startAngle,
-                        sweepAngle = 360f * optimizedLimit,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    val sweep = 360f * min(progress, optimizedLimit)
-                    drawArc(
-                        color = batteryFillColor,
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    // ---- PILL MARKER AT 80% ----
-                    val angleDeg = startAngle + 360f * optimizedLimit
-                    val angleRad = Math.toRadians(angleDeg.toDouble())
-
-                    val arcRadius = radius - strokeWidthPx
-
-                    val outerX = center.x + arcRadius * cos(angleRad).toFloat()
-                    val outerY = center.y + arcRadius * sin(angleRad).toFloat()
-
-                    val dirX = center.x - outerX
-                    val dirY = center.y - outerY
-                    val length = sqrt(dirX * dirX + dirY * dirY)
-
-                    val normX = dirX / length
-                    val normY = dirY / length
-
-                    val startX = outerX - normX * strokeWidthPx / 2
-                    val startY = outerY - normY * strokeWidthPx / 2
-
-                    val endX = center.x - normX * gapFromCenterPx
-                    val endY = center.y - normY * gapFromCenterPx
-
+                if (optimized) {
+                    val angle = Math.toRadians((startAngle + 360f * limit).toDouble())
+                    val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                    val outer = center + direction * (size.minDimension / 2 - strokeWidthPx)
+                    val towardCenter = center - outer
+                    val unit = towardCenter / towardCenter.getDistance()
                     drawLine(
                         color = if (batteryPercentage >= 80) batteryFillColor else trackColor,
-                        start = Offset(startX, startY),
-                        end = Offset(endX, endY),
-                        strokeWidth = strokeWidthPx,
-                        cap = StrokeCap.Round
-                    )
-                } else {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    drawArc(
-                        color = batteryFillColor,
-                        startAngle = startAngle,
-                        sweepAngle = 360f * progress,
-                        useCenter = false,
-                        style = stroke
+                        start = outer - unit * strokeWidthPx / 2f,
+                        end = center - unit * gapFromCenterPx,
+                        strokeWidth = strokeWidthPx, cap = StrokeCap.Round
                     )
                 }
             }
@@ -177,7 +120,7 @@ fun BatteryIndicator(
             Text(
                 text = "\uDBC0\uDEE6", style = TextStyle(
                     fontSize = 14.sp,
-                    fontFamily = FontFamily(Font(R.font.sf_pro)),
+                    fontFamily = sfProFamily,
                     color = batteryFillColor,
                     textAlign = TextAlign.Center
                 ), modifier = Modifier.scale(scaleAnim.value)
@@ -191,7 +134,7 @@ fun BatteryIndicator(
             color = batteryTextColor,
             style = TextStyle(
                 fontSize = 14.sp,
-                fontFamily = FontFamily(Font(R.font.sf_pro)),
+                fontFamily = sfProFamily,
                 textAlign = TextAlign.Center
             ),
         )

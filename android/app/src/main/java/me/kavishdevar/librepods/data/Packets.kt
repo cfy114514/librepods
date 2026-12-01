@@ -21,8 +21,7 @@ package me.kavishdevar.librepods.data
 import android.os.Parcelable
 import android.util.Log
 import kotlinx.parcelize.Parcelize
-
-// TODO: Remove everything but Battery-related stuff
+import me.kavishdevar.librepods.R
 
 enum class Enums(val value: ByteArray) {
     NOISE_CANCELLATION(byteArrayOf(0x0d)),
@@ -67,8 +66,20 @@ data class Battery(val component: Int, val level: Int, val status: Int) : Parcel
     }
 }
 
-enum class NoiseControlMode {
-    OFF,  NOISE_CANCELLATION, TRANSPARENCY, ADAPTIVE
+enum class NoiseControlMode(val englishLabel: String, val labelRes: Int, val iconRes: Int, val descriptionRes: Int) {
+    OFF("Off", R.string.off, R.drawable.noise_cancellation, R.string.listening_mode_off_description),
+    NOISE_CANCELLATION("Noise Cancellation", R.string.noise_cancellation, R.drawable.noise_cancellation,
+        R.string.listening_mode_noise_cancellation_description),
+    TRANSPARENCY("Transparency", R.string.transparency, R.drawable.transparency, R.string.listening_mode_transparency_description),
+    ADAPTIVE("Adaptive", R.string.adaptive, R.drawable.adaptive, R.string.listening_mode_adaptive_description);
+
+    val wireValue: Int get() = ordinal + 1
+    val bit: Int get() = 1 shl ordinal
+
+    companion object {
+        internal val displayOrder = listOf(OFF, TRANSPARENCY, ADAPTIVE, NOISE_CANCELLATION)
+        fun fromWire(value: Int): NoiseControlMode? = entries.getOrNull(value - 1)
+    }
 }
 
 internal fun ByteArray.hasPrefix(prefix: ByteArray): Boolean =
@@ -102,12 +113,7 @@ class AirPodsNotifications {
             status = listOf(data[6], data[7])
         }
 
-        fun isEarDetectionData(data: ByteArray): Boolean {
-            if (data.size != 8) {
-                return false
-            }
-            return data.hasPrefix(notificationPrefix)
-        }
+        fun isEarDetectionData(data: ByteArray): Boolean = data.size == 8 && data.hasPrefix(notificationPrefix)
     }
 
     class ANC {
@@ -116,53 +122,30 @@ class AirPodsNotifications {
         var status: Int = 1
             private set
 
-        fun isANCData(data: ByteArray): Boolean {
-            if (data.size != 11) {
-                return false
-            }
-            return data.hasPrefix(notificationPrefix)
-        }
+        fun isANCData(data: ByteArray): Boolean = data.size == 11 && data.hasPrefix(notificationPrefix)
 
         fun setStatus(data: ByteArray) {
             when (data.size) {
-                // if the whole packet is given
-                11 -> {
-                    status = data[7].toInt()
-                }
-                // if only the data is given
-                1 -> {
-                    status = data[0].toInt()
-                }
-                // if the value of control command is given
-                4 -> {
-                    status = data[0].toInt()
-                }
-                else -> {
-                    Log.d("ANC", "Invalid ANC data size: ${data.size}")
-                }
+                11 -> status = data[7].toInt()
+                1, 4 -> status = data[0].toInt()
+                else -> Log.d("ANC", "Invalid ANC data size: ${data.size}")
             }
         }
 
-        val name: String get() =
-            when (status) {
-                1 -> "OFF"
-                2 -> "ON"
-                3 -> "TRANSPARENCY"
-                4 -> "ADAPTIVE"
-                else -> "UNKNOWN"
-            }
-
+        val name: String get() = when (val mode = NoiseControlMode.fromWire(status)) {
+            NoiseControlMode.NOISE_CANCELLATION -> "ON"
+            null -> "UNKNOWN"
+            else -> mode.name
+        }
     }
 
     class BatteryNotification {
         private val notificationPrefix = byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x04, 0x00)
-        private var first: Battery = Battery(BatteryComponent.LEFT, 0, BatteryStatus.DISCONNECTED)
-        private var second: Battery = Battery(BatteryComponent.RIGHT, 0, BatteryStatus.DISCONNECTED)
-        private var case: Battery = Battery(BatteryComponent.CASE, 0, BatteryStatus.DISCONNECTED)
+        // Insertion order is the public widget and history order, regardless of packet order.
+        private val readings = batteryComponents
+            .associateWith { Battery(it, 0, BatteryStatus.DISCONNECTED) }.toMutableMap()
 
-        fun isBatteryData(data: ByteArray): Boolean {
-            return data.size == 22 && data.hasPrefix(notificationPrefix)
-        }
+        fun isBatteryData(data: ByteArray): Boolean = data.size == 22 && data.hasPrefix(notificationPrefix)
 
         @Synchronized fun setBatteryDirect(
             leftLevel: Int,
@@ -172,61 +155,34 @@ class AirPodsNotifications {
             caseLevel: Int,
             caseCharging: Boolean
         ) {
-            first = validBattery(first, BatteryComponent.LEFT, leftLevel, if (leftCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
-            second = validBattery(second, BatteryComponent.RIGHT, rightLevel, if (rightCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
-            case = validBattery(case, BatteryComponent.CASE, caseLevel, if (caseCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
+            update(BatteryComponent.LEFT, leftLevel, chargingStatus(leftCharging))
+            update(BatteryComponent.RIGHT, rightLevel, chargingStatus(rightCharging))
+            update(BatteryComponent.CASE, caseLevel, chargingStatus(caseCharging))
         }
 
-        private fun validBattery(previous: Battery, component: Int, level: Int, status: Int): Battery =
-            if (level in 0..100) Battery(component, level, status)
-            else previous.copy(status = BatteryStatus.DISCONNECTED)
+        private fun chargingStatus(charging: Boolean) =
+            if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING
+
+        private fun update(component: Int, level: Int, status: Int) {
+            val previous = readings[component] ?: return
+            readings[component] = if (level in 0..100) Battery(component, level, status)
+                else previous.copy(status = BatteryStatus.DISCONNECTED)
+        }
 
         @Synchronized fun setBattery(data: ByteArray) {
-            if (data.size != 22) {
-                return
-            }
-//            first = if (data[10].toInt() == BatteryStatus.DISCONNECTED) {
-//                Battery(first.component, first.level, data[10].toInt())
-//            } else {
-//                Battery(data[7].toInt(), data[9].toInt(), data[10].toInt())
-//            }
-//            second = if (data[15].toInt() == BatteryStatus.DISCONNECTED) {
-//                Battery(second.component, second.level, data[15].toInt())
-//            } else {
-//                Battery(data[12].toInt(), data[14].toInt(), data[15].toInt())
-//            }
-//            case = if (data[20].toInt() == BatteryStatus.DISCONNECTED && case.status != BatteryStatus.DISCONNECTED) {
-//                Battery(case.component, case.level, data[20].toInt())
-//            } else {
-//                Battery(data[17].toInt(), data[19].toInt(), data[20].toInt())
-//            }
-//            sometimes it shows battery as -1%, just skip all that and set it normally
-            // Components may arrive in either order. Invalid/sentinel readings
-            // preserve the last valid percentage and mark that component unavailable.
-            for (offset in listOf(7, 12, 17)) {
-                val component = data[offset].toInt() and 0xFF
-                val level = data[offset + 2].toInt() and 0xFF
-                val status = data[offset + 3].toInt() and 0xFF
-                when (component) {
-                    BatteryComponent.LEFT -> first = validBattery(first, component, level, status)
-                    BatteryComponent.RIGHT -> second = validBattery(second, component, level, status)
-                    BatteryComponent.CASE -> case = validBattery(case, component, level, status)
-                }
+            if (data.size != 22) return
+            for (offset in 7..17 step 5) {
+                update(data[offset].toInt() and 0xff, data[offset + 2].toInt() and 0xff,
+                    data[offset + 3].toInt() and 0xff)
             }
         }
 
-        /** Keep percentages for history consumers, but never label a previous link as current. */
+        /** Retain the last valid percentages for history consumers. */
         @Synchronized fun invalidate() {
-            first = first.copy(status = BatteryStatus.DISCONNECTED)
-            second = second.copy(status = BatteryStatus.DISCONNECTED)
-            case = case.copy(status = BatteryStatus.DISCONNECTED)
+            readings.replaceAll { _, value -> value.copy(status = BatteryStatus.DISCONNECTED) }
         }
 
-        @Synchronized fun getBattery(): List<Battery> {
-            val left = if (first.component == BatteryComponent.LEFT) first else second
-            val right = if (first.component == BatteryComponent.LEFT) second else first
-            return listOf(left, right, case)
-        }
+        @Synchronized fun getBattery(): List<Battery> = readings.values.toList()
     }
 
     class ConversationalAwarenessNotification {
@@ -236,12 +192,7 @@ class AirPodsNotifications {
         var status: Byte = 0
             private set
 
-        fun isConversationalAwarenessData(data: ByteArray): Boolean {
-            if (data.size != 10) {
-                return false
-            }
-            return data.hasPrefix(NOTIFICATION_PREFIX)
-        }
+        fun isConversationalAwarenessData(data: ByteArray): Boolean = data.size == 10 && data.hasPrefix(NOTIFICATION_PREFIX)
 
         fun setData(data: ByteArray): Boolean {
             if (!isConversationalAwarenessData(data)) return false
@@ -251,21 +202,8 @@ class AirPodsNotifications {
     }
 }
 
-fun isHeadTrackingData(data: ByteArray): Boolean {
-    if (data.size <= 60) return false
+private val headTrackingPrefix = byteArrayOf(0x04, 0, 0x04, 0, 0x17, 0, 0, 0, 0x10, 0)
 
-    val prefixPattern = byteArrayOf(
-        0x04, 0x00, 0x04, 0x00, 0x17, 0x00, 0x00, 0x00,
-        0x10, 0x00
-    )
-
-    for (i in prefixPattern.indices) {
-        if (data[i] != prefixPattern[i]) return false
-    }
-
-    if (data[10] != 0x44.toByte() && data[10] != 0x45.toByte()) return false
-
-    if (data[11] != 0x00.toByte()) return false
-
-    return true
-}
+fun isHeadTrackingData(data: ByteArray): Boolean =
+    data.size > 60 && data.hasPrefix(headTrackingPrefix) &&
+        (data[10] == 0x44.toByte() || data[10] == 0x45.toByte()) && data[11] == 0.toByte()

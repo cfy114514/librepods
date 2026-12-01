@@ -20,10 +20,9 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -33,7 +32,6 @@ import android.content.IntentFilter
 import android.content.res.Resources
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -49,13 +47,11 @@ import android.view.animation.AnticipateOvershootInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.ImageView
-import android.widget.VideoView
+import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -63,7 +59,7 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.AirPodsNotifications
 import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryComponent
-import me.kavishdevar.librepods.data.BatteryStatus
+import me.kavishdevar.librepods.databinding.IslandWindowBinding
 import me.kavishdevar.librepods.services.ServiceManager
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.abs
@@ -77,8 +73,7 @@ enum class IslandType {
 
 class IslandWindow(private val context: Context) {
     private val windowManager: WindowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    @SuppressLint("InflateParams")
-    private val islandView: View = LayoutInflater.from(context).inflate(R.layout.island_window, null)
+    private val views = IslandWindowBinding.inflate(LayoutInflater.from(context))
     private var isClosing = false
     private var params: WindowManager.LayoutParams? = null
 
@@ -87,20 +82,12 @@ class IslandWindow(private val context: Context) {
     private var lastTouchY = 0f
     private var velocityTracker: VelocityTracker? = null
     private var isBeingDragged = false
-    private var autoCloseHandler: Handler? = null
-    private var autoCloseRunnable: Runnable? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val autoClose = Runnable { close() }
     private var initialHeight = 0
     private var screenHeight = 0
     private var isDraggingDown = false
-    private var lastMoveTime = 0L
-    private var yMovement = 0f
     private var dragDistance = 0f
-
-    private var initialConnectedTextY = 0f
-    private var initialDeviceTextY = 0f
-    private var initialBatteryViewY = 0f
-    private var initialVideoViewY = 0f
-    private var initialTextSeparation = 0f
 
     private val containerView = FrameLayout(context)
 
@@ -110,57 +97,25 @@ class IslandWindow(private val context: Context) {
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AirPodsNotifications.BATTERY_DATA) {
-                val batteryList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableArrayListExtra("data", Battery::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableArrayListExtra("data")
-                }
-                updateBatteryDisplay(batteryList)
+                val batteries = intent.overlayBatteries()
+                if (!batteries.isNullOrEmpty()) updateBatteryDisplay(batteries)
             } else if (intent?.action == AirPodsNotifications.DISCONNECT_RECEIVERS) {
-                try {
-                    context?.unregisterReceiver(this)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                updateOverlay { context?.unregisterReceiver(this) }
             }
         }
     }
 
     val isVisible: Boolean
-        get() = containerView.parent != null && containerView.visibility == View.VISIBLE
+        get() = containerView.parent != null && containerView.isVisible
 
     @SuppressLint("SetTextI18n")
-    private fun updateBatteryDisplay(batteryList: ArrayList<Battery>?) {
-        if (batteryList == null || batteryList.isEmpty()) return
-
-        val leftBattery = batteryList.find { it.component == BatteryComponent.LEFT }
-        val rightBattery = batteryList.find { it.component == BatteryComponent.RIGHT }
-
-        val leftLevel = leftBattery?.level ?: 0
-        val rightLevel = rightBattery?.level ?: 0
-        leftBattery?.status ?: BatteryStatus.DISCONNECTED
-        rightBattery?.status ?: BatteryStatus.DISCONNECTED
-
-        val batteryText = islandView.findViewById<TextView>(R.id.island_battery_text)
-        val batteryProgressBar = islandView.findViewById<ProgressBar>(R.id.island_battery_progress)
-
-        val displayBatteryLevel = when {
-            leftLevel > 0 && rightLevel > 0 -> minOf(leftLevel, rightLevel)
-            leftLevel > 0 -> leftLevel
-            rightLevel > 0 -> rightLevel
-            else -> null
-        }
-
-        if (displayBatteryLevel != null) {
-            batteryText.text = "$displayBatteryLevel%"
-            batteryProgressBar.progress = displayBatteryLevel
-            batteryProgressBar.isIndeterminate = false
-        } else {
-            batteryText.text = "?"
-            batteryProgressBar.progress = 0
-            batteryProgressBar.isIndeterminate = false
-        }
+    private fun updateBatteryDisplay(batteries: List<Battery>, fallback: Int = 0) {
+        fun level(component: Int) = batteries.firstOrNull { it.component == component }?.level?.takeIf { it > 0 }
+        val level = listOfNotNull(level(BatteryComponent.LEFT), level(BatteryComponent.RIGHT)).minOrNull()
+            ?: fallback.takeIf { it > 0 }
+        views.islandBatteryText.text = level?.let { "$it%" } ?: "?"
+        views.islandBatteryProgress.progress = level ?: 0
+        views.islandBatteryProgress.isIndeterminate = false
     }
 
     @SuppressLint("SetTextI18s", "ClickableViewAccessibility", "UnspecifiedRegisterReceiverFlag",
@@ -174,67 +129,24 @@ class IslandWindow(private val context: Context) {
         val width = (displayMetrics.widthPixels * 0.95).toInt()
         screenHeight = displayMetrics.heightPixels
 
-        val batteryList = ServiceManager.getService()?.getBattery()
-        val batteryText = islandView.findViewById<TextView>(R.id.island_battery_text)
-        val batteryProgressBar = islandView.findViewById<ProgressBar>(R.id.island_battery_progress)
+        updateBatteryDisplay(ServiceManager.getService()?.getBattery().orEmpty(), batteryPercentage)
+        views.islandDeviceName.text = name
 
-        val displayBatteryLevel = if (batteryList != null) {
-            val leftBattery = batteryList.find { it.component == BatteryComponent.LEFT }
-            val rightBattery = batteryList.find { it.component == BatteryComponent.RIGHT }
-
-            when {
-                (leftBattery?.level ?: 0) > 0 && (rightBattery?.level ?: 0) > 0 ->
-                    minOf(leftBattery!!.level, rightBattery!!.level)
-                (leftBattery?.level ?: 0) > 0 -> leftBattery!!.level
-                (rightBattery?.level ?: 0) > 0 -> rightBattery!!.level
-                batteryPercentage > 0 -> batteryPercentage
-                else -> null
-            }
-        } else if (batteryPercentage > 0) {
-            batteryPercentage
-        } else {
-            null
-        }
-
-        if (displayBatteryLevel != null) {
-            batteryText.text = "$displayBatteryLevel%"
-            batteryProgressBar.progress = displayBatteryLevel
-        } else {
-            batteryText.text = "?"
-            batteryProgressBar.progress = 0
-        }
-
-        batteryProgressBar.isIndeterminate = false
-        islandView.findViewById<TextView>(R.id.island_device_name).text = name
-
-        val actionButton = islandView.findViewById<ImageButton>(R.id.island_action_button)
-        val batteryBg = islandView.findViewById<ProgressBar>(R.id.island_battery_bg)
-        if (type == IslandType.MOVED_TO_OTHER_DEVICE && !reversed) {
-            actionButton.visibility = View.VISIBLE
-            actionButton.setOnClickListener {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    ServiceManager.getService()?.takeOver("reverse")
-                }
+        val offerUndo = type == IslandType.MOVED_TO_OTHER_DEVICE && !reversed
+        views.islandActionButton.isVisible = offerUndo
+        if (offerUndo) {
+            views.islandActionButton.setOnClickListener {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceManager.getService()?.takeOver("reverse")
                 close()
             }
-            batteryText.visibility = View.GONE
-            batteryProgressBar.visibility = View.GONE
-            batteryBg.visibility = View.GONE
-        } else {
-            actionButton.visibility = View.GONE
-            batteryText.visibility = View.VISIBLE
-            batteryProgressBar.visibility = View.VISIBLE
-            batteryBg.visibility = View.VISIBLE
         }
+        views.islandBatteryText.isVisible = !offerUndo
+        views.islandBatteryProgress.isVisible = !offerUndo
+        views.islandBatteryBg.isVisible = !offerUndo
 
-        val batteryIntentFilter = IntentFilter(AirPodsNotifications.BATTERY_DATA)
-        batteryIntentFilter.addAction(AirPodsNotifications.DISCONNECT_RECEIVERS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(batteryReceiver, batteryIntentFilter, Context.RECEIVER_EXPORTED)
-        } else {
-            context.registerReceiver(batteryReceiver, batteryIntentFilter)
-        }
-
+        val filter = IntentFilter(AirPodsNotifications.BATTERY_DATA)
+        filter.addAction(AirPodsNotifications.DISCONNECT_RECEIVERS)
+        context.registerOverlayReceiver(batteryReceiver, filter)
         ServiceManager.getService()?.sendBatteryBroadcast()
 
         containerView.removeAllViews()
@@ -243,7 +155,7 @@ class IslandWindow(private val context: Context) {
             FrameLayout.LayoutParams.WRAP_CONTENT
         )
 
-        containerView.addView(islandView, containerParams)
+        containerView.addView(views.root, containerParams)
 
         params = WindowManager.LayoutParams(
             width,
@@ -255,295 +167,182 @@ class IslandWindow(private val context: Context) {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
 
-        islandView.visibility = View.VISIBLE
+        views.root.visibility = View.VISIBLE
         containerView.visibility = View.VISIBLE
 
-        containerView.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    autoCloseHandler?.removeCallbacks(autoCloseRunnable ?: return@setOnTouchListener false)
-                    flingAnimator.cancel()
+        containerView.setOnTouchListener { _, event -> handleTouch(event) }
 
-                    velocityTracker?.recycle()
-                    velocityTracker = VelocityTracker.obtain()
-                    velocityTracker?.addMovement(event)
-
-                    initialY = containerView.translationY
-                    initialTouchY = event.rawY
-                    lastTouchY = event.rawY
-                    initialHeight = islandView.height
-                    isBeingDragged = false
-                    isDraggingDown = false
-                    lastMoveTime = System.currentTimeMillis()
-                    dragDistance = 0f
-
-                    captureInitialPositions()
-
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    velocityTracker?.addMovement(event)
-                    val deltaY = event.rawY - initialTouchY
-                    val moveDelta = event.rawY - lastTouchY
-                    dragDistance += abs(moveDelta)
-
-                    isDraggingDown = moveDelta > 0
-
-                    val currentTime = System.currentTimeMillis()
-                    val timeDelta = currentTime - lastMoveTime
-                    if (timeDelta > 0) {
-                        yMovement = moveDelta / timeDelta * 10
-                    }
-                    lastMoveTime = currentTime
-
-                    if (abs(deltaY) > 5 || isBeingDragged) {
-                        isBeingDragged = true
-
-                        // Cancel auto close timer when dragging starts
-                        autoCloseHandler?.removeCallbacks(autoCloseRunnable ?: return@setOnTouchListener false)
-
-                        val dampedDeltaY = if (deltaY > 0) {
-                            initialY + (deltaY * 0.6f)
-                        } else {
-                            initialY + (deltaY * 0.9f)
-                        }
-                        containerView.translationY = dampedDeltaY
-
-                        if (isDraggingDown && deltaY > 0) {
-                            val stretchAmount = (deltaY * 0.5f).coerceAtMost(200f)
-                            applyCustomStretchEffect(stretchAmount)
-                        }
-                    }
-
-                    lastTouchY = event.rawY
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    velocityTracker?.addMovement(event)
-                    velocityTracker?.computeCurrentVelocity(1000)
-                    val yVelocity = velocityTracker?.yVelocity ?: 0f
-
-                    if (isBeingDragged) {
-                        val currentTranslationY = containerView.translationY
-                        abs(yVelocity) > 800
-                        val significantDrag = abs(dragDistance) > 80
-
-                        when {
-                            yVelocity < -1200 || (currentTranslationY < -80 && !isDraggingDown) -> {
-                                animateDismissWithInertia(yVelocity)
-                            }
-                            yVelocity > 1200 || (isDraggingDown && significantDrag) -> {
-                                animateExpandWithStretch(yVelocity)
-                            }
-                            else -> {
-                                springBackWithInertia(yVelocity)
-                            }
-                        }
-                    } else if (dragDistance < 10) {
-                        resetAutoCloseTimer()
-                    }
-
-                    velocityTracker?.recycle()
-                    velocityTracker = null
-                    isBeingDragged = false
-                    true
-                }
-                else -> false
-            }
-        }
-
-        when (type) {
-            IslandType.CONNECTED -> {
-                islandView.findViewById<TextView>(R.id.island_connected_text).text = context.getString(R.string.island_connected_text)
-            }
-            IslandType.TAKING_OVER -> {
-                islandView.findViewById<TextView>(R.id.island_connected_text).text = context.getString(R.string.island_taking_over_text)
-            }
-            IslandType.MOVED_TO_REMOTE -> {
-                islandView.findViewById<TextView>(R.id.island_connected_text).text = context.getString(R.string.island_moved_to_remote_text)
-            }
+        views.islandConnectedText.text = when (type) {
+            IslandType.CONNECTED -> context.getString(R.string.island_connected_text)
+            IslandType.TAKING_OVER -> context.getString(R.string.island_taking_over_text)
+            IslandType.MOVED_TO_REMOTE -> context.getString(R.string.island_moved_to_remote_text)
             IslandType.MOVED_TO_OTHER_DEVICE -> {
-                if (otherDeviceName == null || otherDeviceName.isEmpty()) {
+                if (otherDeviceName.isNullOrEmpty()) {
                     e("IslandWindow", "Other device name is null or empty for MOVED_TO_OTHER_DEVICE type")
                 }
-                if (reversed) {
-                    islandView.findViewById<TextView>(R.id.island_connected_text).text = context.getString(R.string.island_moved_to_other_device_reversed_text)
-                } else {
-                    islandView.findViewById<TextView>(R.id.island_connected_text).text = context.getString(R.string.island_moved_to_other_device_text, otherDeviceName)
-                }
+                if (reversed) context.getString(R.string.island_moved_to_other_device_reversed_text)
+                else context.getString(R.string.island_moved_to_other_device_text, otherDeviceName)
             }
         }
 
-        val videoView = islandView.findViewById<VideoView>(R.id.island_video_view)
-        val artwork = islandView.findViewById<ImageView>(R.id.island_artwork)
-        if (artworkRes != null) {
-            videoView.stopPlayback()
-            videoView.visibility = View.GONE
-            artwork.setImageResource(artworkRes)
-            artwork.visibility = View.VISIBLE
-        } else {
-            artwork.visibility = View.GONE
-            videoView.visibility = View.VISIBLE
-            val videoUri = "android.resource://me.kavishdevar.librepods/${R.raw.island}".toUri()
-            videoView.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
-            videoView.setVideoURI(videoUri)
-            videoView.setOnPreparedListener { mediaPlayer ->
-                mediaPlayer.isLooping = true
-                videoView.start()
+        showOverlayArtwork(views.islandVideoView, views.islandArtwork, artworkRes) {
+            setVideoURI("android.resource://me.kavishdevar.librepods/${R.raw.island}".toUri())
+            setOnPreparedListener { player ->
+                player.isLooping = true
+                start()
             }
         }
 
-        try {
-            windowManager.addView(containerView, params)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        updateOverlay { windowManager.addView(containerView, params) }
 
-        islandView.post {
-            initialHeight = islandView.height
-            captureInitialPositions()
-        }
+        views.root.post { initialHeight = views.root.height }
 
         springAnimation = SpringAnimation(containerView, DynamicAnimation.TRANSLATION_Y, 0f).apply {
-            spring = SpringForce(0f)
-                .setDampingRatio(SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY)
-                .setStiffness(SpringForce.STIFFNESS_MEDIUM)
+            spring = spring(SpringForce.STIFFNESS_MEDIUM)
         }
 
-        val scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 0.5f, 1f)
-        val scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.5f, 1f)
-        val translationY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, -200f, 0f)
-        ObjectAnimator.ofPropertyValuesHolder(containerView, scaleX, scaleY, translationY).apply {
-            duration = 700
-            interpolator = AnticipateOvershootInterpolator()
-            start()
-        }
-
+        animateWindow(0.5f, 0.5f, -200f, 1f, 0f)
         resetAutoCloseTimer()
     }
 
-    private fun captureInitialPositions() {
-        val connectedText = islandView.findViewById<TextView>(R.id.island_connected_text)
-        val deviceText = islandView.findViewById<TextView>(R.id.island_device_name)
-        val batteryView = islandView.findViewById<FrameLayout>(R.id.island_battery_container)
-        val videoView = islandView.findViewById<VideoView>(R.id.island_video_view)
+    @SuppressLint("ClickableViewAccessibility")
+    private fun handleTouch(event: MotionEvent): Boolean {
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                mainHandler.removeCallbacks(autoClose)
+                flingAnimator.cancel()
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
+                initialY = containerView.translationY
+                initialTouchY = event.rawY
+                lastTouchY = event.rawY
+                initialHeight = views.root.height
+                isBeingDragged = false
+                isDraggingDown = false
+                dragDistance = 0f
+            }
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(event)
+                val delta = event.rawY - initialTouchY
+                val step = event.rawY - lastTouchY
+                isDraggingDown = step > 0
+                dragDistance += abs(step)
+                isBeingDragged = isBeingDragged || abs(delta) > 5
+                if (isBeingDragged) {
+                    mainHandler.removeCallbacks(autoClose)
+                    val damping = if (delta > 0) 0.6f else 0.9f
+                    containerView.translationY = initialY + delta * damping
+                    if (isDraggingDown && delta > 0) applyCustomStretchEffect((delta * 0.5f).coerceAtMost(200f))
+                }
+                lastTouchY = event.rawY
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val velocity = velocityTracker?.run {
+                    addMovement(event)
+                    computeCurrentVelocity(1000)
+                    yVelocity
+                } ?: 0f
+                if (isBeingDragged) {
+                    when {
+                        velocity < -1200 || (containerView.translationY < -80 && !isDraggingDown) ->
+                            animateDismissWithInertia(velocity)
+                        velocity > 1200 || (isDraggingDown && dragDistance > 80) ->
+                            animateExpandWithStretch(velocity)
+                        else -> springBackWithInertia(velocity)
+                    }
+                } else if (dragDistance < 10) {
+                    resetAutoCloseTimer()
+                }
+                velocityTracker?.recycle()
+                velocityTracker = null
+                isBeingDragged = false
+            }
+            else -> return false
+        }
+        return true
+    }
 
-        connectedText.post {
-            initialConnectedTextY = connectedText.y
-            initialDeviceTextY = deviceText.y
-            initialTextSeparation = deviceText.y - (connectedText.y + connectedText.height)
-
-            if (batteryView != null) initialBatteryViewY = batteryView.y
-            initialVideoViewY = videoView.y
+    private fun animateWindow(
+        fromScaleX: Float, fromScaleY: Float, fromY: Float, toScale: Float, toY: Float,
+        onEnd: (() -> Unit)? = null
+    ) {
+        ObjectAnimator.ofPropertyValuesHolder(
+            containerView,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, fromScaleX, toScale),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, fromScaleY, toScale),
+            PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, fromY, toY)
+        ).apply {
+            duration = 700
+            interpolator = AnticipateOvershootInterpolator()
+            if (onEnd != null) doOnEnd { onEnd() }
+            start()
         }
     }
 
-    private fun applyCustomStretchEffect(stretchAmount: Float) {
-        try {
-            val mainLayout = islandView.findViewById<LinearLayout>(R.id.island_window_layout)
-            islandView.findViewById<TextView>(R.id.island_connected_text)
-            val deviceText = islandView.findViewById<TextView>(R.id.island_device_name)
-            islandView.findViewById<FrameLayout>(R.id.island_battery_container)
-            islandView.findViewById<VideoView>(R.id.island_video_view)
+    private fun resizeWindow(height: Int, resizeContainer: Boolean = false) {
+        val layout = params ?: return
+        layout.height = height
+        if (resizeContainer) containerView.updateLayoutParams { this.height = height }
+        updateOverlay { windowManager.updateViewLayout(containerView, layout) }
+    }
 
-            val stretchFactor = 1f + (stretchAmount / 300f).coerceAtMost(4.0f)
-            val newMinHeight = (initialHeight * stretchFactor).toInt()
-            mainLayout.minimumHeight = newMinHeight
+    private fun setTextMargin(margin: Int) {
+        views.islandDeviceName.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = margin }
+    }
 
-            val textMarginIncrease = (stretchAmount * 0.8f).toInt()
-
-            val deviceTextParams = deviceText.layoutParams as LinearLayout.LayoutParams
-            deviceTextParams.topMargin = textMarginIncrease
-            deviceText.layoutParams = deviceTextParams
-
-            val background = mainLayout.background
-            if (background is GradientDrawable) {
-                val cornerRadius = 56f
-                background.cornerRadius = cornerRadius
-            }
-
-            if (params != null) {
-                params!!.height = screenHeight
-
-                val containerParams = containerView.layoutParams
-                containerParams.height = screenHeight
-                containerView.layoutParams = containerParams
-
-                try {
-                    windowManager.updateViewLayout(containerView, params)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    private fun applyCustomStretchEffect(stretchAmount: Float) = updateOverlay {
+        val stretch = 1f + (stretchAmount / 300f).coerceAtMost(4f)
+        views.root.minimumHeight = (initialHeight * stretch).toInt()
+        setTextMargin((stretchAmount * 0.8f).toInt())
+        (views.root.background as? GradientDrawable)?.cornerRadius = 56f
+        resizeWindow(screenHeight, resizeContainer = true)
     }
 
     private fun resetAutoCloseTimer() {
-        autoCloseHandler?.removeCallbacks(autoCloseRunnable ?: return)
-        autoCloseHandler = Handler(Looper.getMainLooper())
-        autoCloseRunnable = Runnable { close() }
-        autoCloseHandler?.postDelayed(autoCloseRunnable!!, 4500)
+        mainHandler.removeCallbacks(autoClose)
+        mainHandler.postDelayed(autoClose, 4500)
     }
 
-    private fun springBackWithInertia(velocity: Float) {
+    private fun cancelMotion() {
         springAnimation.cancel()
         flingAnimator.cancel()
+    }
+
+    private fun spring(stiffness: Float) = SpringForce(0f)
+        .setDampingRatio(SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY)
+        .setStiffness(stiffness)
+
+    private fun springBackWithInertia(velocity: Float) {
+        cancelMotion()
 
         springAnimation.setStartVelocity(velocity)
 
         val baseStiffness = SpringForce.STIFFNESS_MEDIUM
         val dynamicStiffness = baseStiffness * (1f + (abs(velocity) / 3000f))
-        springAnimation.spring = SpringForce(0f)
-            .setDampingRatio(SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY)
-            .setStiffness(dynamicStiffness)
+        springAnimation.spring = spring(dynamicStiffness)
 
         resetStretchEffects()
 
-        if (params != null) {
-            params!!.height = WindowManager.LayoutParams.WRAP_CONTENT
-            try {
-                windowManager.updateViewLayout(containerView, params)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
+        resizeWindow(WindowManager.LayoutParams.WRAP_CONTENT)
         springAnimation.start()
     }
 
-    private fun resetStretchEffects() {
-        try {
-            val mainLayout = islandView.findViewById<LinearLayout>(R.id.island_window_layout)
-            val deviceText = islandView.findViewById<TextView>(R.id.island_device_name)
-
-            val heightAnimator = ValueAnimator.ofInt(mainLayout.minimumHeight, initialHeight)
-            heightAnimator.duration = 300
-            heightAnimator.interpolator = OvershootInterpolator(1.5f)
-            heightAnimator.addUpdateListener { animation ->
-                mainLayout.minimumHeight = animation.animatedValue as Int
+    private fun resetStretchEffects() = updateOverlay {
+        fun restore(start: Int, end: Int, update: (Int) -> Unit) {
+            ValueAnimator.ofInt(start, end).apply {
+                duration = 300
+                interpolator = OvershootInterpolator(1.5f)
+                addUpdateListener { update(it.animatedValue as Int) }
+                start()
             }
-
-            val deviceTextParams = deviceText.layoutParams as LinearLayout.LayoutParams
-            val textMarginAnimator = ValueAnimator.ofInt(deviceTextParams.topMargin, 0)
-            textMarginAnimator.duration = 300
-            textMarginAnimator.interpolator = OvershootInterpolator(1.5f)
-            textMarginAnimator.addUpdateListener { animation ->
-                deviceTextParams.topMargin = animation.animatedValue as Int
-                deviceText.layoutParams = deviceTextParams
-            }
-
-            heightAnimator.start()
-            textMarginAnimator.start()
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
+        val margin = (views.islandDeviceName.layoutParams as LinearLayout.LayoutParams).topMargin
+        restore(views.root.minimumHeight, initialHeight) { views.root.minimumHeight = it }
+        restore(margin, 0, ::setTextMargin)
     }
 
     private fun animateDismissWithInertia(velocity: Float) {
-        springAnimation.cancel()
-        flingAnimator.cancel()
+        cancelMotion()
 
         val baseDistance = -screenHeight
         val velocityFactor = (abs(velocity) / 2000f).coerceIn(0.5f, 2.0f)
@@ -564,207 +363,104 @@ class IslandWindow(private val context: Context) {
 
             containerView.alpha = 1f - progress
         }
-        flingAnimator.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                forceClose()
-            }
-        })
+        flingAnimator.doOnEnd { forceClose() }
 
         flingAnimator.interpolator = DecelerateInterpolator(1.2f)
         flingAnimator.start()
     }
 
     private fun animateExpandWithStretch(velocity: Float) {
-        springAnimation.cancel()
-        flingAnimator.cancel()
+        cancelMotion()
 
         val baseDuration = 600L
         val velocityFactor = (1800f / (abs(velocity) + 1800f)).coerceIn(0.5f, 1.5f)
         val expandDuration = (baseDuration * velocityFactor).toLong().coerceIn(300L, 700L)
 
-        if (params != null) {
-            params!!.height = screenHeight
-            try {
-                windowManager.updateViewLayout(containerView, params)
-            } catch (e: Exception) {
-                e.printStackTrace()
+        resizeWindow(screenHeight)
+
+        fun animate(from: Float, to: Float, durationMs: Long, easing: TimeInterpolator, update: (Float) -> Unit) =
+            ValueAnimator.ofFloat(from, to).apply {
+                duration = durationMs
+                interpolator = easing
+                addUpdateListener { update(it.animatedValue as Float) }
             }
-        }
 
-        val containerAnimator = ValueAnimator.ofFloat(containerView.translationY, screenHeight * 0.6f)
-        containerAnimator.duration = expandDuration
-        containerAnimator.interpolator = DecelerateInterpolator(0.8f)
-        containerAnimator.addUpdateListener { animation ->
-            containerView.translationY = animation.animatedValue as Float
+        val containerAnimator = animate(containerView.translationY, screenHeight * 0.6f, expandDuration, DecelerateInterpolator(0.8f)) {
+            containerView.translationY = it
         }
-
-        val stretchAnimator = ValueAnimator.ofFloat(0f, 1f)
-        stretchAnimator.duration = expandDuration
-        stretchAnimator.interpolator = OvershootInterpolator(0.5f)
-        stretchAnimator.addUpdateListener { animation ->
-            val progress = animation.animatedValue as Float
-            animateCustomStretch(progress)
-        }
-
-        val normalizeAnimator = ValueAnimator.ofFloat(1.0f, 0.0f)
-        normalizeAnimator.duration = 300
-        normalizeAnimator.startDelay = expandDuration - 150
-        normalizeAnimator.interpolator = AccelerateInterpolator(1.2f)
-        normalizeAnimator.addUpdateListener { animation ->
-            val progress = animation.animatedValue as Float
+        val stretchAnimator = animate(0f, 1f, expandDuration, OvershootInterpolator(0.5f), ::animateCustomStretch)
+        val normalizeAnimator = animate(1f, 0f, 300, AccelerateInterpolator(1.2f)) { progress ->
             containerView.alpha = progress
-
             if (progress < 0.7f) {
-                islandView.findViewById<VideoView>(R.id.island_video_view).visibility = View.GONE
-                islandView.findViewById<ImageView>(R.id.island_artwork).visibility = View.GONE
+                views.islandVideoView.visibility = View.GONE
+                views.islandArtwork.visibility = View.GONE
             }
         }
-        normalizeAnimator.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                ServiceManager.getService()?.startMainActivity()
-                forceClose()
-            }
-        })
+        normalizeAnimator.startDelay = expandDuration - 150
+        normalizeAnimator.doOnEnd {
+            ServiceManager.getService()?.startMainActivity()
+            forceClose()
+        }
 
         containerAnimator.start()
         stretchAnimator.start()
         normalizeAnimator.start()
     }
 
-    private fun animateCustomStretch(progress: Float) {
-        try {
-            val mainLayout = islandView.findViewById<LinearLayout>(R.id.island_window_layout)
-            val connectedText = islandView.findViewById<TextView>(R.id.island_connected_text)
-            val deviceText = islandView.findViewById<TextView>(R.id.island_device_name)
-
-            val targetHeight = (screenHeight * 0.7f).toInt()
-            val currentHeight = initialHeight + ((targetHeight - initialHeight) * progress)
-            mainLayout.minimumHeight = currentHeight.toInt()
-
-            val mainLayoutParams = mainLayout.layoutParams
-            mainLayoutParams.height = LinearLayout.LayoutParams.MATCH_PARENT
-            mainLayout.layoutParams = mainLayoutParams
-
-            val targetMargin = (400 * progress).toInt()
-            val deviceTextParams = deviceText.layoutParams as LinearLayout.LayoutParams
-            deviceTextParams.topMargin = targetMargin
-            deviceText.layoutParams = deviceTextParams
-
-            val baseTextSize = 24f
-            deviceText.textSize = baseTextSize + (progress * 8f)
-
-            val baseSubTextSize = 16f
-            connectedText.textSize = baseSubTextSize + (progress * 4f)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    private fun animateCustomStretch(progress: Float) = updateOverlay {
+        val targetHeight = (screenHeight * 0.7f).toInt()
+        views.root.minimumHeight = (initialHeight + (targetHeight - initialHeight) * progress).toInt()
+        views.root.updateLayoutParams { height = LinearLayout.LayoutParams.MATCH_PARENT }
+        setTextMargin((400 * progress).toInt())
+        views.islandDeviceName.textSize = 24f + progress * 8f
+        views.islandConnectedText.textSize = 16f + progress * 4f
     }
 
-    fun close() {
+    fun close() = close(immediate = false)
+    fun forceClose() = close(immediate = true)
+
+    private fun close(immediate: Boolean) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { close() }
+            mainHandler.post { close(immediate) }
             return
         }
+        if (isClosing) return
+        isClosing = true
         try {
-            if (isClosing) return
-            isClosing = true
-
             try {
                 context.unregisterReceiver(batteryReceiver)
-            } catch (e: Exception) {
-//                e.printStackTrace()
+            } catch (error: Exception) {
+                if (immediate) error.printStackTrace()
             }
-
             ServiceManager.getService()?.islandOpen = false
-            autoCloseHandler?.removeCallbacks(autoCloseRunnable ?: return)
-
-            resetStretchEffects()
-
-            val videoView = islandView.findViewById<VideoView>(R.id.island_video_view)
-            try {
-                videoView.stopPlayback()
-            } catch (e: Exception) {
-                e.printStackTrace()
+            mainHandler.removeCallbacks(autoClose)
+            if (immediate) {
+                cancelMotion()
+                cleanupAndRemoveView()
+            } else {
+                resetStretchEffects()
+                updateOverlay { views.islandVideoView.stopPlayback() }
+                animateWindow(containerView.scaleX, containerView.scaleY, containerView.translationY,
+                    0.5f, -200f, ::cleanupAndRemoveView)
             }
-
-            val scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, containerView.scaleX, 0.5f)
-            val scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, containerView.scaleY, 0.5f)
-            val translationY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, containerView.translationY, -200f)
-            ObjectAnimator.ofPropertyValuesHolder(containerView, scaleX, scaleY, translationY).apply {
-                duration = 700
-                interpolator = AnticipateOvershootInterpolator()
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        cleanupAndRemoveView()
-                    }
-                })
-                start()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            // Even if animation fails, ensure we cleanup
-            cleanupAndRemoveView()
+        } catch (error: Exception) {
+            error.printStackTrace()
+            if (immediate) isClosing = false else cleanupAndRemoveView()
         }
     }
 
     private fun cleanupAndRemoveView() {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { cleanupAndRemoveView() }
-            return
-        }
-        try {
-            containerView.visibility = View.GONE
-        } catch (e: Exception) {
-            e("IslandWindow", "Error setting visibility: $e")
-        }
-        try {
-            if (containerView.parent != null) {
-                windowManager.removeView(containerView)
-            }
-        } catch (e: Exception) {
-            e("IslandWindow", "Error removing view: $e")
-        }
-        isClosing = false
-        // Make sure all animations are canceled
-        try {
-            springAnimation.cancel()
-        } catch (e: Exception) {
-            e("IslandWindow", "Error cancelling spring animation $e")
-        }
-        try {
-            flingAnimator.cancel()
-        } catch (e: Exception) {
-            e("IslandWindow", "Error cancelling fling animation $e")
-        }
-    }
-
-    fun forceClose() {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { forceClose() }
-            return
-        }
-        try {
-            if (isClosing) return
-            isClosing = true
-
+        fun clean(action: String, perform: () -> Unit) {
             try {
-                context.unregisterReceiver(batteryReceiver)
-            } catch (e: Exception) {
-                e.printStackTrace()
+                perform()
+            } catch (error: Exception) {
+                e("IslandWindow", "Error $action: $error")
             }
-
-            ServiceManager.getService()?.islandOpen = false
-            autoCloseHandler?.removeCallbacks(autoCloseRunnable ?: return)
-
-            // Cancel all ongoing animations
-            springAnimation.cancel()
-            flingAnimator.cancel()
-
-            // Immediately remove the view without animations
-            cleanupAndRemoveView()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            isClosing = false
         }
+        clean("setting visibility") { containerView.visibility = View.GONE }
+        clean("removing view") { if (containerView.parent != null) windowManager.removeView(containerView) }
+        isClosing = false
+        clean("cancelling spring animation") { springAnimation.cancel() }
+        clean("cancelling fling animation") { flingAnimator.cancel() }
     }
 }

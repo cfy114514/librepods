@@ -34,8 +34,6 @@ internal class AACPManager {
         return allowed
     }
     fun receivePacket(packet: ByteArray, generation: Long = this.generation, canReceive: () -> Boolean = { true }) {
-        val current = { isCurrentDeviceSession(generation) && canReceive() }
-        if (!current()) return
 @@RECEIVE@@
     }
 @@DATA_PACKET@@

@@ -12,23 +12,25 @@ class AudioProfileOwnershipTest {
     private val peer = "AA:BB:CC:DD:EE:FF"
     private fun policy() = AudioProfileOwnership(setOf(a2dp, headset)).apply { select(peer) }
 
+    private val state = policy()
+
+    private fun releaseProfile(profile: Int, accepted: Boolean = true) {
+        val release = state.beginRelease(peer, restorable = true)!!
+        state.recordReleased(release, profile, accepted)
+    }
+
     @Test fun passiveFirstBatteryAndEarReportsCannotClaimAudio() {
-        val state = policy()
         repeat(100_000) { assertNull(state.beginRestore(peer)) }
         assertFalse(state.hasReleased(peer))
     }
 
     @Test fun rejectedReleaseNeverGrantsReconnect() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, false)
+        releaseProfile(a2dp, accepted = false)
         assertNull(state.beginRestore(peer))
     }
 
     @Test fun restoreOnlyIncludesProfilesTheApplicationActuallyReleased() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, headset, true)
+        releaseProfile(headset)
         val restore = state.beginRestore(peer)!!
         assertEquals(setOf(headset), restore.profiles)
         assertEquals(setOf(headset), restore.releasedProfiles)
@@ -38,9 +40,7 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun socketDropKeepsAcceptedForbiddenPoliciesButInvalidatesOldCallbacks() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val oldRestore = state.beginRestore(peer)!!
         state.socketClosed()
         assertFalse(state.withCurrent(oldRestore, a2dp) { fail("Old reader must not restore") })
@@ -49,16 +49,13 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun socketDropNeverKeepsAnUnfulfilledAutomaticClaim() {
-        val state = policy()
         state.claim(peer)
         state.socketClosed()
         assertNull(state.beginRestore(peer))
     }
 
     @Test fun ownershipLossRevokesReleaseAndBlocksFurtherPassiveReleases() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val restore = state.beginRestore(peer)!!
         state.revoke(lost = true)
         assertFalse(state.allowsMediaControl(peer))
@@ -72,7 +69,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun realLocalConnectionOrExplicitClaimCanEndOwnershipLoss() {
-        val state = policy()
         state.revoke(lost = true)
         state.localProfileConnected("11:22:33:44:55:66", a2dp)
         assertNull(state.beginRelease(peer, true))
@@ -85,7 +81,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun explicitReconnectSupersedesRestoresAndDisconnectSupersedesExplicitReconnect() {
-        val state = policy()
         state.claim(peer)
         val restore = state.beginRestore(peer)!!
         val manual = state.beginExplicitConnect(peer)
@@ -97,7 +92,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun puttingEarphonesBackInBeforeProfileCallbackCancelsThePendingRelease() {
-        val state = policy()
         val release = state.beginRelease(peer, true)!!
         assertNull(state.beginRestore(peer))
         assertFalse(state.withCurrent(release, a2dp) { fail("Superseded release must not forbid audio") })
@@ -106,7 +100,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun firstPassiveReportCannotCancelTheManualAudioConnectionItFollows() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         assertNull(state.beginRestore(peer))
         assertTrue(state.withCurrent(manual, a2dp) {})
@@ -114,10 +107,8 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun disablingAutomaticClaimInvalidatesItsCallbackButKeepsAcceptedRelease() {
-        val state = policy()
         state.claim(peer)
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val restore = state.beginRestore(peer)!!
         state.cancelClaim()
         assertFalse(state.isCurrent(restore))
@@ -128,7 +119,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun wrongPeerAndChangedSelectionInvalidatePendingOperations() {
-        val state = policy()
         state.claim(peer)
         val restore = state.beginRestore(peer)!!
         assertNull(state.beginRestore("11:22:33:44:55:66"))
@@ -139,7 +129,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun expiredBleClaimCannotRestoreUnreleasedProfiles() {
-        val state = policy()
         state.claim(peer)
         val restore = state.beginRestore(peer)!!
         state.expireClaim()
@@ -149,10 +138,8 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun expiredBleClaimPreservesAcceptedPolicyRelease() {
-        val state = policy()
         state.claim(peer)
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val restore = state.beginRestore(peer)!!
         state.expireClaim()
         assertTrue(state.withCurrent(restore, a2dp) {})
@@ -161,7 +148,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun expiredBleClaimPreservesManualSelectionBeforeAdmission() {
-        val state = policy()
         state.claim(peer)
         val selection = state.captureSelection(peer)!!
         state.expireClaim()
@@ -170,7 +156,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun expiredBlePresencePreservesExplicitRequestButRealDisconnectRevokesIt() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         state.expireClaim()
         assertTrue(state.withCurrent(manual, a2dp) {})
@@ -180,7 +165,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun passiveClaimCannotReplaceQueuedManualAudio() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         state.claim(peer.lowercase())
         assertTrue(state.withCurrent(manual, a2dp) {})
@@ -188,7 +172,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun manualProtectsEveryReservedProfileUntilAllWorkFinishes() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         state.completeExplicitProfile(manual, a2dp)
         assertFalse(state.withCurrent(manual, a2dp) { fail("Completed profile cannot run twice") })
@@ -202,7 +185,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun ordinaryCompletionPreservesSelectionAndMediaButNotExplicitTicket() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         val selection = state.captureSelection(peer)!!
         val media = state.captureMedia(peer)!!
@@ -214,7 +196,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun unsuccessfulExplicitWorkCanRetireWithoutEverPublishingControl() {
-        val state = policy()
         val failed = state.beginExplicitConnect(peer)
         // Terminal completion also represents lookup rejection or a denied profile.
         state.completeExplicitProfile(failed, a2dp)
@@ -224,7 +205,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun timeoutRetiresLateActionsAndAllowsAFreshClaim() {
-        val state = policy()
         val timedOut = state.beginExplicitConnect(peer)
         val media = state.captureMedia(peer)!!
         state.abandonExplicitConnect(timedOut)
@@ -236,7 +216,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun duplicateAndStaleCompletionsCannotReleaseANewerManualRequest() {
-        val state = policy()
         val old = state.beginExplicitConnect(peer)
         val current = state.beginExplicitConnect(peer)
         state.completeExplicitProfile(old, a2dp)
@@ -252,7 +231,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun automaticTakeoverCannotSupersedeActiveUserWork() {
-        val state = policy()
         val manual = state.beginExplicitConnect(peer)
         val selection = state.captureSelection(peer)!!
         assertNull(state.beginExplicitConnectIfCurrent(selection, userInitiated = false))
@@ -263,7 +241,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun userCanSupersedeAutomaticWorkAndAutomaticWorkCanReplaceAutomaticWork() {
-        val state = policy()
         val first = state.beginExplicitConnectIfCurrent(state.captureSelection(peer)!!, userInitiated = false)!!
         val second = state.beginExplicitConnectIfCurrent(state.captureSelection(peer)!!, userInitiated = false)!!
         assertFalse(state.isCurrent(first))
@@ -276,7 +253,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun freshPassiveClaimCanReplaceAutomaticRequestWhoseSourceExpired() {
-        val state = policy()
         val automatic = state.beginExplicitConnectIfCurrent(state.captureSelection(peer)!!, userInitiated = false)!!
         state.expireClaim()
         assertTrue(state.claim(peer))
@@ -286,7 +262,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun atomicUserAdmissionSurvivesPassiveClaimButRejectsChangedSelectionOrSource() {
-        val state = policy()
         state.claim(peer)
         val manual = state.beginExplicitConnectIfSelected(peer.lowercase())!!
         assertTrue(state.withCurrent(manual, a2dp) {})
@@ -312,32 +287,45 @@ class AudioProfileOwnershipTest {
         }
     }
 
-    @Test fun timeoutDoesNotWaitForBinderAndRejectsItsLateContinuation() {
-        val state = policy()
-        val manual = state.beginExplicitConnect(peer)
+    private fun assertLateBinderRejected(
+        ticket: AudioProfileOwnership.Ticket,
+        waitSeconds: Long = 1,
+        holdSeconds: Long = 3,
+        retire: () -> Unit,
+        beforeBinderReturns: () -> Unit = {},
+        onBinderReturn: () -> Unit = {}
+    ) {
         val entered = CountDownLatch(1)
         val complete = CountDownLatch(1)
         val workers = Executors.newFixedThreadPool(2)
         try {
             val blocked = workers.submit<Boolean> {
-                state.withCurrent(manual, a2dp) {
+                state.withCurrent(ticket, a2dp) {
                     entered.countDown()
-                    assertTrue(complete.await(3, TimeUnit.SECONDS))
+                    assertTrue("Binder was never released", complete.await(holdSeconds, TimeUnit.SECONDS))
+                    onBinderReturn()
                 }
             }
-            assertTrue(entered.await(1, TimeUnit.SECONDS))
-            workers.submit { state.abandonExplicitConnect(manual) }.get(500, TimeUnit.MILLISECONDS)
+            assertTrue("Binder was never entered", entered.await(waitSeconds, TimeUnit.SECONDS))
+            workers.submit(retire).get(500, TimeUnit.MILLISECONDS)
+            beforeBinderReturns()
             complete.countDown()
-            assertFalse(blocked.get(1, TimeUnit.SECONDS))
-            assertFalse(state.withCurrent(manual, headset) { fail("Timed-out headset request") })
-            assertTrue(state.claim(peer))
-        } finally { complete.countDown(); workers.shutdownNow() }
+            assertFalse("Retired Binder result was accepted", blocked.get(waitSeconds, TimeUnit.SECONDS))
+        } finally {
+            complete.countDown()
+            workers.shutdownNow()
+        }
+    }
+
+    @Test fun timeoutDoesNotWaitForBinderAndRejectsItsLateContinuation() {
+        val manual = state.beginExplicitConnect(peer)
+        assertLateBinderRejected(manual, retire = { state.abandonExplicitConnect(manual) })
+        assertFalse(state.withCurrent(manual, headset) { fail("Timed-out headset request") })
+        assertTrue(state.claim(peer))
     }
 
     @Test fun failedRestoreAndInvalidSocketKeepReleaseForAValidRetry() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val restore = state.beginRestore(peer)!!
         assertFalse(state.withCurrent(restore, a2dp, valid = { false }) { fail("Socket closed") })
         assertTrue(state.hasReleased(peer))
@@ -348,9 +336,7 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun removingEarphonesCancelsPendingAutomaticPlayWithoutLosingReleaseOrManualConnect() {
-        val state = policy()
-        val release = state.beginRelease(peer, true)!!
-        state.recordReleased(release, a2dp, true)
+        releaseProfile(a2dp)
         val restore = state.beginRestore(peer)!!
         state.cancelPendingRestore()
         assertFalse(state.isCurrent(restore))
@@ -361,28 +347,13 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun revocationDoesNotWaitForEnteredBinderAndRejectsItsLateCompletion() {
-        val state = policy()
         state.claim(peer)
         val restore = state.beginRestore(peer)!!
-        val entered = CountDownLatch(1)
-        val complete = CountDownLatch(1)
-        val workers = Executors.newFixedThreadPool(2)
-        try {
-            val mutation = workers.submit<Boolean> {
-                state.withCurrent(restore, a2dp) {
-                    entered.countDown()
-                    assertTrue(complete.await(5, TimeUnit.SECONDS))
-                    state.recordRestored(restore, a2dp)
-                }
-            }
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
-            val revocation = workers.submit { state.revoke(lost = true) }
-            revocation.get(500, TimeUnit.MILLISECONDS)
-            assertFalse(state.isCurrent(restore))
-            complete.countDown()
-            assertFalse(mutation.get(5, TimeUnit.SECONDS))
-            assertFalse(state.withCurrent(restore, headset) { fail("Revoked callback") })
-        } finally { complete.countDown(); workers.shutdownNow() }
+        assertLateBinderRejected(restore, waitSeconds = 5, holdSeconds = 5,
+            retire = { state.revoke(lost = true) },
+            beforeBinderReturns = { assertFalse(state.isCurrent(restore)) },
+            onBinderReturn = { state.recordRestored(restore, a2dp) })
+        assertFalse(state.withCurrent(restore, headset) { fail("Revoked callback") })
     }
 
     private fun pendingReleaseScenario(accepted: Boolean, invalidate: (AudioProfileOwnership) -> Unit = {}) {
@@ -432,7 +403,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun policyWriteFailureClearsPendingGrant() {
-        val state = policy()
         val release = state.beginRelease(peer, true)!!
         assertThrows(IllegalStateException::class.java) {
             state.applyReleasePolicy(release, a2dp) { throw IllegalStateException("Binder failure") }
@@ -441,26 +411,14 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun selectionReturnsWhileBinderIsBlockedAndInvalidatesQueuedOldProfile() {
-        val state = policy()
         val ticket = state.beginExplicitConnect(peer)
-        val entered = CountDownLatch(1)
-        val complete = CountDownLatch(1)
-        val workers = Executors.newFixedThreadPool(2)
-        try {
-            val blocked = workers.submit<Boolean> {
-                state.withCurrent(ticket, a2dp) { entered.countDown(); assertTrue(complete.await(3, TimeUnit.SECONDS)) }
-            }
-            assertTrue(entered.await(1, TimeUnit.SECONDS))
-            workers.submit { state.select("11:22:33:44:55:66") }.get(500, TimeUnit.MILLISECONDS)
-            assertFalse(state.isCurrent(ticket))
-            complete.countDown()
-            assertFalse(blocked.get(1, TimeUnit.SECONDS))
-            assertFalse(state.withCurrent(ticket, headset) { fail("Old headset callback") })
-        } finally { complete.countDown(); workers.shutdownNow() }
+        assertLateBinderRejected(ticket,
+            retire = { state.select("11:22:33:44:55:66") },
+            beforeBinderReturns = { assertFalse(state.isCurrent(ticket)) })
+        assertFalse(state.withCurrent(ticket, headset) { fail("Old headset callback") })
     }
 
     @Test fun invalidatedLookupNeverEntersOrRegistersAPolicyWrite() {
-        val state = policy()
         val ticket = state.beginRelease(peer, true)!!
         state.beginRestore(peer)
         assertFalse(state.applyReleasePolicy(ticket, a2dp) { fail("No policy entry after query became stale"); true })
@@ -468,7 +426,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun socketLossKeepsAcceptedEnteredReleaseForLaterValidReconnect() {
-        val state = policy()
         val ticket = state.beginRelease(peer, true)!!
         assertTrue(state.applyReleasePolicy(ticket, a2dp) { state.socketClosed(); true })
         assertTrue(state.hasReleased(peer))
@@ -476,7 +433,6 @@ class AudioProfileOwnershipTest {
     }
 
     @Test fun explicitConnectSupersedesLateReleaseWithoutKeepingAutomaticGrant() {
-        val state = policy()
         val ticket = state.beginRelease(peer, true)!!
         assertTrue(state.applyReleasePolicy(ticket, a2dp) { state.beginExplicitConnect(peer); true })
         assertFalse(state.hasReleased(peer))

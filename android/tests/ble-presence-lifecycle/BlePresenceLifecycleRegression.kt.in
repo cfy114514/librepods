@@ -21,6 +21,12 @@ private const val MODE_PRIVATE = 0
 private annotation class SuppressLint(vararg val names: String)
 private annotation class RequiresApi(val api: Int)
 private object Build { object VERSION_CODES { const val R = 30 } }
+private object Manifest {
+    object permission {
+        const val BLUETOOTH_PRIVILEGED = "android.permission.BLUETOOTH_PRIVILEGED"
+        const val MODIFY_PHONE_STATE = "android.permission.MODIFY_PHONE_STATE"
+    }
+}
 private object Log { fun d(tag: String, message: String) = Unit; fun w(tag: String, message: String, error: Exception) = Unit }
 class BluetoothDevice(val address: String)
 private class BluetoothSocket(val remoteDevice: BluetoothDevice, var isConnected: Boolean = true)

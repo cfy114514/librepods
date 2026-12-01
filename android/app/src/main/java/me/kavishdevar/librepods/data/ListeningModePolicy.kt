@@ -5,19 +5,18 @@ internal fun isOffListeningModeAllowed(deviceValue: ByteArray?, fallback: Boolea
     deviceValue?.firstOrNull()?.let { it == 0x01.toByte() } ?: fallback
 
 /** A saved option only describes the peer that supplied or received that setting. */
-internal fun ownedOffListeningMode(value: Boolean?, owner: String, selected: String): Boolean {
-    val address = batteryHistoryIdentity(selected) ?: return true
-    return if (batteryHistoryIdentity(owner) == address) value ?: true else true
-}
+internal fun ownedOffListeningMode(value: Boolean?, owner: String, selected: String): Boolean =
+    value != false || matchingAirPodsAddress(owner, selected) == null
 
 /** Canonical visual/cycle order, independent of the protocol's numeric mode ordering. */
 internal fun availableListeningModes(capabilities: Set<Capability>?, allowOff: Boolean): List<Int> {
     if (capabilities == null || Capability.LISTENING_MODE !in capabilities) return emptyList()
-    return buildList {
-        if (allowOff) add(1)
-        add(3)
-        if (Capability.ADAPTIVE_AUDIO in capabilities) add(4)
-        add(2)
+    return NoiseControlMode.displayOrder.mapNotNull { mode ->
+        when {
+            mode == NoiseControlMode.OFF && !allowOff -> null
+            mode == NoiseControlMode.ADAPTIVE && Capability.ADAPTIVE_AUDIO !in capabilities -> null
+            else -> mode.wireValue
+        }
     }
 }
 

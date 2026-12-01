@@ -4,8 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PacketLogFormatterTest {
+    private val formatter = PacketLogFormatter()
+
     @Test fun repeatsReuseBothFormattedStringsWithoutChangingRawText() {
-        val formatter = PacketLogFormatter()
         val bytes = byteArrayOf(0, 1, 0x7F, 0x80.toByte(), 0xFF.toByte())
         formatter.format(bytes, "AirPods")
         val received = formatter.received
@@ -19,7 +20,6 @@ class PacketLogFormatterTest {
         }
     }
     @Test fun callerMutationAndChangedLengthsCannotHideChangedBytes() {
-        val formatter = PacketLogFormatter()
         val bytes = byteArrayOf(1, 2)
         formatter.format(bytes, "AirPods")
         val first = formatter.entry
@@ -35,7 +35,6 @@ class PacketLogFormatterTest {
         assertEquals("Data received: 01 00", formatter.received)
     }
     @Test fun changedSourcesCannotReuseAnotherSourcesHistoryLabel() {
-        val formatter = PacketLogFormatter()
         val bytes = byteArrayOf(1)
         formatter.format(bytes, "AirPods")
         val first = formatter.entry
@@ -58,7 +57,6 @@ class PacketLogFormatterTest {
         assertNotSame(small, formatter.entry)
     }
     @Test fun clearReleasesTheMemoizedTextAndEmptyPacketsKeepTheirOriginalText() {
-        val formatter = PacketLogFormatter()
         formatter.format(byteArrayOf(), "AirPods")
         val empty = formatter.entry
         assertEquals("Data received: ", formatter.received)
@@ -70,7 +68,6 @@ class PacketLogFormatterTest {
         assertNotSame(empty, formatter.entry)
     }
     @Test fun serializedConcurrentCallersAlwaysReceiveTheirOwnPacketAndSource() {
-        val formatter = PacketLogFormatter()
         val workers = java.util.concurrent.Executors.newFixedThreadPool(4)
         try {
             val jobs = (0..3).map { index -> workers.submit {

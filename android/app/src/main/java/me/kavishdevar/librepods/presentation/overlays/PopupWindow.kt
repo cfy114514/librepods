@@ -19,18 +19,10 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
 import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.PixelFormat
-import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -41,27 +33,26 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.widget.ImageButton
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.ImageView
-import android.widget.VideoView
+import androidx.core.animation.doOnEnd
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.AirPodsNotifications
 import me.kavishdevar.librepods.data.Battery
+import me.kavishdevar.librepods.data.BroadcastUpdates
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatteryStatus
+import me.kavishdevar.librepods.databinding.PopupWindowBinding
 
 @SuppressLint("InflateParams", "ClickableViewAccessibility")
 class PopupWindow(
     private val context: Context,
     private val onCloseCallback: () -> Unit = {}
 ) {
-    private val mView: View
+    private val views = PopupWindowBinding.inflate(LayoutInflater.from(context))
+    private val mView get() = views.root
     private var isClosing = false
-    private var autoCloseHandler = Handler(Looper.getMainLooper())
-    private var autoCloseRunnable: Runnable? = null
-    private var batteryUpdateReceiver: BroadcastReceiver? = null
+    private val autoCloseHandler = Handler(Looper.getMainLooper())
+    private val autoClose = Runnable { close() }
+    private var batteryUpdateReceiver: BroadcastUpdates? = null
 
     @Suppress("DEPRECATION")
     private val mParams: WindowManager.LayoutParams = WindowManager.LayoutParams().apply {
@@ -87,23 +78,7 @@ class PopupWindow(
     private val mWindowManager: WindowManager
 
     init {
-        val layoutInflater = context.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        mView = layoutInflater.inflate(R.layout.popup_window, null)
-        mParams.x = 0
-        mParams.y = 0
-
-        mView.setOnClickListener {
-            close()
-        }
-
-        mView.findViewById<ImageButton>(R.id.close_button).setOnClickListener {
-            close()
-        }
-
-        val ll = mView.findViewById<LinearLayout>(R.id.linear_layout)
-        ll.setOnClickListener {
-            close()
-        }
+        listOf(mView, views.closeButton, views.linearLayout).forEach { it.setOnClickListener { close() } }
 
         @Suppress("DEPRECATION")
         mView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -114,18 +89,9 @@ class PopupWindow(
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
         mView.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN) {
-                val touchY = event.rawY
-                val popupTop = mView.top
-                if (touchY < popupTop) {
-                    close()
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
+            val outside = event.action == MotionEvent.ACTION_DOWN && event.rawY < mView.top
+            if (outside) close()
+            outside
         }
         mWindowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     }
@@ -133,88 +99,50 @@ class PopupWindow(
     @SuppressLint("InlinedApi", "SetTextI18s")
     fun open(name: String = "AirPods Pro", batteryNotification: AirPodsNotifications.BatteryNotification, artworkRes: Int? = null) {
         try {
-            if (mView.windowToken == null && mView.parent == null && !isClosing) {
-                mView.findViewById<TextView>(R.id.name).text = name
+            if (mView.windowToken != null || mView.parent != null || isClosing) return
+            views.name.text = name
 
-                updateBatteryStatus(batteryNotification)
+            updateBatteryStatus(batteryNotification)
 
-                val vid = mView.findViewById<VideoView>(R.id.video)
-                val artwork = mView.findViewById<ImageView>(R.id.connection_artwork)
-                if (artworkRes != null) {
-                    vid.stopPlayback()
-                    vid.visibility = View.GONE
-                    artwork.setImageResource(artworkRes)
-                    artwork.visibility = View.VISIBLE
-                } else {
-                    artwork.visibility = View.GONE
-                    vid.visibility = View.VISIBLE
-                    vid.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
-                    vid.setVideoPath("android.resource://me.kavishdevar.librepods/" + R.raw.connected)
-                    vid.start()
-                    vid.setOnCompletionListener { vid.start() }
-                }
-
-                try {
-                    mWindowManager.addView(mView, mParams)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-
-                val displayMetrics = mView.context.resources.displayMetrics
-                val screenHeight = displayMetrics.heightPixels
-
-                mView.translationY = screenHeight.toFloat()
-                mView.alpha = 1f
-
-                val translationY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, screenHeight.toFloat(), 0f)
-
-                ObjectAnimator.ofPropertyValuesHolder(mView, translationY).apply {
-                    duration = 500
-                    interpolator = DecelerateInterpolator()
-                    start()
-                }
-
-                registerBatteryUpdateReceiver()
-
-                autoCloseRunnable = Runnable { close() }
-                autoCloseHandler.postDelayed(autoCloseRunnable!!, 12000)
+            showOverlayArtwork(views.video, views.connectionArtwork, artworkRes) {
+                setVideoPath("android.resource://me.kavishdevar.librepods/" + R.raw.connected)
+                start()
+                setOnCompletionListener { start() }
             }
+
+            updateOverlay { mWindowManager.addView(mView, mParams) }
+
+            val screenHeight = mView.resources.displayMetrics.heightPixels.toFloat()
+
+            mView.translationY = screenHeight
+            mView.alpha = 1f
+
+            ObjectAnimator.ofFloat(mView, View.TRANSLATION_Y, screenHeight, 0f).apply {
+                duration = 500
+                interpolator = DecelerateInterpolator()
+                start()
+            }
+
+            registerBatteryUpdateReceiver()
+
+            autoCloseHandler.postDelayed(autoClose, 12000)
         } catch (e: Exception) {
             Log.e("PopupWindow", "Error opening popup: ${e.message}")
             onCloseCallback()
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun registerBatteryUpdateReceiver() {
-        batteryUpdateReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == AirPodsNotifications.BATTERY_DATA) {
-                    val batteryList = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableArrayListExtra("data", Battery::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableArrayListExtra("data")
-                    }
-                    if (batteryList != null) {
-                        updateBatteryStatusFromList(batteryList)
-                    }
-                }
-            }
+        batteryUpdateReceiver = BroadcastUpdates(context, listOf(AirPodsNotifications.BATTERY_DATA), overlayReceiverFlags) {
+            it.overlayBatteries()?.let(::updateBatteryStatusFromList)
         }
-
-        val filter = IntentFilter(AirPodsNotifications.BATTERY_DATA)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(batteryUpdateReceiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            context.registerReceiver(batteryUpdateReceiver, filter)
-        }
+        batteryUpdateReceiver?.register()
     }
 
     private fun unregisterBatteryUpdateReceiver() {
         batteryUpdateReceiver?.let {
             try {
-                context.unregisterReceiver(it)
+                it.close()
                 batteryUpdateReceiver = null
             } catch (e: Exception) {
                 Log.e("PopupWindow", "Error unregistering battery receiver: ${e.message}")
@@ -223,39 +151,18 @@ class PopupWindow(
     }
 
     private fun updateBatteryStatusFromList(batteryList: List<Battery>) {
-        val batteryLeftText = mView.findViewById<TextView>(R.id.left_battery)
-        val batteryRightText = mView.findViewById<TextView>(R.id.right_battery)
-        val batteryCaseText = mView.findViewById<TextView>(R.id.case_battery)
-
-        batteryLeftText.text = batteryList.find { it.component == BatteryComponent.LEFT }?.let {
-            if (it.status != BatteryStatus.DISCONNECTED) {
-                "\uDBC3\uDC8E    ${it.level}%"
-            } else {
-                ""
-            }
-        } ?: ""
-
-        batteryRightText.text = batteryList.find { it.component == BatteryComponent.RIGHT }?.let {
-            if (it.status != BatteryStatus.DISCONNECTED) {
-                "\uDBC3\uDC8D    ${it.level}%"
-            } else {
-                ""
-            }
-        } ?: ""
-
-        batteryCaseText.text = batteryList.find { it.component == BatteryComponent.CASE }?.let {
-            if (it.status != BatteryStatus.DISCONNECTED) {
-                "\uDBC3\uDE6C    ${it.level}%"
-            } else {
-                ""
-            }
-        } ?: ""
+        fun label(component: Int, symbol: String): String {
+            val reading = batteryList.firstOrNull { it.component == component }
+            return if (reading != null && reading.status != BatteryStatus.DISCONNECTED) "$symbol    ${reading.level}%" else ""
+        }
+        views.leftBattery.text = label(BatteryComponent.LEFT, "\uDBC3\uDC8E")
+        views.rightBattery.text = label(BatteryComponent.RIGHT, "\uDBC3\uDC8D")
+        views.caseBattery.text = label(BatteryComponent.CASE, "\uDBC3\uDE6C")
     }
 
     @SuppressLint("SetTextI18s")
     fun updateBatteryStatus(batteryNotification: AirPodsNotifications.BatteryNotification) {
-        val batteryStatus = batteryNotification.getBattery()
-        updateBatteryStatusFromList(batteryStatus)
+        updateBatteryStatusFromList(batteryNotification.getBattery())
     }
 
     fun close() {
@@ -263,30 +170,25 @@ class PopupWindow(
             if (isClosing) return
             isClosing = true
 
-            autoCloseRunnable?.let { autoCloseHandler.removeCallbacks(it) }
+            autoCloseHandler.removeCallbacks(autoClose)
             unregisterBatteryUpdateReceiver()
 
-            val vid = mView.findViewById<VideoView>(R.id.video)
-            vid.stopPlayback()
+            views.video.stopPlayback()
 
             ObjectAnimator.ofFloat(mView, "translationY", mView.height.toFloat()).apply {
                 duration = 500
                 interpolator = AccelerateInterpolator()
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        try {
-                            mView.visibility = View.GONE
-                            if (mView.parent != null) {
-                                mWindowManager.removeView(mView)
-                            }
-                        } catch (e: Exception) {
-                            Log.e("PopupWindow", "Error removing view: ${e.message}")
-                        } finally {
-                            isClosing = false
-                            onCloseCallback()
-                        }
+                doOnEnd {
+                    try {
+                        mView.visibility = View.GONE
+                        if (mView.parent != null) mWindowManager.removeView(mView)
+                    } catch (e: Exception) {
+                        Log.e("PopupWindow", "Error removing view: ${e.message}")
+                    } finally {
+                        isClosing = false
+                        onCloseCallback()
                     }
-                })
+                }
                 start()
             }
         } catch (e: Exception) {

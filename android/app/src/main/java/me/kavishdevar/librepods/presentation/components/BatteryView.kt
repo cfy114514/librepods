@@ -23,23 +23,24 @@ package me.kavishdevar.librepods.presentation.components
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.Composable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,6 +50,7 @@ import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatteryStatus
 import me.kavishdevar.librepods.data.isAvailableReading
+import me.kavishdevar.librepods.presentation.theme.systemAppleColors
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Composable
@@ -57,92 +59,50 @@ fun BatteryView(
     budsRes: Int,
     caseRes: Int
 ) {
-    val left = batteryList.find { it.component == BatteryComponent.LEFT && it.isAvailableReading() }
-    val right = batteryList.find { it.component == BatteryComponent.RIGHT && it.isAvailableReading() }
-    val case = batteryList.find { it.component == BatteryComponent.CASE && it.isAvailableReading() }
+    val preview = LocalInspectionMode.current
+    val readings = batteryList.toList()
+    val (left, right, case, combined) = remember(readings, preview) {
+        if (preview) previewBatteries(readings) else NativeBatteryView.select(readings)
+    }
 
-    val leftLevel = left?.level ?: 0
-    val rightLevel = right?.level ?: 0
-    val caseLevel = case?.level ?: 0
-
-    val singleDisplayed = left != null && right != null && left.status == right.status && (leftLevel - rightLevel) in -3..3
-
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier.widthIn(max = 500.dp),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    bitmap = ImageBitmap.imageResource(budsRes),
-                    contentDescription = stringResource(R.string.buds),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp)
-                )
-
-                if (singleDisplayed) {
-                    BatteryIndicator(
-                        leftLevel.coerceAtMost(rightLevel),
-                        left.status
-                    )
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(Modifier.widthIn(max = 500.dp), horizontalArrangement = Arrangement.Center) {
+            BatteryColumn(budsRes, R.string.buds) {
+                if (combined != null) {
+                    BatteryIndicator(combined.level, combined.status)
                 } else {
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (left != null) {
-                            BatteryIndicator(
-                                leftLevel,
-                                left.status,
-                                "\uDBC6\uDCE5"
-                            )
-                        }
-
-                        if (left != null && right != null) {
-                            Spacer(modifier = Modifier.width(16.dp))
-                        }
-
-                        if (right != null) {
-                            BatteryIndicator(
-                                rightLevel,
-                                right.status,
-                                "\uDBC6\uDCE8"
-                            )
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        left?.let { BatteryIndicator(it.level, it.status, "\uDBC6\uDCE5") }
+                        if (left != null && right != null) Spacer(Modifier.width(16.dp))
+                        right?.let { BatteryIndicator(it.level, it.status, "\uDBC6\uDCE8") }
                         if (left == null && right == null) Text("—", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(
-                    bitmap = ImageBitmap.imageResource(caseRes),
-                    contentDescription = stringResource(R.string.case_alt),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp)
-                )
-
-                if (case != null) {
-                    BatteryIndicator(
-                        caseLevel,
-                        case.status,
-                        prefix = if (!singleDisplayed) "\uDBC3\uDE6C" else ""
-                    )
-                } else Text("—", style = MaterialTheme.typography.bodyMedium)
+            BatteryColumn(caseRes, R.string.case_alt) {
+                if (case == null) Text("—", style = MaterialTheme.typography.bodyMedium)
+                else BatteryIndicator(case.level, case.status, prefix = if (combined != null) "" else "\uDBC3\uDE6C")
             }
         }
+    }
+}
+
+// Layoutlib does not load the Android JNI library when rendering a desktop preview.
+private fun previewBatteries(readings: List<Battery>): BatteryIndicators {
+    fun first(component: Int) = readings.find { it.component == component && it.isAvailableReading() }
+    val left = first(BatteryComponent.LEFT)
+    val right = first(BatteryComponent.RIGHT)
+    val combined = if (left != null && right != null && left.status == right.status && left.level - right.level in -3..3) {
+        if (left.level <= right.level) left else right
+    } else null
+    return BatteryIndicators(left, right, first(BatteryComponent.CASE), combined)
+}
+
+@Composable
+private fun RowScope.BatteryColumn(image: Int, description: Int, content: @Composable () -> Unit) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(ImageBitmap.imageResource(image), stringResource(description), Modifier.fillMaxWidth().padding(8.dp))
+        content()
     }
 }
 
@@ -155,7 +115,7 @@ fun BatteryViewPreview() {
         Battery(BatteryComponent.CASE, 60, BatteryStatus.NOT_CHARGING)
     )
 
-    val bg = if (isSystemInDarkTheme()) Color.Black else Color(0xFFF2F2F7)
+    val bg = systemAppleColors().surfaceContainer
 
     Box(
         modifier = Modifier

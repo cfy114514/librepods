@@ -29,21 +29,22 @@ internal class GestureSampleWindow(private val capacity: Int) {
     fun clear() { start = 0; size = 0 }
     fun isEmpty(): Boolean = size == 0
 
-    fun averageLast(count: Int = size): Double {
-        require(count >= 0)
-        val n = minOf(count, size)
-        if (n == 0) return Double.NaN
-        var sum = 0.0
-        for (index in size - n until size) sum += this[index]
-        return sum / n
+    fun recent(count: Int): List<Double> {
+        require(count >= 0) { "Requested element count $count is less than zero." }
+        val retained = minOf(count, size)
+        return List(retained) { this[size - retained + it] }
     }
 
-    fun absoluteAverageLast(count: Int): Double {
+    fun averageLast(count: Int = size): Double = meanLast(count) { it }
+
+    fun absoluteAverageLast(count: Int): Double = meanLast(count, ::abs)
+
+    internal inline fun meanLast(count: Int = size, transform: (Double) -> Double): Double {
         require(count >= 0)
         val n = minOf(count, size)
         if (n == 0) return Double.NaN
         var sum = 0.0
-        for (index in size - n until size) sum += abs(this[index])
+        for (index in size - n until size) sum += transform(this[index])
         return sum / n
     }
 
@@ -52,18 +53,11 @@ internal class GestureSampleWindow(private val capacity: Int) {
         val n = minOf(count, size)
         if (n <= 1) return 0.0
         val mean = averageLast(n)
-        var sum = 0.0
-        for (index in size - n until size) {
-            val difference = this[index] - mean
-            sum += difference * difference
+        return meanLast(n) {
+            val difference = it - mean
+            difference * difference
         }
-        return sum / n
     }
 
-    fun normalizedVariance(mean: Double): Double {
-        if (size == 0) return Double.NaN
-        var sum = 0.0
-        for (index in 0 until size) sum += (this[index] / mean - 1.0).pow(2)
-        return sum / size
-    }
+    fun normalizedVariance(mean: Double): Double = meanLast(size) { (it / mean - 1.0).pow(2) }
 }

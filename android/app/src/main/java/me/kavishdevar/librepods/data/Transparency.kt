@@ -18,156 +18,56 @@
 
 package me.kavishdevar.librepods.data
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.bluetooth.ATTHandles
-import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 data class TransparencySettings(
     val enabled: Boolean,
-    val leftEQ: FloatArray,
-    val rightEQ: FloatArray,
-    val leftAmplification: Float,
-    val rightAmplification: Float,
-    val leftTone: Float,
-    val rightTone: Float,
-    val leftConversationBoost: Boolean,
-    val rightConversationBoost: Boolean,
-    val leftAmbientNoiseReduction: Float,
-    val rightAmbientNoiseReduction: Float,
+    override val leftEQ: FloatArray,
+    override val rightEQ: FloatArray,
+    override val leftAmplification: Float,
+    override val rightAmplification: Float,
+    override val leftTone: Float,
+    override val rightTone: Float,
+    override val leftConversationBoost: Boolean,
+    override val rightConversationBoost: Boolean,
+    override val leftAmbientNoiseReduction: Float,
+    override val rightAmbientNoiseReduction: Float,
     val netAmplification: Float,
     val balance: Float,
     val ownVoiceAmplification: Float? = null
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+) : StereoHearingSettings {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is TransparencySettings && enabled == other.enabled &&
+            sameChannels(other) && ownVoiceAmplification == other.ownVoiceAmplification)
 
-        other as TransparencySettings
-
-        if (enabled != other.enabled) return false
-        if (leftAmplification != other.leftAmplification) return false
-        if (rightAmplification != other.rightAmplification) return false
-        if (leftTone != other.leftTone) return false
-        if (rightTone != other.rightTone) return false
-        if (leftConversationBoost != other.leftConversationBoost) return false
-        if (rightConversationBoost != other.rightConversationBoost) return false
-        if (leftAmbientNoiseReduction != other.leftAmbientNoiseReduction) return false
-        if (rightAmbientNoiseReduction != other.rightAmbientNoiseReduction) return false
-        if (!leftEQ.contentEquals(other.leftEQ)) return false
-        if (!rightEQ.contentEquals(other.rightEQ)) return false
-        if (ownVoiceAmplification != other.ownVoiceAmplification) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = enabled.hashCode()
-        result = 31 * result + leftAmplification.hashCode()
-        result = 31 * result + rightAmplification.hashCode()
-        result = 31 * result + leftTone.hashCode()
-        result = 31 * result + rightTone.hashCode()
-        result = 31 * result + leftConversationBoost.hashCode()
-        result = 31 * result + rightConversationBoost.hashCode()
-        result = 31 * result + leftAmbientNoiseReduction.hashCode()
-        result = 31 * result + rightAmbientNoiseReduction.hashCode()
-        result = 31 * result + leftEQ.contentHashCode()
-        result = 31 * result + rightEQ.contentHashCode()
-        result = 31 * result + (ownVoiceAmplification?.hashCode() ?: 0)
-        return result
-    }
+    override fun hashCode(): Int = channelHash(enabled.hashCode()) * 31 + ownVoiceAmplification.hashCode()
 }
 
 fun parseTransparencySettingsResponse(data: ByteArray): TransparencySettings? {
-    if (data.size < 50) return null // 50 is arbitrary, too lazy to count
-    val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-
-    val enabled = buffer.float
-
-    val leftEQ = FloatArray(8)
-    for (i in 0..7) {
-        leftEQ[i] = buffer.float
-    }
-    val leftAmplification = buffer.float
-    val leftTone = buffer.float
-    val leftConvFloat = buffer.float
-    val leftConversationBoost = leftConvFloat > 0.5f
-    val leftAmbientNoiseReduction = buffer.float
-
-    val rightEQ = FloatArray(8)
-    for (i in 0..7) {
-        rightEQ[i] = buffer.float
-    }
-
-    val rightAmplification = buffer.float
-    val rightTone = buffer.float
-    val rightConvFloat = buffer.float
-    val rightConversationBoost = rightConvFloat > 0.5f
-    val rightAmbientNoiseReduction = buffer.float
-
-    val ownVoiceAmplification = if (buffer.remaining() >= 4) {
-        buffer.float
-    } else {
-        null
-    }
-
-    val avg = (leftAmplification + rightAmplification) / 2
-    val amplification = avg.coerceIn(-1f, 1f)
-    val diff = rightAmplification - leftAmplification
-    val balance = diff.coerceIn(-1f, 1f)
-
+    val values = NativeHearing.decode(data, hearingAid = false) ?: return null
+    val left = HearingChannel(values, 1)
+    val right = HearingChannel(values, 13)
     return TransparencySettings(
-        enabled = enabled > 0.5f,
-        leftEQ = leftEQ,
-        rightEQ = rightEQ,
-        leftAmplification = leftAmplification,
-        rightAmplification = rightAmplification,
-        leftTone = leftTone,
-        rightTone = rightTone,
-        leftConversationBoost = leftConversationBoost,
-        rightConversationBoost = rightConversationBoost,
-        leftAmbientNoiseReduction = leftAmbientNoiseReduction,
-        rightAmbientNoiseReduction = rightAmbientNoiseReduction,
-        netAmplification = amplification,
-        balance = balance,
-        ownVoiceAmplification = ownVoiceAmplification
+        enabled = values[0] > 0.5f,
+        leftEQ = left.eq, rightEQ = right.eq,
+        leftAmplification = left.amplification, rightAmplification = right.amplification,
+        leftTone = left.tone, rightTone = right.tone,
+        leftConversationBoost = left.conversationBoost, rightConversationBoost = right.conversationBoost,
+        leftAmbientNoiseReduction = left.noiseReduction, rightAmbientNoiseReduction = right.noiseReduction,
+        netAmplification = ((left.amplification + right.amplification) / 2).coerceIn(-1f, 1f),
+        balance = (right.amplification - left.amplification).coerceIn(-1f, 1f),
+        ownVoiceAmplification = values.getOrNull(25)
     )
 }
 
 private var debounceJob: Job? = null
 
 fun sendTransparencySettings(writer: (ATTHandles, ByteArray) -> Unit, transparencySettings: TransparencySettings) {
-    debounceJob?.cancel()
-    debounceJob = CoroutineScope(Dispatchers.IO).launch {
-        delay(100)
-        try {
-            val data = encodeTransparencySettings(transparencySettings)
-            writer(ATTHandles.TRANSPARENCY, data)
-        } catch (e: IOException) {
-            e.printStackTrace()
-        }
+    debounceJob = debounceHearingWrite(debounceJob) {
+        writer(ATTHandles.TRANSPARENCY, encodeTransparencySettings(transparencySettings))
     }
 }
 
-fun encodeTransparencySettings(settings: TransparencySettings): ByteArray {
-    val buffer = ByteBuffer.allocate(if (settings.ownVoiceAmplification != null) 104 else 100)
-        .order(ByteOrder.LITTLE_ENDIAN)
-    buffer.putFloat(if (settings.enabled) 1f else 0f)
-    for (eq in settings.leftEQ) buffer.putFloat(eq)
-    buffer.putFloat(settings.leftAmplification)
-    buffer.putFloat(settings.leftTone)
-    buffer.putFloat(if (settings.leftConversationBoost) 1f else 0f)
-    buffer.putFloat(settings.leftAmbientNoiseReduction)
-    for (eq in settings.rightEQ) buffer.putFloat(eq)
-    buffer.putFloat(settings.rightAmplification)
-    buffer.putFloat(settings.rightTone)
-    buffer.putFloat(if (settings.rightConversationBoost) 1f else 0f)
-    buffer.putFloat(settings.rightAmbientNoiseReduction)
-    settings.ownVoiceAmplification?.let { buffer.putFloat(it) }
-    return buffer.array()
-}
+fun encodeTransparencySettings(settings: TransparencySettings): ByteArray =
+    NativeHearing.encode(null, settings, settings.enabled, settings.ownVoiceAmplification)

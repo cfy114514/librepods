@@ -23,39 +23,40 @@ internal class BatteryHistoryStore @JvmOverloads constructor(context: Context, w
 private object BatteryHistoryRepositories {
     @Volatile private var repository: BatteryHistoryRepository? = null
     fun open(context: Context): BatteryHistoryRepository {
-        repository?.let { it.requestInitialLoad(); return it }
-        var reused = false
-        val opened = synchronized(this) {
-            repository?.also { reused = true } ?: run {
-                // Both opening preferences and awaiting XML loading happen only in IO.
-                val preferences by lazy { context.getSharedPreferences("battery_history", Context.MODE_PRIVATE) }
-                BatteryHistoryRepository(BatteryHistorySnapshot(), Dispatchers.IO,
-                save = { snapshot -> preferences.edit {
-                    clear()
-                    putInt("version", 1)
-                    putString("address", snapshot.address)
-                    snapshot.readings.forEach { (component, reading) ->
-                        putInt("level_$component", reading.level)
-                        putLong("seen_$component", reading.observedAt)
-                    }
-                } }, elapsed = SystemClock::elapsedRealtime, wallTime = System::currentTimeMillis,
-                onError = { Log.w("BatteryHistory", "Could not load or save battery history", it) },
-                load = { decode(preferences.all) }).also { repository = it }
-            }
+        val existing = repository ?: synchronized(this) {
+            repository ?: return create(context).also { repository = it }
         }
-        if (reused) opened.requestInitialLoad()
-        return opened
+        existing.requestInitialLoad()
+        return existing
+    }
+
+    private fun create(context: Context): BatteryHistoryRepository {
+        // Both opening preferences and awaiting XML loading happen only in IO.
+        val preferences by lazy { context.getSharedPreferences("battery_history", Context.MODE_PRIVATE) }
+        return BatteryHistoryRepository(BatteryHistorySnapshot(), Dispatchers.IO,
+            save = { snapshot -> preferences.edit {
+                clear()
+                putInt("version", 1)
+                putString("address", snapshot.address)
+                snapshot.readings.forEach { (component, reading) ->
+                    putInt("level_$component", reading.level)
+                    putLong("seen_$component", reading.observedAt)
+                }
+            } }, elapsed = SystemClock::elapsedRealtime, wallTime = System::currentTimeMillis,
+            onError = { Log.w("BatteryHistory", "Could not load or save battery history", it) },
+            load = { decode(preferences.all) })
     }
 
     private fun decode(values: Map<String, *>): BatteryHistorySnapshot {
         if (values["version"] != 1) return BatteryHistorySnapshot()
         val address = batteryHistoryIdentity(values["address"] as? String ?: "") ?: return BatteryHistorySnapshot()
-        val readings = batteryComponents.mapNotNull { component ->
-            val level = values["level_$component"] as? Int
-            val observedAt = values["seen_$component"] as? Long
-            if (level != null && level in 0..100 && observedAt != null && observedAt > 0)
-                component to BatteryHistoryReading(level, observedAt) else null
-        }.toMap()
-        return BatteryHistorySnapshot(address, readings)
+        return BatteryHistorySnapshot(address, buildMap(batteryComponents.size) {
+            for (component in batteryComponents) {
+                val level = values["level_$component"] as? Int
+                val observedAt = values["seen_$component"] as? Long
+                if (level != null && level in 0..100 && observedAt != null && observedAt > 0)
+                    put(component, BatteryHistoryReading(level, observedAt))
+            }
+        })
     }
 }

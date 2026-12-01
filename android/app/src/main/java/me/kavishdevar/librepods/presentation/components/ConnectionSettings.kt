@@ -21,7 +21,6 @@
 package me.kavishdevar.librepods.presentation.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -33,17 +32,8 @@ fun ConnectionSettings(
     onAutomaticConnectionChanged: (Boolean) -> Unit,
 ) {
     StyledList {
-        StyledToggle(
-            label = stringResource(R.string.ear_detection),
-            checked = automaticEarDetectionEnabled,
-            onCheckedChange = onAutomaticEarDetectionChanged
-        )
-
-        StyledToggle(
-            label = stringResource(R.string.automatically_connect),
-            description = stringResource(R.string.automatically_connect_description),
-            checked = automaticConnectionEnabled,
-            onCheckedChange = onAutomaticConnectionChanged
-        )
+        ToggleOption(R.string.ear_detection, automaticEarDetectionEnabled, onAutomaticEarDetectionChanged)
+        ToggleOption(R.string.automatically_connect, automaticConnectionEnabled, onAutomaticConnectionChanged,
+            R.string.automatically_connect_description)
     }
 }

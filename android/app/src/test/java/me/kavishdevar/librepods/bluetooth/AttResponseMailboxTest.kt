@@ -7,8 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AttResponseMailboxTest {
+    private val mailbox = AttResponseMailbox()
+
     @Test fun matchingErrorReleasesRequestButUnrelatedAndShortErrorsDoNot() {
-        val mailbox = AttResponseMailbox()
         val pending = mailbox.expect(0x0B, 0x0A)
         mailbox.offer(byteArrayOf(1, 0x12, 0x18, 0, 3))
         mailbox.offer(byteArrayOf(1, 0x0A))
@@ -19,7 +20,6 @@ class AttResponseMailboxTest {
         mailbox.finish(pending)
     }
     @Test fun unsolicitedNotificationsAndRepliesAreNotSavedForFutureRequests() {
-        val mailbox = AttResponseMailbox()
         repeat(100_000) {
             mailbox.offer(byteArrayOf(0x1B, 0x18, 0, 1))
             mailbox.offer(byteArrayOf(0x0B, 1))
@@ -30,7 +30,6 @@ class AttResponseMailboxTest {
     }
 
     @Test fun responseArrivingBeforeAwaitIsRetainedAndNotificationsDoNotConsumeIt() {
-        val mailbox = AttResponseMailbox()
         val pending = mailbox.expect(0x0B)
         mailbox.offer(byteArrayOf(0x1B, 0x18, 0, 1))
         mailbox.offer(byteArrayOf(0x13))
@@ -41,7 +40,6 @@ class AttResponseMailboxTest {
     }
 
     @Test fun duplicateRepliesCannotBuildAnUnboundedBacklog() {
-        val mailbox = AttResponseMailbox()
         val pending = mailbox.expect(0x0B)
         mailbox.offer(byteArrayOf(0x0B, 42))
         repeat(100_000) { mailbox.offer(byteArrayOf(0x0B, 43)) }
@@ -51,7 +49,6 @@ class AttResponseMailboxTest {
     }
 
     @Test fun finishedRequestDoesNotLeakAReplyToTheNextRequest() {
-        val mailbox = AttResponseMailbox()
         val first = mailbox.expect(0x0B)
         mailbox.offer(byteArrayOf(0x0B, 1))
         mailbox.finish(first)
@@ -64,7 +61,6 @@ class AttResponseMailboxTest {
     }
 
     @Test fun disconnectReleasesWaitingRequestAndAllowsANewSession() {
-        val mailbox = AttResponseMailbox()
         val pending = mailbox.expect(0x13)
         val executor = Executors.newSingleThreadExecutor()
         try {
@@ -83,7 +79,6 @@ class AttResponseMailboxTest {
 
     @Test(expected = IllegalStateException::class)
     fun overlappingRequestsMustBeSerializedByTheCaller() {
-        val mailbox = AttResponseMailbox()
         mailbox.expect(0x0B)
         mailbox.expect(0x13)
     }

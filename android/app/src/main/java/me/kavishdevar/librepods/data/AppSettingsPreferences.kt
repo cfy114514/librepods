@@ -53,15 +53,13 @@ internal data class AppSettingsPreferenceState(
 internal class AppSettingsPreferences(
     dispatcher: CoroutineDispatcher, backend: () -> AppSettingsPreferenceBackend
 ) : Closeable {
-    private sealed interface Work {
-        data class Read(val version: Long) : Work
-        class Write(val bucket: Int, val changes: Map<AppSetting, Any?>) : Work
-        data object Maintain : Work
+    private inner class Write(val bucket: Int, val changes: Map<AppSetting, Any?>) : () -> Unit {
+        override fun invoke() = write(this)
     }
     private val lock = Any()
     private val backend by lazy(backend)
-    private val observers = mutableSetOf<Any>()
-    private val desired = mutableMapOf<Int, Work.Write>()
+    private var subscriberCount = 0
+    private val desired = mutableMapOf<Int, Write>()
     private var readVersion = 0L
     private var closed = false
     // Registration and SDK operations are only accessed by this serial worker.
@@ -69,28 +67,23 @@ internal class AppSettingsPreferences(
     private val mutableState = MutableStateFlow(AppSettingsPreferenceState())
     val state = mutableState.asStateFlow()
     private val listener: () -> Unit = { refresh() }
-    private val worker = KeyedWorkSession<Int, Work>(WORK_KEYS, dispatcher) { work ->
-        when (work) {
-            is Work.Read -> read(work.version)
-            is Work.Write -> write(work)
-            Work.Maintain -> maintain()
-        }
-    }
+    private val worker = KeyedWorkSession<Int, () -> Unit>(WORK_KEYS, dispatcher) { it() }
+    private val maintenance = ::maintain
+    private val observed get() = !closed && subscriberCount > 0 // Read under lock.
 
     internal class Subscription internal constructor(
-        private val parent: AppSettingsPreferences, private val token: Any, val minimumReadVersion: Long
+        private val parent: AppSettingsPreferences, val minimumReadVersion: Long
     ) : Closeable {
         private val closed = AtomicBoolean()
         fun refresh() { if (!closed.get()) parent.refresh() }
         fun retry() { if (!closed.get()) parent.retry() }
-        override fun close() { if (closed.compareAndSet(false, true)) parent.unsubscribe(token) }
+        override fun close() { if (closed.compareAndSet(false, true)) parent.unsubscribe() }
     }
 
     fun subscribe(): Subscription {
-        val token = Any()
-        val version = synchronized(lock) { check(!closed); observers.add(token); ++readVersion }
+        val version = synchronized(lock) { check(!closed); subscriberCount++; ++readVersion }
         offerRead(version)
-        return Subscription(this, token, version)
+        return Subscription(this, version)
     }
 
     fun set(key: AppSetting, value: Any?): Boolean {
@@ -106,15 +99,17 @@ internal class AppSettingsPreferences(
         return offerWrite(PREMIUM_BUCKET, changes)
     }
 
-    private fun offerWrite(bucket: Int, changes: Map<AppSetting, Any?>, force: Boolean = false, expected: Work.Write? = null): Boolean {
+    private fun offerWrite(bucket: Int, changes: Map<AppSetting, Any?>, retryOf: Write? = null): Boolean {
         val request = synchronized(lock) {
             if (closed) return false
-            if (expected != null && desired[bucket] !== expected) return false
             val current = desired[bucket]
-            if (!force && current?.changes == changes && bucket !in mutableState.value.failedWrites) return true
-            if (!force && current == null && bucket !in mutableState.value.failedWrites &&
-                mutableState.value.values?.let { values -> changes.all { (key, value) -> values[key] == (value ?: key.default) } } == true) return true
-            Work.Write(bucket, changes.toMap()).also {
+            if (retryOf != null && current !== retryOf) return false
+            if (retryOf == null && bucket !in mutableState.value.failedWrites) {
+                if (current?.changes == changes) return true
+                val saved = mutableState.value.values
+                if (current == null && saved != null && changes.all { (key, value) -> saved[key] == (value ?: key.default) }) return true
+            }
+            Write(bucket, changes.toMap()).also {
                 desired[bucket] = it
                 mutableState.value = mutableState.value.copy(values = mutableState.value.values?.let(::overlay))
             }
@@ -123,49 +118,45 @@ internal class AppSettingsPreferences(
     }
 
     private fun refresh() {
-        val version = synchronized(lock) { if (closed || observers.isEmpty()) return; ++readVersion }
+        val version = synchronized(lock) { if (!observed) return; ++readVersion }
         offerRead(version)
     }
     private fun offerRead(version: Long) {
-        worker.offerIf(READ_BUCKET, Work.Read(version)) {
-            synchronized(lock) { !closed && observers.isNotEmpty() && readVersion == version }
+        worker.offerIf(READ_BUCKET, { read(version) }) {
+            synchronized(lock) { observed && readVersion == version }
         }
     }
     private fun retry() {
         val writes = synchronized(lock) { if (closed) return; desired.values.toList() }
-        writes.forEach { offerWrite(it.bucket, it.changes, force = true, expected = it) }
+        writes.forEach { offerWrite(it.bucket, it.changes, retryOf = it) }
         refresh()
     }
-    private fun unsubscribe(token: Any) {
-        val empty = synchronized(lock) { observers.remove(token); observers.isEmpty() }
-        if (empty) worker.offer(MAINTAIN_BUCKET, Work.Maintain)
+    private fun unsubscribe() {
+        val empty = synchronized(lock) { closed || --subscriberCount == 0 }
+        if (empty) worker.offer(MAINTAIN_BUCKET, maintenance)
     }
 
-    private fun ensureRegistration(): Boolean {
-        if (synchronized(lock) { closed || observers.isEmpty() }) return false
-        if (!registered) {
-            try { backend.register(listener); registered = true }
-            catch (error: Exception) { runCatching { backend.unregister(listener) }; throw error }
-        }
-        if (synchronized(lock) { closed || observers.isEmpty() }) { maintain(); return false }
-        return true
-    }
     private fun read(version: Long) {
         try {
-            if (!ensureRegistration()) return
+            if (synchronized(lock) { !observed }) return
+            if (!registered) {
+                try { backend.register(listener); registered = true }
+                catch (error: Exception) { runCatching { backend.unregister(listener) }; throw error }
+            }
+            if (synchronized(lock) { !observed }) { maintain(); return }
             val values = backend.read()
-            synchronized(lock) {
-                if (!closed && observers.isNotEmpty() && version == readVersion)
-                    mutableState.value = mutableState.value.copy(values = overlay(values), readVersion = version, readFailed = false)
-            }
+            publishRead(version) { it.copy(values = overlay(values), readVersion = version, readFailed = false) }
         } catch (_: Exception) {
-            synchronized(lock) {
-                if (!closed && observers.isNotEmpty() && version == readVersion)
-                    mutableState.value = mutableState.value.copy(readFailed = true)
-            }
+            publishRead(version) { it.copy(readFailed = true) }
         }
     }
-    private fun write(request: Work.Write) {
+
+    private inline fun publishRead(version: Long, update: (AppSettingsPreferenceState) -> AppSettingsPreferenceState) {
+        synchronized(lock) {
+            if (observed && version == readVersion) mutableState.value = update(mutableState.value)
+        }
+    }
+    private fun write(request: Write) {
         if (synchronized(lock) { closed || desired[request.bucket] !== request }) return
         try {
             check(backend.write(request.changes)) { "Preference commit failed" }
@@ -185,19 +176,24 @@ internal class AppSettingsPreferences(
             }
         }
     }
-    private fun overlay(values: Map<AppSetting, Any>): Map<AppSetting, Any> = values.toMutableMap().apply {
-        desired.values.forEach { request -> request.changes.forEach { (key, value) -> this[key] = value ?: key.default } }
-    }.toMap()
+    private fun overlay(values: Map<AppSetting, Any>): Map<AppSetting, Any> {
+        if (desired.isEmpty()) return values.toMap()
+        val merged = values.toMutableMap()
+        for (request in desired.values) {
+            for ((key, value) in request.changes) merged[key] = value ?: key.default
+        }
+        return if (merged.size > 1) merged else merged.toMap()
+    }
     private fun maintain() {
-        if (synchronized(lock) { closed || observers.isEmpty() } && registered) {
+        if (synchronized(lock) { !observed } && registered) {
             backend.unregister(listener)
             registered = false
         }
         if (synchronized(lock) { closed }) worker.close()
     }
     override fun close() {
-        synchronized(lock) { if (closed) return; closed = true; observers.clear(); desired.clear() }
-        worker.offer(MAINTAIN_BUCKET, Work.Maintain)
+        synchronized(lock) { if (closed) return; closed = true; desired.clear() }
+        worker.offer(MAINTAIN_BUCKET, maintenance)
     }
 
     companion object {

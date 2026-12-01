@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.utils
 
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -122,17 +121,8 @@ class ConversationVolumeSessionTest {
             catch (_: ClassCastException) { }
         }
     }
-    private class Dispatcher : CoroutineDispatcher() {
-        val queued = ArrayDeque<Runnable>()
-        var running = false
-        override fun dispatch(context: CoroutineContext, block: Runnable) { queued.addLast(block) }
-        fun drain() { var limit = 1000; running = true
-            try { while (queued.isNotEmpty()) { check(limit-- > 0); queued.removeFirst().run() } }
-            finally { running = false }
-        }
-    }
     private class Fixture {
-        val dispatcher = Dispatcher(); val ticks = ArrayDeque<Pair<Runnable, Long>>()
+        val dispatcher = QueuedTestDispatcher(); val ticks = ArrayDeque<Pair<Runnable, Long>>()
         val errors = mutableListOf<Exception>(); val events = mutableListOf<String>()
         val session = ConversationVolumeSession(dispatcher, errors::add,
             schedule = { action, delay -> ticks.addLast(action to delay) },

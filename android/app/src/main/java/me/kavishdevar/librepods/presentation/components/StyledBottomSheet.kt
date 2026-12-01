@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -55,45 +56,34 @@ fun StyledBottomSheet(
         Color.Transparent
     }
 
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            containerColor = if (opaque) surfaceColor else Color.Transparent,
-            dragHandle = { },
-            shape = RoundedCornerShape(animatedCorner),
-            scrimColor = scrimColor,
-            modifier = Modifier.padding(4.dp)
-        ) {
+    val shape = RoundedCornerShape(animatedCorner)
+    val fill = when {
+        opaque -> surfaceColor
+        isDarkTheme -> Color.DarkGray.copy(alpha = 0.3f)
+        else -> Color(0xFFE0E0E0).copy(alpha = 0.45f)
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = sheetState,
+        containerColor = if (opaque) surfaceColor else Color.Transparent,
+        dragHandle = {}, shape = shape, scrimColor = scrimColor, modifier = Modifier.padding(4.dp)
+    ) {
         val innerBackdrop = rememberLayerBackdrop()
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(animatedCorner))
-                .drawBackdrop(
-                    backdrop = backdrop,
-                    exportedBackdrop = innerBackdrop,
-                    shape = { RoundedCornerShape(animatedCorner) },
-                    effects = {
-                        vibrancy()
-                        blur(4f.dp.toPx())
-                        lens(12f.dp.toPx(), 48f.dp.toPx(), true)
-                        },
-                        onDrawSurface = {
-                            drawRect(
-                                if (opaque) {
-                                    surfaceColor
-                                } else if (isDarkTheme) {
-                                    Color.DarkGray.copy(alpha = 0.3f)
-                                } else {
-                                    Color(0xFFE0E0E0).copy(alpha = 0.45f)
-                                }
-                            )
-                        }
-                )
-                .padding(top = 24.dp)
-                .padding(horizontal = 16.dp)
+            Modifier.fillMaxWidth().modalGlass(backdrop, innerBackdrop, shape, fill)
+                .padding(top = 24.dp).padding(horizontal = 16.dp)
         ) {
             content(innerBackdrop, progress)
         }
     }
 }
+
+internal fun Modifier.modalGlass(backdrop: LayerBackdrop, inner: LayerBackdrop, shape: Shape, fill: Color): Modifier =
+    clip(shape).drawBackdrop(
+        backdrop = backdrop, exportedBackdrop = inner, shape = { shape },
+        effects = {
+            vibrancy()
+            blur(4.dp.toPx())
+            lens(12.dp.toPx(), 48.dp.toPx(), true)
+        },
+        onDrawSurface = { drawRect(fill) }
+    )

@@ -21,7 +21,6 @@ package me.kavishdevar.librepods.utils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.bluetooth.HeadTrackingMotion
-import kotlin.math.roundToInt
 
 data class Orientation(val pitch: Float = 0f, val yaw: Float = 0f)
 data class Acceleration(val vertical: Float = 0f, val horizontal: Float = 0f)
@@ -33,68 +32,27 @@ object HeadTracking {
     private val _acceleration = MutableStateFlow(Acceleration())
     val acceleration = _acceleration.asStateFlow()
 
-    private val calibrationSamples = mutableListOf<Triple<Int, Int, Int>>()
-    private var isCalibrated = false
-    private var o1Neutral = 19000
-    private var o2Neutral = 0
-    private var o3Neutral = 0
-
-    private const val CALIBRATION_SAMPLE_COUNT = 10
-    private const val ORIENTATION_OFFSET = 5500
+    private val sample = FloatArray(4)
 
     @Synchronized
     internal fun processMotion(motion: HeadTrackingMotion) {
-        val o1 = motion.o1
-        val o2 = motion.o2
-        val o3 = motion.o3
-        val horizontalAccel = motion.horizontal.toFloat()
-        val verticalAccel = motion.vertical.toFloat()
-
-        if (!isCalibrated) {
-            calibrationSamples.add(Triple(o1, o2, o3))
-            if (calibrationSamples.size >= CALIBRATION_SAMPLE_COUNT) {
-                calibrate()
-            }
-            return
-        }
-
-        val orientation = calculateOrientation(o1, o2, o3)
+        if (!NativeHeadOrientation.sample(motion.o2, motion.o3, motion.vertical, motion.horizontal, sample)) return
+        val orientation = Orientation(sample[0], sample[1])
+        val acceleration = Acceleration(sample[2], sample[3])
         _orientation.value = orientation
-
-        _acceleration.value = Acceleration(verticalAccel, horizontalAccel)
-    }
-
-    private fun calibrate() {
-        if (calibrationSamples.size < 3) return
-
-        // Add offset during calibration
-        o1Neutral = calibrationSamples.map { it.first + ORIENTATION_OFFSET }.average().roundToInt()
-        o2Neutral = calibrationSamples.map { it.second + ORIENTATION_OFFSET }.average().roundToInt()
-        o3Neutral = calibrationSamples.map { it.third + ORIENTATION_OFFSET }.average().roundToInt()
-
-        isCalibrated = true
-        calibrationSamples.clear()
-    }
-
-    @Suppress("UnusedVariable")
-    private fun calculateOrientation(o1: Int, o2: Int, o3: Int): Orientation {
-        if (!isCalibrated) return Orientation()
-
-        val o1Norm = (o1 + ORIENTATION_OFFSET) - o1Neutral
-        val o2Norm = (o2 + ORIENTATION_OFFSET) - o2Neutral
-        val o3Norm = (o3 + ORIENTATION_OFFSET) - o3Neutral
-
-        val pitch = (o2Norm + o3Norm) / 2f / 32000f * 180f
-        val yaw = (o2Norm - o3Norm) / 2f / 32000f * 180f
-
-        return Orientation(pitch, yaw)
+        _acceleration.value = acceleration
     }
 
     @Synchronized
     fun reset() {
-        calibrationSamples.clear()
-        isCalibrated = false
+        NativeHeadOrientation.reset()
         _orientation.value = Orientation()
         _acceleration.value = Acceleration()
     }
+}
+
+private object NativeHeadOrientation {
+    init { System.loadLibrary("librepods_core") }
+    external fun sample(o2: Int, o3: Int, vertical: Int, horizontal: Int, output: FloatArray): Boolean
+    external fun reset()
 }

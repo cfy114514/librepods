@@ -30,30 +30,15 @@ fun PressAndHoldSettings(
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit
 ) {
-    val leftActionText = when (leftAction) {
-        StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
-        StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
-        else -> "INVALID!!"
+    StyledList(title = stringResource(R.string.press_and_hold_airpods)) {
+        InfoRow(R.string.left, actionLabel(leftAction), navigateToLeftLongPress)
+        InfoRow(R.string.right, actionLabel(rightAction), navigateToRightLongPress)
     }
+}
 
-    val rightActionText = when (rightAction) {
-        StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
-        StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
-        else -> "INVALID!!"
-    }
-
-    StyledList(
-        title = stringResource(R.string.press_and_hold_airpods)
-    ) {
-        StyledListItem(
-            name = stringResource(R.string.left),
-            description = leftActionText,
-            onClick = navigateToLeftLongPress
-        )
-        StyledListItem(
-            name = stringResource(R.string.right),
-            description = rightActionText,
-            onClick = navigateToRightLongPress,
-        )
-    }
+@Composable
+private fun actionLabel(action: StemAction) = when (action) {
+    StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
+    StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
+    else -> "INVALID!!"
 }

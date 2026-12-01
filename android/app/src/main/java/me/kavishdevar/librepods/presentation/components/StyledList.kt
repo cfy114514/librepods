@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,9 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.AndroidUiModes.UI_MODE_NIGHT_YES
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.Wallpapers.GREEN_DOMINATED_EXAMPLE
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardShape
+import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.presentation.theme.sectionHeader
@@ -37,29 +40,8 @@ fun StyledList(
     scope.content()
 
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val containerShape = if (m3eEnabled) RoundedCornerShape(24.dp) else AppleSettingsCardShape
-
-    Column (modifier = modifier) {
-        title?.let {
-            Box(
-                modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
-            ) {
-                Text(
-                    text = it,
-                    color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.labelSmallEmphasized
-                )
-            }
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surface, containerShape)
-                .clip(containerShape)
-        ) {
+    Column(modifier) {
+        SettingsCard(title, m3eEnabled, radius = 24.dp) {
             if (m3eEnabled && description != null) {
                 Text(
                     text = description,
@@ -84,6 +66,57 @@ fun StyledList(
         )
         Spacer(modifier = Modifier.height(4.dp))
     }
+}
+
+@Composable
+internal fun SettingsCard(
+    title: String?, material: Boolean, radius: Dp, modifier: Modifier = Modifier.fillMaxWidth(),
+    headingPadding: Dp = 12.dp, highlight: Boolean = false, content: @Composable () -> Unit,
+) {
+    ListHeading(title, material, headingPadding)
+    val shape = if (material) RoundedCornerShape(radius) else AppleSettingsCardShape
+    val fill = when {
+        !material -> MaterialTheme.colorScheme.surface
+        highlight -> MaterialTheme.colorScheme.primaryContainer
+        else -> Color.Transparent
+    }
+    Column(modifier.background(fill, shape).clip(shape)) { content() }
+}
+
+@Composable
+internal fun ListDivider(index: Int, count: Int, material: Boolean, start: Dp = 0.dp, end: Dp = 0.dp) {
+    if (index + 1 == count) return
+    if (material) Spacer(Modifier.height(2.dp))
+    else HorizontalDivider(Modifier.padding(start = start, end = end), thickness = 1.dp, color = Color(0x40888888))
+}
+
+@Composable
+internal fun ListHeading(title: String?, material: Boolean, bottom: Dp = 12.dp) {
+    if (title == null) return
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.background(if (material) Color.Transparent else colors.surfaceContainer)
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = if (material) bottom else 4.dp)
+    ) {
+        Text(
+            title, style = MaterialTheme.typography.labelSmallEmphasized,
+            color = if (material) colors.primary else colors.sectionHeader
+        )
+    }
+}
+
+@Composable
+internal fun segmentedItemShapes(index: Int, count: Int) = ListItemDefaults.shapes().run {
+    val outer = 24.dp
+    val inner = 8.dp
+    val top = if (count == 1 || index == 0) outer else inner
+    val bottom = if (count == 1 || index == count - 1) outer else inner
+    val round = RoundedCornerShape(outer)
+    copy(
+        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+        pressedShape = round, selectedShape = round, hoveredShape = round
+    )
 }
 
 class StyledListScope {

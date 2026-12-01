@@ -12,11 +12,16 @@ internal fun temporaryPremiumPlan(values: Map<AppSetting, Any>, play: Boolean, p
         if (expiry != 0L) put(AppSetting.PREMIUM_EXPIRY, null)
         if (play && upgraded) put(AppSetting.FOSS_UPGRADED, null)
     })
+    return temporaryPremiumMigration(expiry, play && upgraded, now) ?: TemporaryPremiumPlan(0)
+}
+
+/** A null result leaves the device screen's existing entitlement untouched. */
+internal fun temporaryPremiumMigration(expiry: Long, eligible: Boolean, now: Long): TemporaryPremiumPlan? {
     if (expiry > 0L) return if (expiry > now) TemporaryPremiumPlan(expiry - now)
         else TemporaryPremiumPlan(0, mapOf(AppSetting.PREMIUM_EXPIRY to null, AppSetting.FOSS_UPGRADED to null))
-    if (play && upgraded) {
+    if (eligible) {
         val duration = 28L * 24 * 60 * 60 * 1000
         return TemporaryPremiumPlan(duration, mapOf(AppSetting.PREMIUM_EXPIRY to now + duration))
     }
-    return TemporaryPremiumPlan(0)
+    return null
 }

@@ -1,19 +1,13 @@
 package me.kavishdevar.librepods.utils
 
 import java.io.Closeable
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
 class MusicVolumeSessionTest {
-    private class Dispatcher : CoroutineDispatcher() {
-        val tasks = ArrayDeque<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks.addLast(block) }
-        fun drain() { var limit = 1000; while (tasks.isNotEmpty()) { check(limit-- > 0); tasks.removeFirst().run() } }
-    }
     private class Fixture : Closeable {
-        val dispatcher = Dispatcher()
+        val dispatcher = QueuedTestDispatcher()
         val delivery = MusicVolumeDelivery(dispatcher)
         var volume = 4
         var maximum = 15

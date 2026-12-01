@@ -11,13 +11,13 @@ internal data class BatteryHistorySnapshot(
     fun merge(address: String, batteries: List<Battery>, now: Long): BatteryHistorySnapshot {
         val identity = batteryHistoryIdentity(address) ?: return this
         if (now <= 0) return this
-        val updated = if (identity == this.address) readings.toMutableMap() else mutableMapOf()
-        for (battery in batteries) {
-            if (battery.component in batteryComponents && battery.isAvailableReading()) {
-                updated[battery.component] = BatteryHistoryReading(battery.level, now)
+        return BatteryHistorySnapshot(identity, buildMap(batteryComponents.size) {
+            if (identity == this@BatteryHistorySnapshot.address) putAll(readings)
+            for (battery in batteries) {
+                if (battery.component in batteryComponents && battery.isAvailableReading())
+                    put(battery.component, BatteryHistoryReading(battery.level, now))
             }
-        }
-        return BatteryHistorySnapshot(identity, updated.toMap())
+        })
     }
 }
 
@@ -52,18 +52,18 @@ internal fun displayBatteries(
     showHistory: Boolean,
     now: Long,
     maxAge: Long = DEFAULT_BATTERY_HISTORY_AGE_MS
-): List<DisplayBattery> = batteryComponents.map { component ->
-    val current = live.firstOrNull { it.component == component && it.isAvailableReading() }
-    if (liveAvailable && current != null) {
-        DisplayBattery(component, current.level,
-            current.status == BatteryStatus.CHARGING || current.status == BatteryStatus.OPTIMIZED_CHARGING)
-    } else {
-        val stored = history.readings[component]?.takeIf {
-            showHistory && batteryHistoryIdentity(address) == history.address &&
-                it.level in 0..100 && it.observedAt > 0 && it.observedAt <= now &&
-                maxAge > 0 && now - it.observedAt <= maxAge
+): List<DisplayBattery> {
+    val showStored = showHistory && maxAge > 0 && batteryHistoryIdentity(address) == history.address
+    return batteryComponents.map { component ->
+        val current = if (liveAvailable) live.firstOrNull { it.component == component && it.isAvailableReading() } else null
+        if (current != null) {
+            DisplayBattery(component, current.level, current.status != BatteryStatus.NOT_CHARGING)
+        } else {
+            val stored = history.readings[component]?.takeIf {
+                showStored && it.level in 0..100 && it.observedAt in 1..now && now - it.observedAt <= maxAge
+            }
+            DisplayBattery(component, stored?.level, historical = stored != null, observedAt = stored?.observedAt)
         }
-        DisplayBattery(component, stored?.level, historical = stored != null, observedAt = stored?.observedAt)
     }
 }
 
@@ -74,12 +74,11 @@ internal class BatteryHistoryPersistence(private val intervalMs: Long = 30_000) 
 
     fun shouldSave(snapshot: BatteryHistorySnapshot, elapsedNow: Long, force: Boolean = false): Boolean {
         val previous = lastSaved
-        val levelsChanged = previous == null || previous.address != snapshot.address ||
+        if (snapshot == previous) return false
+        return force || previous == null || previous.address != snapshot.address ||
             previous.readings.size != snapshot.readings.size ||
-            batteryComponents.any { previous.readings[it]?.level != snapshot.readings[it]?.level }
-        val intervalPassed = lastSavedAt == Long.MIN_VALUE || elapsedNow < lastSavedAt || elapsedNow - lastSavedAt >= intervalMs
-        if (snapshot == previous || (!force && !levelsChanged && !intervalPassed)) return false
-        return true
+            batteryComponents.any { previous.readings[it]?.level != snapshot.readings[it]?.level } ||
+            lastSavedAt == Long.MIN_VALUE || elapsedNow < lastSavedAt || elapsedNow - lastSavedAt >= intervalMs
     }
 
     fun saved(snapshot: BatteryHistorySnapshot, elapsedNow: Long) {

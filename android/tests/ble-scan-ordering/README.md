@@ -35,3 +35,8 @@ checks `GRADLE_USER_HOME` (or `~/.gradle`) and `/workspace/gradle-cache`. Pass
 `--compiler-lib /path/to/gradle/lib` for another compiler location, or
 `--android-root /path/to/android` to exercise a separate source snapshot, including
 the pre-fix source. Compilation output is temporary and removed on exit.
+
+For a source snapshot that uses the Rust BLE decoder, the runner also compiles the
+same snapshot’s JNI library for the host. Install the Rust toolchain pinned in
+`app/src/main/rust/rust-toolchain.toml` and cache its locked Cargo dependencies
+before running offline. Earlier Kotlin-only snapshots require only the JDK and Kotlin jars.

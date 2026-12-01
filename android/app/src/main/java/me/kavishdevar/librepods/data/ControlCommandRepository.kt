@@ -21,48 +21,53 @@ package me.kavishdevar.librepods.data
 import me.kavishdevar.librepods.bluetooth.AACPManager
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 
-class ControlCommandRepository(
-    private val aacpManager: AACPManager
-) {
-    fun getValue(
-        identifier: ControlCommandIdentifiers
-    ): ByteArray? {
-        return aacpManager.getControlCommandStatus(identifier)?.value
-    }
+class ControlCommandRepository(private val aacpManager: AACPManager) {
+    fun getValue(identifier: ControlCommandIdentifiers): ByteArray? =
+        aacpManager.getControlCommandStatus(identifier)?.value
 
-    fun setValue(
-        id: ControlCommandIdentifiers,
-        value: ByteArray
-    ) {
+    fun setValue(id: ControlCommandIdentifiers, value: ByteArray) {
         aacpManager.sendControlCommand(id.value, value)
     }
 
-
-    fun observe(
-        identifier: ControlCommandIdentifiers,
-        onChange: (ByteArray) -> Unit
-    ): AACPManager.ControlCommandListener {
-
-        val listener = object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                onChange(controlCommand.value)
-            }
-        }
-
+    fun observe(identifier: ControlCommandIdentifiers, onChange: (ByteArray) -> Unit): AACPManager.ControlCommandListener {
+        val listener = AACPManager.ControlCommandListener { onChange(it.value) }
         aacpManager.registerControlCommandListener(identifier, listener)
         return listener
     }
 
-    fun remove(
-        identifier: ControlCommandIdentifiers,
-        listener: AACPManager.ControlCommandListener
-    ) {
+    fun remove(identifier: ControlCommandIdentifiers, listener: AACPManager.ControlCommandListener) =
         aacpManager.unregisterControlCommandListener(identifier, listener)
-    }
 
-    fun getMap(): Map<ControlCommandIdentifiers, ByteArray> {
-        return aacpManager.getControlCommandStatusSnapshot().associate {
-            it.identifier to it.value
-        }
-    }
+    fun getMap(): Map<ControlCommandIdentifiers, ByteArray> =
+        aacpManager.getControlCommandStatusSnapshot().associate { it.identifier to it.value }
 }
+
+/** Keep observer registration order stable across service bindings. */
+internal val observedDeviceControls = listOf(
+    ControlCommandIdentifiers.MIC_MODE,
+    ControlCommandIdentifiers.DOUBLE_CLICK_INTERVAL,
+    ControlCommandIdentifiers.CLICK_HOLD_INTERVAL,
+    ControlCommandIdentifiers.LISTENING_MODE_CONFIGS,
+    ControlCommandIdentifiers.ONE_BUD_ANC_MODE,
+    ControlCommandIdentifiers.LISTENING_MODE,
+    ControlCommandIdentifiers.AUTO_ANSWER_MODE,
+    ControlCommandIdentifiers.CHIME_VOLUME,
+    ControlCommandIdentifiers.VOLUME_SWIPE_INTERVAL,
+    ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG,
+    ControlCommandIdentifiers.VOLUME_SWIPE_MODE,
+    ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG,
+    ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG,
+    ControlCommandIdentifiers.HEARING_AID,
+    ControlCommandIdentifiers.AUTO_ANC_STRENGTH,
+    ControlCommandIdentifiers.HPS_GAIN_SWIPE,
+    ControlCommandIdentifiers.HEARING_ASSIST_CONFIG,
+    ControlCommandIdentifiers.ALLOW_OFF_OPTION,
+    ControlCommandIdentifiers.STEM_CONFIG,
+    ControlCommandIdentifiers.SLEEP_DETECTION_CONFIG,
+    ControlCommandIdentifiers.ALLOW_AUTO_CONNECT,
+    ControlCommandIdentifiers.EAR_DETECTION_CONFIG,
+    ControlCommandIdentifiers.AUTOMATIC_CONNECTION_CONFIG,
+    ControlCommandIdentifiers.OWNS_CONNECTION,
+    ControlCommandIdentifiers.PPE_TOGGLE_CONFIG,
+    ControlCommandIdentifiers.DYNAMIC_END_OF_CHARGE
+)

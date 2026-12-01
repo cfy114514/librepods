@@ -17,18 +17,11 @@ import me.kavishdevar.librepods.data.temporaryPremiumPlan
 import me.kavishdevar.librepods.data.RemoteXposedPreferences
 import kotlin.math.roundToInt
 
-data class AppSettingsUiState(
-    val showPhoneBatteryInWidget: Boolean = false,
-    val conversationalAwarenessPauseMusicEnabled: Boolean = false,
-    val relativeConversationalAwarenessVolumeEnabled: Boolean = true,
-    val disconnectWhenNotWearing: Boolean = false,
-    val takeoverWhenDisconnected: Boolean = false,
-    val takeoverWhenIdle: Boolean = false,
-    val takeoverWhenMusic: Boolean = false,
-    val takeoverWhenCall: Boolean = false,
-    val takeoverWhenRingingCall: Boolean = false,
-    val takeoverWhenMediaStart: Boolean = false,
-    val useAlternateHeadTrackingPackets: Boolean = true,
+private val appFlags = AppSetting.entries.filter { it.default is Boolean && it != AppSetting.FOSS_UPGRADED }
+private val initialFlags = appFlags.filterTo(mutableSetOf()) { it != AppSetting.MATERIAL && it.default == true }
+
+internal data class AppSettingsUiState(
+    val enabledFlags: Set<AppSetting> = initialFlags,
     val conversationalAwarenessVolume: Float = 43f,
     val showCameraDialog: Boolean = false,
     val cameraPackageValue: String = "",
@@ -40,20 +33,18 @@ data class AppSettingsUiState(
     val isPremium: Boolean = false,
     val billingReady: Boolean = false,
     val billingError: Boolean = false,
-    val connectionSuccessful: Boolean = false,
-    val showBottomSheetPopup: Boolean = true,
-    val showIslandPopup: Boolean = true,
     val timeUntilFOSSPremiumExpiry: Long = 0L,
-    val m3eEnabled: Boolean = false,
     val localSettingsReady: Boolean = false,
     val localSettingsError: Boolean = false
-)
+) {
+    fun flag(key: AppSetting) = key in enabledFlags
+}
 
 class AppSettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppSettingsPreferenceStores.get(application)
     private val subscription = preferences.subscribe()
     private val _uiState = MutableStateFlow(AppSettingsUiState())
-    val uiState = _uiState.asStateFlow()
+    internal val uiState = _uiState.asStateFlow()
     @Volatile private var closed = false
     private var paidPremium = false
 
@@ -88,27 +79,16 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         val premium = temporaryPremiumPlan(values, BuildConfig.PLAY_BUILD, paidPremium, System.currentTimeMillis())
-        fun flag(key: AppSetting) = values.getValue(key) as Boolean
+        val enabledFlags = appFlags.filterTo(mutableSetOf()) { values.getValue(it) as Boolean }
         val volume = values.getValue(AppSetting.VOLUME) as Int
         _uiState.update { current -> current.copy(
             localSettingsReady = true, localSettingsError = snapshot.failed,
-            showPhoneBatteryInWidget = flag(AppSetting.PHONE_BATTERY),
-            conversationalAwarenessPauseMusicEnabled = flag(AppSetting.PAUSE_CONVERSATION),
-            relativeConversationalAwarenessVolumeEnabled = flag(AppSetting.RELATIVE_VOLUME),
-            disconnectWhenNotWearing = flag(AppSetting.DISCONNECT_UNWORN),
-            takeoverWhenDisconnected = flag(AppSetting.TAKEOVER_DISCONNECTED),
-            takeoverWhenIdle = flag(AppSetting.TAKEOVER_IDLE),
-            takeoverWhenMusic = flag(AppSetting.TAKEOVER_MUSIC),
-            takeoverWhenCall = flag(AppSetting.TAKEOVER_CALL),
-            takeoverWhenRingingCall = flag(AppSetting.TAKEOVER_RINGING),
-            takeoverWhenMediaStart = flag(AppSetting.TAKEOVER_MEDIA),
-            useAlternateHeadTrackingPackets = flag(AppSetting.ALTERNATE_HEAD),
+            enabledFlags = enabledFlags,
+
             conversationalAwarenessVolume = if (current.conversationalAwarenessVolume.roundToInt() == volume)
                 current.conversationalAwarenessVolume else volume.toFloat(),
             cameraPackageValue = if (current.showCameraDialog) current.cameraPackageValue else values.getValue(AppSetting.CAMERA_PACKAGE) as String,
-            connectionSuccessful = flag(AppSetting.CONNECTION),
-            showBottomSheetPopup = flag(AppSetting.BOTTOM_POPUP),
-            showIslandPopup = flag(AppSetting.ISLAND_POPUP), m3eEnabled = flag(AppSetting.MATERIAL),
+
             isPremium = paidPremium || premium.remainingMillis > 0,
             timeUntilFOSSPremiumExpiry = premium.remainingMillis
         ) }
@@ -122,48 +102,9 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
     fun refreshBilling() { if (!closed) BillingManager.provider.queryPurchases() }
     override fun onCleared() { closed = true; subscription.close() }
 
-    fun setShowPhoneBatteryInWidget(enabled: Boolean) {
-        set(AppSetting.PHONE_BATTERY, enabled) { it.copy(showPhoneBatteryInWidget = enabled) }
-    }
-
-    fun setConversationalAwarenessPauseMusicEnabled(enabled: Boolean) {
-        set(AppSetting.PAUSE_CONVERSATION, enabled) { it.copy(conversationalAwarenessPauseMusicEnabled = enabled) }
-    }
-
-    fun setRelativeConversationalAwarenessVolumeEnabled(enabled: Boolean) {
-        set(AppSetting.RELATIVE_VOLUME, enabled) { it.copy(relativeConversationalAwarenessVolumeEnabled = enabled) }
-    }
-
-    fun setDisconnectWhenNotWearing(enabled: Boolean) {
-        set(AppSetting.DISCONNECT_UNWORN, enabled) { it.copy(disconnectWhenNotWearing = enabled) }
-    }
-
-    fun setTakeoverWhenDisconnected(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_DISCONNECTED, enabled) { it.copy(takeoverWhenDisconnected = enabled) }
-    }
-
-    fun setTakeoverWhenIdle(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_IDLE, enabled) { it.copy(takeoverWhenIdle = enabled) }
-    }
-
-    fun setTakeoverWhenMusic(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_MUSIC, enabled) { it.copy(takeoverWhenMusic = enabled) }
-    }
-
-    fun setTakeoverWhenCall(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_CALL, enabled) { it.copy(takeoverWhenCall = enabled) }
-    }
-
-    fun setTakeoverWhenRingingCall(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_RINGING, enabled) { it.copy(takeoverWhenRingingCall = enabled) }
-    }
-
-    fun setTakeoverWhenMediaStart(enabled: Boolean) {
-        set(AppSetting.TAKEOVER_MEDIA, enabled) { it.copy(takeoverWhenMediaStart = enabled) }
-    }
-
-    fun setUseAlternateHeadTrackingPackets(enabled: Boolean) {
-        set(AppSetting.ALTERNATE_HEAD, enabled) { it.copy(useAlternateHeadTrackingPackets = enabled) }
+    internal fun setFlag(key: AppSetting, enabled: Boolean) {
+        require(key in appFlags && key != AppSetting.CONNECTION)
+        set(key, enabled) { it.copy(enabledFlags = if (enabled) it.enabledFlags + key else it.enabledFlags - key) }
     }
 
     fun setConversationalAwarenessVolume(volume: Float) {
@@ -205,15 +146,4 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
         return true
     }
 
-    fun setShowBottomSheetPopup(enabled: Boolean) {
-        set(AppSetting.BOTTOM_POPUP, enabled) { it.copy(showBottomSheetPopup = enabled) }
-    }
-
-    fun setShowIslandPopup(enabled: Boolean) {
-        set(AppSetting.ISLAND_POPUP, enabled) { it.copy(showIslandPopup = enabled) }
-    }
-
-    fun setm3eEnabled(enabled: Boolean) {
-        set(AppSetting.MATERIAL, enabled) { it.copy(m3eEnabled = enabled) }
-    }
 }

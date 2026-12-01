@@ -6,8 +6,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HeadTrackingSessionTest {
+    private val state = HeadTrackingSession()
+
     @Test fun stopThenStartCannotReuseAnOldDelayedResume() {
-        val state = HeadTrackingSession()
         val first = state.request(true, "AA")!!
         state.request(false, "AA")
         val second = state.request(true, "AA")!!
@@ -17,7 +18,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun repeatedManualStartPreservesAnAlreadyRequestedStream() {
-        val state = HeadTrackingSession()
         val first = state.request(true, "AA")!!
         val second = state.request(true, "AA")!!
         assertEquals(first, second)
@@ -26,7 +26,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun repeatedStopsDoNotCreateNewStreamCommands() {
-        val state = HeadTrackingSession()
         val first = state.request(false, "AA")!!
         val last = (0 until 1000).map { state.request(false, "AA")!! }.last()
         assertEquals(first, last)
@@ -36,7 +35,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun anotherPeerCannotBorrowAnEarlierRequest() {
-        val state = HeadTrackingSession()
         val first = state.request(true, "AA")!!
         val second = state.request(true, "BB")!!
         assertFalse(state.isCurrent(first))
@@ -44,7 +42,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun closeInvalidatesAllCommandsAndRejectsLateStart() {
-        val state = HeadTrackingSession()
         val first = state.request(true, "AA")!!
         state.close()
         assertFalse(state.isCurrent(first))
@@ -54,7 +51,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun concurrentLeasesNeverShareAnIdAndOldReleasesCannotStopNewest() {
-        val state = HeadTrackingSession()
         val executor = Executors.newFixedThreadPool(4)
         val tickets = java.util.concurrent.ConcurrentLinkedQueue<HeadTrackingSession.Lease>()
         try {
@@ -70,7 +66,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun previewExitCannotStopGestures() {
-        val state = HeadTrackingSession()
         val preview = state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")!!
         val current = state.capture()
         val gesture = state.acquire(HeadTrackingSession.Consumer.GESTURE, "AA")!!
@@ -80,7 +75,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun gestureCompletionCannotStopPreview() {
-        val state = HeadTrackingSession()
         val gesture = state.acquire(HeadTrackingSession.Consumer.GESTURE, "AA")!!
         val preview = state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")!!
         assertTrue(state.release(gesture)!!.enabled)
@@ -88,14 +82,12 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun manualStopCannotReleaseAnotherConsumersLease() {
-        val state = HeadTrackingSession()
         state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")
         state.request(true, "AA")
         assertTrue(state.request(false, "AA")!!.enabled)
     }
 
     @Test fun latePreviewCloseCannotReleaseItsReplacement() {
-        val state = HeadTrackingSession()
         val first = state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")!!
         val replacement = state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")!!
         assertNull(state.release(first))
@@ -104,7 +96,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun joiningAndLeavingSharedStreamDoesNotResetItsCalibrationTicket() {
-        val state = HeadTrackingSession()
         state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")
         val current = state.capture()
         val gesture = state.acquire(HeadTrackingSession.Consumer.GESTURE, "AA")!!
@@ -114,7 +105,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun selectingAnotherPeerInvalidatesEveryOldLease() {
-        val state = HeadTrackingSession()
         val old = HeadTrackingSession.Consumer.entries.map { state.acquire(it, "AA")!! }
         state.selectPeer("BB")
         assertFalse(state.capture().enabled)
@@ -125,14 +115,12 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun staleManualStopForAnotherPeerCannotCancelNewManualStart() {
-        val state = HeadTrackingSession()
         state.request(true, "BB")
         assertTrue(state.request(false, "AA")!!.enabled)
         assertFalse(state.request(false, "BB")!!.enabled)
     }
 
     @Test fun reselectingSamePeerPreservesExistingConsumers() {
-        val state = HeadTrackingSession()
         val lease = state.acquire(HeadTrackingSession.Consumer.GESTURE, "AA")!!
         val current = state.capture()
         state.selectPeer("AA")
@@ -141,7 +129,6 @@ class HeadTrackingSessionTest {
     }
 
     @Test fun closeDropsAllConsumersAndRejectsAcquisition() {
-        val state = HeadTrackingSession()
         val leases = HeadTrackingSession.Consumer.entries.map { state.acquire(it, "AA")!! }
         state.close()
         leases.forEach { assertNull(state.release(it)) }

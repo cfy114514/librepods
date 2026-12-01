@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.data
 
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.Capability.*
 
 open class AirPodsBase(
     val modelNumber: List<String>,
@@ -32,7 +33,23 @@ open class AirPodsBase(
     val caseRes: Int,
     val capabilities: Set<Capability>,
     val connectionArtworkRes: Int? = null
-)
+) {
+    internal constructor(
+        numbers: List<String>, name: String, artwork: AirPodsArtwork = AirPodsArtwork.PRO,
+        displayName: String = "AirPods", capabilities: Set<Capability> = emptySet()
+    ) : this(numbers, name, displayName, budCaseRes = artwork.combined, budsRes = artwork.buds,
+        leftBudsRes = artwork.left, rightBudsRes = artwork.right, caseRes = artwork.case,
+        capabilities = capabilities, connectionArtworkRes = artwork.connection)
+}
+
+internal enum class AirPodsArtwork(
+    val combined: Int, val buds: Int, val left: Int, val right: Int, val case: Int, val connection: Int? = null
+) {
+    PRO(R.drawable.airpods_pro_2, R.drawable.airpods_pro_2_buds, R.drawable.airpods_pro_2_left,
+        R.drawable.airpods_pro_2_right, R.drawable.airpods_pro_2_case),
+    FOUR(R.drawable.airpods_4, R.drawable.airpods_4_buds, R.drawable.airpods_4_left,
+        R.drawable.airpods_4_right, R.drawable.airpods_4_case, R.drawable.airpods_4)
+}
 enum class Capability {
     LISTENING_MODE,
     CONVERSATION_AWARENESS,
@@ -50,253 +67,59 @@ enum class Capability {
     HRM
 }
 
-class AirPods: AirPodsBase(
-    modelNumber = listOf("A1523", "A1722"),
-    name = "AirPods 1",
-    // budCaseRes = R.drawable.airpods_1
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_1_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_1_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_1_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_1_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = emptySet()
+class AirPods : AirPodsBase(listOf("A1523", "A1722"), "AirPods 1")
+class AirPods2 : AirPodsBase(listOf("A2032", "A2031"), "AirPods 2")
+class AirPods3 : AirPodsBase(listOf("A2565", "A2564"), "AirPods 3", capabilities = setOf(HEAD_GESTURES))
+
+class AirPods4 : AirPodsBase(
+    listOf("A3053", "A3050", "A3054"), "AirPods 4", AirPodsArtwork.FOUR,
+    capabilities = setOf(CUSTOM_EQ, HEAD_GESTURES, SLEEP_DETECTION, ADAPTIVE_VOLUME)
 )
 
-class AirPods2: AirPodsBase(
-    modelNumber = listOf("A2032", "A2031"),
-    name = "AirPods 2",
-    // budCaseRes = R.drawable.airpods_2
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_2_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_2_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_2_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_2_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = emptySet()
+class AirPods4ANC : AirPodsBase(
+    listOf("A3056", "A3055", "A3057"), "AirPods 4 (ANC)", AirPodsArtwork.FOUR,
+    capabilities = setOf(CUSTOM_EQ, LISTENING_MODE, CONVERSATION_AWARENESS, HEAD_GESTURES,
+        ADAPTIVE_AUDIO, SLEEP_DETECTION, ADAPTIVE_VOLUME, STEM_CONFIG)
 )
 
-class AirPods3: AirPodsBase(
-    modelNumber = listOf("A2565", "A2564"),
-    name = "AirPods 3",
-    // budCaseRes = R.drawable.airpods_3
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_3_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_3_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_3_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_3_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = setOf(
-        Capability.HEAD_GESTURES
-    )
+// AirPods 5 reuse AirPods 4 artwork. The model numbers identify earbuds, not cases.
+private fun airPods5Capabilities() = setOf(SLEEP_DETECTION, CUSTOM_EQ, LISTENING_MODE,
+    CONVERSATION_AWARENESS, HEAD_GESTURES, ADAPTIVE_AUDIO, ADAPTIVE_VOLUME, STEM_CONFIG)
+
+class AirPods5 : AirPodsBase(
+    listOf("A3531", "A3532", "A3533"), "AirPods 5", AirPodsArtwork.FOUR,
+    capabilities = airPods5Capabilities()
 )
 
-class AirPods4: AirPodsBase(
-    modelNumber = listOf("A3053", "A3050", "A3054"),
-    name = "AirPods 4",
-    budCaseRes = R.drawable.airpods_4,
-    budsRes = R.drawable.airpods_4_buds,
-    leftBudsRes = R.drawable.airpods_4_left,
-    rightBudsRes = R.drawable.airpods_4_right,
-    caseRes = R.drawable.airpods_4_case,
-    connectionArtworkRes = R.drawable.airpods_4,
-    capabilities = setOf(
-        Capability.CUSTOM_EQ,
-        Capability.HEAD_GESTURES,
-        Capability.SLEEP_DETECTION,
-        Capability.ADAPTIVE_VOLUME
-    )
+class AirPods5Wireless : AirPodsBase(
+    listOf("A3439", "A3440", "A3441"), "AirPods 5 (Wireless Charging Case)", AirPodsArtwork.FOUR,
+    capabilities = airPods5Capabilities() + SWIPE_FOR_VOLUME
 )
 
-class AirPods4ANC: AirPodsBase(
-    modelNumber = listOf("A3056", "A3055", "A3057"),
-    name = "AirPods 4 (ANC)",
-    budCaseRes = R.drawable.airpods_4,
-    budsRes = R.drawable.airpods_4_buds,
-    leftBudsRes = R.drawable.airpods_4_left,
-    rightBudsRes = R.drawable.airpods_4_right,
-    caseRes = R.drawable.airpods_4_case,
-    connectionArtworkRes = R.drawable.airpods_4,
-    capabilities = setOf(
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.HEAD_GESTURES,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.SLEEP_DETECTION,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.STEM_CONFIG
-    )
+class AirPodsPro1 : AirPodsBase(
+    listOf("A2084", "A2083"), "AirPods Pro 1", displayName = "AirPods Pro",
+    capabilities = setOf(CUSTOM_TRANSPARENCY, LISTENING_MODE)
 )
 
-// Share only artwork with AirPods 4; capabilities stay model-specific.
-// The same artwork is used on the main screen and connection overlays.
-private val airPods4Artwork = AirPods4()
+private fun pro2Capabilities() = setOf(CUSTOM_TRANSPARENCY, CUSTOM_EQ, LISTENING_MODE,
+    CONVERSATION_AWARENESS, STEM_CONFIG, LOUD_SOUND_REDUCTION, SLEEP_DETECTION, HEARING_AID,
+    ADAPTIVE_AUDIO, ADAPTIVE_VOLUME, SWIPE_FOR_VOLUME, HEAD_GESTURES)
 
-// AirPods 5 capabilities follow docs/airpods-5.md; AACP controls need device validation.
-// Only earbud model numbers belong here, not charging case identifiers.
-class AirPods5: AirPodsBase(
-    modelNumber = listOf("A3531", "A3532", "A3533"),
-    name = "AirPods 5",
-    connectionArtworkRes = airPods4Artwork.connectionArtworkRes,
-    budCaseRes = airPods4Artwork.budCaseRes,
-    budsRes = airPods4Artwork.budsRes,
-    leftBudsRes = airPods4Artwork.leftBudsRes,
-    rightBudsRes = airPods4Artwork.rightBudsRes,
-    caseRes = airPods4Artwork.caseRes,
-    capabilities = setOf(
-        Capability.SLEEP_DETECTION,
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.HEAD_GESTURES,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.STEM_CONFIG
-    )
+class AirPodsPro2Lightning : AirPodsBase(
+    listOf("A2931", "A2699", "A2698"), "AirPods Pro 2 with Magsafe Charging Case (Lightning)",
+    displayName = "AirPods Pro", capabilities = pro2Capabilities()
 )
 
-class AirPods5Wireless: AirPodsBase(
-    modelNumber = listOf("A3439", "A3440", "A3441"),
-    name = "AirPods 5 (Wireless Charging Case)",
-    connectionArtworkRes = airPods4Artwork.connectionArtworkRes,
-    budCaseRes = airPods4Artwork.budCaseRes,
-    budsRes = airPods4Artwork.budsRes,
-    leftBudsRes = airPods4Artwork.leftBudsRes,
-    rightBudsRes = airPods4Artwork.rightBudsRes,
-    caseRes = airPods4Artwork.caseRes,
-    capabilities = setOf(
-        Capability.SLEEP_DETECTION,
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.HEAD_GESTURES,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.STEM_CONFIG,
-        Capability.SWIPE_FOR_VOLUME
-    )
+class AirPodsPro2USBC : AirPodsBase(
+    listOf("A3047", "A3048", "A3049"), "AirPods Pro 2 with Magsafe Charging Case (USB-C)",
+    displayName = "AirPods Pro", capabilities = pro2Capabilities()
 )
 
-class AirPodsPro1: AirPodsBase(
-    modelNumber = listOf("A2084", "A2083"),
-    name = "AirPods Pro 1",
-    displayName = "AirPods Pro",
-    // budCaseRes = R.drawable.airpods_pro_1
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_pro_1_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_pro_1_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_pro_1_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_pro_1_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = setOf(
-        Capability.CUSTOM_TRANSPARENCY,
-        Capability.LISTENING_MODE
-    )
-)
-
-class AirPodsPro2Lightning: AirPodsBase(
-    modelNumber = listOf("A2931", "A2699", "A2698"),
-    name = "AirPods Pro 2 with Magsafe Charging Case (Lightning)",
-    displayName = "AirPods Pro",
-    // budCaseRes = R.drawable.airpods_pro_2
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_pro_2_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_pro_2_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_pro_2_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_pro_2_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = setOf(
-        Capability.CUSTOM_TRANSPARENCY,
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.STEM_CONFIG,
-        Capability.LOUD_SOUND_REDUCTION,
-        Capability.SLEEP_DETECTION,
-        Capability.HEARING_AID,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.SWIPE_FOR_VOLUME,
-        Capability.HEAD_GESTURES
-    )
-)
-
-class AirPodsPro2USBC: AirPodsBase(
-    modelNumber = listOf("A3047", "A3048", "A3049"),
-    name = "AirPods Pro 2 with Magsafe Charging Case (USB-C)",
-    displayName = "AirPods Pro",
-    // budCaseRes = R.drawable.airpods_pro_2
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_pro_2_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_pro_2_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_pro_2_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_pro_2_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = setOf(
-        Capability.CUSTOM_TRANSPARENCY,
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.STEM_CONFIG,
-        Capability.LOUD_SOUND_REDUCTION,
-        Capability.SLEEP_DETECTION,
-        Capability.HEARING_AID,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.SWIPE_FOR_VOLUME,
-        Capability.HEAD_GESTURES
-    )
-)
-
-class AirPodsPro3: AirPodsBase(
-    modelNumber = listOf("A3063", "A3064", "A3065"),
-    name = "AirPods Pro 3",
-    displayName = "AirPods Pro",
-    // budCaseRes = R.drawable.airpods_pro_3
-    budCaseRes = R.drawable.airpods_pro_2,
-    // budsRes = R.drawable.airpods_pro_3_buds
-    budsRes = R.drawable.airpods_pro_2_buds,
-    // leftBudsRes = R.drawable.airpods_pro_3_left
-    leftBudsRes = R.drawable.airpods_pro_2_left,
-    // rightBudsRes = R.drawable.airpods_pro_3_right
-    rightBudsRes = R.drawable.airpods_pro_2_right,
-    // caseRes = R.drawable.airpods_pro_3_case
-    caseRes = R.drawable.airpods_pro_2_case,
-    capabilities = setOf(
-        Capability.CUSTOM_TRANSPARENCY,
-        Capability.CUSTOM_EQ,
-        Capability.LISTENING_MODE,
-        Capability.CONVERSATION_AWARENESS,
-        Capability.HEAD_GESTURES,
-        Capability.STEM_CONFIG,
-        Capability.LOUD_SOUND_REDUCTION,
-        Capability.PPE,
-        Capability.SLEEP_DETECTION,
-        Capability.HEARING_AID,
-        Capability.ADAPTIVE_AUDIO,
-        Capability.ADAPTIVE_VOLUME,
-        Capability.SWIPE_FOR_VOLUME,
-        Capability.HRM
-    )
+class AirPodsPro3 : AirPodsBase(
+    listOf("A3063", "A3064", "A3065"), "AirPods Pro 3", displayName = "AirPods Pro",
+    capabilities = setOf(CUSTOM_TRANSPARENCY, CUSTOM_EQ, LISTENING_MODE, CONVERSATION_AWARENESS,
+        HEAD_GESTURES, STEM_CONFIG, LOUD_SOUND_REDUCTION, PPE, SLEEP_DETECTION, HEARING_AID,
+        ADAPTIVE_AUDIO, ADAPTIVE_VOLUME, SWIPE_FOR_VOLUME, HRM)
 )
 
 data class AirPodsInstance(
@@ -326,7 +149,9 @@ object AirPodsModels {
         AirPodsPro3()
     )
 
-    fun getModelByModelNumber(modelNumber: String): AirPodsBase? {
-        return models.find { modelNumber in it.modelNumber }
+    private val byNumber = buildMap {
+        for (model in models) for (number in model.modelNumber) putIfAbsent(number, model)
     }
+
+    fun getModelByModelNumber(modelNumber: String): AirPodsBase? = byNumber[modelNumber]
 }

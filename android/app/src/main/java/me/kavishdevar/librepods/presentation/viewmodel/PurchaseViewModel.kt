@@ -24,10 +24,6 @@ class PurchaseViewModel(application: Application) : AndroidViewModel(application
     val uiState = _uiState.asStateFlow()
 
     init {
-        observeBilling()
-    }
-
-    private fun observeBilling() {
         viewModelScope.launch {
             BillingManager.provider.entitlementChanges().collect { entitlement ->
                 _uiState.update { it.copy(isPremium = entitlement.premium,

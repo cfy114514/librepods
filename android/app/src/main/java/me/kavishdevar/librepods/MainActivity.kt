@@ -20,14 +20,10 @@
 
 package me.kavishdevar.librepods
 
-// import me.kavishdevar.librepods.screens.Onboarding
-// import me.kavishdevar.librepods.utils.RadareOffsetFinder
-//import dagger.hilt.android.AndroidEntryPoint
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
-import android.content.Context.MODE_PRIVATE
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
@@ -67,7 +63,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-//@AndroidEntryPoint
 @ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
     companion object {
@@ -99,14 +94,7 @@ class MainActivity : ComponentActivity() {
             }
             val startup: StartupSettingsViewModel = viewModel()
             val settings by startup.state.collectAsState()
-            StartupSettingsGate(settings, startup::refresh) { snapshot ->
-//                For demo screenshots
-//                val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-//                windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-//                windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
-
-                Main(snapshot)
-            }
+            StartupSettingsGate(settings, startup::refresh) { Main(it) }
         }
     }
 
@@ -128,24 +116,11 @@ fun Main(startup: StartupSettingsSnapshot) {
     val airPodsViewModel: AirPodsViewModel = viewModel()
 
     LaunchedEffect(Unit) {
-        if (BuildConfig.PLAY_BUILD) {
-            val now = System.currentTimeMillis()
-            val firstConn = startup.firstConnectionTime
-            val alreadyPrompted = startup.reviewPrompted
-
-            val oneDay = 24 * 60 * 60 * 1000L
-
-            if (
-                firstConn != 0L &&
-                !alreadyPrompted &&
-                (now - firstConn) > oneDay
-            ) {
-                triggerReviewFlow(context as? Activity ?: return@LaunchedEffect)
-
-                sharedPreferences.edit {
-                    putBoolean("review_prompted", true)
-                }
-            }
+        if (BuildConfig.PLAY_BUILD && !startup.reviewPrompted && startup.firstConnectionTime != 0L &&
+            System.currentTimeMillis() - startup.firstConnectionTime > 86_400_000L
+        ) {
+            triggerReviewFlow(context as? Activity ?: return@LaunchedEffect)
+            sharedPreferences.edit { putBoolean("review_prompted", true) }
         }
     }
 
@@ -174,39 +149,21 @@ fun Main(startup: StartupSettingsSnapshot) {
 
         fun bindService() {
             if (disposed || !onboardingComplete || currentConnection != null) return
-            val connection = object : ServiceConnection {
-                override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                    if (disposed || currentConnection !== this) return
-                    val service = (binder as? AirPodsService.LocalBinder)?.getService()
-                    if (service == null) { unbindService(); return }
+            val connection = airPodsConnection(
+                accepts = { !disposed && currentConnection === it },
+                connected = { service ->
                     connectedService = service
-                    airPodsViewModel.init(
-                        service = service,
-                        controlRepo = ControlCommandRepository(service.aacpManager),
-                        sharedPreferences = sharedPreferences,
-                        appContext = context.applicationContext
-                    )
+                    airPodsViewModel.init(service, ControlCommandRepository(service.aacpManager),
+                        sharedPreferences, context.applicationContext)
                     service.requestConnectionNotificationRefresh()
-                    if (!sharedPreferences.contains("first_connection_successful_time")) {
-                        sharedPreferences.edit {
-                            putLong("first_connection_successful_time", System.currentTimeMillis())
-                        }
+                    if (!sharedPreferences.contains("first_connection_successful_time")) sharedPreferences.edit {
+                        putLong("first_connection_successful_time", System.currentTimeMillis())
                     }
-                }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    // Android can reconnect this registration while the page remains started.
-                    if (currentConnection === this) connectedService = null
-                }
-
-                override fun onBindingDied(name: ComponentName?) {
-                    if (currentConnection === this) unbindService()
-                }
-
-                override fun onNullBinding(name: ComponentName?) {
-                    if (currentConnection === this) unbindService()
-                }
-            }
+                },
+                // Android can reconnect this registration while the page remains started.
+                disconnected = { if (currentConnection === it) connectedService = null },
+                invalid = { if (currentConnection === it) unbindService() }
+            )
             val intent = Intent(context, AirPodsService::class.java)
             try {
                 context.startForegroundService(intent)
@@ -253,13 +210,26 @@ fun Main(startup: StartupSettingsSnapshot) {
     )
 }
 
+/** The two activities own their bindings for different lifetimes, but receive the same platform callbacks. */
+internal fun airPodsConnection(
+    accepts: (ServiceConnection) -> Boolean,
+    connected: (AirPodsService) -> Unit,
+    disconnected: (ServiceConnection) -> Unit,
+    invalid: (ServiceConnection) -> Unit
+): ServiceConnection = object : ServiceConnection {
+    override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+        if (!accepts(this)) return
+        val service = (binder as? AirPodsService.LocalBinder)?.getService()
+        if (service == null) invalid(this) else connected(service)
+    }
+    override fun onServiceDisconnected(name: ComponentName?) = disconnected(this)
+    override fun onBindingDied(name: ComponentName?) = invalid(this)
+    override fun onNullBinding(name: ComponentName?) = invalid(this)
+}
+
 private fun triggerReviewFlow(activity: Activity) {
     val manager = ReviewManagerFactory.create(activity)
-    val request = manager.requestReviewFlow()
-    request.addOnCompleteListener { task ->
-        if (task.isSuccessful) {
-            val reviewInfo = task.result
-            manager.launchReviewFlow(activity, reviewInfo)
-        }
+    manager.requestReviewFlow().addOnCompleteListener { task ->
+        if (task.isSuccessful) manager.launchReviewFlow(activity, task.result)
     }
 }

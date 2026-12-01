@@ -46,7 +46,7 @@ class StartupSettingsViewModel(application: Application) : AndroidViewModel(appl
     private val reads = KeyedWorkSession<Unit, Long>(setOf(Unit), Dispatchers.IO) { version ->
         try { load(version) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { publishFailure(version) }
+        catch (_: Exception) { publish(version) { it.copy(failed = true) } }
     }
 
     init { refresh() }
@@ -83,14 +83,12 @@ class StartupSettingsViewModel(application: Application) : AndroidViewModel(appl
             releaseNotesPrefKey = notesKey,
             firstConnectionTime = if (BuildConfig.PLAY_BUILD) values["first_connection_successful_time"] as Long? ?: 0L else 0L,
             reviewPrompted = if (BuildConfig.PLAY_BUILD) values["review_prompted"] as Boolean? ?: false else false)
-        viewModelScope.launch(Dispatchers.Main.immediate) {
-            if (!closed && revision.get() == version) mutableState.value = StartupSettingsState(snapshot)
-        }
+        publish(version) { StartupSettingsState(snapshot) }
     }
 
-    private fun publishFailure(version: Long) {
+    private fun publish(version: Long, update: (StartupSettingsState) -> StartupSettingsState) {
         viewModelScope.launch(Dispatchers.Main.immediate) {
-            if (!closed && revision.get() == version) mutableState.value = mutableState.value.copy(failed = true)
+            if (!closed && revision.get() == version) mutableState.value = update(mutableState.value)
         }
     }
 

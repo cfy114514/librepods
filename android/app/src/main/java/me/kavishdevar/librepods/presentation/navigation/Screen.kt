@@ -1,68 +1,71 @@
 package me.kavishdevar.librepods.presentation.navigation
 
+import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
+import me.kavishdevar.librepods.R
 import kotlinx.serialization.Serializable
 
 @Serializable
 sealed interface Screen: NavKey {
     val showTopBar: Boolean
-        get() = true
+        get() = this != Onboarding && this != ReleaseNotes
+
+    /** The resource is resolved by Compose so titles follow configuration and language changes. */
+    abstract class WithTitle(@get:StringRes val titleResource: Int = 0)
 
     @Serializable
-    data object Onboarding: Screen {
-        override val showTopBar: Boolean = false
-    }
+    data object Onboarding : Screen
 
     @Serializable
     data object AirPodsSettings: Screen
 
     @Serializable
-    data object Rename: Screen
+    data object Rename : WithTitle(R.string.name), Screen
 
     @Serializable
-    data object AppSettings: Screen
+    data object AppSettings : WithTitle(R.string.settings), Screen
 
     @Serializable
-    data object Troubleshooting: Screen
+    data object Troubleshooting : WithTitle(R.string.troubleshooting), Screen
 
     @Serializable
-    data object HeadTracking: Screen
+    data object HeadTracking : WithTitle(R.string.head_tracking), Screen
 
     @Serializable
-    data object Accessibility: Screen
+    data object Accessibility : WithTitle(R.string.accessibility), Screen
 
     @Serializable
-    data object TransparencyCustomization: Screen
+    data object TransparencyCustomization : WithTitle(R.string.customize_transparency_mode), Screen
 
     @Serializable
-    data object HearingAid: Screen
+    data object HearingAid : WithTitle(R.string.hearing_aid), Screen
 
     @Serializable
-    data object HearingAidAdjustments: Screen
+    data object HearingAidAdjustments : WithTitle(R.string.adjustments), Screen
 
     @Serializable
-    data object AdaptiveStrength: Screen
+    data object AdaptiveStrength : WithTitle(R.string.customize_adaptive_audio), Screen
 
     @Serializable
-    data object CameraControl: Screen
+    data object CameraControl : WithTitle(R.string.camera_control), Screen
 
     @Serializable
-    data object OpenSourceLicenses: Screen
+    data object OpenSourceLicenses : WithTitle(R.string.open_source_licenses), Screen
 
     @Serializable
-    data object UpdateHearingTest: Screen
+    data object UpdateHearingTest : WithTitle(R.string.update_hearing_test), Screen
 
     @Serializable
-    data object VersionInfo: Screen
+    data object VersionInfo : WithTitle(R.string.version), Screen
 
     @Serializable
-    data object HearingProtection: Screen
+    data object HearingProtection : WithTitle(R.string.hearing_protection), Screen
 
     @Serializable
-    data object Purchase: Screen
+    data object Purchase : WithTitle(R.string.unlock_advanced_features), Screen
 
     @Serializable
-    data object Equalizer: Screen
+    data object Equalizer : WithTitle(R.string.equalizer), Screen
 
     @Serializable
     data class LongPress(
@@ -75,19 +78,17 @@ sealed interface Screen: NavKey {
     ): Screen
 
     @Serializable
-    data object MicrophoneSettings: Screen
+    data object MicrophoneSettings : WithTitle(R.string.microphone_mode), Screen
 
     @Serializable
-    data object LiveListen: Screen
+    data object LiveListen : WithTitle(R.string.live_listen), Screen
 
     @Serializable
-    data object BatteryHistory: Screen
+    data object BatteryHistory : WithTitle(R.string.battery_history), Screen
 
     @Serializable
-    data object LiveTranslation: Screen
+    data object LiveTranslation : WithTitle(R.string.live_translation), Screen
 
     @Serializable
-    data object ReleaseNotes: Screen {
-        override val showTopBar: Boolean = false
-    }
+    data object ReleaseNotes : Screen
 }

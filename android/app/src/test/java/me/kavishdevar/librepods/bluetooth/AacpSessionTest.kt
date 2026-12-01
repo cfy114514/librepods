@@ -12,28 +12,23 @@ import org.junit.Test
 
 class AacpSessionTest {
     private val id = ControlCommandIdentifiers.LISTENING_MODE
-    private fun packet(manager: AACPManager, value: Byte) = manager.createDataPacket(
-        manager.createControlCommandPacket(id.value, byteArrayOf(value)))
+    private fun packet(value: Byte) = manager.controlPacket(id.value, byteArrayOf(value))
+
+    private val manager = AACPManager()
 
     @Test fun oldSessionCannotPopulateTheReplacementCacheOrNotifyItsObservers() {
-        val manager = AACPManager()
         val old = manager.beginDeviceSession()
         val observed = mutableListOf<Byte>()
-        manager.registerControlCommandListener(id, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                observed.add(controlCommand.value[0])
-            }
-        })
-        manager.parseAndStoreControlCommand(packet(manager, 1)) { manager.isCurrentDeviceSession(old) }
+        manager.observeCommand(id) { observed.add(it.value[0]) }
+        manager.parseAndStoreControlCommand(packet(1)) { manager.isCurrentDeviceSession(old) }
         val fresh = manager.beginDeviceSession()
-        manager.parseAndStoreControlCommand(packet(manager, 2)) { manager.isCurrentDeviceSession(fresh) }
-        assertNull(manager.parseAndStoreControlCommand(packet(manager, 4)) { manager.isCurrentDeviceSession(old) })
+        manager.parseAndStoreControlCommand(packet(2)) { manager.isCurrentDeviceSession(fresh) }
+        assertNull(manager.parseAndStoreControlCommand(packet(4)) { manager.isCurrentDeviceSession(old) })
         assertArrayEquals(byteArrayOf(2), manager.getControlCommandStatus(id)!!.value)
         assertEquals(listOf<Byte>(1, 2), observed)
     }
 
     @Test fun resetWhileAnUpdateWaitsForTheStateLockRejectsTheLateUpdate() {
-        val manager = AACPManager()
         val old = manager.beginDeviceSession()
         val ready = CountDownLatch(1)
         val executor = Executors.newSingleThreadExecutor()
@@ -53,7 +48,6 @@ class AacpSessionTest {
     }
 
     @Test fun bothEqStoresRejectRetiredGenerationWithoutReplacingFreshValues() {
-        val manager = AACPManager()
         val old = manager.beginDeviceSession()
         val fresh = manager.beginDeviceSession()
         val freshEq = CustomEq(2, 10, 20, 30)
@@ -68,27 +62,21 @@ class AacpSessionTest {
     }
 
     @Test fun aResetDuringNotificationStopsRemainingOldSessionObservers() {
-        val manager = AACPManager()
         val session = manager.beginDeviceSession()
         var first = 0
         var second = 0
-        manager.registerControlCommandListener(id, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                first++
-                manager.resetDeviceState()
-            }
-        })
-        manager.registerControlCommandListener(id, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) { second++ }
-        })
-        manager.parseAndStoreControlCommand(packet(manager, 4)) { manager.isCurrentDeviceSession(session) }
+        manager.observeCommand(id) {
+            first++
+            manager.resetDeviceState()
+        }
+        manager.observeCommand(id) { second++ }
+        manager.parseAndStoreControlCommand(packet(4)) { manager.isCurrentDeviceSession(session) }
         assertEquals(1, first)
         assertEquals(0, second)
         assertNull(manager.getControlCommandStatus(id))
     }
 
     @Test fun fullPacketEntryRejectsRetiredGenerationBeforeDispatchOrLogging() {
-        val manager = AACPManager()
         val old = manager.beginDeviceSession()
         manager.resetDeviceState()
         val calls = AtomicInteger()
@@ -103,23 +91,17 @@ class AacpSessionTest {
     }
 
     @Test fun selectedDeviceGuardRejectsStateEvenWhenGenerationIsStillCurrent() {
-        val manager = AACPManager()
         val current = manager.beginDeviceSession()
         assertTrue(manager.isCurrentDeviceSession(current))
-        assertNull(manager.parseAndStoreControlCommand(packet(manager, 4)) { false })
+        assertNull(manager.parseAndStoreControlCommand(packet(4)) { false })
         assertFalse(manager.setCustomEqState(CustomEq(2, 70, 50, 50)) { false })
         assertEquals(CustomEq(1, 50, 50, 50), manager.customEq)
     }
 
     @Test fun oneObserverCannotMutateTheNextObserversCommandOrCache() {
-        val manager = AACPManager()
-        manager.registerControlCommandListener(id, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) { controlCommand.value[0] = 99 }
-        })
+        manager.observeCommand(id) { it.value[0] = 99 }
         var next: Byte? = null
-        manager.registerControlCommandListener(id, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) { next = controlCommand.value[0] }
-        })
+        manager.observeCommand(id) { next = it.value[0] }
         manager.setControlCommandStatusValue(id, byteArrayOf(2))
         assertEquals(2.toByte(), next)
         assertArrayEquals(byteArrayOf(2), manager.getControlCommandStatus(id)!!.value)

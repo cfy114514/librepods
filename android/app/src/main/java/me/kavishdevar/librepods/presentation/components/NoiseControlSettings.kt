@@ -44,19 +44,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.NoiseControlMode
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.theme.appleColors
 import me.kavishdevar.librepods.presentation.theme.sectionHeader
 import kotlin.math.roundToInt
-
-private data class ModeOption(val mode: Int, val label: Int, val icon: Int)
-private val listeningOptions = listOf(
-    ModeOption(1, R.string.off, R.drawable.noise_cancellation),
-    ModeOption(3, R.string.transparency, R.drawable.transparency),
-    ModeOption(4, R.string.adaptive, R.drawable.adaptive),
-    ModeOption(2, R.string.noise_cancellation, R.drawable.noise_cancellation)
-)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -67,10 +61,10 @@ fun NoiseControlSettings(
     supportedModes: List<Int> = listOf(1, 3, 4, 2)
 ) {
     val options = remember(showOffListeningMode, supportedModes) {
-        listeningOptions.filter { it.mode in supportedModes && (it.mode != 1 || showOffListeningMode) }
+        NoiseControlMode.displayOrder.filter { it.wireValue in supportedModes && (it.wireValue != 1 || showOffListeningMode) }
     }
     if (options.isEmpty()) return
-    val selectedIndex = options.indexOfFirst { it.mode == noiseControlModeValue }
+    val selectedIndex = options.indexOfFirst { it.wireValue == noiseControlModeValue }
     val material = LocalDesignSystem.current == DesignSystem.Material
     Column {
         Text(
@@ -86,7 +80,7 @@ fun NoiseControlSettings(
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ToggleButton(
                             checked = selectedIndex == index,
-                            onCheckedChange = { if (it) onNoiseControlModeChanged(option.mode) },
+                            onCheckedChange = { if (it) onNoiseControlModeChanged(option.wireValue) },
                             shapes = when (index) {
                                 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                                 options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -95,9 +89,9 @@ fun NoiseControlSettings(
                             colors = ToggleButtonDefaults.toggleButtonColors().copy(containerColor = MaterialTheme.colorScheme.surface),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(ImageBitmap.imageResource(option.icon), null, modifier = Modifier.size(42.dp))
+                            Icon(ImageBitmap.imageResource(option.iconRes), null, modifier = Modifier.size(42.dp))
                         }
-                        Text(stringResource(option.label), style = MaterialTheme.typography.labelSmall,
+                        Text(stringResource(option.labelRes), style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.fillMaxWidth())
                     }
                 }
@@ -109,10 +103,10 @@ fun NoiseControlSettings(
 }
 
 @Composable
-private fun AppleListeningSelector(options: List<ModeOption>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+private fun AppleListeningSelector(options: List<NoiseControlMode>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     val dark = isSystemInDarkTheme()
     val background = if (dark) Color(0xFF1C1C1E) else Color(0xFFE3E3E8)
-    val foreground = if (dark) Color.White else Color.Black
+    val foreground = appleColors(dark).onSurface
     val selection = if (dark) Color(0xBF5C5A5F) else Color.White
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         val width = maxWidth / options.size
@@ -135,15 +129,15 @@ private fun AppleListeningSelector(options: List<ModeOption>, selectedIndex: Int
                     onDragStopped = {
                         val index = if (widthPx > 0) (dragOffset / widthPx).roundToInt().coerceIn(options.indices) else 0
                         dragging = false
-                        if (index != selectedIndex) onSelect(options[index].mode)
+                        if (index != selectedIndex) onSelect(options[index].wireValue)
                     })) {
                 Box(Modifier.width(width).fillMaxHeight().offset { IntOffset(offset.roundToInt(), 0) }
                     .alpha(if (selectedIndex >= 0 || dragging) 1f else 0f).padding(3.dp)
                     .background(selection, RoundedCornerShape(26.dp)))
                 Row(Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, option ->
-                        NoiseControlButton(ImageBitmap.imageResource(option.icon),
-                            onClick = { if (index != selectedIndex) onSelect(option.mode) },
+                        NoiseControlButton(ImageBitmap.imageResource(option.iconRes),
+                            onClick = { if (index != selectedIndex) onSelect(option.wireValue) },
                             textColor = foreground, modifier = Modifier.weight(1f), usePadding = false)
                         if (index < options.lastIndex) VerticalDivider(
                             Modifier.padding(vertical = 10.dp).alpha(if (selectedIndex == index || selectedIndex == index + 1) 0f else 1f),
@@ -152,7 +146,7 @@ private fun AppleListeningSelector(options: List<ModeOption>, selectedIndex: Int
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                options.forEach { option -> Text(stringResource(option.label), color = foreground,
+                options.forEach { option -> Text(stringResource(option.labelRes), color = foreground,
                     fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
             }
         }

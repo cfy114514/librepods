@@ -20,27 +20,19 @@ package me.kavishdevar.librepods.presentation.screens
 
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -53,21 +45,17 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,33 +69,29 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.AppSetting
+import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsUiState
+import me.kavishdevar.librepods.presentation.navigation.Screen
 import me.kavishdevar.librepods.presentation.components.AppInfoCard
 import me.kavishdevar.librepods.presentation.components.DeviceInfoCard
 import me.kavishdevar.librepods.presentation.components.StyledBottomSheet
-import me.kavishdevar.librepods.presentation.components.StyledButton
 import me.kavishdevar.librepods.presentation.components.StyledIconButton
 import me.kavishdevar.librepods.presentation.components.StyledInputField
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledSlider
 import me.kavishdevar.librepods.presentation.components.StyledToggle
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 import me.kavishdevar.librepods.presentation.theme.MaterialTypography
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.utils.XposedState
-import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsScreen(
     viewModel: AppSettingsViewModel = viewModel(),
-    navigateToPurchase: () -> Unit,
-    navigateToTroubleshooting: () -> Unit,
-    navigateToOpenSourceLicenses: () -> Unit,
-    navigateToReleaseNotesScreen: () -> Unit,
-    navigateToBatteryHistory: () -> Unit = {},
-    navigateToLiveTranslation: () -> Unit = {}
+    navigate: (Screen) -> Unit,
+    navigateToPurchase: () -> Unit
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -116,265 +100,81 @@ fun AppSettingsScreen(
     val backdrop = rememberLayerBackdrop()
 
     val contactBottomSheet = remember { mutableStateOf(false) }
-    val subjectState = remember { TextFieldState() }
-    val descriptionState = remember { TextFieldState() }
-    val subjectFocusRequester = remember { FocusRequester() }
-    val descriptionFocusRequester = remember { FocusRequester() }
+    val contactFields = remember { listOf(ContactField(R.string.subject), ContactField(R.string.describe_your_issue)) }
+    val (subject, issue) = contactFields
 
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val topPadding = if (m3eEnabled) 16.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp
-    val bottomPadding = if (m3eEnabled) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
-
+    val topPadding = settingsTopPadding(16.dp)
     if (!state.localSettingsReady) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 24.dp, vertical = topPadding),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(stringResource(if (state.localSettingsError) R.string.local_settings_error else R.string.local_settings_loading),
-                color = if (state.localSettingsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center)
-            if (state.localSettingsError) TextButton(onClick = viewModel::refreshLocalSettings) {
-                Text(stringResource(R.string.startup_settings_retry))
-            }
+        Column(
+            Modifier.settingsSurface().padding(horizontal = 24.dp, vertical = topPadding),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        ) {
+            SettingsStatus(loading = !state.localSettingsError, onRetry = viewModel::refreshLocalSettings, align = TextAlign.Center)
         }
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .layerBackdrop(backdrop)
-            .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp)
+    SettingsColumn(
+        modifier = Modifier.settingsSurface().layerBackdrop(backdrop).verticalScroll(scrollState),
+        topPadding = topPadding
     ) {
-        Spacer(modifier = Modifier.height(topPadding))
-
-        val isDarkTheme = isSystemInDarkTheme()
-
         if (state.localSettingsError) {
-            Text(stringResource(R.string.local_settings_error), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = viewModel::refreshLocalSettings) { Text(stringResource(R.string.startup_settings_retry)) }
+            SettingsStatus(loading = false, onRetry = viewModel::refreshLocalSettings)
         }
 
         me.kavishdevar.librepods.presentation.components.BillingStatusNotice(
             state.billingReady, state.billingError, viewModel::refreshBilling)
-        if (state.billingReady && !state.isPremium && state.connectionSuccessful) {
-            StyledButton(
-                onClick = navigateToPurchase,
-                backdrop = rememberLayerBackdrop(),
-                modifier = Modifier.fillMaxWidth(),
-                maxScale = 0.05f,
-                surfaceColor = MaterialTheme.colorScheme.primary
-            ) {
-                Text(
-                    stringResource(R.string.unlock_advanced_features),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-        if (state.timeUntilFOSSPremiumExpiry > 0L) {
-            Box(
-                modifier = Modifier
-                    .background(Color(0xFF32829B), RoundedCornerShape(28.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .clickable {
-                        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = "mailto:".toUri()
-                            putExtra(Intent.EXTRA_EMAIL, arrayOf("billing@kavish.xyz"))
-                            putExtra(Intent.EXTRA_SUBJECT, "LibrePods Play billing error")
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Please enter your GitHub username to restore your premium access:\n\nGitHub username: "
-                            )
-                        }
-                        context.startActivity(emailIntent)
-                    }
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.play_foss_premium_banner, maxOf(1, TimeUnit.MILLISECONDS.toDays(state.timeUntilFOSSPremiumExpiry).toInt())
-                    ),
-                    modifier = Modifier
-                        .padding(16.dp),
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        fontFamily = FontFamily(Font(R.font.sf_pro))
-                    )
-                )
-            }
-        }
+        PremiumPrompt(state.billingReady && !state.isPremium && state.flag(AppSetting.CONNECTION), navigateToPurchase)
+        PremiumExpiryBanner(state.timeUntilFOSSPremiumExpiry)
 
-        StyledToggle(
-            title = stringResource(R.string.appearance),
-            label = stringResource(R.string.use_material3e),
-            checked = state.m3eEnabled,
-            onCheckedChange = viewModel::setm3eEnabled,
-            enabled = state.isPremium
-        )
+        SettingFlag(R.string.appearance, AppSetting.MATERIAL, R.string.use_material3e,
+            description = null, state = state, setFlag = viewModel::setFlag)
 
         Spacer(modifier = Modifier.height(16.dp))
         StyledList {
-            StyledListItem(name = stringResource(R.string.battery_history), onClick = navigateToBatteryHistory)
-            StyledListItem(name = stringResource(R.string.live_translation), onClick = navigateToLiveTranslation)
+            StyledListItem(name = stringResource(R.string.battery_history), onClick = { navigate(Screen.BatteryHistory) })
+            StyledListItem(name = stringResource(R.string.live_translation), onClick = { navigate(Screen.LiveTranslation) })
         }
 
-        if (state.connectionSuccessful) {
-            StyledToggle(
-                title = stringResource(R.string.widget),
-                label = stringResource(R.string.show_phone_battery_in_widget),
-                description = stringResource(R.string.show_phone_battery_in_widget_description),
-                checked = state.showPhoneBatteryInWidget,
-                onCheckedChange = viewModel::setShowPhoneBatteryInWidget,
-                enabled = state.isPremium
-            )
+        if (state.flag(AppSetting.CONNECTION)) {
+            SettingFlag(R.string.widget, AppSetting.PHONE_BATTERY, R.string.show_phone_battery_in_widget,
+                R.string.show_phone_battery_in_widget_description, state = state, setFlag = viewModel::setFlag)
 
-            StyledList(title = stringResource(R.string.popup_animations)) {
-                StyledToggle(
-                    label = stringResource(R.string.show_bottom_sheet_popup),
-                    description = stringResource(R.string.show_bottom_sheet_popup_description),
-                    checked = state.showBottomSheetPopup,
-                    onCheckedChange = viewModel::setShowBottomSheetPopup,
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.show_island_popup),
-                    description = stringResource(R.string.show_island_popup_description),
-                    checked = state.showIslandPopup,
-                    onCheckedChange = viewModel::setShowIslandPopup,
-                )
-            }
+            FlagList(R.string.popup_animations, popupAnimationsOptions, state, viewModel::setFlag, enabled = true)
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            StyledList (title = stringResource(R.string.conversational_awareness)) {
-                StyledToggle(
-                    label = stringResource(R.string.conversational_awareness_pause_music),
-                    description = stringResource(R.string.conversational_awareness_pause_music_description),
-                    checked = state.conversationalAwarenessPauseMusicEnabled,
-                    onCheckedChange = viewModel::setConversationalAwarenessPauseMusicEnabled,
-                    enabled = state.isPremium
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.relative_conversational_awareness_volume),
-                    description = stringResource(R.string.relative_conversational_awareness_volume_description),
-                    checked = state.relativeConversationalAwarenessVolumeEnabled,
-                    onCheckedChange = viewModel::setRelativeConversationalAwarenessVolumeEnabled,
-                    enabled = state.isPremium,
-                )
-            }
+            FlagList(R.string.conversational_awareness, conversationalAwarenessOptions, state, viewModel::setFlag, enabled = state.isPremium)
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            val conversationalAwarenessVolume = state.conversationalAwarenessVolume
 
             StyledSlider(
                 label = stringResource(R.string.conversational_awareness_volume),
-                value = conversationalAwarenessVolume,
+                value = state.conversationalAwarenessVolume,
                 valueRange = 10f..85f,
                 snapPoints = listOf(44f),
                 startLabel = "10%",
                 endLabel = "85%",
-                onValueChange = { newValue ->
-                    viewModel.setConversationalAwarenessVolume(
-                        newValue
-                    )
-                },
+                onValueChange = viewModel::setConversationalAwarenessVolume,
                 independent = true,
                 enabled = state.isPremium
             )
 
-//            if (!BuildConfig.PLAY_BUILD) {
-//                Spacer(modifier = Modifier.height(16.dp))
-//
-//                StyledListItem(
-//                    to = "",
-//                    titleRes = stringResource(R.string.camera_control),
-//                    name = stringResource(R.string.set_custom_camera_package),
-//                    navController = navController,
-//                    onClick = {
-//                        if (state.isPremium) viewModel.setShowCameraDialog(true)
-//                    },
-//                    independent = true,
-//                    descriptionRes = stringResource(R.string.camera_control_app_description)
-//                )
-//            }
 
             Spacer(modifier = Modifier.height(16.dp))
             if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
-                StyledToggle(
-                    title = stringResource(R.string.ear_detection),
-                    label = stringResource(R.string.disconnect_when_not_wearing),
-                    description = stringResource(R.string.disconnect_when_not_wearing_description),
-                    checked = state.disconnectWhenNotWearing,
-                    onCheckedChange = viewModel::setDisconnectWhenNotWearing,
-                    enabled = state.isPremium
-                )
+                SettingFlag(R.string.ear_detection, AppSetting.DISCONNECT_UNWORN, R.string.disconnect_when_not_wearing,
+                R.string.disconnect_when_not_wearing_description, state = state, setFlag = viewModel::setFlag)
             }
 
-            StyledList(title = stringResource(R.string.takeover_airpods_state)) {
-                StyledToggle(
-                    label = stringResource(R.string.takeover_disconnected),
-                    description = stringResource(R.string.takeover_disconnected_desc),
-                    checked = state.takeoverWhenDisconnected,
-                    onCheckedChange = viewModel::setTakeoverWhenDisconnected,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_idle),
-                    description = stringResource(R.string.takeover_idle_desc),
-                    checked = state.takeoverWhenIdle,
-                    onCheckedChange = viewModel::setTakeoverWhenIdle,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_music),
-                    description = stringResource(R.string.takeover_music_desc),
-                    checked = state.takeoverWhenMusic,
-                    onCheckedChange = viewModel::setTakeoverWhenMusic,
-                    enabled = state.isPremium
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.takeover_call),
-                    description = stringResource(R.string.takeover_call_desc),
-                    checked = state.takeoverWhenCall,
-                    onCheckedChange = viewModel::setTakeoverWhenCall,
-                    enabled = state.isPremium
-                )
-            }
+            FlagList(R.string.takeover_airpods_state, takeoverAirpodsStateOptions, state, viewModel::setFlag, enabled = state.isPremium)
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            StyledList(title = stringResource(R.string.takeover_phone_state)) {
-                StyledToggle(
-                    label = stringResource(R.string.takeover_ringing_call),
-                    description = stringResource(R.string.takeover_ringing_call_desc),
-                    checked = state.takeoverWhenRingingCall,
-                    onCheckedChange = viewModel::setTakeoverWhenRingingCall,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_media_start),
-                    description = stringResource(R.string.takeover_media_start_desc),
-                    checked = state.takeoverWhenMediaStart,
-                    onCheckedChange = viewModel::setTakeoverWhenMediaStart,
-                    enabled = state.isPremium
-                )
-            }
+            FlagList(R.string.takeover_phone_state, takeoverPhoneStateOptions, state, viewModel::setFlag, enabled = state.isPremium)
 
-            StyledToggle(
-                title = stringResource(R.string.advanced_options), // shouldn't be here, but okay
-                label = stringResource(R.string.use_alternate_head_tracking_packets),
-                description = stringResource(R.string.use_alternate_head_tracking_packets_description),
-                checked = state.useAlternateHeadTrackingPackets,
-                onCheckedChange = viewModel::setUseAlternateHeadTrackingPackets,
-                enabled = state.isPremium
-            )
+            SettingFlag(R.string.advanced_options, AppSetting.ALTERNATE_HEAD, R.string.use_alternate_head_tracking_packets,
+                R.string.use_alternate_head_tracking_packets_description, state = state, setFlag = viewModel::setFlag)
             Spacer(modifier = Modifier.height(16.dp))
         } else {
             Box(
@@ -406,29 +206,22 @@ fun AppSettingsScreen(
                     }
                 }
             }
+            fun writeOption(write: (Boolean) -> Boolean): (Boolean) -> Unit = { enabled ->
+                if (write(enabled)) Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
+            }
             StyledToggle(
-                label = stringResource(R.string.act_as_an_apple_device) + " (${
-                    stringResource(
-                        R.string.requires_xposed
-                    )
-                })",
+                label = "${stringResource(R.string.act_as_an_apple_device)} (${stringResource(R.string.requires_xposed)})",
                 description = stringResource(R.string.apple_identity_model_description),
-                checked = state.vendorIdHook,
-                enabled = state.xposedPreferencesReady,
-                onCheckedChange = { enabled ->
-                    if (viewModel.setVendorIdHook(enabled)) Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
-                }
+                checked = state.vendorIdHook, enabled = state.xposedPreferencesReady,
+                onCheckedChange = writeOption(viewModel::setVendorIdHook)
             )
             if (Build.VERSION.SDK_INT >= 37) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
                 StyledToggle(
                     label = stringResource(R.string.force_legacy_l2cap_workaround),
                     description = stringResource(R.string.force_legacy_l2cap_workaround_description),
-                    checked = state.forceLegacyL2capWorkaround,
-                    enabled = state.xposedPreferencesReady,
-                    onCheckedChange = { enabled ->
-                        if (viewModel.setForceLegacyL2capWorkaround(enabled)) Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
-                    }
+                    checked = state.forceLegacyL2capWorkaround, enabled = state.xposedPreferencesReady,
+                    onCheckedChange = writeOption(viewModel::setForceLegacyL2capWorkaround)
                 )
             }
         }
@@ -438,7 +231,7 @@ fun AppSettingsScreen(
             StyledList {
                 StyledListItem(
                     name = stringResource(R.string.troubleshooting),
-                    onClick = navigateToTroubleshooting,
+                    onClick = { navigate(Screen.Troubleshooting) },
                 )
             }
         }
@@ -463,25 +256,14 @@ fun AppSettingsScreen(
             StyledListItem(
                 name = stringResource(R.string.github_issues),
                 onClick = {
-                    val appVersion =
-                        Uri.encode("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                    val device = Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}")
-                    val androidVersion = Uri.encode("${Build.ID} (${Build.DISPLAY})")
-                    val appSource = Uri.encode(
-                        when {
-                            BuildConfig.PLAY_BUILD -> "Play"
-                            else -> "GitHub"
-                        }
-                    )
-                    val url = "https://github.com/kavishdevar/librepods/issues/new" +
-                        "?template=01-bug-report-android.yml" +
-                        "&app-source=$appSource" +
-                        "&app-version=$appVersion" +
-                        "&device=$device" +
-                        "&android-version=$androidVersion"
-
-                    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-                    context.startActivity(intent)
+                    val uri = "https://github.com/kavishdevar/librepods/issues/new".toUri().buildUpon()
+                        .appendQueryParameter("template", "01-bug-report-android.yml")
+                        .appendQueryParameter("app-source", if (BuildConfig.PLAY_BUILD) "Play" else "GitHub")
+                        .appendQueryParameter("app-version", "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                        .appendQueryParameter("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+                        .appendQueryParameter("android-version", "${Build.ID} (${Build.DISPLAY})")
+                        .build()
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                 },
             )
         }
@@ -489,29 +271,25 @@ fun AppSettingsScreen(
         Spacer(modifier = Modifier.height(20.dp))
         DeviceInfoCard()
         Spacer(modifier = Modifier.height(16.dp))
-        AppInfoCard(navigateToReleaseNotesScreen)
+        AppInfoCard { navigate(Screen.ReleaseNotes) }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         StyledListItem(
             name = stringResource(R.string.open_source_licenses),
-            onClick = navigateToOpenSourceLicenses,
+            onClick = { navigate(Screen.OpenSourceLicenses) },
         )
 
-        Spacer(modifier = Modifier.height(bottomPadding))
-
         if (state.showCameraDialog) {
-            AlertDialog(onDismissRequest = { viewModel.setShowCameraDialog(false) }, title = {
-                Text(
-                    stringResource(R.string.set_custom_camera_package),
-                    fontFamily = FontFamily(Font(R.font.sf_pro)),
-                    fontWeight = FontWeight.Medium
-                )
+            val dismiss = { viewModel.setShowCameraDialog(false) }
+            val isDarkTheme = isSystemInDarkTheme()
+            AlertDialog(onDismissRequest = dismiss, title = {
+                Text(stringResource(R.string.set_custom_camera_package), fontFamily = sfProFamily, fontWeight = FontWeight.Medium)
             }, text = {
                 Column {
                     Text(
                         stringResource(R.string.enter_custom_camera_package),
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
+                        fontFamily = sfProFamily,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
@@ -528,18 +306,11 @@ fun AppSettingsScreen(
                             capitalization = KeyboardCapitalization.None
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = if (isDarkTheme) Color(0xFF007AFF) else Color(
-                                0xFF3C6DF5
-                            ),
+                            focusedBorderColor = if (isDarkTheme) Color(0xFF007AFF) else Color(0xFF3C6DF5),
                             unfocusedBorderColor = if (isDarkTheme) Color.Gray else Color.LightGray
                         ),
                         supportingText = {
-                            if (state.cameraPackageError != null) {
-                                Text(
-                                    state.cameraPackageError ?: "",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            state.cameraPackageError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         },
                         label = { Text(stringResource(R.string.custom_camera_package)) })
                 }
@@ -550,20 +321,11 @@ fun AppSettingsScreen(
                         viewModel.saveCameraPackage()
                         Toast.makeText(context, successText, Toast.LENGTH_SHORT).show()
                     }) {
-                    Text(
-                        "Save",
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
-                        fontWeight = FontWeight.Medium
-                    )
+                    Text("Save", fontFamily = sfProFamily, fontWeight = FontWeight.Medium)
                 }
             }, dismissButton = {
-                TextButton(
-                    onClick = { viewModel.setShowCameraDialog(false) }) {
-                    Text(
-                        "Cancel",
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
-                        fontWeight = FontWeight.Medium
-                    )
+                TextButton(onClick = dismiss) {
+                    Text("Cancel", fontFamily = sfProFamily, fontWeight = FontWeight.Medium)
                 }
             })
         }
@@ -574,7 +336,9 @@ fun AppSettingsScreen(
         onDismiss = { contactBottomSheet.value = false },
         backdrop = backdrop
     ) { innerBackdrop, progress ->
+        val isDarkTheme = isSystemInDarkTheme()
         val animatedPadding = lerp(16.dp, 2.dp, progress)
+        val canSend = contactFields.all { it.input.text.isNotEmpty() }
 
         Column(
             modifier = Modifier
@@ -598,66 +362,114 @@ fun AppSettingsScreen(
                    text = stringResource(R.string.describe_your_issue),
                    style = TextStyle(
                        fontSize = 18.sp,
-                       fontFamily = FontFamily(Font(R.font.sf_pro)),
+                       fontFamily = sfProFamily,
                        fontWeight = FontWeight.Bold,
                        textAlign = TextAlign.Center,
-                       color = if (isSystemInDarkTheme()) Color.White else Color.Black
+                       color = if (isDarkTheme) Color.White else Color.Black
                    )
                )
                StyledIconButton(
                    icon = "\uDBC0\uDE1F",
                    backdrop = innerBackdrop,
-                   surfaceColor = if (isSystemInDarkTheme()) Color(0xFF0091FF) else Color(0xFF0088FF),
-                   iconTint = if (subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty()) Color.White else Color.Gray,
-                   enabled = subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty(),
+                   surfaceColor = if (isDarkTheme) Color(0xFF0091FF) else Color(0xFF0088FF),
+                   iconTint = if (canSend) Color.White else Color.Gray,
+                   enabled = canSend,
                    onClick = {
                        contactBottomSheet.value = false
-                       val intent = Intent(Intent.ACTION_SENDTO).apply {
-                           data = "mailto:".toUri()
-                           putExtra(Intent.EXTRA_EMAIL, arrayOf("contact@kavish.xyz"))
-                           putExtra(Intent.EXTRA_SUBJECT, "LibrePods: ${subjectState.text}")
-                           putExtra(
-                               Intent.EXTRA_TEXT,
-                               "${descriptionState.text}" +
-                                   "\n\n----------" +
-                                   "\nPhone details:" +
-                                   "\nMANUFACTURER: ${Build.MANUFACTURER}" +
-                                   "\nMODEL: ${Build.MODEL} (${Build.PRODUCT})" +
-                                   "\nDISPLAY_VERSION: ${Build.DISPLAY}" +
-                                   "\nID: ${Build.ID} (SDK ${Build.VERSION.SDK_INT_FULL})" +
-                                   "\nXposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}" +
-                                   "\n\nApp details:" +
-                                   "\nVERSION: ${BuildConfig.VERSION_NAME}" +
-                                   "\nVERSION_CODE: ${BuildConfig.VERSION_CODE}" +
-                                   "\nFLAVOR: ${BuildConfig.FLAVOR}" +
-                                   "\nBUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
-                           )
-                       }
-                       context.startActivity(intent)
-                       subjectState.clearText()
-                       descriptionState.clearText()
+                       val details = listOf(
+                           "----------",
+                           "Phone details:",
+                           "MANUFACTURER: ${Build.MANUFACTURER}",
+                           "MODEL: ${Build.MODEL} (${Build.PRODUCT})",
+                           "DISPLAY_VERSION: ${Build.DISPLAY}",
+                           "ID: ${Build.ID} (SDK ${Build.VERSION.SDK_INT_FULL})",
+                           "Xposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}",
+                           "",
+                           "App details:",
+                           "VERSION: ${BuildConfig.VERSION_NAME}",
+                           "VERSION_CODE: ${BuildConfig.VERSION_CODE}",
+                           "FLAVOR: ${BuildConfig.FLAVOR}",
+                           "BUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
+                       ).joinToString("\n")
+                       context.composeSupportEmail("contact@kavish.xyz", "LibrePods: ${subject.input.text}", "${issue.input.text}\n\n$details")
+                       contactFields.forEach { it.input.clearText() }
                    }
                )
            }
 
-           Spacer(modifier = Modifier.height(8.dp))
-
-           StyledInputField(
-               inputState = subjectState,
-               focusRequester = subjectFocusRequester,
-               placeholder = stringResource(R.string.subject),
-               forceApple = true
-           )
-
-           Spacer(modifier = Modifier.height(12.dp))
-
-           StyledInputField(
-               inputState = descriptionState,
-               focusRequester = descriptionFocusRequester,
-               placeholder = stringResource(R.string.describe_your_issue),
-               singleLine = false,
-               forceApple = true
-           )
+            contactFields.forEachIndexed { index, field ->
+                Spacer(Modifier.height(if (index == 0) 8.dp else 12.dp))
+                StyledInputField(
+                    inputState = field.input, focusRequester = field.focus,
+                    placeholder = stringResource(field.label), singleLine = index == 0, forceApple = true
+                )
+            }
         }
     }
+}
+
+private class ContactField(val label: Int) {
+    val input = TextFieldState()
+    val focus = FocusRequester()
+}
+
+private data class FlagOption(val key: AppSetting, val label: Int, val description: Int)
+
+private val popupAnimationsOptions = listOf(
+    FlagOption(AppSetting.BOTTOM_POPUP, R.string.show_bottom_sheet_popup, R.string.show_bottom_sheet_popup_description),
+    FlagOption(AppSetting.ISLAND_POPUP, R.string.show_island_popup, R.string.show_island_popup_description)
+)
+
+private val conversationalAwarenessOptions = listOf(
+    FlagOption(AppSetting.PAUSE_CONVERSATION, R.string.conversational_awareness_pause_music, R.string.conversational_awareness_pause_music_description),
+    FlagOption(AppSetting.RELATIVE_VOLUME, R.string.relative_conversational_awareness_volume, R.string.relative_conversational_awareness_volume_description)
+)
+
+private val takeoverAirpodsStateOptions = listOf(
+    FlagOption(AppSetting.TAKEOVER_DISCONNECTED, R.string.takeover_disconnected, R.string.takeover_disconnected_desc),
+    FlagOption(AppSetting.TAKEOVER_IDLE, R.string.takeover_idle, R.string.takeover_idle_desc),
+    FlagOption(AppSetting.TAKEOVER_MUSIC, R.string.takeover_music, R.string.takeover_music_desc),
+    FlagOption(AppSetting.TAKEOVER_CALL, R.string.takeover_call, R.string.takeover_call_desc)
+)
+
+private val takeoverPhoneStateOptions = listOf(
+    FlagOption(AppSetting.TAKEOVER_RINGING, R.string.takeover_ringing_call, R.string.takeover_ringing_call_desc),
+    FlagOption(AppSetting.TAKEOVER_MEDIA, R.string.takeover_media_start, R.string.takeover_media_start_desc)
+)
+
+@Composable
+private fun FlagList(
+    title: Int, options: List<FlagOption>, state: AppSettingsUiState,
+    setFlag: (AppSetting, Boolean) -> Unit, enabled: Boolean
+) {
+    StyledList(title = stringResource(title)) {
+        for (option in options) {
+            SettingFlag(null, option.key, option.label, option.description, state, setFlag, enabled)
+        }
+    }
+}
+
+@Composable
+private fun SettingFlag(
+    title: Int?, key: AppSetting, label: Int, description: Int?, state: AppSettingsUiState,
+    setFlag: (AppSetting, Boolean) -> Unit, enabled: Boolean = state.isPremium
+) {
+    StyledToggle(
+        title = title?.let { stringResource(it) },
+        label = stringResource(label),
+        description = description?.let { stringResource(it) },
+        checked = state.flag(key),
+        onCheckedChange = { setFlag(key, it) },
+        enabled = enabled
+    )
+}
+
+@Composable
+private fun SettingsStatus(loading: Boolean, onRetry: () -> Unit, align: TextAlign? = null) {
+    Text(
+        stringResource(if (loading) R.string.local_settings_loading else R.string.local_settings_error),
+        color = if (loading) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+        textAlign = align
+    )
+    if (!loading) TextButton(onClick = onRetry) { Text(stringResource(R.string.startup_settings_retry)) }
 }

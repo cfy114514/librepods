@@ -2,11 +2,8 @@ package me.kavishdevar.librepods.presentation.screens
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -40,8 +37,6 @@ import me.kavishdevar.librepods.data.HistoryTimeFormatter
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.services.ServiceManager
 import java.text.DateFormat
@@ -113,11 +108,7 @@ fun BatteryHistoryScreen() {
     val context = LocalContext.current
     val settings = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     val state = rememberHistoryUi()
-    val material = LocalDesignSystem.current == DesignSystem.Material
-    val top = if (material) 16.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 100.dp
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(top))
+    ScrollableSettingsPage {
         StyledToggle(label = stringResource(R.string.show_battery_history), description = stringResource(R.string.battery_history_description),
             checked = state.enabled, onCheckedChange = { value ->
                 settings.edit { putBoolean("show_battery_history", value) }
@@ -146,7 +137,6 @@ fun BatteryHistoryScreen() {
         }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.battery_history_limitations), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp))
     }
 }
 

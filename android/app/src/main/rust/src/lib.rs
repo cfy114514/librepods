@@ -1,0 +1,32 @@
+//! Native implementations shared by the Android runtime and host JVM tests.
+mod audio;
+mod battery_view;
+mod ble_status;
+mod card_shape;
+mod equalizer;
+mod gesture;
+mod head_tracking;
+mod hearing;
+mod orientation;
+mod receiver;
+
+use jni::{JNIEnv, errors::Error};
+
+/// Propagate exceptions raised by the JVM, including IO and allocation failures.
+fn report_jni(env: &mut JNIEnv, error: Error) {
+    if !matches!(error, Error::JavaException) {
+        let _ = env.throw_new("java/lang/IllegalStateException", error.to_string());
+    }
+}
+
+/// Return the ABI's failure value while leaving the Java exception pending.
+fn jni_or<'local, T>(
+    mut env: JNIEnv<'local>,
+    fallback: T,
+    call: impl FnOnce(&mut JNIEnv<'local>) -> jni::errors::Result<T>,
+) -> T {
+    call(&mut env).unwrap_or_else(|error| {
+        report_jni(&mut env, error);
+        fallback
+    })
+}

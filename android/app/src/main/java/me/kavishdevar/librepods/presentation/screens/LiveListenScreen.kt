@@ -8,10 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -27,8 +24,6 @@ import me.kavishdevar.librepods.audio.LiveListenPhase
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.services.LiveListenService
 
 @Composable
@@ -37,20 +32,11 @@ fun LiveListenScreen() {
     val preferences = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     val state by LiveListenController.state.collectAsState()
     var gain by remember { mutableFloatStateOf(preferences.getFloat("live_listen_gain", 1f).takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f) }
-    var permissionDenied by remember { mutableStateOf(false) }
-    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionDenied = !granted
-        if (granted) {
-            LiveListenController.gain = gain
-            LiveListenService.start(context)
-        }
+    val microphone = rememberMicrophoneStart(Unit) {
+        LiveListenController.gain = gain
+        LiveListenService.start(context)
     }
-    val material = LocalDesignSystem.current == DesignSystem.Material
-    val topPadding = if (material) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp
-    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(topPadding + 16.dp))
+    ScrollableSettingsPage {
         Text(stringResource(R.string.live_listen_description), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
         StyledToggle(
@@ -64,14 +50,7 @@ fun LiveListenScreen() {
             checked = state.phase == LiveListenPhase.STARTING || state.phase == LiveListenPhase.LISTENING,
             enabled = state.phase != LiveListenPhase.STOPPING,
             onCheckedChange = { enabled ->
-                if (!enabled) LiveListenService.stop(context)
-                else {
-                    permissionDenied = false
-                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        LiveListenController.gain = gain
-                        LiveListenService.start(context)
-                    } else requestPermission.launch(Manifest.permission.RECORD_AUDIO)
-                }
+                if (enabled) microphone.start(Unit) else LiveListenService.stop(context)
             }
         )
         Spacer(Modifier.height(16.dp))
@@ -86,7 +65,7 @@ fun LiveListenScreen() {
                 })
             }
         }
-        val error = if (permissionDenied) LiveListenError.PERMISSION else state.error
+        val error = if (microphone.denied) LiveListenError.PERMISSION else state.error
         if (error != null) {
             Spacer(Modifier.height(16.dp))
             Text(stringResource(when (error) {
@@ -108,6 +87,31 @@ fun LiveListenScreen() {
         }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.live_listen_latency), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(bottomPadding))
+    }
+}
+
+
+internal class MicrophoneStart<T>(val denied: Boolean, val start: (T) -> Unit)
+
+/** A permission dialog can outlive the screen. Each service decides whether a restored grant may start it. */
+@Composable
+internal fun <T : Any> rememberMicrophoneStart(restoredRequest: T? = null, onStart: (T) -> Unit): MicrophoneStart<T> {
+    val context = LocalContext.current
+    var denied by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<T?>(null) }
+    val permission = Manifest.permission.RECORD_AUDIO
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        val request = pending ?: restoredRequest
+        pending = null
+        if (granted && request != null) onStart(request)
+    }
+    return MicrophoneStart(denied) { request ->
+        denied = false
+        if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) onStart(request)
+        else {
+            pending = request
+            launcher.launch(permission)
+        }
     }
 }

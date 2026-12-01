@@ -56,11 +56,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,9 +71,10 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.theme.appleColors
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +89,7 @@ fun StyledScaffold(
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = isSystemInDarkTheme()
+    val apple = appleColors(isDarkTheme)
     val hazeState = rememberHazeState(blurEnabled = true)
 
     when (LocalDesignSystem.current) {
@@ -174,16 +173,11 @@ fun StyledScaffold(
                 ) {
                     val backdrop = rememberLayerBackdrop()
                     val bgColor = MaterialTheme.colorScheme.surfaceContainer
+                    val appear = fadeIn() + scaleIn(initialScale = 0f, animationSpec = tween())
+                    val disappear = fadeOut() + scaleOut(targetScale = 0.5f, animationSpec = tween(100))
                     AnimatedVisibility(
                         visible = showBackButton,
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(3f)
                             .padding(top = topPadding, start = 8.dp)
@@ -198,14 +192,7 @@ fun StyledScaffold(
 
                     AnimatedVisibility(
                         visible = visible,
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(2f)
                             .height(64.dp + topPadding)
@@ -219,9 +206,7 @@ fun StyledScaffold(
                                 backgroundColor = bgColor
                                 tints = listOf(
                                     HazeTint(
-                                        if (isDarkTheme) Color.Black.copy(0.55f) else Color(
-                                            0xFFF2F2F7
-                                        ).copy(alpha = 0.85f)
+                                        apple.surfaceContainer.copy(alpha = if (isDarkTheme) 0.55f else 0.85f)
                                     )
                                 )
                                 blurRadius = 6.dp
@@ -236,8 +221,8 @@ fun StyledScaffold(
                                         style = TextStyle(
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isDarkTheme) Color.White else Color.Black,
-                                            fontFamily = FontFamily(Font(R.font.sf_pro))
+                                            color = apple.onSurface,
+                                            fontFamily = sfProFamily
                                         ),
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Center
@@ -249,14 +234,7 @@ fun StyledScaffold(
 
                     AnimatedVisibility(
                         visible = visible && actionButtons.isNotEmpty(),
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(3f)
                             .padding(top = topPadding, end = 8.dp)

@@ -1,24 +1,10 @@
 package me.kavishdevar.librepods.services
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.os.Bundle
-import android.os.IBinder
-import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -31,7 +17,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.translation.TranslationCapability
 import android.view.translation.Translator
-import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,8 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import me.kavishdevar.librepods.MainActivity
-import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.AudioRelayException
 import me.kavishdevar.librepods.audio.TranslationAudioPlayback
 import me.kavishdevar.librepods.audio.microphoneOwnership
@@ -69,14 +52,13 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Explicit UI start only. Uses installed system on-device engines; never falls back to cloud ASR. */
-class LiveTranslationService : Service() {
+class LiveTranslationService : LiveAudioService(feature) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val sessions get() = LiveTranslationController.sessions
     private var lease: TranslationSessions.Lease? = null
-    private lateinit var audio: AudioManager
     private var recognizer: SpeechRecognizer? = null
     private var translator: Translator? = null
     private var tts: TextToSpeech? = null
-    private var focus: AudioFocusRequest? = null
     private var initialization: Job? = null
     private var processing: Job? = null
     private var retry: Job? = null
@@ -89,57 +71,28 @@ class LiveTranslationService : Service() {
     private var cleanupStarted = false
     private var destroyed = false
     private var startCommandId = 0
-    private var foregroundStarted = false
-    private var bootstrapOnly = false
     private val sentences = TranslationSentenceQueue()
     private var speechIntent: Intent? = null
-    @Volatile private var outputDeviceId: Int? = null
+    @Volatile override var routedOutputId: Int? = null
+        private set
 
-    private val noisy = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (lease?.output == TranslationOutput.AIRPODS) requestStop(TranslationError.ROUTE_CHANGED)
-        }
+    override fun routeLost() = requestStop(TranslationError.ROUTE_CHANGED)
+    override fun becomingNoisy() {
+        if (lease?.output == TranslationOutput.AIRPODS) routeLost()
     }
-    private val devices = object : AudioDeviceCallback() {
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            if (removedDevices.any { it.id == outputDeviceId }) requestStop(TranslationError.ROUTE_CHANGED)
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        audio = getSystemService(AudioManager::class.java)
-        registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED)
-        audio.registerAudioDeviceCallback(devices, android.os.Handler(Looper.getMainLooper()))
-    }
-    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!foregroundStarted) {
-            try {
-                showForeground(null, intent?.getLongExtra(EXTRA_SESSION, -1) ?: -1)
-            } catch (error: Exception) {
-                val pending = LiveTranslationController.sessions.find(intent?.getLongExtra(EXTRA_SESSION, -1) ?: -1)
-                pending?.let {
-                    if (microphoneOwnership.cancelPending(it)) {
-                        LiveTranslationController.sessions.stop(it, TranslationError.PERMISSION)
-                        LiveTranslationController.sessions.finish(it)
-                    }
-                }
-                android.util.Log.w("LiveTranslationService", "Could not acknowledge foreground start", error)
-                stopSelf(startId)
-                return START_NOT_STICKY
-            }
-        }
-        if (intent?.action == ACTION_STOP) {
-            if (intent.getLongExtra(EXTRA_SESSION, -1) == lease?.id) requestStop()
+        val id = intent.audioSessionId()
+        if (!acknowledge(startId, id, sessions::find, sessions::finish) { sessions.stop(it, TranslationError.PERMISSION) }) return START_NOT_STICKY
+        if (intent?.action == feature.stopAction) {
+            if (id == lease?.id) requestStop()
             if (lease == null) stopSelf(startId)
             return START_NOT_STICKY
         }
-        val session = LiveTranslationController.sessions.find(intent?.getLongExtra(EXTRA_SESSION, -1) ?: -1)
-        if (intent?.action != ACTION_START || session == null || !session.active) {
+        val session = sessions.find(id)
+        if (intent?.action != feature.startAction || session == null || !session.active) {
             if (lease == null) {
-                session?.let { if (microphoneOwnership.cancelPending(it)) LiveTranslationController.sessions.finish(it) }
+                session?.let { if (microphoneOwnership.cancelPending(it)) sessions.finish(it) }
                 stopSelf(startId)
             }
             return START_NOT_STICKY
@@ -150,10 +103,11 @@ class LiveTranslationService : Service() {
         startCommandId = startId
         initialization = scope.launch {
             try {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-                    (session.output == TranslationOutput.AIRPODS && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED))
+                if (!hasCapturePermissions(session.output == TranslationOutput.AIRPODS))
                     throw TranslationException(TranslationError.PERMISSION)
-                showForeground(session)
+                val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    (if (session.output == TranslationOutput.CAPTIONS) 0 else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                showForeground(session.id, type)
                 if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this@LiveTranslationService))
                     throw TranslationException(TranslationError.NO_RECOGNIZER)
                 val capability = withTimeout(10_000) {
@@ -172,18 +126,14 @@ class LiveTranslationService : Service() {
                 withTimeout(10_000) { checkSpeechLanguage(session.pair.source) }
                 if (session.output != TranslationOutput.CAPTIONS) {
                     playbackDevice = TranslationAudioPlayback(this@LiveTranslationService).selectDevice(session.output)
-                    outputDeviceId = playbackDevice!!.id
+                    routedOutputId = playbackDevice!!.id
                     withTimeout(10_000) { initializeVoice(session.pair.target) }
-                    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-                    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                        .setAudioAttributes(attributes).setWillPauseWhenDucked(true).setAcceptsDelayedFocusGain(false)
-                        .setOnAudioFocusChangeListener { change -> if (lease === session && change != AudioManager.AUDIOFOCUS_GAIN) requestStop(TranslationError.AUDIO) }.build()
-                    focus = request
-                    if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-                        throw TranslationException(TranslationError.AUDIO)
+                    val granted = requestSpeechFocus {
+                        if (lease === session) requestStop(TranslationError.AUDIO)
+                    }
+                    if (!granted) throw TranslationException(TranslationError.AUDIO)
                 }
-                LiveTranslationController.sessions.listening(session)
+                sessions.listening(session)
                 listen(session)
             } catch (error: TimeoutCancellationException) { requestStop(TranslationError.TIMEOUT) }
             catch (error: CancellationException) { throw error }
@@ -253,15 +203,15 @@ class LiveTranslationService : Service() {
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onPartialResults(results: Bundle?) {
                 if (!session.active || !recognitionTurns.accepts(turn)) return
-                LiveTranslationController.sessions.partial(session, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+                sessions.partial(session, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
             }
             override fun onResults(results: Bundle?) {
                 if (!session.active || !recognitionTurns.complete(turn)) return
                 recognitionWatchdog?.cancel()
                 recognitionFailures = 0
                 val offered = sentences.offer(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
-                if (offered.skipped) LiveTranslationController.sessions.skipped(session)
-                offered.accepted?.let { LiveTranslationController.sessions.addLine(session, TranslationLine(it.id, it.text)) }
+                if (offered.skipped) sessions.skipped(session)
+                offered.accepted?.let { sessions.addLine(session, TranslationLine(it.id, it.text)) }
                 processSentences(session)
                 scheduleListen(session, 500)
             }
@@ -313,7 +263,7 @@ class LiveTranslationService : Service() {
                 while (session.active) {
                     val sentence = sentences.take() ?: break
                     val result = withTimeout(10_000) { PlatformTranslationClient(this@LiveTranslationService).translate(translator!!, sentence.text) }
-                    LiveTranslationController.sessions.translated(session, sentence.id, result)
+                    sessions.translated(session, sentence.id, result)
                     if (session.output != TranslationOutput.CAPTIONS) speak(session, result)
                 }
             } catch (_: TimeoutCancellationException) { requestStop(TranslationError.TIMEOUT) }
@@ -322,12 +272,16 @@ class LiveTranslationService : Service() {
         }
     }
 
-    private suspend fun speak(session: TranslationSessions.Lease, text: String) {
-        // Never transcribe our own spoken translation; late ASR callbacks lose their turn.
+    private fun pauseRecognition() {
         recognitionTurns.pause()
         retry?.cancel()
         recognitionWatchdog?.cancel()
         runCatching { recognizer?.cancel() }
+    }
+
+    private suspend fun speak(session: TranslationSessions.Lease, text: String) {
+        // Never transcribe our own spoken translation; late ASR callbacks lose their turn.
+        pauseRecognition()
         try { synthesizeAndPlay(session, text) }
         finally {
             recognitionTurns.resume()
@@ -374,35 +328,12 @@ class LiveTranslationService : Service() {
         } finally { file.delete() }
     }
 
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    private fun showForeground(session: TranslationSessions.Lease?, pendingId: Long = -1) {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.live_translation), NotificationManager.IMPORTANCE_LOW))
-        val stop = PendingIntent.getService(this, 2, Intent(this, LiveTranslationService::class.java)
-            .setAction(ACTION_STOP).putExtra(EXTRA_SESSION, session?.id ?: pendingId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.airpods)
-            .setContentTitle(getString(R.string.live_translation)).setContentText(getString(if (session == null) R.string.translation_starting else R.string.translation_listening))
-            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(0, getString(R.string.live_listen_stop), stop).build()
-        val type = if (session == null) {
-            if (android.os.Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
-        } else ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-            (if (session.output == TranslationOutput.CAPTIONS) 0 else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        startForeground(41, notification, type)
-        foregroundStarted = true
-        bootstrapOnly = session == null
-    }
-
     private fun requestStop(error: TranslationError? = null) {
         val session = lease ?: return
-        LiveTranslationController.sessions.stop(session, error)
+        sessions.stop(session, error)
         if (cleanupStarted) return
         cleanupStarted = true
-        recognitionTurns.pause()
-        retry?.cancel()
-        recognitionWatchdog?.cancel()
-        runCatching { recognizer?.cancel() }
+        pauseRecognition()
         runCatching { recognizer?.destroy() }
         recognizer = null
         runCatching { tts?.stop() }
@@ -416,24 +347,21 @@ class LiveTranslationService : Service() {
             runCatching { tts?.shutdown() }
             tts = null
             synthesis = null
-            focus?.let { audio.abandonAudioFocusRequest(it) }
-            focus = null
+            releaseSpeechFocus()
             sentences.clear()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            foregroundStarted = false
-            bootstrapOnly = false
+            removeForeground()
             val finishedStartId = startCommandId
             lease = null
             initialization = null
             processing = null
             playbackDevice = null
-            outputDeviceId = null
+            routedOutputId = null
             recognitionFailures = 0
             cleanupStarted = false
             recognitionTurns.resume()
             microphoneOwnership.release(session)
             if (!destroyed) stopSelf(finishedStartId)
-            LiveTranslationController.sessions.finish(session)
+            sessions.finish(session)
             // A new start may reach this same instance before Android destroys it.
             if (destroyed) scope.cancel()
         }
@@ -450,49 +378,31 @@ class LiveTranslationService : Service() {
         requestStop()
         if (lease == null) {
             scope.cancel()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            foregroundStarted = false
-            bootstrapOnly = false
+            removeForeground()
         }
-        runCatching { unregisterReceiver(noisy) }
-        audio.unregisterAudioDeviceCallback(devices)
+        unregisterRouteCallbacks(ignoreReceiverFailure = true)
         super.onDestroy()
     }
 
     companion object {
-        private const val ACTION_START = "me.kavishdevar.librepods.LIVE_TRANSLATION_START"
-        private const val ACTION_STOP = "me.kavishdevar.librepods.LIVE_TRANSLATION_STOP"
-        private const val EXTRA_SESSION = "session"
-        private const val CHANNEL = "live_translation"
-        internal fun start(context: Context, pair: TranslationPair, output: TranslationOutput) {
-            if (Looper.myLooper() != Looper.getMainLooper()) { context.mainExecutor.execute { start(context, pair, output) }; return }
-            val session = LiveTranslationController.sessions.begin(pair, output) ?: return
-            if (!microphoneOwnership.acquire(session)) {
-                LiveTranslationController.sessions.stop(session, TranslationError.MICROPHONE_BUSY)
-                LiveTranslationController.sessions.finish(session)
-                return
-            }
-            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-                (output == TranslationOutput.AIRPODS && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)) {
-                LiveTranslationController.sessions.stop(session, TranslationError.PERMISSION)
-                microphoneOwnership.release(session)
-                LiveTranslationController.sessions.finish(session)
-                return
-            }
-            try {
-                context.startForegroundService(Intent(context, LiveTranslationService::class.java)
-                    .setAction(ACTION_START).putExtra(EXTRA_SESSION, session.id))
-            } catch (_: Exception) {
-                LiveTranslationController.sessions.stop(session, TranslationError.SERVICE)
-                microphoneOwnership.release(session)
-                LiveTranslationController.sessions.finish(session)
-            }
+        private val feature = LiveAudioFeature.TRANSLATION
+
+        internal fun start(context: Context, pair: TranslationPair, output: TranslationOutput) = context.onAudioServiceMain {
+            val sessions = LiveTranslationController.sessions
+            val session = sessions.begin(pair, output) ?: return@onAudioServiceMain
+            feature.start(context, session, session.id, output == TranslationOutput.AIRPODS, reject = {
+                sessions.stop(session, when (it) {
+                    CaptureStartError.BUSY -> TranslationError.MICROPHONE_BUSY
+                    CaptureStartError.PERMISSION -> TranslationError.PERMISSION
+                    CaptureStartError.SERVICE -> TranslationError.SERVICE
+                })
+            }, finish = { sessions.finish(session) })
         }
-        fun stop(context: Context) {
-            if (Looper.myLooper() != Looper.getMainLooper()) { context.mainExecutor.execute { stop(context) }; return }
-            val session = LiveTranslationController.sessions.stop() ?: return
-            if (microphoneOwnership.cancelPending(session)) LiveTranslationController.sessions.finish(session)
-            else context.stopService(Intent(context, LiveTranslationService::class.java))
+
+        fun stop(context: Context) = context.onAudioServiceMain {
+            val sessions = LiveTranslationController.sessions
+            val session = sessions.stop() ?: return@onAudioServiceMain
+            feature.stop(context, session) { sessions.finish(session) }
         }
     }
 }

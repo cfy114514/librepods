@@ -1,19 +1,12 @@
 package me.kavishdevar.librepods.presentation.screens
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.Settings
 import android.view.translation.TranslationCapability
 import android.view.translation.TranslationManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,8 +27,6 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.services.LiveTranslationService
 import me.kavishdevar.librepods.translation.*
 import java.util.Locale
@@ -51,10 +42,8 @@ fun LiveTranslationScreen() {
     var output by remember { mutableStateOf(state.output) }
     var loading by remember { mutableStateOf(true) }
     var discoveryError by remember { mutableStateOf(false) }
-    var permissionDenied by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf<Boolean?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    var permissionStart by remember { mutableStateOf<Pair<TranslationPair, TranslationOutput>?>(null) }
     val idle = state.phase == TranslationPhase.IDLE
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     LaunchedEffect(context, refresh) {
@@ -74,18 +63,10 @@ fun LiveTranslationScreen() {
         } catch (_: Exception) { discoveryError = true }
         finally { loading = false }
     }
-    fun start() { LiveTranslationService.start(context, TranslationPair(source, target), output) }
-    val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionDenied = !granted
-        val requested = permissionStart
-        permissionStart = null
-        if (granted && requested != null) LiveTranslationService.start(context, requested.first, requested.second)
+    val microphone = rememberMicrophoneStart<Pair<TranslationPair, TranslationOutput>> { (pair, mode) ->
+        LiveTranslationService.start(context, pair, mode)
     }
-    val material = LocalDesignSystem.current == DesignSystem.Material
-    val top = if (material) 16.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 100.dp
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(top))
+    ScrollableSettingsPage {
         Text(stringResource(R.string.translation_description), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
         StyledList {
@@ -113,21 +94,14 @@ fun LiveTranslationScreen() {
                 TranslationPhase.STOPPING -> R.string.live_listen_stopping
                 TranslationPhase.IDLE -> if (loading) R.string.translation_checking else R.string.live_listen_off
             }), onCheckedChange = { enabled ->
-                if (!enabled) LiveTranslationService.stop(context)
-                else {
-                    permissionDenied = false
-                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
-                    else {
-                        permissionStart = TranslationPair(source, target) to output
-                        microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                }
+                if (enabled) microphone.start(TranslationPair(source, target) to output)
+                else LiveTranslationService.stop(context)
             })
         if (discoveryError && idle) {
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.translation_no_translator), color = MaterialTheme.colorScheme.error)
         }
-        val error = if (permissionDenied) TranslationError.PERMISSION else state.error
+        val error = if (microphone.denied) TranslationError.PERMISSION else state.error
         if (error != null) {
             Spacer(Modifier.height(16.dp))
             Text(stringResource(translationErrorResource(error)), color = MaterialTheme.colorScheme.error)
@@ -163,7 +137,6 @@ fun LiveTranslationScreen() {
         if (state.skipped > 0) Text(stringResource(R.string.translation_skipped), color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.translation_limitations), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp))
     }
     choosingSource?.let { sourceChoice ->
         val options = remember(pairs, source, sourceChoice) {

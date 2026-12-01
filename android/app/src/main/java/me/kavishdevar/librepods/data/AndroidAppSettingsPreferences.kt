@@ -17,20 +17,7 @@ internal object AppSettingsPreferenceStores {
         private val keys = AppSetting.entries.map { it.nameInPreferences }.toSet()
         private var registered: SharedPreferences.OnSharedPreferenceChangeListener? = null
         override fun read() = AppSetting.snapshot(prefs.all)
-        override fun write(changes: Map<AppSetting, Any?>): Boolean {
-            val editor = prefs.edit()
-            changes.forEach { (key, value) ->
-                val name = key.nameInPreferences
-                when (value) {
-                    null -> editor.remove(name)
-                    is Boolean -> editor.putBoolean(name, value)
-                    is Int -> editor.putInt(name, value)
-                    is Long -> editor.putLong(name, value)
-                    is String -> editor.putString(name, value)
-                }
-            }
-            return editor.commit()
-        }
+        override fun write(changes: Map<AppSetting, Any?>): Boolean = prefs.editSettings(changes).commit()
         override fun register(listener: () -> Unit) {
             check(registered == null)
             val callback = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == null || key in keys) listener() }
@@ -40,6 +27,19 @@ internal object AppSettingsPreferenceStores {
         override fun unregister(listener: () -> Unit) {
             registered?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
             registered = null
+        }
+    }
+}
+
+internal fun SharedPreferences.editSettings(changes: Map<AppSetting, Any?>): SharedPreferences.Editor = edit().apply {
+    for ((key, value) in changes) {
+        val name = key.nameInPreferences
+        when (value) {
+            null -> remove(name)
+            is Boolean -> putBoolean(name, value)
+            is Int -> putInt(name, value)
+            is Long -> putLong(name, value)
+            is String -> putString(name, value)
         }
     }
 }

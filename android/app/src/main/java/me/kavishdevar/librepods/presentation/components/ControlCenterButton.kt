@@ -23,6 +23,7 @@ package me.kavishdevar.librepods.presentation.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,16 +43,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val SelectedColorBlue = Color(0xFF0A84FF)
-private val UnselectedColor = Color(0x593C3C3E)
-private val TextColor = Color.White
-private val IconTint = Color.White
+internal val SelectedColorBlue = Color(0xFF0A84FF)
+internal val UnselectedColor = Color(0x593C3C3E)
 
 @Composable
 fun ControlCenterButton(
@@ -74,33 +74,45 @@ fun ControlCenterButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(iconAreaSize)
-                .clip(CircleShape)
-                .background(backgroundBrush ?: Brush.linearGradient(colors=listOf(backgroundColor, backgroundColor)))
-                .clickable(
-                    onClick = onClick,
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                tint = IconTint,
-                modifier = Modifier.size(32.dp)
-            )
-        }
+        val fill = if (backgroundBrush != null) Modifier.background(backgroundBrush) else Modifier.background(backgroundColor)
+        ControlCenterIcon(
+            icon = icon, size = 32.dp, description = null, onClick = onClick,
+            modifier = Modifier.size(iconAreaSize).clip(CircleShape).then(fill)
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
-            color = TextColor,
+            color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 2
         )
     }
+}
+
+@Composable
+internal fun ControlCenterIcon(icon: Painter, size: Dp, description: String?, onClick: () -> Unit, modifier: Modifier) {
+    Box(modifier.quietClick(onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(size))
+    }
+}
+
+@Composable
+internal fun Modifier.quietClick(onClick: () -> Unit): Modifier =
+    clickable(onClick = onClick, indication = null, interactionSource = remember { MutableInteractionSource() })
+
+internal fun Modifier.pressFeedback(
+    enabled: Boolean = true, onPressed: (Boolean) -> Unit, onTap: (() -> Unit)? = null
+): Modifier = pointerInput(Unit) {
+    detectTapGestures(
+        onPress = {
+            if (enabled) {
+                onPressed(true)
+                tryAwaitRelease()
+                onPressed(false)
+            }
+        },
+        onTap = onTap?.let { click -> { if (enabled) click() } }
+    )
 }

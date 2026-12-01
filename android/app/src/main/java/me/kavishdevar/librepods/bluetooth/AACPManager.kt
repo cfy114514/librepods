@@ -27,6 +27,7 @@ import me.kavishdevar.librepods.utils.OwnedCallbackSlot
 import java.io.Closeable
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
+import me.kavishdevar.librepods.data.NativeEqualizer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -66,6 +67,8 @@ class AACPManager {
             const val CUSTOM_EQ: Byte = 0x63
         }
 
+        private val packetHex = HexFormat { upperCase = true; bytes.byteSeparator = " " }
+        private val addressHex = HexFormat { upperCase = true; bytes.byteSeparator = ":" }
         private val HEADER_BYTES = byteArrayOf(0x04, 0x00, 0x04, 0x00)
 
         internal fun hasExpectedHeader(packet: ByteArray): Boolean {
@@ -79,26 +82,12 @@ class AACPManager {
         data class ControlCommandStatus(
             val identifier: ControlCommandIdentifiers, val value: ByteArray
         ) {
-            override fun equals(other: Any?): Boolean {
-                if (this === other) return true
-                if (javaClass != other?.javaClass) return false
+            override fun equals(other: Any?): Boolean =
+                other is ControlCommandStatus && identifier == other.identifier && value.contentEquals(other.value)
 
-                other as ControlCommandStatus
-
-                if (identifier != other.identifier) return false
-                if (!value.contentEquals(other.value)) return false
-
-                return true
-            }
-
-            override fun hashCode(): Int {
-                var result: Int = identifier.hashCode()
-                result = 31 * result + value.contentHashCode()
-                return result
-            }
+            override fun hashCode() = 31 * identifier.hashCode() + value.contentHashCode()
         }
 
-        //        @Suppress("unused")
         enum class ControlCommandIdentifiers(val value: Byte) {
             MIC_MODE(0x01), BUTTON_SEND_MODE(0x05), VOICE_TRIGGER(0x12), SINGLE_CLICK_MODE(0x14), DOUBLE_CLICK_MODE(
                 0x15
@@ -351,7 +340,7 @@ class AACPManager {
     }
 
     fun parseStemPressResponse(data: ByteArray): Pair<StemPressType, StemPressBudType> {
-        if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Stem Press Response: ${data.joinToString(" ") { "%02X".format(it) }}")
+        if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Stem Press Response: ${data.toHexString(packetHex)}")
         if (data.size != 8) {
             throw IllegalArgumentException("Data array too short to parse Stem Press Response")
         }
@@ -365,7 +354,7 @@ class AACPManager {
         return Pair(type, bud)
     }
 
-    interface ControlCommandListener {
+    fun interface ControlCommandListener {
         fun onControlCommandReceived(controlCommand: ControlCommand)
     }
 
@@ -389,44 +378,27 @@ class AACPManager {
         this.callback = callback
     }
 
-    fun createDataPacket(data: ByteArray): ByteArray {
-        return HEADER_BYTES + data
-    }
+    fun createDataPacket(data: ByteArray): ByteArray = HEADER_BYTES + data
 
     fun createControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray {
-        val opcode = byteArrayOf(Opcodes.CONTROL_COMMAND, 0x00)
-        val payload = ByteArray(7)
-
-        System.arraycopy(opcode, 0, payload, 0, 2)
-        payload[2] = identifier
-
-        val dataLength = minOf(data.size, 4)
-        System.arraycopy(data, 0, payload, 3, dataLength)
-
-        return payload
+        val packet = ByteArray(7)
+        packet[0] = Opcodes.CONTROL_COMMAND
+        packet[2] = identifier
+        data.copyInto(packet, destinationOffset = 3, endIndex = minOf(4, data.size))
+        return packet
     }
 
-    fun sendDataPacket(data: ByteArray): Boolean {
-        return sendPacket(createDataPacket(data))
-    }
+    fun sendDataPacket(data: ByteArray): Boolean = sendPacket(createDataPacket(data))
 
-    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean {
-        val controlPacket = createControlCommandPacket(identifier, value)
-        return sendDataPacket(controlPacket)
-    }
+    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean =
+        sendDataPacket(createControlCommandPacket(identifier, value))
 
-    @OptIn(ExperimentalStdlibApi::class)
-    fun sendControlCommand(identifier: Byte, value: Byte): Boolean {
-        return sendControlCommand(identifier, byteArrayOf(value))
-    }
+    fun sendControlCommand(identifier: Byte, value: Byte): Boolean = sendControlCommand(identifier, byteArrayOf(value))
 
-    fun sendControlCommand(identifier: Byte, value: Boolean): Boolean {
-        return sendControlCommand(identifier, if (value) byteArrayOf(0x01) else byteArrayOf(0x02))
-    }
+    fun sendControlCommand(identifier: Byte, value: Boolean): Boolean =
+        sendControlCommand(identifier, if (value) 1 else 2)
 
-    fun sendControlCommand(identifier: Byte, value: Int): Boolean {
-        return sendControlCommand(identifier, byteArrayOf(value.toByte()))
-    }
+    fun sendControlCommand(identifier: Byte, value: Int): Boolean = sendControlCommand(identifier, value.toByte())
 
     fun parseProximityKeysResponse(data: ByteArray): Map<ProximityKeyType, ByteArray> {
         require(data.size >= 7 && hasExpectedHeader(data) && data[4] == Opcodes.PROXIMITY_KEYS_RSP) {
@@ -461,28 +433,25 @@ class AACPManager {
     }
 
     fun createRequestProximityKeysPacket(type: Byte): ByteArray {
-        val opcode = byteArrayOf(Opcodes.PROXIMITY_KEYS_REQ, 0x00)
-        val data = byteArrayOf(type, 0x00)
-        return opcode + data
+        return byteArrayOf(Opcodes.PROXIMITY_KEYS_REQ, 0, type, 0)
     }
 
     @OptIn(ExperimentalStdlibApi::class)
     @JvmOverloads
     fun receivePacket(packet: ByteArray, generation: Long = deviceStateGeneration, canReceive: () -> Boolean = { true }) {
         val current = { isCurrentDeviceSession(generation) && canReceive() }
+        fun receiver() = if (current()) callback else null
         if (!current()) return
         if (!hasExpectedHeader(packet)) {
             Log.w(
                 TAG, "Received packet does not start with expected header: ${
-                packet.joinToString(" ") {
-                    "%02X".format(it)
-                }
+                packet.toHexString(packetHex)
             }")
             return
         }
         if (packet.size < 6) {
             Log.w(
-                TAG, "Received packet too short: ${packet.joinToString(" ") { "%02X".format(it) }}"
+                TAG, "Received packet too short: ${packet.toHexString(packetHex)}"
             )
             return
         }
@@ -495,38 +464,32 @@ class AACPManager {
         }
         try {
             when (val opcode = packet[4]) {
-                Opcodes.BATTERY_INFO -> {
-                    if (current()) callback?.onBatteryInfoReceived(packet)
-                }
+                Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet)
 
                 Opcodes.CONTROL_COMMAND -> {
                     val controlCommand = try {
                         parseAndStoreControlCommand(packet, current) ?: return
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to parse control command: ${e.message}")
-                        if (current()) callback?.onUnknownPacketReceived(packet)
+                        receiver()?.onUnknownPacketReceived(packet)
                         return
                     }
                     if (BuildConfig.DEBUG) Log.d(
                         TAG,
                         "Control command received: ${controlCommand.identifier.toHexString()} - ${
-                            controlCommand.value.joinToString(" ") { "%02X".format(it) }
+                            controlCommand.value.toHexString(packetHex)
                         }")
 
                     if (current() && controlCommand.identifier == ControlCommandIdentifiers.OWNS_CONNECTION.value) {
                         callback?.onOwnershipChangeReceived(owns)
                     }
 
-                    if (current()) callback?.onControlCommandReceived(packet)
+                    receiver()?.onControlCommandReceived(packet)
                 }
 
-                Opcodes.EAR_DETECTION -> {
-                    if (current()) callback?.onEarDetectionReceived(packet)
-                }
+                Opcodes.EAR_DETECTION -> receiver()?.onEarDetectionReceived(packet)
 
-                Opcodes.CONVERSATION_AWARENESS -> {
-                    if (current()) callback?.onConversationAwarenessReceived(packet)
-                }
+                Opcodes.CONVERSATION_AWARENESS -> receiver()?.onConversationAwarenessReceived(packet)
 
                 Opcodes.HEADTRACKING -> {
                     val report = RtBuddyHeadTracking.parse(packet) ?: return
@@ -534,7 +497,7 @@ class AACPManager {
                     if (discovered != null && discovered != headTrackingService && updateDeviceState(current) {
                             headTrackingService = discovered
                         }) {
-                        if (current()) callback?.onHeadTrackingServiceDiscovered()
+                        receiver()?.onHeadTrackingServiceDiscovered()
                     }
                     val motion = report.motion ?: return
                     val service = headTrackingService
@@ -544,13 +507,9 @@ class AACPManager {
                     }
                 }
 
-                Opcodes.PROXIMITY_KEYS_RSP -> {
-                    if (current()) callback?.onProximityKeysReceived(packet)
-                }
+                Opcodes.PROXIMITY_KEYS_RSP -> receiver()?.onProximityKeysReceived(packet)
 
-                Opcodes.STEM_PRESS -> {
-                    if (current()) callback?.onStemPressReceived(packet)
-                }
+                Opcodes.STEM_PRESS -> receiver()?.onStemPressReceived(packet)
 
                 Opcodes.AUDIO_SOURCE -> {
                     try {
@@ -559,7 +518,7 @@ class AACPManager {
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing audio source response: ${e.message}")
                     }
-                    if (current()) callback?.onAudioSourceReceived(packet)
+                    receiver()?.onAudioSourceReceived(packet)
                 }
 
                 Opcodes.CONNECTED_DEVICES -> {
@@ -568,13 +527,13 @@ class AACPManager {
                         oldConnectedDevices = connectedDevices
                         connectedDevices = parsed
                     }) return
-                    if (current()) callback?.onConnectedDevicesReceived(parsed)
+                    receiver()?.onConnectedDevicesReceived(parsed)
                 }
 
                 Opcodes.SMART_ROUTING_RESP -> {
                     val packetString = packet.decodeToString()
                     val sender =
-                        packet.sliceArray(6..11).reversedArray().joinToString(":") { "%02X".format(it) }
+                        packet.sliceArray(6..11).reversedArray().toHexString(addressHex)
 
                     // if (connectedDevices.find { it.mac == sender }?.type == null && packetString.contains("btName")) {
                     //     val nameStartIndex = packetString.indexOf("btName") + 8
@@ -626,25 +585,25 @@ class AACPManager {
                         "EQ Data set to: ${eqData.toList()}, eqOnPhone: $eqOnPhone, eqOnMedia: $eqOnMedia"
                     )
 
-                    if (current()) callback?.onHeadphoneAccommodationReceived(receivedEq)
+                    receiver()?.onHeadphoneAccommodationReceived(receivedEq)
                 }
 
                 Opcodes.INFORMATION -> {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Information Packet")
                     val information = parseInformationPacket(packet)
-                    if (current()) callback?.onDeviceInformationReceived(information)
+                    receiver()?.onDeviceInformationReceived(information)
                 }
 
                 Opcodes.CUSTOM_EQ -> {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Parsing CUSTOM_EQ: ${packet.toHexString()}")
                     val receivedEq = parseCustomEqPacket(packet)
                     if (!setCustomEqState(receivedEq, current)) return
-                    if (current()) callback?.onCustomEqReceived(receivedEq)
+                    receiver()?.onCustomEqReceived(receivedEq)
                 }
 
                 else -> {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Unhandled opcode received: ${opcode.toHexString()}")
-                    if (current()) callback?.onUnknownPacketReceived(packet)
+                    receiver()?.onUnknownPacketReceived(packet)
                 }
             }
         } catch (e: IllegalArgumentException) {
@@ -656,167 +615,30 @@ class AACPManager {
         return sendDataPacket(createRequestNotificationPacket())
     }
 
-    fun createRequestNotificationPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.REQUEST_NOTIFICATIONS, 0x00)
-        val data = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
-        // note to self #1: third byte is 0xfd when ear detection is disabled
-        // note to self #2: this can be sent any time, not just at the start of the aacp connection
-        return opcode + data
-    }
+    // A notification request is valid throughout the connection. All four flags are enabled.
+    fun createRequestNotificationPacket(): ByteArray = byteArrayOf(Opcodes.REQUEST_NOTIFICATIONS, 0, -1, -1, -1, -1)
 
-    fun sendSetFeatureFlagsPacket(): Boolean {
-        return sendDataPacket(createSetFeatureFlagsPacket())
-    }
+    fun sendSetFeatureFlagsPacket(): Boolean = sendDataPacket(createSetFeatureFlagsPacket())
 
-    fun createSetFeatureFlagsPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SET_FEATURE_FLAGS, 0x00)
-        val data = byteArrayOf(0xD7.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
-        return opcode + data
-    }
+    fun createSetFeatureFlagsPacket(): ByteArray = byteArrayOf(Opcodes.SET_FEATURE_FLAGS, 0, 0xD7.toByte()).copyOf(10)
 
-    fun createHandshakePacket(): ByteArray {
-        return byteArrayOf(
-            0x00,
-            0x00,
-            0x04,
-            0x00,
-            0x01,
-            0x00,
-            0x02,
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x00
-        )
-    }
+    fun createHandshakePacket(): ByteArray = byteArrayOf(0, 0, 4, 0, 1, 0, 2).copyOf(16)
 
-    fun sendStartHeadTracking(): Boolean {
-        return sendDataPacket(createStartHeadTrackingPacket())
-    }
+    fun sendStartHeadTracking(): Boolean = sendDataPacket(createStartHeadTrackingPacket())
 
-    fun createStartHeadTrackingPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.HEADTRACKING, 0x00)
-        val data = byteArrayOf(
-            0x00,
-            0x00,
-            0x10,
-            0x00,
-            0x10,
-            0x00,
-            0x08,
-            0xA1.toByte(),
-            0x02,
-            0x42,
-            0x0B,
-            0x08,
-            0x0E,
-            0x10,
-            0x02,
-            0x1A,
-            0x05,
-            0x01,
-            0x40,
-            0x9C.toByte(),
-            0x00,
-            0x00,
-        )
-        return opcode + data
-    }
+    fun createStartHeadTrackingPacket(): ByteArray =
+        RtBuddyHeadTracking.settingData(service = 14, enabled = true, request = byteArrayOf(8, 0xA1.toByte(), 2))
 
-    fun createAlternateStartHeadTrackingPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.HEADTRACKING, 0x00)
-        val data = byteArrayOf(
-            0x00,
-            0x00,
-            0x10,
-            0x00,
-            0x0F,
-            0x00,
-            0x08,
-            0x73,
-            0x42,
-            0x0B,
-            0x08,
-            0x10,
-            0x10,
-            0x02,
-            0x1A,
-            0x05,
-            0x01,
-            0x40,
-            0x9C.toByte(),
-            0x00,
-            0x00
-        )
-        return opcode + data
-    }
+    fun createAlternateStartHeadTrackingPacket(): ByteArray =
+        RtBuddyHeadTracking.settingData(service = 16, enabled = true, request = byteArrayOf(8, 0x73))
 
-    fun sendStopHeadTracking(): Boolean {
-        return sendDataPacket(createStopHeadTrackingPacket())
-    }
+    fun sendStopHeadTracking(): Boolean = sendDataPacket(createStopHeadTrackingPacket())
 
-    fun createStopHeadTrackingPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.HEADTRACKING, 0x00)
-        val data = byteArrayOf(
-            0x00,
-            0x00,
-            0x10,
-            0x00,
-            0x11,
-            0x00,
-            0x08,
-            0x7E,
-            0x10,
-            0x02,
-            0x42,
-            0x0B,
-            0x08,
-            0x4E,
-            0x10,
-            0x02,
-            0x1A,
-            0x05,
-            0x01,
-            0x00,
-            0x00,
-            0x00,
-            0x00
-        )
-        return opcode + data
-    }
+    fun createStopHeadTrackingPacket(): ByteArray =
+        RtBuddyHeadTracking.settingData(service = 78, enabled = false, request = byteArrayOf(8, 0x7E, 0x10, 2))
 
-    fun createAlternateStopHeadTrackingPacket(): ByteArray {
-        val opcode = byteArrayOf(Opcodes.HEADTRACKING, 0x00)
-        val data = byteArrayOf(
-            0x00,
-            0x00,
-            0x10,
-            0x00,
-            0x0F,
-            0x00,
-            0x08,
-            0x75,
-            0x42,
-            0x0B,
-            0x08,
-            0x10,
-            0x10,
-            0x02,
-            0x1A,
-            0x05,
-            0x01,
-            0x00,
-            0x00,
-            0x00,
-            0x00
-        )
-        return opcode + data
-    }
+    fun createAlternateStopHeadTrackingPacket(): ByteArray =
+        RtBuddyHeadTracking.settingData(service = 16, enabled = false, request = byteArrayOf(8, 0x75))
 
     fun sendRename(name: String): Boolean {
         return sendDataPacket(createRenamePacket(name))
@@ -825,80 +647,59 @@ class AACPManager {
     fun createRenamePacket(name: String): ByteArray {
         require(me.kavishdevar.librepods.data.airPodsNameProblem(name) == null) { "Invalid AirPods name" }
         val nameBytes = name.toByteArray()
-        val size = nameBytes.size
-        val packet = ByteArray(5 + size)
-        packet[0] = Opcodes.RENAME
-        packet[1] = 0x00
-        packet[2] = 0x01
-        packet[3] = size.toByte()
-        packet[4] = 0x00
-        System.arraycopy(nameBytes, 0, packet, 5, size)
+        return byteArrayOf(Opcodes.RENAME, 0, 1, nameBytes.size.toByte(), 0) + nameBytes
+    }
 
-        return packet
+    private val routingAddress = Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+
+    private fun validRoutingAddresses(self: String, target: String? = null): Boolean {
+        if (routingAddress.matches(self) && (target == null || routingAddress.matches(target))) return true
+        val targetInfo = target?.let { ", targetMacAddress=$it" }.orEmpty()
+        Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$self$targetInfo")
+        return false
+    }
+
+    /** Legacy routing dictionaries have fixed lengths, padding and explicit string tags. */
+    private inline fun routingPacket(
+        target: String, size: Int, dictionaryTag: Int, fields: ByteBuffer.() -> Unit
+    ): ByteArray {
+        val buffer = ByteBuffer.allocate(size)
+        buffer.put(target.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray())
+        buffer.put(byteArrayOf((size - 8).toByte(), 0, 1, dictionaryTag.toByte()))
+        buffer.fields()
+        return byteArrayOf(Opcodes.SMART_ROUTING, 0) + buffer.array()
+    }
+
+    private fun ByteBuffer.taggedText(tag: Int, value: String) {
+        put(tag.toByte())
+        put(value.toByteArray())
     }
 
     fun sendMediaInformationNewDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) || targetMacAddress.length != 17 || !targetMacAddress.matches(
-                Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-            )
-        ) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(
-                TAG,
-                "Invalid MAC address format, got: selfMacAddress=$selfMacAddress, targetMacAddress=$targetMacAddress"
-            )
-            return false
-        }
+        if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "SELFMAC: ${selfMacAddress}, TARGETMAC: $targetMacAddress")
         Log.d(TAG, "Sending Media Information packet to $targetMacAddress")
-        return sendDataPacket(
-            createMediaInformationNewDevicePacket(
-                selfMacAddress,
-                targetMacAddress
-            )
-        )
+        return sendDataPacket(createMediaInformationNewDevicePacket(selfMacAddress, targetMacAddress))
     }
 
     fun createMediaInformationNewDevicePacket(
         selfMacAddress: String,
         targetMacAddress: String
-    ): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(116)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x6C, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte(), 0x4A))
-        buffer.put("playingApp".toByteArray())
-        buffer.put(0x42)
-        buffer.put("NA".toByteArray())
-        buffer.put(0x52)
-        buffer.put("hostStreamingState".toByteArray())
-        buffer.put(0x42)
-        buffer.put("NO".toByteArray())
-        buffer.put(0x49)
-        buffer.put("btAddress".toByteArray())
-        buffer.put(0x51)
-        buffer.put(selfMacAddress.toByteArray())
-        buffer.put(0x46)
-        buffer.put("btName".toByteArray())
-        buffer.put(0x47)
-        buffer.put("Android".toByteArray())
-        buffer.put(0x58)
-        buffer.put("otherDevice".toByteArray())
-        buffer.put("AudioCategory".toByteArray())
-        buffer.put(byteArrayOf(0x30, 0x64))
-
-        return opcode + buffer.array()
+    ): ByteArray = routingPacket(targetMacAddress, 116, 0xE5) {
+        taggedText(0x4A, "playingApp")
+        taggedText(0x42, "NA")
+        taggedText(0x52, "hostStreamingState")
+        taggedText(0x42, "NO")
+        taggedText(0x49, "btAddress")
+        taggedText(0x51, selfMacAddress)
+        taggedText(0x46, "btName")
+        taggedText(0x47, "Android")
+        taggedText(0x58, "otherDeviceAudioCategory")
+        put(byteArrayOf(0x30, 0x64))
     }
 
     fun sendHijackRequest(selfMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
-            return false
-        }
+        if (!validRoutingAddresses(selfMacAddress)) return false
         var success = false
         for (connectedDevice in connectedDevices) {
             if (connectedDevice.mac != selfMacAddress) {
@@ -909,31 +710,17 @@ class AACPManager {
         return success
     }
 
-    fun createHijackRequestPacket(targetMacAddress: String): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(106)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x62, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte()))
-        buffer.put(0x4A)
-        buffer.put("localscore".toByteArray())
-        buffer.put(byteArrayOf(0x30, 0x64))
-        buffer.put(0x46)
-        buffer.put("reason".toByteArray())
-        buffer.put(0x48)
-        buffer.put("Hijackv2".toByteArray())
-        buffer.put(0x51)
-        buffer.put("audioRoutingScore".toByteArray())
-        buffer.put(byteArrayOf(0x31, 0x2D, 0x01, 0x5F))
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x4B)
-        buffer.put("remotescore".toByteArray())
-        buffer.put(0xA5.toByte())
-
-        return opcode + buffer.array()
+    fun createHijackRequestPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 106, 0xE5) {
+        taggedText(0x4A, "localscore")
+        put(byteArrayOf(0x30, 0x64))
+        taggedText(0x46, "reason")
+        taggedText(0x48, "Hijackv2")
+        taggedText(0x51, "audioRoutingScore")
+        put(byteArrayOf(0x31, 0x2D, 0x01))
+        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
+        put(0x01)
+        taggedText(0x4B, "remotescore")
+        put(0xA5.toByte())
     }
 
     fun sendMediaInformataion(selfMacAddress: String, streamingState: Boolean = false): Boolean {
@@ -978,47 +765,21 @@ class AACPManager {
 
     fun createMediaInformationPacket(
         selfMacAddress: String, targetMacAddress: String, streamingState: Boolean = true
-    ): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(138)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(
-            byteArrayOf(
-                0x82.toByte(), // related to the length
-                0x00
-            )
-        )
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte(), 0x4A)) // unknown, constant
-        buffer.put("PlayingApp".toByteArray())
-        buffer.put(byteArrayOf(0x56)) // 'V', seems like an identifier or a separator
-        buffer.put("com.google.ios.youtube".toByteArray()) // package name, hardcoding for now, aforementioned reason
-        buffer.put(byteArrayOf(0x52)) // 'R'
-        buffer.put("HostStreamingState".toByteArray())
-        buffer.put(byteArrayOf(0x42)) // 'B'
-        buffer.put((if (streamingState) "YES" else "NO").toByteArray()) // streaming state
-        buffer.put(0x49) // 'I'
-        buffer.put("btAddress".toByteArray()) // self MAC
-        buffer.put(0x51) // 'Q'
-        buffer.put(selfMacAddress.toByteArray()) // self MAC
-        buffer.put("btName".toByteArray()) // self name
-        buffer.put(0x47) // 'D'
-        buffer.put("Android".toByteArray()) // if set to iPad, shows "Moved to iPad", but most likely we're running on a phone. setting to anything else of the same length will show iPhone instead.
-        buffer.put(0x58) // 'X'
-        buffer.put("otherDevice".toByteArray())
-        buffer.put("AudioCategory".toByteArray())
-        buffer.put(byteArrayOf(0x31, 0x2D, 0x01))
-
-        return opcode + buffer.array()
+    ): ByteArray = routingPacket(targetMacAddress, 138, 0xE5) {
+        taggedText(0x4A, "PlayingApp")
+        taggedText(0x56, "com.google.ios.youtube")
+        taggedText(0x52, "HostStreamingState")
+        taggedText(0x42, if (streamingState) "YES" else "NO")
+        taggedText(0x49, "btAddress")
+        taggedText(0x51, selfMacAddress)
+        put("btName".toByteArray())
+        taggedText(0x47, "Android")
+        taggedText(0x58, "otherDeviceAudioCategory")
+        put(byteArrayOf(0x31, 0x2D, 0x01))
     }
 
     fun sendSmartRoutingShowUI(selfMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"))) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress")
-            return false
-        }
+        if (!validRoutingAddresses(selfMacAddress)) return false
 
         val targetMac = connectedDevices.find { it.mac != selfMacAddress }?.mac
         if (targetMac == null) {
@@ -1029,32 +790,19 @@ class AACPManager {
         return sendDataPacket(createSmartRoutingShowUIPacket(targetMac))
     }
 
-    fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(134)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x7E, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE6.toByte(), 0x5B))
-        buffer.put("SmartRoutingKeyShowNearbyUI".toByteArray())
-        buffer.put(0x01) // separator?
-        buffer.put(0x4A)
-        buffer.put("localscore".toByteArray())
-        buffer.put(0x31, 0x2D)
-        buffer.put(0x01)
-        buffer.put(0x46)
-        buffer.put("reasonHhijackv2".toByteArray())
-        buffer.put(0x51.toByte())
-        buffer.put("audioRoutingScore".toByteArray())
-        buffer.put(0xA2.toByte())
-        buffer.put(0x5F)
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x4B)
-        buffer.put("remotescore".toByteArray())
-        buffer.put(0xA2.toByte())
-        return opcode + buffer.array()
+    fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 134, 0xE6) {
+        taggedText(0x5B, "SmartRoutingKeyShowNearbyUI")
+        put(0x01)
+        taggedText(0x4A, "localscore")
+        put(0x31, 0x2D) // The existing wire format overwrites index 0x31 without advancing the cursor.
+        put(0x01)
+        taggedText(0x46, "reasonHhijackv2")
+        taggedText(0x51, "audioRoutingScore")
+        put(0xA2.toByte())
+        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
+        put(0x01)
+        taggedText(0x4B, "remotescore")
+        put(0xA2.toByte())
     }
 
     fun sendHijackReversed(selfMacAddress: String): Boolean {
@@ -1068,91 +816,42 @@ class AACPManager {
         return success
     }
 
-    fun createHijackReversedPacket(targetMacAddress: String): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(97)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x59, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE3.toByte()))
-        buffer.put(0x5F)
-        buffer.put("audioRoutingSetOwnershipToFalse".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x59)
-        buffer.put("audioRoutingShowReverseUI".toByteArray())
-        buffer.put(0x01)
-        buffer.put(0x46)
-        buffer.put("reason".toByteArray())
-        buffer.put(0x53)
-        buffer.put("ReverseBannerTapped".toByteArray())
-
-        return opcode + buffer.array()
+    fun createHijackReversedPacket(targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 97, 0xE3) {
+        taggedText(0x5F, "audioRoutingSetOwnershipToFalse")
+        put(0x01)
+        taggedText(0x59, "audioRoutingShowReverseUI")
+        put(0x01)
+        taggedText(0x46, "reason")
+        taggedText(0x53, "ReverseBannerTapped")
     }
 
 
     fun sendAddTiPiDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (selfMacAddress.length != 17 || !selfMacAddress.matches(Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) || targetMacAddress.length != 17 || !targetMacAddress.matches(
-                Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-            )
-        ) {
-            // throw IllegalArgumentException("MAC address must be 6 bytes")
-            Log.w(
-                TAG,
-                "Invalid MAC address format, got: selfMacAddress=$selfMacAddress, targetMacAddress=$targetMacAddress"
-            )
-            return false
-        }
+        if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
         return sendDataPacket(createAddTiPiDevicePacket(selfMacAddress, targetMacAddress))
     }
 
-    fun createAddTiPiDevicePacket(selfMacAddress: String, targetMacAddress: String): ByteArray {
-        val opcode = byteArrayOf(Opcodes.SMART_ROUTING, 0x00)
-        val buffer = ByteBuffer.allocate(90)
-        buffer.put(
-            targetMacAddress.split(":").map { it.toInt(16).toByte() }.toByteArray().reversedArray()
-        )
-        buffer.put(byteArrayOf(0x52, 0x00))
-        buffer.put(byteArrayOf(0x01, 0xE5.toByte()))
-        buffer.put(0x48) // 'H'
-        buffer.put("idleTime".toByteArray())
-        buffer.put(byteArrayOf(0x08, 0x47))
-        buffer.put("newTipi".toByteArray())
-        buffer.put(byteArrayOf(0x01, 0x49))
-        buffer.put("btAddress".toByteArray())
-        buffer.put(0x51)
-        buffer.put(selfMacAddress.toByteArray())
-        buffer.put(0x46)
-        buffer.put("btName".toByteArray())
-        buffer.put(0x47)
-        buffer.put("Android".toByteArray())
-        buffer.put(0x50)
-        buffer.put("nearbyAudioScore".toByteArray())
-        buffer.put(byteArrayOf(0x0E))
-        return opcode + buffer.array()
+    fun createAddTiPiDevicePacket(selfMacAddress: String, targetMacAddress: String): ByteArray = routingPacket(targetMacAddress, 90, 0xE5) {
+        taggedText(0x48, "idleTime")
+        put(0x08)
+        taggedText(0x47, "newTipi")
+        put(0x01)
+        taggedText(0x49, "btAddress")
+        taggedText(0x51, selfMacAddress)
+        taggedText(0x46, "btName")
+        taggedText(0x47, "Android")
+        taggedText(0x50, "nearbyAudioScore")
+        put(0x0E)
     }
 
     data class ControlCommand(
         val identifier: Byte, val value: ByteArray
     ) {
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (javaClass != other?.javaClass) return false
+        override fun equals(other: Any?): Boolean =
+            other is ControlCommand && identifier == other.identifier && value.contentEquals(other.value)
 
-            other as ControlCommand
-
-            if (identifier != other.identifier) return false
-            if (!value.contentEquals(other.value)) return false
-
-            return true
-        }
-
-        override fun hashCode(): Int {
-            var result: Int = identifier.toInt()
-            result = 31 * result + value.contentHashCode()
-            return result
-        }
+        override fun hashCode() = 31 * identifier.toInt() + value.contentHashCode()
 
         companion object {
             fun fromByteArray(data: ByteArray): ControlCommand {
@@ -1171,10 +870,11 @@ class AACPManager {
                 if (data[offset] != Opcodes.CONTROL_COMMAND) {
                     throw IllegalArgumentException("Invalid opcode")
                 }
-                val identifier = data[offset + 2]
-                val value = data.copyOfRange(offset + 3, offset + 7)
-                val trimmed = value.dropLastWhile { it == 0x00.toByte() }.toByteArray()
-                return ControlCommand(identifier, if (trimmed.isEmpty()) byteArrayOf(0x00) else trimmed)
+                val start = offset + 3
+                var end = start + 4
+                // A zero command is represented by a single byte.
+                while (end > start + 1 && data[end - 1] == 0.toByte()) end--
+                return ControlCommand(data[offset + 2], data.copyOfRange(start, end))
             }
         }
     }
@@ -1214,7 +914,7 @@ class AACPManager {
         val generation = deviceStateGeneration
         try {
             if (packet.size < 5) return false
-            if (BuildConfig.DEBUG) Log.d(TAG, "Sending packet: ${packet.joinToString(" ") { "%02X".format(it) }}")
+            if (BuildConfig.DEBUG) Log.d(TAG, "Sending packet: ${packet.toHexString(packetHex)}")
 
             val controlCommand = if (packet[4] == Opcodes.CONTROL_COMMAND) {
                 try {
@@ -1250,29 +950,12 @@ class AACPManager {
         val socket = BluetoothConnectionManager.aacpSocket ?: return
         val generation = deviceStateGeneration
         val ownedEq = eq.copyOf()
-        val header = byteArrayOf(
-            0x04.toByte(),
-            0x00.toByte(),
-            0x04.toByte(),
-            0x00.toByte(),
-            0x53.toByte(),
-            0x00.toByte(),
-            0x84.toByte(),
-            0x00.toByte(),
-            0x02.toByte(),
-            0x02.toByte(),
-            phone,
-            media
-        )
-        val buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN)
-        for (block in 0..3) {
-            for (i in 0..7) {
-                buffer.putFloat(ownedEq[i])
-            }
-        }
-        val payload = buffer.array()
-        val packet = header + payload
-        if (sendPacket(packet, socket)) {
+        val buffer = ByteBuffer.allocate(140).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put(HEADER_BYTES)
+        buffer.put(byteArrayOf(Opcodes.HEADPHONE_ACCOMMODATION, 0, 0x84.toByte(), 0, 2, 2, phone, media))
+        val bands = buffer.asFloatBuffer()
+        repeat(4) { bands.put(ownedEq) }
+        if (sendPacket(buffer.array(), socket)) {
             setHeadphoneEqState(ownedEq, phone == 0x01.toByte(), media == 0x01.toByte()) {
                 isCurrentDeviceSession(generation) && socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
             }
@@ -1288,7 +971,7 @@ class AACPManager {
             throw IllegalArgumentException("Data array does not start with AUDIO_SOURCE opcode")
         }
         val macBytes = data.sliceArray(6..11).reversedArray()
-        val mac = macBytes.joinToString(":") { "%02X".format(it) }
+        val mac = macBytes.toHexString(addressHex)
         val typeByte = data[12]
         val type = AudioSourceType.fromByte(typeByte)
             ?: throw IllegalArgumentException("Unknown Audio Source Type: $typeByte")
@@ -1298,7 +981,7 @@ class AACPManager {
     fun parseConnectedDevicesResponse(data: ByteArray): List<ConnectedDevice> {
         if (BuildConfig.DEBUG) Log.d(
             TAG,
-            "Parsing Connected Devices Response: ${data.joinToString(" ") { "%02X".format(it) }}"
+            "Parsing Connected Devices Response: ${data.toHexString(packetHex)}"
         )
         if (data.size < 9) {
             throw IllegalArgumentException("Data array too short to parse Connected Devices Response")
@@ -1308,40 +991,16 @@ class AACPManager {
         }
         val deviceCount = data[8].toInt() and 0xFF
         require(deviceCount <= (data.size - 9) / 8) { "Truncated connected devices list" }
-        val devices = mutableListOf<ConnectedDevice>()
-
-        var offset = 9
-        for (i in 0 until deviceCount) {
-            if (offset + 8 > data.size) {
-                Log.w(
-                    TAG,
-                    "Data array too short to parse all connected devices, returning what we have"
-                )
-                break
-            }
-            val macBytes = data.sliceArray(offset until offset + 6)
-            val mac = macBytes.joinToString(":") { "%02X".format(it) }
-            val info1 = data[offset + 6]
-            val info2 = data[offset + 7]
-            val existingDevice = connectedDevices.find { it.mac == mac }
-            devices.add(ConnectedDevice(mac, info1, info2, existingDevice?.type))
-            offset += 8
+        return List(deviceCount) { index ->
+            val offset = 9 + 8 * index
+            val mac = data.toHexString(offset, offset + 6, addressHex)
+            ConnectedDevice(mac, data[offset + 6], data[offset + 7], connectedDevices.find { it.mac == mac }?.type)
         }
-
-        return devices
     }
 
     fun sendSomePacketIDontKnowWhatItIs() {
-        // 2900 00ff ffff ffff ffff -- enables setting EQ
-        sendDataPacket(
-            byteArrayOf(
-                0x29, 0x00,
-                0x00, 0xFF.toByte(),
-                0xFF.toByte(), 0xFF.toByte(),
-                0xFF.toByte(), 0xFF.toByte(),
-                0xFF.toByte(), 0xFF.toByte(),
-            )
-        )
+        // Enable equalizer settings on the device.
+        sendDataPacket(byteArrayOf(0x29, 0, 0, -1, -1, -1, -1, -1, -1, -1))
     }
 
     fun disconnected() {
@@ -1368,38 +1027,29 @@ class AACPManager {
 
     fun parseInformationPacket(packet: ByteArray): AirPodsInformation {
         require(packet.size >= 7) { "Truncated information packet" }
-        val data = packet.sliceArray(6 until packet.size)
-
-        var index = 0
-        while (index < data.size && data[index] != 0x00.toByte()) index++
-
-        val strings = mutableListOf<String>()
-        while (index < data.size) {
-            // skip 0x00 bytes
-            while (index < data.size && data[index] == 0x00.toByte()) index++
-            if (index >= data.size) break
+        var index = 6
+        while (index < packet.size && packet[index] != 0.toByte()) index++
+        fun nextField(): String {
+            while (index < packet.size && packet[index] == 0.toByte()) index++
             val start = index
-            // find next 0x00 byte
-            while (index < data.size && data[index] != 0x00.toByte()) index++
-            val str = data.sliceArray(start until index).decodeToString()
-            strings.add(str)
+            while (index < packet.size && packet[index] != 0.toByte()) index++
+            return packet.decodeToString(start, index)
         }
-
-        require(strings.isNotEmpty()) { "Information packet has no fields" }
-        strings.removeAt(0) // The first field precedes the device name.
+        // The first non-empty field after the header precedes the device name.
+        require(nextField().isNotEmpty()) { "Information packet has no fields" }
 
         return AirPodsInformation(
-            name = strings.getOrNull(0) ?: "",
-            modelNumber = strings.getOrNull(1) ?: "",
-            manufacturer = strings.getOrNull(2) ?: "",
-            serialNumber = strings.getOrNull(3) ?: "",
-            version1 = strings.getOrNull(4) ?: "",
-            version2 = strings.getOrNull(5) ?: "",
-            hardwareRevision = strings.getOrNull(6) ?: "",
-            updaterIdentifier = strings.getOrNull(7) ?: "",
-            leftSerialNumber = strings.getOrNull(8) ?: "",
-            rightSerialNumber = strings.getOrNull(9) ?: "",
-            version3 = strings.getOrNull(10) ?: "",
+            name = nextField(),
+            modelNumber = nextField(),
+            manufacturer = nextField(),
+            serialNumber = nextField(),
+            version1 = nextField(),
+            version2 = nextField(),
+            hardwareRevision = nextField(),
+            updaterIdentifier = nextField(),
+            leftSerialNumber = nextField(),
+            rightSerialNumber = nextField(),
+            version3 = nextField(),
         )
     }
 
@@ -1408,33 +1058,10 @@ class AACPManager {
     }
 
     fun parseCustomEqPacket(packet: ByteArray): CustomEq {
-        require(packet.size >= 13) { "Truncated custom EQ packet" }
-        val data = packet.sliceArray(6 until packet.size)
-
-        if (data.size < 7) {
-            Log.e(TAG, "custom EQ packet length less than 7, returning default")
-            return CustomEq(1, 50, 50, 50)
-        }
-
-        val lengthLow = data[0].toInt() and 0xFF
-        val lengthHigh = data[1].toInt() and 0xFF
-
-        val length = (lengthHigh shl 8) or lengthLow
-
+        val (length, state, low, mid, high) = NativeEqualizer.decode(packet)
         if (length != 5) {
             Log.w(TAG, "parseCustomEqPacket: unexpected length ($length). parsing normally")
         }
-
-        val state = data[3].toInt()
-        val low = data[4].toInt()
-        val mid = data[5].toInt()
-        val high = data[6].toInt()
-
-        return CustomEq(
-            state,
-            low,
-            mid,
-            high
-        )
+        return CustomEq(state, low, mid, high)
     }
 }

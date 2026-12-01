@@ -52,6 +52,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.NoiseControlMode
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.utils.SleepTimerManager
 import me.kavishdevar.librepods.utils.sleepTimerRefreshDelay
@@ -80,13 +81,17 @@ fun SleepTimerSettings(
         if (selectedMode !in availableModes) selectedMode = availableModes.firstOrNull() ?: 0
     }
 
+    fun refreshTimer() {
+        timerEndAt = SleepTimerManager.endAt(context)
+        activeTargetMode = SleepTimerManager.targetMode(context)
+        awaitingDelivery = SleepTimerManager.isAwaitingDelivery(context)
+    }
+
     DisposableEffect(context, lifecycle, preview) {
         val prefs = if (preview) null else context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key?.startsWith("sleep_timer_") == true && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                timerEndAt = SleepTimerManager.endAt(context)
-                activeTargetMode = SleepTimerManager.targetMode(context)
-                awaitingDelivery = SleepTimerManager.isAwaitingDelivery(context)
+                refreshTimer()
                 now = System.currentTimeMillis()
             }
         }
@@ -96,11 +101,7 @@ fun SleepTimerSettings(
 
     LaunchedEffect(lifecycle, preview) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (!preview) {
-                timerEndAt = SleepTimerManager.endAt(context)
-                activeTargetMode = SleepTimerManager.targetMode(context)
-                awaitingDelivery = SleepTimerManager.isAwaitingDelivery(context)
-            }
+            if (!preview) refreshTimer()
             snapshotFlow { timerEndAt }.collectLatest { deadline ->
                 while (true) {
                     now = System.currentTimeMillis()
@@ -113,32 +114,11 @@ fun SleepTimerSettings(
     }
 
     val isActive = timerEndAt > now
-    val description = if (isActive && awaitingDelivery) {
-        stringResource(R.string.sleep_timer_waiting_connection)
-    } else if (isActive) {
-        val minutes = SleepTimerManager.remainingMinutes(timerEndAt, now)
-        if (minutes >= 60) {
-            stringResource(
-                R.string.sleep_timer_active_hours,
-                modeLabel(activeTargetMode),
-                minutes / 60,
-                minutes % 60
-            )
-        } else {
-            stringResource(
-                R.string.sleep_timer_active_minutes,
-                modeLabel(activeTargetMode),
-                minutes
-            )
-        }
-    } else {
-        stringResource(R.string.sleep_timer_not_set)
-    }
-
-    StyledList(title = stringResource(R.string.sleep_timer)) {
+    val title = stringResource(R.string.sleep_timer)
+    val description = timerDescription(timerEndAt, now, activeTargetMode, awaitingDelivery)
+    StyledList(title = title) {
         StyledListItem(
-            name = stringResource(R.string.sleep_timer),
-            description = description,
+            name = title, description = description,
             onClick = { showSheet = true },
             leadingContent = {
                 Text(
@@ -153,14 +133,12 @@ fun SleepTimerSettings(
     }
 
     if (showSheet) {
-            StyledBottomSheet(
-                visible = true,
-                onDismiss = { showSheet = false },
-                backdrop = rememberLayerBackdrop(),
-                opaque = true
-            ) { _, _ ->
+        StyledBottomSheet(
+            visible = true, onDismiss = { showSheet = false },
+            backdrop = rememberLayerBackdrop(), opaque = true
+        ) { _, _ ->
             val duration = durationText.toIntOrNull()
-            val canStart = duration != null && duration in 1..(24 * 60) && selectedMode in availableModes
+            val canStart = duration != null && duration in timerMinutes && selectedMode in availableModes
 
             Column(
                 modifier = Modifier
@@ -168,7 +146,7 @@ fun SleepTimerSettings(
                     .padding(bottom = 16.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.sleep_timer),
+                    text = title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -189,144 +167,10 @@ fun SleepTimerSettings(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.sleep_timer_duration),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .width(244.dp)
-                            .height(56.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                shape = RoundedCornerShape(28.dp)
-                            )
-                            .padding(horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        IconButton(
-                            onClick = {
-                                durationText = ((duration ?: 90) - 5)
-                                    .coerceAtLeast(1)
-                                    .toString()
-                            },
-                            enabled = (duration ?: 1) > 1
-                        ) {
-                            Text(
-                                text = "−",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(24.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                        )
-
-                        BasicTextField(
-                            value = durationText,
-                            onValueChange = {
-                                durationText = it.filter(Char::isDigit).take(4)
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
-                            ),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(52.dp)
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(24.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                        )
-
-                        Text(
-                            text = stringResource(R.string.minutes_short),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        )
-
-                        IconButton(
-                            onClick = {
-                                durationText = ((duration ?: 0) + 5)
-                                    .coerceAtMost(24 * 60)
-                                    .toString()
-                            },
-                            enabled = (duration ?: 0) < 24 * 60
-                        ) {
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = stringResource(R.string.sleep_timer_choose_mode),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    availableModes.forEach { mode ->
-                        val selected = selectedMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                    else Color.Transparent
-                                )
-                                .clickable { selectedMode = mode }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = modeLabel(mode),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                textAlign = TextAlign.Center,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
+                TimerDuration(durationText, duration) { durationText = it }
+                Spacer(Modifier.height(20.dp))
+                TimerModePicker(availableModes, selectedMode) { selectedMode = it }
+                Spacer(Modifier.height(20.dp))
 
                 if (isActive) {
                     TextButton(
@@ -362,53 +206,116 @@ fun SleepTimerSettings(
     }
 }
 
+private val timerMinutes = 1..(24 * 60)
+
 @Composable
-private fun modeLabel(mode: Int): String = when (mode) {
-    1 -> stringResource(R.string.off)
-    2 -> stringResource(R.string.noise_cancellation)
-    3 -> stringResource(R.string.transparency)
-    4 -> stringResource(R.string.adaptive)
-    else -> stringResource(R.string.off)
+private fun timerDescription(deadline: Long, now: Long, mode: Int, awaitingDelivery: Boolean): String {
+    if (deadline <= now) return stringResource(R.string.sleep_timer_not_set)
+    if (awaitingDelivery) return stringResource(R.string.sleep_timer_waiting_connection)
+    val minutes = SleepTimerManager.remainingMinutes(deadline, now)
+    val label = modeLabel(mode)
+    return if (minutes >= 60) {
+        stringResource(R.string.sleep_timer_active_hours, label, minutes / 60, minutes % 60)
+    } else {
+        stringResource(R.string.sleep_timer_active_minutes, label, minutes)
+    }
 }
 
-@Preview(name = "Sleep timer card", showBackground = true)
 @Composable
-private fun SleepTimerSettingsCardPreview() {
-    LibrePodsTheme(m3eEnabled = false) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(16.dp)
+private fun TimerDuration(text: String, minutes: Int?, onChange: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.sleep_timer_duration), style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Row(
+            Modifier.width(244.dp).height(56.dp).clip(shape).border(1.dp, colors.outlineVariant, shape)
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
         ) {
-            SleepTimerSettings(
-                endAt = 0L,
-                currentMode = 3,
-                targetMode = 1,
-                onStartTimer = { _, _ -> 0L },
-                onCancelTimer = {}
+            DurationStep("−", enabled = (minutes ?: 1) > timerMinutes.first) {
+                onChange(((minutes ?: 90) - 5).coerceAtLeast(timerMinutes.first).toString())
+            }
+            DurationDivider()
+            BasicTextField(
+                value = text, onValueChange = { onChange(it.filter(Char::isDigit).take(4)) }, singleLine = true,
+                textStyle = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface, textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(52.dp)
             )
+            DurationDivider()
+            Text(
+                stringResource(R.string.minutes_short), style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp)
+            )
+            DurationStep("+", enabled = (minutes ?: 0) < timerMinutes.last) {
+                onChange(((minutes ?: 0) + 5).coerceAtMost(timerMinutes.last).toString())
+            }
         }
     }
 }
 
+@Composable
+private fun TimerModePicker(modes: List<Int>, selectedMode: Int, onSelect: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        stringResource(R.string.sleep_timer_choose_mode),
+        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainer).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        for (mode in modes) {
+            val selected = selectedMode == mode
+            val fill = if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(fill)
+                    .clickable { onSelect(mode) }.padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    modeLabel(mode), style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) colors.primary else colors.onSurface, textAlign = TextAlign.Center, maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DurationDivider() {
+    Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant))
+}
+
+@Composable
+private fun DurationStep(symbol: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Text(symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun modeLabel(mode: Int): String =
+    stringResource((NoiseControlMode.fromWire(mode) ?: NoiseControlMode.OFF).labelRes)
+
+@Preview(name = "Sleep timer card", showBackground = true)
+@Composable
+private fun SleepTimerSettingsCardPreview() = SleepTimerPreview(open = false)
+
 @Preview(name = "Sleep timer sheet", showBackground = true)
 @Composable
-private fun SleepTimerSettingsSheetPreview() {
+private fun SleepTimerSettingsSheetPreview() = SleepTimerPreview(open = true)
+
+@Composable
+private fun SleepTimerPreview(open: Boolean) {
     LibrePodsTheme(m3eEnabled = false) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(16.dp)
-        ) {
+        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
             SleepTimerSettings(
-                endAt = 0L,
-                currentMode = 3,
-                targetMode = 1,
-                onStartTimer = { _, _ -> 0L },
-                onCancelTimer = {},
-                initiallyOpen = true
+                endAt = 0L, currentMode = 3, targetMode = 1,
+                onStartTimer = { _, _ -> 0L }, onCancelTimer = {}, initiallyOpen = open
             )
         }
     }

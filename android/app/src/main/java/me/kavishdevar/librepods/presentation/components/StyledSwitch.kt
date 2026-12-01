@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,17 +44,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.CompositingStrategy
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -68,11 +59,10 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.presentation.theme.appleColors
 import kotlin.math.abs
 
 @Composable
@@ -84,10 +74,13 @@ fun StyledSwitch(
     val isDarkTheme = isSystemInDarkTheme()
     val haptics = LocalHapticFeedback.current
 
-    val onColor = if (enabled) Color(0xFF34C759) else if (isDarkTheme) Color(0xFF5B5B5E) else Color(0xFFD1D1D6)
-    val offColor = if (enabled) if (isDarkTheme) Color(0xFF5B5B5E) else Color(0xFFD1D1D6) else if (isDarkTheme) Color(
-        0x805B5B5E
-    ) else Color(0xFFD1D1D6)
+    val trackColor = when {
+        enabled && checked -> Color(0xFF34C759)
+        !isDarkTheme -> Color(0xFFD1D1D6)
+        !enabled && !checked -> Color(0x805B5B5E)
+        else -> Color(0xFF5B5B5E)
+    }
+    val background = appleSwitchBackground(isDarkTheme)
 
     val trackWidth = 64.dp
     val trackHeight = 28.dp
@@ -96,138 +89,93 @@ fun StyledSwitch(
 
     val backdrop = rememberLayerBackdrop()
     val switchBackdrop = rememberLayerBackdrop()
-    val fraction by remember {
-        derivedStateOf { if (checked) 1f else 0f }
-    }
-    val animatedFraction = remember { Animatable(fraction) }
+    val animatedFraction = remember { Animatable(if (checked) 1f else 0f) }
     val trackWidthPx = remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val progressAnimationSpec = spring(0.5f, 300f, 0.001f)
     val progressAnimation = remember { Animatable(0f) }
-    val innerShadowLayer = rememberGraphicsLayer().apply {
-        compositingStrategy = CompositingStrategy.Offscreen
-    }
-    val targetColor = if (checked) onColor else offColor
-    val animatedTrackColor by animateColorAsState(targetColor)
+    val innerShadowLayer = rememberInnerShadowLayer()
+    val animatedTrackColor by animateColorAsState(trackColor)
     val totalDrag = remember { mutableFloatStateOf(0f) }
     val tapThreshold = 10f
     val isFirstComposition = remember { mutableStateOf(true) }
     LaunchedEffect(checked) {
         if (!isFirstComposition.value) {
-            if (checked) {
-                haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            } else {
-                haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-            }
+            haptics.toggleChanged(checked)
             coroutineScope {
                 launch {
-                    val targetFrac = if (checked) 1f else 0f
-                    animatedFraction.animateTo(targetFrac, progressAnimationSpec)
+                    animatedFraction.animateTo(if (checked) 1f else 0f, progressAnimationSpec)
                 }
                 if (progressAnimation.value > 0f) return@coroutineScope
                 launch {
-                    progressAnimation.animateTo(1f, tween(175, easing = FastOutSlowInEasing))
-                    progressAnimation.animateTo(0f, tween(175, easing = FastOutSlowInEasing))
+                    val pulse = tween<Float>(175, easing = FastOutSlowInEasing)
+                    progressAnimation.animateTo(1f, pulse)
+                    progressAnimation.animateTo(0f, pulse)
                 }
             }
         }
         isFirstComposition.value = false
     }
 
-    Box(
-        modifier = Modifier
-            .width(trackWidth)
-            .height(trackHeight),
-        contentAlignment = Alignment.CenterStart
-    ) {
+    val drag = if (enabled) Modifier.draggable(
+        rememberDraggableState { delta ->
+            val width = trackWidthPx.floatValue
+            if (width <= 0f) return@rememberDraggableState
+            val from = animatedFraction.value
+            val to = (from + delta / width).fastCoerceIn(-0.3f, 1.3f)
+            scope.launch { animatedFraction.snapTo(to) }
+            totalDrag.floatValue += abs(delta)
+            val next = to >= 0.5f
+            if (next != checked) onCheckedChange(next)
+            if ((from < 0.5f && next) || (from >= 0.5f && to < 0.5f)) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+        },
+        Orientation.Horizontal,
+        startDragImmediately = true,
+        onDragStarted = {
+            totalDrag.floatValue = 0f
+            scope.launch { progressAnimation.animateTo(1f, progressAnimationSpec) }
+        },
+        onDragStopped = {
+            scope.launch {
+                val next = if (totalDrag.floatValue < tapThreshold) !checked else animatedFraction.value >= 0.5f
+                onCheckedChange(next)
+                coroutineScope {
+                    launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
+                    launch { animatedFraction.animateTo(if (next) 1f else 0f, progressAnimationSpec) }
+                }
+            }
+        }
+    ) else Modifier
+
+    val trackSize = Modifier.width(trackWidth).height(trackHeight)
+    val thumbShape = RoundedCornerShape(thumbHeight / 2)
+    Box(trackSize, contentAlignment = Alignment.CenterStart) {
         Box(
-            modifier = Modifier
-                .layerBackdrop(switchBackdrop)
-                .clip(RoundedCornerShape(trackHeight / 2))
-                .background(animatedTrackColor)
-                .width(trackWidth)
-                .height(trackHeight)
+            Modifier.layerBackdrop(switchBackdrop).clip(RoundedCornerShape(trackHeight / 2))
+                .background(animatedTrackColor).then(trackSize)
                 .onSizeChanged { trackWidthPx.floatValue = it.width.toFloat() }
         )
         Box(
-            modifier = Modifier
-                .padding(horizontal = 2.dp)
+            Modifier.padding(horizontal = 2.dp)
                 .graphicsLayer {
                     translationX = animatedFraction.value * (trackWidthPx.floatValue - with(density) { thumbWidth.toPx() + 4.dp.toPx() })
                 }
-                .then(if (enabled) Modifier.draggable(
-                    rememberDraggableState { delta ->
-                        if (trackWidthPx.floatValue > 0f) {
-                            val oldFraction = animatedFraction.value
-                            val newFraction = (animatedFraction.value + delta / trackWidthPx.floatValue).fastCoerceIn(-0.3f, 1.3f)
-                            scope.launch {
-                                animatedFraction.snapTo(newFraction)
-                            }
-                            totalDrag.floatValue += abs(delta)
-                            val newChecked = newFraction >= 0.5f
-                            if (newChecked != checked) {
-                                onCheckedChange(newChecked)
-                            }
-                            if ((oldFraction < 0.5f && newFraction >= 0.5f) || (oldFraction >= 0.5f && newFraction < 0.5f)) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            }
-                        }
-                    },
-                    Orientation.Horizontal,
-                    startDragImmediately = true,
-                    onDragStarted = {
-                        totalDrag.floatValue = 0f
-                        scope.launch {
-                            progressAnimation.animateTo(1f, progressAnimationSpec)
-                        }
-                    },
-                    onDragStopped = {
-                        scope.launch {
-                            if (totalDrag.floatValue < tapThreshold) {
-                                val newChecked = !checked
-                                onCheckedChange(newChecked)
-                                val snappedFraction = if (newChecked) 1f else 0f
-                                coroutineScope {
-                                    launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
-                                    launch { animatedFraction.animateTo(snappedFraction, progressAnimationSpec) }
-                                }
-                            } else {
-                                val snappedFraction = if (animatedFraction.value >= 0.5f) 1f else 0f
-                                onCheckedChange(snappedFraction >= 0.5f)
-                                coroutineScope {
-                                    launch { progressAnimation.animateTo(0f, progressAnimationSpec) }
-                                    launch { animatedFraction.animateTo(snappedFraction, progressAnimationSpec) }
-                                }
-                            }
-                        }
-                    }
-                ) else Modifier)
+                .then(drag)
                 .drawBackdrop(
                     rememberCombinedBackdrop(backdrop, switchBackdrop),
-                    { RoundedCornerShape(thumbHeight / 2) },
-                    highlight = {
-                        val progress = progressAnimation.value
-                        Highlight.Ambient.copy(
-                            alpha = progress
-                        )
-                    },
-                    shadow = {
-                        Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(0.05f)
-                        )
-                    },
+                    { thumbShape },
+                    highlight = { Highlight.Ambient.copy(alpha = progressAnimation.value) },
+                    shadow = { thumbShadow },
                     layerBlock = {
-                        val progress = progressAnimation.value
-                        val scale = lerp(1f, 1.5f, progress)
+                        val scale = lerp(1f, 1.5f, progressAnimation.value)
                         scaleX = scale
                         scaleY = scale
                     },
                     onDrawBackdrop = { drawScope ->
-                        drawRect(
-                            color = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-                        )
+                        drawRect(background)
                         scale(0.7f) {
                             drawScope()
                         }
@@ -235,39 +183,13 @@ fun StyledSwitch(
                     onDrawSurface = {
                         val progress = progressAnimation.value.fastCoerceIn(0f, 1f)
 
-                        val shape = RoundedCornerShape(thumbHeight / 2)
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        val innerShadowOffset = 4f.dp.toPx()
-                        val innerShadowBlurRadius = 4f.dp.toPx()
-
-                        innerShadowLayer.alpha = progress
-                        innerShadowLayer.renderEffect =
-                            BlurEffect(
-                                innerShadowBlurRadius,
-                                innerShadowBlurRadius,
-                                TileMode.Decal
-                            )
-                        innerShadowLayer.record {
-                            drawOutline(outline, Color.Black.copy(0.2f))
-                            translate(0f, innerShadowOffset) {
-                                drawOutline(
-                                    outline,
-                                    Color.Transparent,
-                                    blendMode = BlendMode.Clear
-                                )
-                            }
-                        }
-                        drawLayer(innerShadowLayer)
+                        val outline = thumbShape.createOutline(size, layoutDirection, this)
+                        drawInnerShadow(innerShadowLayer, outline, progress)
 
                         drawRect(Color.White.copy(1f - progress))
                     },
                     effects = {
-                        lens(
-                            refractionHeight = 6f.dp.toPx(),
-                            refractionAmount = size.height / 2f,
-                            depthEffect = true,
-                            chromaticAberration = true
-                        )
+                        buttonLens()
                     }
                 )
                 .width(thumbWidth)
@@ -276,11 +198,14 @@ fun StyledSwitch(
     }
 }
 
+private fun appleSwitchBackground(dark: Boolean) =
+    if (dark) appleColors(dark).surface else appleColors(dark).surfaceContainer
+
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 fun StyledSwitchPreview() {
     val isDarkTheme = isSystemInDarkTheme()
-    val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+    val backgroundColor = appleSwitchBackground(isDarkTheme)
     Box(
         modifier = Modifier
             .background(backgroundColor)

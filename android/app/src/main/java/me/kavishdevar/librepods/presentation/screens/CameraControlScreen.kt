@@ -24,10 +24,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -42,10 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
-import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.services.AppListenerService
 import me.kavishdevar.librepods.services.cameraActionFromString
 import me.kavishdevar.librepods.services.validCameraPackage
@@ -58,24 +52,16 @@ fun CameraControlScreen() {
     var packageName by remember { mutableStateOf(prefs.getString("custom_camera_package", "") ?: "") }
     var listenerEnabled by remember { mutableStateOf(cameraListenerEnabled(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { listenerEnabled = cameraListenerEnabled(context) }
-    val material = LocalDesignSystem.current == DesignSystem.Material
-    val top = if (material) 16.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 100.dp
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(top))
+    ScrollableSettingsPage {
         Text(stringResource(R.string.camera_remote_requirements), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        StyledList {
-            StyledListItem(name = stringResource(R.string.off), selected = selected == null, onClick = {
-                selected = null
-                prefs.edit { remove("camera_action") }
-            })
-            listOf(StemPressType.SINGLE_PRESS to R.string.press_once, StemPressType.LONG_PRESS to R.string.press_and_hold_airpods).forEach { (action, label) ->
-                StyledListItem(name = stringResource(label), selected = selected == action, onClick = {
-                    selected = action
-                    prefs.edit { putString("camera_action", action.name) }
-                })
-            }
+        val actions = listOf(null, StemPressType.SINGLE_PRESS, StemPressType.LONG_PRESS)
+        ChoiceList(
+            labels = listOf(R.string.off, R.string.press_once, R.string.press_and_hold_airpods).map { stringResource(it) },
+            selected = { selected == actions[it] }
+        ) { index ->
+            selected = actions[index]
+            prefs.edit { putString("camera_action", actions[index]?.name) }
         }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.camera_control_description), style = MaterialTheme.typography.bodySmall)
@@ -95,7 +81,6 @@ fun CameraControlScreen() {
             }
         }) { Text(stringResource(R.string.camera_save_package)) }
         Text(stringResource(R.string.camera_custom_package_help), style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp))
     }
 }
 

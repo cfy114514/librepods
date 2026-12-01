@@ -7,6 +7,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EqStateTest {
+    private val manager = AACPManager()
+
     @Test fun headphoneEqReadbackPreservesTheDocumentedPhoneThenMediaFlags() {
         // docs/AAP Definitions.md: 53 00 84 00 02 02 [Phone] [Media], then four EQ blocks.
         val expectedEq = FloatArray(8) { it * 0.125f }
@@ -33,7 +35,6 @@ class EqStateTest {
     }
 
     @Test fun eqBuffersCannotBeChangedByTheirCallerOrReader() {
-        val manager = AACPManager()
         val source = FloatArray(8) { it.toFloat() }
         manager.setHeadphoneEqState(source, phone = true, media = false)
         source.fill(99f)
@@ -44,7 +45,6 @@ class EqStateTest {
     }
 
     @Test fun disconnectClearsBothEqFamiliesWithoutRetiringTheObserver() {
-        val manager = AACPManager()
         val received = mutableListOf<CustomEq>()
         val observer = manager.registerCustomEqCallback { received.add(it) }
         val first = CustomEq(2, 65, 40, 70)
@@ -66,7 +66,6 @@ class EqStateTest {
     }
 
     @Test fun aRetiredWriteCannotReplaceTheResetOrCurrentConnectionEq() {
-        val manager = AACPManager()
         val old = FloatArray(8) { 0.8f }
         manager.setHeadphoneEqState(old, phone = true, media = true)
         manager.resetDeviceState()
@@ -81,7 +80,6 @@ class EqStateTest {
     }
 
     @Test fun disconnectedEqEditsDoNotChangeTheDeviceCache() {
-        val manager = AACPManager()
         val previous = FloatArray(8) { 0.3f }
         manager.setHeadphoneEqState(previous, phone = false, media = true)
         val previousSocket = BluetoothConnectionManager.aacpSocket

@@ -22,8 +22,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,15 +52,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.NoiseControlMode
 
-private val ContainerColor = Color(0x593C3C3E)
 private val SelectedIndicatorColorGray = Color(0xFF6C6C6E)
-private val SelectedIndicatorColorBlue = Color(0xFF0A84FF)
 private val TextColor = Color.White
-private val IconTintUnselected = Color.White
-private val IconTintSelected = Color.White
 
 internal val AdaptiveRainbowBrush = Brush.sweepGradient(
     colors = listOf(
@@ -91,13 +83,7 @@ fun ControlCenterNoiseControlSegmentedButton(
     var iconRowWidthPx by remember { mutableFloatStateOf(0f) }
     val itemCount = availableModes.size
 
-    val itemSlotWidthPx = remember(iconRowWidthPx, itemCount) {
-        if (itemCount > 0 && iconRowWidthPx > 0) {
-            iconRowWidthPx / itemCount
-        } else {
-            0f
-        }
-    }
+    val itemSlotWidthPx = if (itemCount > 0) iconRowWidthPx / itemCount else 0f
     val itemSlotWidthDp = remember(itemSlotWidthPx) { with(density) { itemSlotWidthPx.toDp() } }
     val iconAreaSizePx = remember { with(density) { IconAreaSize.toPx() } }
 
@@ -119,13 +105,10 @@ fun ControlCenterNoiseControlSegmentedButton(
         label = "IndicatorOffset"
     )
 
-    val indicatorBackground = remember(selectedMode) {
-        when (selectedMode) {
-            NoiseControlMode.ADAPTIVE -> AdaptiveRainbowBrush
-            NoiseControlMode.OFF -> Brush.linearGradient(colors=listOf(SelectedIndicatorColorGray, SelectedIndicatorColorGray))
-            NoiseControlMode.TRANSPARENCY,
-            NoiseControlMode.NOISE_CANCELLATION -> Brush.linearGradient(colors=listOf(SelectedIndicatorColorBlue, SelectedIndicatorColorBlue))
-        }
+    val indicatorFill = when (selectedMode) {
+        NoiseControlMode.ADAPTIVE -> Modifier.background(AdaptiveRainbowBrush)
+        NoiseControlMode.OFF -> Modifier.background(SelectedIndicatorColorGray)
+        else -> Modifier.background(SelectedColorBlue)
     }
 
     Column(
@@ -137,7 +120,7 @@ fun ControlCenterNoiseControlSegmentedButton(
                 .fillMaxWidth()
                 .height(IconRowHeight)
                 .clip(CircleShape)
-                .background(ContainerColor)
+                .background(UnselectedColor)
                 .onSizeChanged { iconRowWidthPx = it.width.toFloat() },
             contentAlignment = Alignment.Center
         ) {
@@ -147,7 +130,7 @@ fun ControlCenterNoiseControlSegmentedButton(
                     .offset(x = indicatorOffset)
                     .size(IconAreaSize)
                     .clip(CircleShape)
-                    .background(indicatorBackground)
+                    .then(indicatorFill)
             )
 
             Row(
@@ -156,12 +139,10 @@ fun ControlCenterNoiseControlSegmentedButton(
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 availableModes.forEach { mode ->
-                    val isSelected = selectedMode == mode
-                    NoiseControlIconItem(
-                        modifier = Modifier.size(IconAreaSize),
-                        mode = mode,
-                        isSelected = isSelected,
-                        onClick = { onModeSelected(mode) }
+                    ControlCenterIcon(
+                        icon = painterResource(getModeIconRes(mode)), size = IconSize,
+                        description = getModeLabel(mode), onClick = { onModeSelected(mode) },
+                        modifier = Modifier.size(IconAreaSize).clip(CircleShape)
                     )
                 }
             }
@@ -191,52 +172,5 @@ fun ControlCenterNoiseControlSegmentedButton(
     }
 }
 
-@Composable
-private fun NoiseControlIconItem(
-    modifier: Modifier = Modifier,
-    mode: NoiseControlMode,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val iconRes = remember(mode) { getModeIconRes(mode) }
-
-    val tint = IconTintUnselected
-
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable(
-                onClick = onClick,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(id = iconRes),
-            contentDescription = getModeLabel(mode),
-            tint = if (isSelected && mode == NoiseControlMode.ADAPTIVE) IconTintSelected else tint,
-            modifier = Modifier.size(IconSize)
-        )
-    }
-}
-
-
-private fun getModeIconRes(mode: NoiseControlMode): Int {
-    return when (mode) {
-        NoiseControlMode.OFF -> R.drawable.noise_cancellation
-        NoiseControlMode.TRANSPARENCY -> R.drawable.transparency
-        NoiseControlMode.ADAPTIVE -> R.drawable.adaptive
-        NoiseControlMode.NOISE_CANCELLATION -> R.drawable.noise_cancellation
-    }
-}
-
-private fun getModeLabel(mode: NoiseControlMode): String {
-    return when (mode) {
-        NoiseControlMode.OFF -> "Off"
-        NoiseControlMode.TRANSPARENCY -> "Transparency"
-        NoiseControlMode.ADAPTIVE -> "Adaptive"
-        NoiseControlMode.NOISE_CANCELLATION -> "Noise Cancellation"
-    }
-}
-
+internal fun getModeIconRes(mode: NoiseControlMode): Int = mode.iconRes
+internal fun getModeLabel(mode: NoiseControlMode): String = mode.englishLabel

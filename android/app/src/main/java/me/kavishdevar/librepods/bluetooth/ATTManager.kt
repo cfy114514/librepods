@@ -27,6 +27,7 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.utils.OwnedCallbackSlot
 
 private const val TAG = "ATTManager"
+private val packetHex = HexFormat { upperCase = true; bytes.byteSeparator = " " }
 
 enum class ATTHandles(val value: Int) {
     TRANSPARENCY(0x18),
@@ -65,8 +66,8 @@ class ATTManagerv2 {
         return if (session.socket === expectedSocket && isCurrent(session)) ReaderLease(expectedSocket, session) else null
     }
 
-    internal fun isCurrentReader(lease: ReaderLease): Boolean =
-        (lease.identity as? ReaderSession)?.let(::isCurrent) == true
+    private fun ReaderLease.currentSession(): ReaderSession? = (identity as? ReaderSession)?.takeIf(::isCurrent)
+    internal fun isCurrentReader(lease: ReaderLease): Boolean = lease.currentSession() != null
 
     private fun isCurrent(session: ReaderSession): Boolean = activeReader === session &&
         session.socket === BluetoothConnectionManager.attSocket && session.socket.isConnected
@@ -112,26 +113,21 @@ class ATTManagerv2 {
         return true
     }
 
+    private fun selectedReader(socket: BluetoothSocket?): ReaderSession? = synchronized(readerLock) {
+        activeReader?.takeIf { socket == null || it.socket === socket }
+    }
+
     fun stopReader(socket: BluetoothSocket? = null) {
-        val session = synchronized(readerLock) {
-            val reader = activeReader ?: return
-            if (socket != null && reader.socket !== socket) return
-            reader
-        }
-        retire(session)
+        selectedReader(socket)?.let(::retire)
     }
 
     /** Revoke callbacks and release requests now; the caller owns closing this socket. */
     internal fun detachReader(socket: BluetoothSocket) {
-        val session = synchronized(readerLock) {
-            activeReader?.takeIf { it.socket === socket }
-        } ?: return
-        detach(session)
+        selectedReader(socket)?.let(::detach)
     }
 
-    internal fun detachReader(): BluetoothSocket? {
-        val session = synchronized(readerLock) { activeReader } ?: return null
-        return session.socket.takeIf { detach(session) }
+    internal fun detachReader(): BluetoothSocket? = selectedReader(null)?.let { reader ->
+        reader.socket.takeIf { detach(reader) }
     }
 
     private fun detach(session: ReaderSession): Boolean {
@@ -175,8 +171,7 @@ class ATTManagerv2 {
 
     internal fun enableNotificationIfCurrent(lease: ReaderLease, handle: ATTCCCDHandles,
         canSend: () -> Boolean): Boolean = synchronized(requestLock) {
-        val session = lease.identity as? ReaderSession ?: return@synchronized false
-        if (!isCurrent(session) || !canSend()) return@synchronized false
+        val session = lease.currentSession()?.takeIf { canSend() } ?: return@synchronized false
         if (synchronized(session.cacheLock) { handle in session.enabledNotifications }) return@synchronized true
         writeCharacteristic(session, handle.value.toByte(), byteArrayOf(0x01), 2000, canSend)
     }
@@ -188,8 +183,7 @@ class ATTManagerv2 {
 
     internal fun getCharacteristicIfCurrent(lease: ReaderLease, handle: ATTHandles,
         canRead: () -> Boolean): ByteArray? = synchronized(requestLock) {
-        val session = lease.identity as? ReaderSession ?: return@synchronized null
-        if (!isCurrent(session) || !canRead()) return@synchronized null
+        val session = lease.currentSession()?.takeIf { canRead() } ?: return@synchronized null
         getCharacteristic(session, handle, canRead)
     }
 
@@ -215,7 +209,7 @@ class ATTManagerv2 {
                 return null
             }
 
-            if (BuildConfig.DEBUG) Log.d(TAG, "read response: ${resp.joinToString(" ") { String.format("%02X", it) }}")
+            if (BuildConfig.DEBUG) Log.d(TAG, "read response: ${resp.toHexString(packetHex)}")
             val value = resp.copyOfRange(1, resp.size)
             if (!isCurrent(session)) return null
             val currentValue = cacheReply(session, handle, value, version) ?: return null
@@ -233,8 +227,7 @@ class ATTManagerv2 {
 
     internal fun writeCharacteristicIfCurrent(lease: ReaderLease, handle: ATTHandles, data: ByteArray,
         canSend: () -> Boolean, timeoutMillis: Long = 2000): Boolean {
-        val session = lease.identity as? ReaderSession ?: return false
-        if (!isCurrent(session) || !canSend()) return false
+        val session = lease.currentSession()?.takeIf { canSend() } ?: return false
         return writeCharacteristic(session, handle, data, timeoutMillis, canSend)
     }
 
@@ -261,7 +254,7 @@ class ATTManagerv2 {
                 return false
             }
 
-            if (BuildConfig.DEBUG) Log.d(TAG, "write response: ${resp.joinToString(" ") { String.format("%02X", it) }}")
+            if (BuildConfig.DEBUG) Log.d(TAG, "write response: ${resp.toHexString(packetHex)}")
             ATTCCCDHandles.entries.find { it.value == (handle.toInt() and 0xFF) }?.let { cccd ->
                 synchronized(session.cacheLock) {
                     if (isCurrent(session)) {
@@ -309,34 +302,33 @@ class ATTManagerv2 {
                 if (data.isEmpty()) continue
 
                 val opcode = data[0]
-                if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${data.joinToString(" ") { String.format("%02X", it) }}")
+                if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${data.toHexString(packetHex)}")
 
                 session.responses.offer(data)
 
-                if (opcode == 0x1B.toByte()) {
-                    if (data.size >= 3) {
-                        val handle = data[1]
-                        val value = if (data.size > 3) data.copyOfRange(3, data.size) else ByteArray(0)
-                        // Attribute handles are 16-bit; don't alias an unknown high byte.
-                        if (data[2] != 0x00.toByte()) continue
-                        ATTHandles.entries.find { it.value == (handle.toInt() and 0xFF) }?.let {
-                            synchronized(session.cacheLock) {
-                                if (isCurrent(session)) {
-                                    session.notificationVersions[it.ordinal]++
-                                    session.characteristics[it] = value.copyOf()
-                                }
-                            }
+                if (opcode != 0x1B.toByte()) continue
+                if (data.size < 3) {
+                    Log.w(TAG, "notification PDU too short: ${data.toHexString(packetHex)}")
+                    continue
+                }
+                // Attribute handles are 16-bit; don't alias an unknown high byte.
+                if (data[2] != 0.toByte()) continue
+                val handle = data[1]
+                val value = data.copyOfRange(3, data.size)
+                ATTHandles.entries.find { it.value == (handle.toInt() and 0xFF) }?.let {
+                    synchronized(session.cacheLock) {
+                        if (isCurrent(session)) {
+                            session.notificationVersions[it.ordinal]++
+                            session.characteristics[it] = value.copyOf()
                         }
-                        if (BuildConfig.DEBUG) Log.d(TAG, "notification/indication handle=0x${String.format("%02X", handle)} value=${value.toHexString()}")
-                        try {
-                            val source = ReaderLease(session.socket, session)
-                            notificationCallbacks.dispatch { if (isCurrent(session)) it(source, handle, value) }
-                        } catch (t: Throwable) {
-                            Log.e(TAG, "onNotificationReceived threw: ${t.message}", t)
-                        }
-                    } else {
-                        Log.w(TAG, "notification PDU too short: ${data.joinToString(" ") { String.format("%02X", it) }}")
                     }
+                }
+                if (BuildConfig.DEBUG) Log.d(TAG, "notification/indication handle=0x${handle.toHexString(HexFormat.UpperCase)} value=${value.toHexString()}")
+                try {
+                    val source = ReaderLease(session.socket, session)
+                    notificationCallbacks.dispatch { if (isCurrent(session)) it(source, handle, value) }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "onNotificationReceived threw: ${t.message}", t)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "error in reader loop: ${e.message}", e)
@@ -358,7 +350,7 @@ class ATTManagerv2 {
                 if (!writeCurrentPacket(pdu, { isCurrent(session) && canSend() }, { session.socket.outputStream })) {
                     return@synchronized null
                 }
-                if (BuildConfig.DEBUG) Log.d(TAG, "sending request: ${pdu.joinToString(" ") { String.format("%02X", it) }}")
+                if (BuildConfig.DEBUG) Log.d(TAG, "sending request: ${pdu.toHexString(packetHex)}")
                 // Once sent, consume its reply even if the UI changes. ATT has no transaction ID.
                 val response = pending.await(timeoutMillis)
                 if (response == null) {

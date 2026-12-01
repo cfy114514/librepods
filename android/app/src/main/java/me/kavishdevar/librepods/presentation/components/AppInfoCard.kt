@@ -28,25 +28,14 @@ fun AppInfoCard(
     navigateToReleaseNotesScreen: (() -> Unit)? = null,
 ) {
     StyledList(title = stringResource(R.string.about)) {
-        StyledListItem(
-            name = stringResource(R.string.version),
-            description = BuildConfig.VERSION_NAME,
-            onClick = navigateToReleaseNotesScreen
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.version_code),
-            description = BuildConfig.VERSION_CODE.toString(),
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.flavor),
-            description = BuildConfig.FLAVOR,
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.build_type),
-            description = BuildConfig.BUILD_TYPE,
-        )
+        InfoRow(R.string.version, BuildConfig.VERSION_NAME, navigateToReleaseNotesScreen)
+        InfoRow(R.string.version_code, BuildConfig.VERSION_CODE.toString())
+        InfoRow(R.string.flavor, BuildConfig.FLAVOR)
+        InfoRow(R.string.build_type, BuildConfig.BUILD_TYPE)
     }
+}
+
+@Composable
+internal fun StyledListScope.InfoRow(label: Int, value: String? = null, onClick: (() -> Unit)? = null) {
+    StyledListItem(name = stringResource(label), description = value, onClick = onClick)
 }

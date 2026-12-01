@@ -22,10 +22,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -53,25 +50,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardShape
 import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardCornerRadius
+import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardShape
+import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
-import me.kavishdevar.librepods.presentation.theme.sectionHeader
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 
 @Composable
 fun StyledListItem(
@@ -87,32 +79,8 @@ fun StyledListItem(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val containerShape = if (m3eEnabled) RoundedCornerShape(16.dp) else AppleSettingsCardShape
     Column {
-        title?.let {
-            Box(
-                modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = if (m3eEnabled) 8.dp else 4.dp)
-            ) {
-                Text(
-                    text = it,
-                    color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.labelSmallEmphasized
-                )
-            }
-        }
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .background(
-                    if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surface,
-                    containerShape
-                )
-                .clip(containerShape)
-        ) {
+        SettingsCard(title, m3eEnabled, radius = 16.dp, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp), headingPadding = 8.dp) {
             StyledListItemContent(
                 name = name,
                 onClick = onClick,
@@ -189,90 +157,20 @@ private fun StyledListItemContent(
 
     when (LocalDesignSystem.current) {
         DesignSystem.Apple -> {
-            val trailingContentDefault: @Composable () -> Unit = {
-                if (trailingContent == null) {
-                    if (onClick != null) {
-                        if (selected != null) {
-                            val floatAnimateState by animateFloatAsState(
-                                targetValue = if (selected) 1f else 0f,
-                                animationSpec = tween(durationMillis = 300)
-                            )
-
-                            Text(
-                                text = "􀆅",
-                                style = TextStyle(
-                                    fontSize = 20.sp,
-                                    fontFamily = FontFamily(Font(R.font.sf_pro)),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = floatAnimateState),
-                                ),
-                                modifier = Modifier.padding(end = 4.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "􀯻",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(0.6f),
-                                modifier = Modifier
-                                    .padding(start = if (description != null) 6.dp else 0.dp)
-                            )
-                        }
-                    }
-                } else {
-                    trailingContent()
-                }
-            }
             Column (
                 modifier = Modifier
                     .background(
                         animatedBackgroundColor,
                         when {
-                            (index == 0 && count == 1) -> {
-                                AppleSettingsCardShape
-                            }
-
-                            (index == 0) -> {
-                                RoundedCornerShape(
-                                    topStart = AppleSettingsCardCornerRadius,
-                                    topEnd = AppleSettingsCardCornerRadius,
-                                    bottomStart = 0.dp,
-                                    bottomEnd = 0.dp
-                                )
-                            }
-
-                            (index + 1 == count) -> {
-                                RoundedCornerShape(
-                                    topStart = 0.dp,
-                                    topEnd = 0.dp,
-                                    bottomStart = AppleSettingsCardCornerRadius,
-                                    bottomEnd = AppleSettingsCardCornerRadius
-                                )
-                            }
-
-                            else -> {
-                                RectangleShape
-                            }
+                            index == 0 && count == 1 -> AppleSettingsCardShape
+                            index == 0 -> RoundedCornerShape(topStart = AppleSettingsCardCornerRadius, topEnd = AppleSettingsCardCornerRadius)
+                            index == count - 1 -> RoundedCornerShape(bottomStart = AppleSettingsCardCornerRadius, bottomEnd = AppleSettingsCardCornerRadius)
+                            else -> RectangleShape
                         }
                     )
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                if (enabled) {
-                                    backgroundColor = surfaceDimColor
-                                    tryAwaitRelease()
-                                    backgroundColor = surfaceColor
-                                }
-                            },
-                            onTap = {
-                                if (enabled) {
-                                    scope.launch {
-                                        haptics.performHapticFeedback(
-                                            HapticFeedbackType.ContextClick
-                                        )
-                                    }
-                                    onClick?.invoke()
-                                }
-                            }
-                        )
+                    .pressFeedback(enabled, onPressed = { backgroundColor = if (it) surfaceDimColor else surfaceColor }) {
+                        scope.launch { haptics.performHapticFeedback(HapticFeedbackType.ContextClick) }
+                        onClick?.invoke()
                     }
                     .heightIn(min = height)
                     .padding(horizontal = 16.dp)
@@ -287,21 +185,12 @@ private fun StyledListItemContent(
                         leadingContent()
                         Spacer(modifier = Modifier.width(12.dp))
                     }
-                    Column (verticalArrangement = Arrangement.Center) {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (description != null && orientation == ListItemOrientation.Vertical) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(if (isDarkTheme) 0.6f else 0.8f), // TODO: move to color scheme
-                            )
-                        }
-                    }
+                    val descriptionColor = MaterialTheme.colorScheme.onSurface.copy(if (isDarkTheme) 0.6f else 0.8f)
+                    ListText(
+                        name, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurface,
+                        description = description.takeIf { orientation == ListItemOrientation.Vertical },
+                        descriptionColor = descriptionColor, arrangement = Arrangement.Center
+                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -309,86 +198,36 @@ private fun StyledListItemContent(
                         Text(
                             text = description,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(if (isDarkTheme) 0.6f else 0.8f) // TODO: move to color scheme
+                            color = descriptionColor
                         )
                     }
 
-                    trailingContentDefault()
+                    if (trailingContent != null) trailingContent()
+                    else if (onClick != null) AppleListIndicator(selected, description != null)
                 }
-                if (index+1 != count) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = Color(0x40888888),
-                        modifier = Modifier
-                            .padding(start = if (leadingContent != null) 12.dp else 0.dp)
-                    )
-                }
+                ListDivider(index, count, material = false, start = if (leadingContent != null) 12.dp else 0.dp)
             }
         }
 
         DesignSystem.Material -> {
-            val defaultShape = when {
-                count == 1 -> RoundedCornerShape(24.dp)
-
-                index == 0 -> RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                    bottomStart = 8.dp,
-                    bottomEnd = 8.dp
-                )
-
-                index == count - 1 -> RoundedCornerShape(
-                    topStart = 8.dp,
-                    topEnd = 8.dp,
-                    bottomStart = 24.dp,
-                    bottomEnd = 24.dp
-                )
-
-                else -> RoundedCornerShape(8.dp)
-            }
             Column {
                 SegmentedListItem(
                     modifier = modifier.heightIn(min = 64.dp),
-                    shapes = ListItemDefaults.shapes().copy(
-                        shape = defaultShape,
-                        pressedShape = RoundedCornerShape(24.dp),
-                        selectedShape = RoundedCornerShape(24.dp),
-                        hoveredShape = RoundedCornerShape(24.dp),
-                    ),
+                    shapes = segmentedItemShapes(index, count),
                     onClick = onClick ?: {},
                     leadingContent = leadingContent,
-                    trailingContent = {
-                        if (trailingContent == null) {
-                            if (onClick != null) {
-                                if (selected == true) {
-                                    Icon(Icons.Default.Check, contentDescription = null)
-                                } else if (selected == null) {
-                                    Icon(
-                                        Icons.AutoMirrored.Default.KeyboardArrowRight,
-                                        contentDescription = null
-                                    )
-                                }
-                            }
-                        } else {
-                            trailingContent()
+                    trailingContent = trailingContent ?: {
+                        if (onClick != null) when (selected) {
+                            true -> Icon(Icons.Default.Check, contentDescription = null)
+                            null -> Icon(Icons.AutoMirrored.Default.KeyboardArrowRight, contentDescription = null)
+                            false -> Unit
                         }
                     },
                     supportingContent = {
-                        if (description != null) Text(
-                            description,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
+                        if (description != null) SegmentedText(description, headline = false, bottom = 4.dp)
                     },
                     content = {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.labelMediumEmphasized,
-                            modifier = Modifier.padding(
-                                top = 4.dp,
-                                bottom = if (description != null) 0.dp else 4.dp
-                            )
-                        )
+                        SegmentedText(name, headline = true, top = 4.dp, bottom = if (description == null) 4.dp else 0.dp)
                     },
                     verticalAlignment = Alignment.CenterVertically,
                     colors = if (onClick == null) {
@@ -403,10 +242,53 @@ private fun StyledListItemContent(
                     enabled = onClick != null && enabled,
                     selected = selected ?: false
                 )
-                if (index+1 != count) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
+                ListDivider(index, count, material = true)
             }
         }
     }
+}
+
+@Composable
+private fun AppleListIndicator(selected: Boolean?, hasDescription: Boolean) {
+    if (selected == null) {
+        Text(
+            "􀯻", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(0.6f),
+            modifier = Modifier.padding(start = if (hasDescription) 6.dp else 0.dp)
+        )
+    } else {
+        val alpha by animateFloatAsState(if (selected) 1f else 0f, tween(durationMillis = 300))
+        Text(
+            "􀆅", modifier = Modifier.padding(end = 4.dp),
+            style = TextStyle(fontSize = 20.sp, fontFamily = sfProFamily, color = MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+internal fun ListText(
+    label: String, style: TextStyle, color: Color,
+    description: String?, descriptionColor: Color,
+    modifier: Modifier = Modifier, arrangement: Arrangement.Vertical = Arrangement.Top
+) {
+    Column(modifier, verticalArrangement = arrangement) {
+        Text(label, style = style, color = color)
+        if (description != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor)
+        }
+    }
+}
+
+@Composable
+internal fun SegmentedText(
+    text: String, headline: Boolean, top: Dp = 0.dp, bottom: Dp = 0.dp,
+    horizontal: Dp? = null, color: Color = Color.Unspecified
+) {
+    val verticalPadding = Modifier.padding(top = top, bottom = bottom)
+    Text(
+        text, color = color,
+        style = if (headline) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.bodySmall,
+        modifier = if (horizontal == null) verticalPadding else verticalPadding.padding(horizontal = horizontal)
+    )
 }

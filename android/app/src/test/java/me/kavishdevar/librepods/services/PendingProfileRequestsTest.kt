@@ -10,10 +10,12 @@ import org.junit.Test
 
 class PendingProfileRequestsTest {
     private enum class Purpose { DISCOVER, ATTACH, POLICY }
-    private fun queue() = PendingProfileRequests<Int, Purpose, String>(setOf(1, 2), Purpose.entries.toSet())
+    private val queue = PendingProfileRequests<Int, Purpose, String>(setOf(1, 2), Purpose.entries.toSet())
+
+    private val discarded = mutableListOf<String>()
+    private val singleProfileQueue by lazy { PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add) }
 
     @Test fun waitingFloodAcquiresOnceAndRetainsLatestPerPurpose() {
-        val queue = queue()
         val first = queue.offer(1, Purpose.POLICY, "connect")!!
         assertTrue(first.acquire)
         repeat(10_000) {
@@ -25,7 +27,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun workingProxyFinishesBeforePendingActionsAcquireAnother() {
-        val queue = queue()
         val first = queue.offer(1, Purpose.POLICY, "connect")!!
         assertEquals(listOf("connect"), queue.take(first.ticket))
         assertNull(queue.take(first.ticket))
@@ -38,7 +39,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun replacedPolicyKeepsItsPlaceAmongIndependentActions() {
-        val queue = queue()
         val first = queue.offer(1, Purpose.ATTACH, "attach")!!
         queue.offer(1, Purpose.POLICY, "connect")
         queue.offer(1, Purpose.DISCOVER, "discover")
@@ -47,7 +47,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun profilesHaveIndependentAcquisitions() {
-        val queue = queue()
         val a = queue.offer(1, Purpose.POLICY, "a")!!
         val b = queue.offer(2, Purpose.POLICY, "b")!!
         assertTrue(a.acquire && b.acquire)
@@ -56,7 +55,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun closeDropsWaitingAndWorkingPendingActions() {
-        val queue = queue()
         val waiting = queue.offer(1, Purpose.ATTACH, "waiting")!!.ticket
         val working = queue.offer(2, Purpose.POLICY, "working")!!.ticket
         queue.take(working)
@@ -70,7 +68,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun rejectedAcquisitionCanBeRetriedOnlyByANewRequest() {
-        val queue = queue()
         val first = queue.offer(1, Purpose.POLICY, "first")!!.ticket
         queue.rejected(first)
         assertNull(queue.take(first))
@@ -81,7 +78,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun staleCompletionCannotRemoveOrDrainReplacement() {
-        val queue = queue()
         val first = queue.offer(1, Purpose.POLICY, "first")!!.ticket
         queue.take(first)
         queue.offer(1, Purpose.POLICY, "second")
@@ -92,15 +88,13 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun replacingPendingValueCompletesOnlyTheSupersededRequest() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        val ticket = queue.offer(1, Purpose.ATTACH, "attach")!!.ticket
-        queue.offer(1, Purpose.POLICY, "old")
-        queue.offer(1, Purpose.DISCOVER, "discover")
-        queue.offer(1, Purpose.POLICY, "new")
+        val ticket = singleProfileQueue.offer(1, Purpose.ATTACH, "attach")!!.ticket
+        singleProfileQueue.offer(1, Purpose.POLICY, "old")
+        singleProfileQueue.offer(1, Purpose.DISCOVER, "discover")
+        singleProfileQueue.offer(1, Purpose.POLICY, "new")
         assertEquals(listOf("old"), discarded)
-        assertEquals(listOf("attach", "new", "discover"), queue.take(ticket))
-        queue.close()
+        assertEquals(listOf("attach", "new", "discover"), singleProfileQueue.take(ticket))
+        singleProfileQueue.close()
         assertEquals(listOf("old"), discarded)
     }
 
@@ -117,40 +111,35 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun rejectedWaitingAcquisitionCompletesAllPendingValuesWithoutRetry() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        val ticket = queue.offer(1, Purpose.ATTACH, "attach")!!.ticket
-        queue.offer(1, Purpose.POLICY, "policy")
-        queue.rejected(ticket)
-        queue.rejected(ticket)
+        val ticket = singleProfileQueue.offer(1, Purpose.ATTACH, "attach")!!.ticket
+        singleProfileQueue.offer(1, Purpose.POLICY, "policy")
+        singleProfileQueue.rejected(ticket)
+        singleProfileQueue.rejected(ticket)
         assertEquals(listOf("attach", "policy"), discarded)
-        assertFalse(queue.contains(ticket))
-        assertNull(queue.take(ticket))
-        assertNull(queue.finished(ticket))
-        val next = queue.offer(1, Purpose.POLICY, "new")!!
+        assertFalse(singleProfileQueue.contains(ticket))
+        assertNull(singleProfileQueue.take(ticket))
+        assertNull(singleProfileQueue.finished(ticket))
+        val next = singleProfileQueue.offer(1, Purpose.POLICY, "new")!!
         assertTrue(next.acquire)
-        queue.rejected(ticket)
-        assertEquals(listOf("new"), queue.take(next.ticket))
+        singleProfileQueue.rejected(ticket)
+        assertEquals(listOf("new"), singleProfileQueue.take(next.ticket))
         assertEquals(listOf("attach", "policy"), discarded)
     }
 
     @Test fun lateRejectionCannotRetireAWorkingProxyOrStartAnOverlappingAcquisition() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        val ticket = queue.offer(1, Purpose.POLICY, "running")!!.ticket
-        assertEquals(listOf("running"), queue.take(ticket))
-        queue.offer(1, Purpose.POLICY, "next")
-        queue.rejected(ticket)
-        assertTrue(queue.contains(ticket))
+        val ticket = singleProfileQueue.offer(1, Purpose.POLICY, "running")!!.ticket
+        assertEquals(listOf("running"), singleProfileQueue.take(ticket))
+        singleProfileQueue.offer(1, Purpose.POLICY, "next")
+        singleProfileQueue.rejected(ticket)
+        assertTrue(singleProfileQueue.contains(ticket))
         assertTrue(discarded.isEmpty())
-        assertFalse(queue.offer(1, Purpose.ATTACH, "attach")!!.acquire)
-        val successor = queue.finished(ticket)!!
-        assertEquals(listOf("next", "attach"), queue.take(successor))
+        assertFalse(singleProfileQueue.offer(1, Purpose.ATTACH, "attach")!!.acquire)
+        val successor = singleProfileQueue.finished(ticket)!!
+        assertEquals(listOf("next", "attach"), singleProfileQueue.take(successor))
         assertTrue(discarded.isEmpty())
     }
 
     @Test fun completionBeforeDeliveryCannotReplaceTheWaitingAcquisition() {
-        val queue = queue()
         val ticket = queue.offer(1, Purpose.POLICY, "waiting")!!.ticket
         assertNull(queue.finished(ticket))
         assertTrue(queue.contains(ticket))
@@ -158,7 +147,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun closeCompletesPendingAndPostCloseOffersButNeverTakenValues() {
-        val discarded = mutableListOf<String>()
         val queue = PendingProfileRequests(setOf(1, 2), Purpose.entries.toSet(), discarded::add)
         queue.offer(1, Purpose.ATTACH, "waiting")
         val working = queue.offer(2, Purpose.POLICY, "working")!!.ticket
@@ -175,7 +163,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun everyDiscardPathInvokesCompletionOutsideTheQueueMonitor() {
-        val discarded = mutableListOf<String>()
         val heldMonitor = AtomicBoolean(false)
         lateinit var queue: PendingProfileRequests<Int, Purpose, String>
         queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet()) {
@@ -219,7 +206,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun aFailingCompletionDoesNotAbandonRemainingPendingRequests() {
-        val discarded = mutableListOf<String>()
         val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet()) { value: String ->
             discarded.add(value)
             if (value == "broken") throw IllegalStateException("Completion failed")
@@ -232,69 +218,58 @@ class PendingProfileRequestsTest {
         assertEquals(listOf("broken", "remaining", "late"), discarded)
     }
 
-    @Test fun closeRacingReplacementCompletesBothRequestsExactlyOnce() {
+    private fun assertCloseRaceCompletesEachRequestOnce(
+        requestCount: Int,
+        prepare: (PendingProfileRequests<Int, Purpose, Int>, (Int) -> Unit) -> Runnable
+    ) {
         val workers = Executors.newFixedThreadPool(2)
         try {
             repeat(100) {
-                val completions = Array(2) { AtomicInteger() }
-                val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet()) { value: Int ->
-                    completions[value].incrementAndGet()
-                }
-                queue.offer(1, Purpose.POLICY, 0)
+                val completions = Array(requestCount) { AtomicInteger() }
+                val complete: (Int) -> Unit = { completions[it].incrementAndGet() }
+                val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), complete)
+                val operation = prepare(queue, complete)
                 val start = CountDownLatch(1)
-                val replacing = workers.submit { start.await(); queue.offer(1, Purpose.POLICY, 1) }
+                val action = workers.submit { start.await(); operation.run() }
                 val closing = workers.submit { start.await(); queue.close() }
                 start.countDown()
-                replacing.get(3, TimeUnit.SECONDS)
+                action.get(3, TimeUnit.SECONDS)
                 closing.get(3, TimeUnit.SECONDS)
-                assertEquals(1, completions[0].get())
-                assertEquals(1, completions[1].get())
+                completions.forEachIndexed { index, count -> assertEquals("Request $index", 1, count.get()) }
             }
         } finally { workers.shutdownNow() }
     }
 
-    @Test fun takeRacingCloseTransfersOrDiscardsEachRequestExactlyOnce() {
-        val workers = Executors.newFixedThreadPool(2)
-        try {
-            repeat(100) {
-                val completions = Array(3) { AtomicInteger() }
-                val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet()) { value: Int ->
-                    completions[value].incrementAndGet()
-                }
-                val ticket = queue.offer(1, Purpose.ATTACH, 0)!!.ticket
-                queue.offer(1, Purpose.POLICY, 1)
-                queue.offer(1, Purpose.DISCOVER, 2)
-                val start = CountDownLatch(1)
-                val taking = workers.submit { start.await(); queue.take(ticket)?.forEach { completions[it].incrementAndGet() } }
-                val closing = workers.submit { start.await(); queue.close() }
-                start.countDown()
-                taking.get(3, TimeUnit.SECONDS)
-                closing.get(3, TimeUnit.SECONDS)
-                completions.forEach { assertEquals(1, it.get()) }
-            }
-        } finally { workers.shutdownNow() }
-    }
+    @Test fun closeRacingReplacementCompletesBothRequestsExactlyOnce() =
+        assertCloseRaceCompletesEachRequestOnce(2) { queue, _ ->
+            queue.offer(1, Purpose.POLICY, 0)
+            Runnable { queue.offer(1, Purpose.POLICY, 1) }
+        }
+
+    @Test fun takeRacingCloseTransfersOrDiscardsEachRequestExactlyOnce() =
+        assertCloseRaceCompletesEachRequestOnce(3) { queue, complete ->
+            val ticket = queue.offer(1, Purpose.ATTACH, 0)!!.ticket
+            queue.offer(1, Purpose.POLICY, 1)
+            queue.offer(1, Purpose.DISCOVER, 2)
+            Runnable { queue.take(ticket)?.forEach(complete) }
+        }
 
     @Test fun invalidOfferCannotReplaceTheCurrentPendingRequest() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        val current = queue.offer(1, Purpose.POLICY, "current")!!
-        assertNull(queue.offer(1, Purpose.POLICY, "stale") { false })
+        val current = singleProfileQueue.offer(1, Purpose.POLICY, "current")!!
+        assertNull(singleProfileQueue.offer(1, Purpose.POLICY, "stale") { false })
         assertEquals(listOf("stale"), discarded)
-        assertTrue(queue.contains(current.ticket))
-        assertEquals(listOf("current"), queue.take(current.ticket))
+        assertTrue(singleProfileQueue.contains(current.ticket))
+        assertEquals(listOf("current"), singleProfileQueue.take(current.ticket))
         assertEquals(listOf("stale"), discarded)
     }
 
     @Test fun invalidOfferCompletesWithoutCreatingAnAcquisition() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        assertNull(queue.offer(1, Purpose.POLICY, "invalid") { false })
+        assertNull(singleProfileQueue.offer(1, Purpose.POLICY, "invalid") { false })
         assertEquals(listOf("invalid"), discarded)
-        val valid = queue.offer(1, Purpose.POLICY, "valid") { true }!!
+        val valid = singleProfileQueue.offer(1, Purpose.POLICY, "valid") { true }!!
         assertTrue(valid.acquire)
         assertEquals(1L, valid.ticket.id)
-        assertEquals(listOf("valid"), queue.take(valid.ticket))
+        assertEquals(listOf("valid"), singleProfileQueue.take(valid.ticket))
     }
 
     @Test fun admissionChecksUnderTheQueueMonitorButDiscardRunsOutsideIt() {
@@ -316,8 +291,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test fun delayedStaleProducerCannotReplaceNewerWorkAdmittedWhileItWaited() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
         val generation = AtomicInteger(1)
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)
@@ -327,28 +300,25 @@ class PendingProfileRequestsTest {
                 assertEquals(1, generation.get())
                 entered.countDown()
                 assertTrue(proceed.await(3, TimeUnit.SECONDS))
-                queue.offer(1, Purpose.POLICY, "old") { generation.get() == 1 }
+                singleProfileQueue.offer(1, Purpose.POLICY, "old") { generation.get() == 1 }
             }
             assertTrue(entered.await(3, TimeUnit.SECONDS))
             generation.set(2)
-            val current = queue.offer(1, Purpose.POLICY, "new") { generation.get() == 2 }!!
+            val current = singleProfileQueue.offer(1, Purpose.POLICY, "new") { generation.get() == 2 }!!
             proceed.countDown()
             assertNull(delayed.get(3, TimeUnit.SECONDS))
             assertEquals(listOf("old"), discarded)
-            assertEquals(listOf("new"), queue.take(current.ticket))
-        } finally { proceed.countDown(); worker.shutdownNow(); queue.close() }
+            assertEquals(listOf("new"), singleProfileQueue.take(current.ticket))
+        } finally { proceed.countDown(); worker.shutdownNow(); singleProfileQueue.close() }
     }
 
     @Test fun closedQueueCompletesTheOfferWithoutEvaluatingItsGuard() {
-        val discarded = mutableListOf<String>()
-        val queue = PendingProfileRequests(setOf(1), Purpose.entries.toSet(), discarded::add)
-        queue.close()
-        assertNull(queue.offer(1, Purpose.POLICY, "late") { fail("Closed queue evaluated admission"); true })
+        singleProfileQueue.close()
+        assertNull(singleProfileQueue.offer(1, Purpose.POLICY, "late") { fail("Closed queue evaluated admission"); true })
         assertEquals(listOf("late"), discarded)
     }
 
     @Test fun concurrentWaitingProducersCreateOnlyTwoAcquisitions() {
-        val queue = queue()
         val executor = Executors.newFixedThreadPool(8)
         val acquisitions = java.util.concurrent.atomic.AtomicInteger()
         try {
@@ -363,6 +333,6 @@ class PendingProfileRequestsTest {
     }
 
     @Test(expected = IllegalArgumentException::class) fun unknownProfileCannotGrowTheRegistry() {
-        queue().offer(99, Purpose.POLICY, "unknown")
+        queue.offer(99, Purpose.POLICY, "unknown")
     }
 }

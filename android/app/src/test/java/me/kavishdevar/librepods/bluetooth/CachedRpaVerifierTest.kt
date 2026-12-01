@@ -1,8 +1,6 @@
 package me.kavishdevar.librepods.bluetooth
 
 import java.util.Base64
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import me.kavishdevar.librepods.utils.BluetoothCryptography
 import org.junit.Assert.assertEquals
@@ -16,33 +14,24 @@ class CachedRpaVerifierTest {
     private val encodedKey = Base64.getEncoder().encodeToString(key)
     private val address = "70:81:94:0D:FB:AA"
 
+    private var validations = 0
+    private val verifier = CachedRpaVerifier(verifyRpa = { value, irk ->
+        validations++
+        BluetoothCryptography.verifyRPA(value, irk)
+    })
+
     @Test fun aRealRpaVectorRetainsItsValidationResult() {
-        var validations = 0
-        val verifier = CachedRpaVerifier(verifyRpa = { value, irk ->
-            validations++
-            BluetoothCryptography.verifyRPA(value, irk)
-        })
         repeat(1_000) { assertTrue(verifier.verify(address, encodedKey)) }
         assertFalse(verifier.verify("70:81:94:0D:FB:AB", encodedKey))
         assertEquals(2, validations)
     }
 
     @Test fun aHundredThousandUnrelatedAdvertisementsNeedOneVerification() {
-        var validations = 0
-        val verifier = CachedRpaVerifier(verifyRpa = { value, irk ->
-            validations++
-            BluetoothCryptography.verifyRPA(value, irk)
-        })
         repeat(100_000) { assertFalse(verifier.verify("70:81:94:0D:FB:AB", encodedKey)) }
         assertEquals(1, validations)
     }
 
     @Test fun rotatingOrRemovingIrkInvalidatesBothPositiveAndNegativeResults() {
-        var validations = 0
-        val verifier = CachedRpaVerifier(verifyRpa = { value, irk ->
-            validations++
-            BluetoothCryptography.verifyRPA(value, irk)
-        })
         val otherKey = Base64.getEncoder().encodeToString(ByteArray(16))
         assertTrue(verifier.verify(address, encodedKey))
         assertFalse(verifier.verify(address, otherKey))
@@ -94,36 +83,21 @@ class CachedRpaVerifierTest {
             validations.incrementAndGet()
             BluetoothCryptography.verifyRPA(value, irk)
         })
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val work = List(4) {
-                executor.submit {
-                    repeat(2_500) { assertTrue(verifier.verify(address, encodedKey)) }
-                }
-            }
-            work.forEach { it.get(5, TimeUnit.SECONDS) }
+        runConcurrentWorkers(4, task = {
+            repeat(2_500) { assertTrue(verifier.verify(address, encodedKey)) }
+        }) {
             assertEquals(1, validations.get())
-        } finally {
-            executor.shutdownNow()
         }
     }
 
     @Test fun concurrentKeyChangesCannotReuseAnotherKeysTrustDecision() {
         val verifier = CachedRpaVerifier()
         val otherKey = Base64.getEncoder().encodeToString(ByteArray(16))
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val work = List(4) { worker ->
-                executor.submit {
-                    repeat(250) {
-                        if (worker % 2 == 0) assertTrue(verifier.verify(address, encodedKey))
-                        else assertFalse(verifier.verify(address, otherKey))
-                    }
-                }
+        runConcurrentWorkers(4, task = { worker ->
+            repeat(250) {
+                if (worker % 2 == 0) assertTrue(verifier.verify(address, encodedKey))
+                else assertFalse(verifier.verify(address, otherKey))
             }
-            work.forEach { it.get(5, TimeUnit.SECONDS) }
-        } finally {
-            executor.shutdownNow()
-        }
+        })
     }
 }

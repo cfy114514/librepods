@@ -4,8 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LiveListenSessionsTest {
+    private val sessions = LiveListenSessions()
+
     @Test fun rapidStopAndRestartWaitsForMicrophoneRelease() {
-        val sessions = LiveListenSessions()
         val old = sessions.begin()!!
         sessions.stop()
         assertFalse(old.active)
@@ -22,7 +23,6 @@ class LiveListenSessionsTest {
     }
 
     @Test fun disconnectReasonSurvivesLaterCleanup() {
-        val sessions = LiveListenSessions()
         val lease = sessions.begin()!!
         sessions.listening(lease)
         lease.stop(LiveListenError.ROUTE_CHANGED)
@@ -36,7 +36,6 @@ class LiveListenSessionsTest {
     }
 
     @Test fun explicitStopDoesNotReportLateNativeReadErrors() {
-        val sessions = LiveListenSessions()
         val lease = sessions.begin()!!
         sessions.stop()
         lease.stop(LiveListenError.READ_FAILED)
@@ -45,7 +44,6 @@ class LiveListenSessionsTest {
     }
 
     @Test fun staleAudioCallbacksCannotStopReplacementSession() {
-        val sessions = LiveListenSessions()
         val old = sessions.begin()!!
         sessions.stop(old, LiveListenError.NO_MICROPHONE)
         assertEquals(LiveListenPhase.STOPPING, sessions.state.value.phase)

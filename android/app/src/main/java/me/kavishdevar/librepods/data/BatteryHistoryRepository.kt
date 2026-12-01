@@ -19,14 +19,13 @@ internal class BatteryHistoryRepository(
     private val wallTime: () -> Long, private val onError: (Exception) -> Unit = {},
     private val load: (() -> BatteryHistorySnapshot)? = null
 ) : Closeable {
-    private class LoadAttempt { val done = CountDownLatch(1) }
     private data class Write(val owner: Any, val snapshot: BatteryHistorySnapshot, val force: Boolean)
     private val lock = Any()
     private var latest = initial
     private val state = MutableStateFlow(initial)
     val snapshots: StateFlow<BatteryHistorySnapshot> = state.asStateFlow()
     private var loaded = load == null
-    private var loading: LoadAttempt? = null
+    private var loading: CountDownLatch? = null
     private var closed = false
     private var canMergeInitial = true
     private val loadScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -39,16 +38,14 @@ internal class BatteryHistoryRepository(
             if (owner !== request.owner || desired !== request) return@KeyedWorkSession
             persistence.shouldSave(request.snapshot, elapsed(), request.force)
         }
-        if (needed) {
-            save(request.snapshot)
-            synchronized(lock) {
+        if (needed) save(request.snapshot)
+        synchronized(lock) {
+            if (needed) {
                 // A successful old call describes the actual file; the serial successor then
                 // compares against it and overwrites it when its accepted state differs.
                 persistence.saved(request.snapshot, elapsed())
                 if (owner === request.owner && desired?.snapshot == request.snapshot) forceRequired = false
-            }
-        } else synchronized(lock) {
-            if (desired === request && request.force) forceRequired = false
+            } else if (desired === request && request.force) forceRequired = false
         }
     }
 
@@ -58,11 +55,11 @@ internal class BatteryHistoryRepository(
     }
 
     /** Only one load attempt; a later explicit consumer/report can retry a failed read. */
-    private fun requestLoad(): LoadAttempt? {
+    private fun requestLoad(): CountDownLatch? {
         val attempt = synchronized(lock) {
             if (loaded || closed) return null
             loading?.let { return it }
-            LoadAttempt().also { loading = it }
+            CountDownLatch(1).also { loading = it }
         }
         loadScope.launch {
             try {
@@ -89,14 +86,14 @@ internal class BatteryHistoryRepository(
             }
         }.invokeOnCompletion {
             synchronized(lock) { if (loading === attempt) loading = null }
-            attempt.done.countDown()
+            attempt.countDown()
         }
         return attempt
     }
 
     /** For IO publishers that need the initial file before rendering, never a UI read. */
     fun loadedSnapshot(): BatteryHistorySnapshot {
-        requestLoad()?.done?.await()
+        requestLoad()?.await()
         return snapshot()
     }
 
@@ -124,8 +121,7 @@ internal class BatteryHistoryRepository(
     }
 
     private fun record(token: Any, address: String, batteries: List<Battery>): Boolean {
-        val accepted = synchronized(lock) {
-            if (owner !== token || closed) return false
+        return withWriter(token) {
             val updated = latest.merge(address, batteries, wallTime())
             if (updated == latest) return false
             if (!loaded && latest.address.isNotBlank() && latest.address != updated.address) canMergeInitial = false
@@ -134,15 +130,17 @@ internal class BatteryHistoryRepository(
             enqueue(token)
             true
         }
-        requestLoad()
-        return accepted
     }
 
-    private fun flush(token: Any): Boolean {
+    private fun flush(token: Any): Boolean = withWriter(token) {
+        forceRequired = true
+        enqueue(token)
+    }
+
+    private inline fun withWriter(token: Any, update: () -> Boolean): Boolean {
         val accepted = synchronized(lock) {
             if (owner !== token || closed) return false
-            forceRequired = true
-            enqueue(token)
+            update()
         }
         requestLoad()
         return accepted
@@ -161,6 +159,6 @@ internal class BatteryHistoryRepository(
         val attempt = synchronized(lock) { closed = true; loading }
         worker.close()
         loadScope.cancel()
-        attempt?.done?.countDown()
+        attempt?.countDown()
     }
 }

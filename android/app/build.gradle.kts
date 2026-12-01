@@ -1,4 +1,6 @@
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 val appVersionName = "1.0.5-airpods5.7"
 
@@ -181,6 +183,96 @@ val rootModuleDir = rootProject.file("../root-module-manual")
 val releaseDir = rootProject.file("../release")
 
 fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+
+/** Build Cargo's JNI library for a packaged Android ABI or for JVM unit tests. */
+abstract class CompileRustCore : DefaultTask() {
+    @get:Internal abstract val crate: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    val sources get() = crate.asFileTree.matching { exclude("target/**") }
+    @get:Input abstract val profile: Property<String>
+    @get:Input abstract val cargo: Property<String>
+    @get:Input @get:Optional abstract val androidApi: Property<Int>
+    @get:Input @get:Optional abstract val ndkVersion: Property<String>
+    @get:Internal abstract val ndk: DirectoryProperty
+    @get:LocalState abstract val cargoTarget: DirectoryProperty
+    @get:OutputDirectory abstract val libraries: DirectoryProperty
+    @get:Inject abstract val processes: ExecOperations
+
+    @TaskAction fun buildLibraries() {
+        val targetDir = cargoTarget.get().asFile
+        val output = libraries.get().asFile
+        val args = mutableListOf(cargo.get(), "rustc", "--locked", "--lib", "--target-dir", targetDir.path)
+        if (profile.get() == "release") args.add("--release")
+
+        fun compile(extra: List<String>, source: File, destination: File) {
+            processes.exec {
+                workingDir(crate.get().asFile)
+                commandLine(args + extra)
+            }
+            destination.parentFile.mkdirs()
+            source.copyTo(destination, overwrite = true)
+        }
+
+        if (!androidApi.isPresent) {
+            val library = System.mapLibraryName("librepods_core")
+            compile(emptyList(), targetDir.resolve("${profile.get()}/$library"), output.resolve(library))
+            return
+        }
+
+        // Each NDK distribution ships one host toolchain, including universal macOS binaries.
+        val prebuilt = ndk.dir("toolchains/llvm/prebuilt").get().asFile.listFiles().orEmpty().single { it.isDirectory }
+        val clang = prebuilt.resolve("bin").listFiles().orEmpty().single { it.name == "clang" || it.name == "clang.exe" }
+        val targets = mapOf(
+            "arm64-v8a" to "aarch64-linux-android",
+            "armeabi-v7a" to "armv7-linux-androideabi",
+            "x86" to "i686-linux-android",
+            "x86_64" to "x86_64-linux-android"
+        )
+        for ((abi, target) in targets) {
+            val clangTarget = if (abi == "armeabi-v7a") "armv7a-linux-androideabi" else target
+            val extra = listOf("--target", target, "--", "-C", "linker=${clang.path}",
+                "-C", "link-arg=--target=$clangTarget${androidApi.get()}",
+                "-C", "link-arg=-Wl,-z,max-page-size=16384")
+            val library = "liblibrepods_core.so"
+            compile(extra, targetDir.resolve("$target/${profile.get()}/$library"), output.resolve("$abi/$library"))
+        }
+    }
+}
+
+// Resolve from the invoking environment even if the daemon predates Rust setup.
+val cargoExecutable = providers.environmentVariable("CARGO").orElse(
+    providers.environmentVariable("PATH").map { path ->
+        path.split(File.pathSeparator).asSequence()
+            .flatMap { dir -> sequenceOf(File(dir, "cargo"), File(dir, "cargo.exe")) }
+            .firstOrNull { it.isFile && it.canExecute() }?.absolutePath ?: "cargo"
+    }
+)
+tasks.withType<CompileRustCore>().configureEach { cargo.set(cargoExecutable) }
+
+val rustCrate = layout.projectDirectory.dir("src/main/rust")
+androidComponents.onVariants { variant ->
+    val buildRust = tasks.register<CompileRustCore>("build${cap(variant.name)}RustCore") {
+        crate.set(rustCrate)
+        profile.set(if (variant.buildType == "release") "release" else "debug")
+        androidApi.set(variant.minSdk.apiLevel)
+        ndkVersion.set(android.ndkVersion)
+        ndk.set(androidComponents.sdkComponents.ndkDirectory)
+        cargoTarget.set(layout.buildDirectory.dir("rust/${variant.name}/target"))
+    }
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(buildRust, CompileRustCore::libraries)
+}
+
+val rustHostLibraries = layout.buildDirectory.dir("rust/host/libraries")
+val buildHostRustCore = tasks.register<CompileRustCore>("buildHostRustCore") {
+    crate.set(rustCrate)
+    profile.set("debug")
+    cargoTarget.set(layout.buildDirectory.dir("rust/host/target"))
+    libraries.set(rustHostLibraries)
+}
+tasks.withType<Test>().configureEach {
+    inputs.files(buildHostRustCore.flatMap { it.libraries }).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("java.library.path", rustHostLibraries.get().asFile.path + File.pathSeparator + System.getProperty("java.library.path"))
+}
 
 fun registerRootModuleZipTask(
     name: String,

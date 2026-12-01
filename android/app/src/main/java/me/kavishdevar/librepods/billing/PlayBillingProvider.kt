@@ -92,27 +92,16 @@ class PlayBillingProvider(
     }
 
     private suspend fun queryProductDetails() {
-        val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(
-                listOf(
-                    QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(PREMIUM_PRODUCT_ID)
-                        .setProductType(BillingClient.ProductType.INAPP)
-                        .build()
-                )
-            ).build()
-
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(PREMIUM_PRODUCT_ID)
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
         val result = billingClient.queryProductDetails(params)
         if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
             productDetails = result.productDetailsList?.firstOrNull()
             Log.d(TAG, "Product loaded: ${productDetails?.name}")
-            val priceString = productDetails
-                ?.oneTimePurchaseOfferDetails
-                ?.formattedPrice
-
-            if (priceString != null) {
-                _price.value = priceString
-            }
+            productDetails?.oneTimePurchaseOfferDetails?.formattedPrice?.let { _price.value = it }
         } else {
             Log.w(TAG, "queryProductDetails failed: ${result.billingResult.debugMessage}")
         }
@@ -133,15 +122,8 @@ class PlayBillingProvider(
             return
         }
 
-        val billingFlowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details)
-                        .build()
-                )
-            ).build()
-
+        val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details).build()
+        val billingFlowParams = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(product)).build()
         val result = billingClient.launchBillingFlow(activity, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             Log.e(TAG, "launchBillingFlow failed: ${result.debugMessage}")
@@ -157,26 +139,9 @@ class PlayBillingProvider(
     }
 
     private fun processPurchases(purchases: List<Purchase>) {
-        val hasPremium = purchases.any {
-            it.products.contains(PREMIUM_PRODUCT_ID) &&
-                it.purchaseState == Purchase.PurchaseState.PURCHASED
+        _isPremium.value = purchases.any {
+            PREMIUM_PRODUCT_ID in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED
         }
-
-//        val purchase = purchases.find {
-//            it.products.contains(PREMIUM_PRODUCT_ID) && it.purchaseState == Purchase.PurchaseState.PURCHASED
-//        }
-//
-//        if (purchase != null) {
-//            val consumeParams = ConsumeParams.newBuilder()
-//                .setPurchaseToken(purchase.purchaseToken)
-//                .build()
-//            scope.launch {
-//                billingClient.consumeAsync(consumeParams) { _, _ ->}
-//            }
-//        }
-
-        _isPremium.value = hasPremium
-
         scope.launch {
             purchases
                 .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isAcknowledged }
@@ -200,7 +165,5 @@ class PlayBillingProvider(
         }
     }
 
-    override fun restorePurchases() {
-        queryPurchases()
-    }
+    override fun restorePurchases() = queryPurchases()
 }

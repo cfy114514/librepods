@@ -195,6 +195,7 @@ fun main() {
         try { block(); passed++; println("PASS $name") }
         catch (error: Throwable) { failed.add(name); println("FAIL $name: $error") }
     }
+    fun fixtureTest(name: String, block: (Fixture) -> Unit) = test(name) { Fixture().use(block) }
     for (preferred in listOf(true, false)) {
         for ((before, after) in listOf(null to 16, null to 15, 15 to 16)) {
             test("queued STOP $before -> $after, preferredAlternate=$preferred") {
@@ -210,170 +211,154 @@ fun main() {
     }
     test("unchanged descriptor retains ordinary STOP behavior") { assertStopSurvives(15, 15) }
     for (invalid in listOf("new-start", "other-peer", "other-socket", "new-session", "other-service-owner", "closed-service", "closed-queue", "changed-preference")) {
-        test("old STOP rejected after $invalid") {
-            Fixture().use { state ->
-                state.start()
-                val stop = state.queueStop()
-                state.discover(16)
-                when (invalid) {
-                    "new-start" -> state.headTrackingSession.request(true, state.sharedPreferences.peer)
-                    "other-peer" -> state.sharedPreferences.peer = "11:22:33:44:55:66"
-                    "other-socket" -> BluetoothConnectionManager.aacpSocket = Any()
-                    "new-session" -> state.aacpManager.generation++
-                    "other-service-owner" -> ServiceManager.owner = null
-                    "closed-service" -> state.serviceResources.isClosed = true
-                    "closed-queue" -> state.headTrackingCommands.close()
-                    "changed-preference" -> state.sharedPreferences.preferred = false
-                }
-                check(!state.headTrackingRequestCurrent(stop))
-                state.dispatcher.drain()
-                check(state.writes.size == 1) { "Stale STOP reached output" }
-            }
-        }
-    }
-    test("new START replaces queued STOP and uses discovered service") {
-        Fixture().use { state ->
+        fixtureTest("old STOP rejected after $invalid") { state ->
             state.start()
             val stop = state.queueStop()
-            state.discover(15)
-            state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
-            check(!state.headTrackingRequestCurrent(stop))
-            state.dispatcher.drain()
-            check(state.writes.size == 2)
-            check(state.writes.last().contentEquals(discoveredPacket(15, true)))
-            check(state.appliedHeadTrackingRequest!!.ticket.enabled)
-        }
-    }
-    test("new START during final send guard rejects old STOP") {
-        Fixture().use { state ->
-            state.start()
-            val stop = state.queueStop()
-            state.aacpManager.beforeSend = {
-                state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
-            }
-            state.dispatcher.drain()
-            check(!state.headTrackingRequestCurrent(stop))
-            check(state.aacpManager.sendGuards == listOf(true, false, true))
-            check(state.writes.size == 2)
-            check(state.appliedHeadTrackingRequest!!.ticket.enabled)
-        }
-    }
-    test("completed STOP stays stopped after discovery and next START uses new service") {
-        Fixture().use { state ->
-            state.start()
-            val stop = state.queueStop()
-            state.dispatcher.drain()
-            check(state.writes.last().contentEquals(legacyAlternateStop))
-            state.discover(15)
-            state.enqueueHeadTrackingCommand(stop.ticket)
-            state.dispatcher.drain()
-            check(state.writes.size == 2) { "Completed STOP was unnecessarily retargeted" }
-            state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
-            state.dispatcher.drain()
-            check(state.writes.size == 3)
-            check(state.writes.last().contentEquals(discoveredPacket(15, true)))
-        }
-    }
-    test("discovery rejects old START and enqueues START for new service") {
-        Fixture().use { state ->
-            state.start()
-            val first = state.appliedHeadTrackingRequest!!
             state.discover(16)
-            check(!state.headTrackingRequestCurrent(first))
+            when (invalid) {
+                "new-start" -> state.headTrackingSession.request(true, state.sharedPreferences.peer)
+                "other-peer" -> state.sharedPreferences.peer = "11:22:33:44:55:66"
+                "other-socket" -> BluetoothConnectionManager.aacpSocket = Any()
+                "new-session" -> state.aacpManager.generation++
+                "other-service-owner" -> ServiceManager.owner = null
+                "closed-service" -> state.serviceResources.isClosed = true
+                "closed-queue" -> state.headTrackingCommands.close()
+                "changed-preference" -> state.sharedPreferences.preferred = false
+            }
+            check(!state.headTrackingRequestCurrent(stop))
             state.dispatcher.drain()
-            check(state.writes.size == 2)
-            check(state.writes.last().contentEquals(discoveredPacket(16, true)))
+            check(state.writes.size == 1) { "Stale STOP reached output" }
         }
+    }
+    fixtureTest("new START replaces queued STOP and uses discovered service") { state ->
+        state.start()
+        val stop = state.queueStop()
+        state.discover(15)
+        state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
+        check(!state.headTrackingRequestCurrent(stop))
+        state.dispatcher.drain()
+        check(state.writes.size == 2)
+        check(state.writes.last().contentEquals(discoveredPacket(15, true)))
+        check(state.appliedHeadTrackingRequest!!.ticket.enabled)
+    }
+    fixtureTest("new START during final send guard rejects old STOP") { state ->
+        state.start()
+        val stop = state.queueStop()
+        state.aacpManager.beforeSend = {
+            state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
+        }
+        state.dispatcher.drain()
+        check(!state.headTrackingRequestCurrent(stop))
+        check(state.aacpManager.sendGuards == listOf(true, false, true))
+        check(state.writes.size == 2)
+        check(state.appliedHeadTrackingRequest!!.ticket.enabled)
+    }
+    fixtureTest("completed STOP stays stopped after discovery and next START uses new service") { state ->
+        state.start()
+        val stop = state.queueStop()
+        state.dispatcher.drain()
+        check(state.writes.last().contentEquals(legacyAlternateStop))
+        state.discover(15)
+        state.enqueueHeadTrackingCommand(stop.ticket)
+        state.dispatcher.drain()
+        check(state.writes.size == 2) { "Completed STOP was unnecessarily retargeted" }
+        state.enqueueHeadTrackingCommand(state.headTrackingSession.request(true, state.sharedPreferences.peer)!!)
+        state.dispatcher.drain()
+        check(state.writes.size == 3)
+        check(state.writes.last().contentEquals(discoveredPacket(15, true)))
+    }
+    fixtureTest("discovery rejects old START and enqueues START for new service") { state ->
+        state.start()
+        val first = state.appliedHeadTrackingRequest!!
+        state.discover(16)
+        check(!state.headTrackingRequestCurrent(first))
+        state.dispatcher.drain()
+        check(state.writes.size == 2)
+        check(state.writes.last().contentEquals(discoveredPacket(16, true)))
     }
     for (oldEnabled in listOf(false, true)) {
-        test("older ${if (oldEnabled) "START" else "STOP"} cannot replace the newer opposite request at admission") {
-            Fixture().use { state ->
-                state.discover(15)
-                state.start()
-                if (oldEnabled) state.headTrackingSession.request(false, state.sharedPreferences.peer)
-                val oldTicket = state.headTrackingSession.request(oldEnabled, state.sharedPreferences.peer)!!
-                val offeredBefore = state.headTrackingCommands.offered.size
-                var older: Fixture.HeadTrackingRequest? = null
-                var newer: Fixture.HeadTrackingRequest? = null
-                // Insert the competing producer after the old request was prepared,
-                // just before it calls the real queue. The hook is cleared before its
-                // callback runs, so the nested enqueue reaches the queue normally.
-                state.headTrackingCommands.beforeOffer = { request ->
-                    older = request
-                    check(request.ticket == oldTicket)
-                    check(state.headTrackingRequestCurrent(request))
-                    val latest = state.headTrackingSession.request(!oldEnabled, state.sharedPreferences.peer)!!
-                    state.enqueueHeadTrackingCommand(latest)
-                    newer = state.headTrackingCommands.offered.last()
-                    check(newer!!.ticket == latest && latest.id > oldTicket.id)
-                    check(state.headTrackingCommands.offered.size == offeredBefore + 1) {
-                        "The competing request did not actually enter the production queue"
-                    }
-                }
-                state.enqueueHeadTrackingCommand(oldTicket)
-                val oldRequest = checkNotNull(older)
-                val latestRequest = checkNotNull(newer)
-                state.dispatcher.drain()
-                check(!state.headTrackingRequestCurrent(oldRequest))
-                check(state.headTrackingRequestCurrent(latestRequest))
-                check(state.writes.size == 2) { "The old producer evicted the newer command before it could write" }
-                check(state.writes.last().contentEquals(discoveredPacket(15, !oldEnabled)))
-                check(state.appliedHeadTrackingRequest === latestRequest)
-                check(state.headTrackingCommands.offered.drop(offeredBefore) == listOf(latestRequest)) {
-                    "Rejected queue admission was recorded as an accepted offer"
-                }
-                check(state.headTrackingCommands.consumed.none { it === oldRequest })
-            }
-        }
-    }
-    test("descriptor at timeout retry admission preserves the discovered START") {
-        Fixture().use { state ->
+        fixtureTest("older ${if (oldEnabled) "START" else "STOP"} cannot replace the newer opposite request at admission") { state ->
+            state.discover(15)
             state.start()
-            val original = state.appliedHeadTrackingRequest!!
-            check(original.motionService == null)
+            if (oldEnabled) state.headTrackingSession.request(false, state.sharedPreferences.peer)
+            val oldTicket = state.headTrackingSession.request(oldEnabled, state.sharedPreferences.peer)!!
             val offeredBefore = state.headTrackingCommands.offered.size
-            var retry: Fixture.HeadTrackingRequest? = null
-            var discoveredStart: Fixture.HeadTrackingRequest? = null
+            var older: Fixture.HeadTrackingRequest? = null
+            var newer: Fixture.HeadTrackingRequest? = null
+            // Insert the competing producer after the old request was prepared,
+            // just before it calls the real queue. The hook is cleared before its
+            // callback runs, so the nested enqueue reaches the queue normally.
             state.headTrackingCommands.beforeOffer = { request ->
-                retry = request
-                check(request.retryOf == original.attempt)
+                older = request
+                check(request.ticket == oldTicket)
                 check(state.headTrackingRequestCurrent(request))
-                state.discover(15)
-                discoveredStart = state.headTrackingCommands.offered.last()
-                check(discoveredStart!!.motionService == 15 && discoveredStart!!.retryOf == null)
-                check(discoveredStart!!.ticket == original.ticket)
+                val latest = state.headTrackingSession.request(!oldEnabled, state.sharedPreferences.peer)!!
+                state.enqueueHeadTrackingCommand(latest)
+                newer = state.headTrackingCommands.offered.last()
+                check(newer!!.ticket == latest && latest.id > oldTicket.id)
                 check(state.headTrackingCommands.offered.size == offeredBefore + 1) {
-                    "Discovery did not enqueue its actual replacement START"
+                    "The competing request did not actually enter the production queue"
                 }
             }
-            state.runStartupTimeout()
-            val oldRetry = checkNotNull(retry)
-            val replacement = checkNotNull(discoveredStart)
+            state.enqueueHeadTrackingCommand(oldTicket)
+            val oldRequest = checkNotNull(older)
+            val latestRequest = checkNotNull(newer)
             state.dispatcher.drain()
-            check(!state.headTrackingRequestCurrent(oldRetry))
-            check(state.writes.size == 2) { "The stale timeout retry evicted the discovered START" }
-            check(state.writes.last().contentEquals(discoveredPacket(15, true)))
-            check(state.appliedHeadTrackingRequest === replacement)
-            check(state.headTrackingCommands.offered.drop(offeredBefore) == listOf(replacement))
-            check(state.headTrackingCommands.consumed.none { it === oldRetry })
+            check(!state.headTrackingRequestCurrent(oldRequest))
+            check(state.headTrackingRequestCurrent(latestRequest))
+            check(state.writes.size == 2) { "The old producer evicted the newer command before it could write" }
+            check(state.writes.last().contentEquals(discoveredPacket(15, !oldEnabled)))
+            check(state.appliedHeadTrackingRequest === latestRequest)
+            check(state.headTrackingCommands.offered.drop(offeredBefore) == listOf(latestRequest)) {
+                "Rejected queue admission was recorded as an accepted offer"
+            }
+            check(state.headTrackingCommands.consumed.none { it === oldRequest })
         }
     }
-    test("preview release preserves gesture until its final release") {
-        Fixture().use { state ->
-            val preview = state.headTrackingSession.acquire(HeadTrackingSession.Consumer.PREVIEW, state.sharedPreferences.peer)!!
-            state.enqueueHeadTrackingCommand(state.headTrackingSession.capture())
-            state.dispatcher.drain()
-            val gesture = state.headTrackingSession.acquire(HeadTrackingSession.Consumer.GESTURE, state.sharedPreferences.peer)!!
-            state.enqueueHeadTrackingCommand(state.headTrackingSession.release(preview)!!)
-            state.dispatcher.drain()
-            check(state.writes.size == 1)
-            check(state.headTrackingSession.capture().enabled)
-            state.enqueueHeadTrackingCommand(state.headTrackingSession.release(gesture)!!)
-            state.discover(16)
-            state.dispatcher.drain()
-            check(state.writes.size == 2)
-            check(state.writes.last().contentEquals(legacyAlternateStop))
+    fixtureTest("descriptor at timeout retry admission preserves the discovered START") { state ->
+        state.start()
+        val original = state.appliedHeadTrackingRequest!!
+        check(original.motionService == null)
+        val offeredBefore = state.headTrackingCommands.offered.size
+        var retry: Fixture.HeadTrackingRequest? = null
+        var discoveredStart: Fixture.HeadTrackingRequest? = null
+        state.headTrackingCommands.beforeOffer = { request ->
+            retry = request
+            check(request.retryOf == original.attempt)
+            check(state.headTrackingRequestCurrent(request))
+            state.discover(15)
+            discoveredStart = state.headTrackingCommands.offered.last()
+            check(discoveredStart!!.motionService == 15 && discoveredStart!!.retryOf == null)
+            check(discoveredStart!!.ticket == original.ticket)
+            check(state.headTrackingCommands.offered.size == offeredBefore + 1) {
+                "Discovery did not enqueue its actual replacement START"
+            }
         }
+        state.runStartupTimeout()
+        val oldRetry = checkNotNull(retry)
+        val replacement = checkNotNull(discoveredStart)
+        state.dispatcher.drain()
+        check(!state.headTrackingRequestCurrent(oldRetry))
+        check(state.writes.size == 2) { "The stale timeout retry evicted the discovered START" }
+        check(state.writes.last().contentEquals(discoveredPacket(15, true)))
+        check(state.appliedHeadTrackingRequest === replacement)
+        check(state.headTrackingCommands.offered.drop(offeredBefore) == listOf(replacement))
+        check(state.headTrackingCommands.consumed.none { it === oldRetry })
+    }
+    fixtureTest("preview release preserves gesture until its final release") { state ->
+        val preview = state.headTrackingSession.acquire(HeadTrackingSession.Consumer.PREVIEW, state.sharedPreferences.peer)!!
+        state.enqueueHeadTrackingCommand(state.headTrackingSession.capture())
+        state.dispatcher.drain()
+        val gesture = state.headTrackingSession.acquire(HeadTrackingSession.Consumer.GESTURE, state.sharedPreferences.peer)!!
+        state.enqueueHeadTrackingCommand(state.headTrackingSession.release(preview)!!)
+        state.dispatcher.drain()
+        check(state.writes.size == 1)
+        check(state.headTrackingSession.capture().enabled)
+        state.enqueueHeadTrackingCommand(state.headTrackingSession.release(gesture)!!)
+        state.discover(16)
+        state.dispatcher.drain()
+        check(state.writes.size == 2)
+        check(state.writes.last().contentEquals(legacyAlternateStop))
     }
     println("RESULT $passed passed, ${failed.size} failed; controlled JVM source extraction, no Android service/socket/device")
     check(failed.isEmpty()) { "Failed: ${failed.joinToString()}" }

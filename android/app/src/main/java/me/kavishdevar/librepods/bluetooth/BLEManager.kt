@@ -58,29 +58,21 @@ class BLEManager(private val context: Context) {
         val connectionState: String = "Unknown"
     ) {
         internal fun hasSameBatteryAs(other: AirPodsStatus): Boolean =
-            ownerAddress == other.ownerAddress && leftBattery == other.leftBattery &&
-                rightBattery == other.rightBattery && caseBattery == other.caseBattery &&
+            ownerAddress == other.ownerAddress && hasSameLevelsAs(other)
+
+        internal fun hasSameLevelsAs(other: AirPodsStatus): Boolean =
+            leftBattery == other.leftBattery && rightBattery == other.rightBattery && caseBattery == other.caseBattery &&
                 isLeftCharging == other.isLeftCharging && isRightCharging == other.isRightCharging &&
                 isCaseCharging == other.isCaseCharging
+
         /** Observation time keeps the device alive, but is not a device state change. */
         internal fun hasSameStateAs(other: AirPodsStatus): Boolean =
             address == other.address && hasSameIdentityStateAs(other)
 
         internal fun hasSameIdentityStateAs(other: AirPodsStatus): Boolean =
-            ownerAddress == other.ownerAddress &&
-                paired == other.paired &&
-                model == other.model &&
-                leftBattery == other.leftBattery &&
-                rightBattery == other.rightBattery &&
-                caseBattery == other.caseBattery &&
-                isLeftInEar == other.isLeftInEar &&
-                isRightInEar == other.isRightInEar &&
-                isLeftCharging == other.isLeftCharging &&
-                isRightCharging == other.isRightCharging &&
-                isCaseCharging == other.isCaseCharging &&
-                lidOpen == other.lidOpen &&
-                color == other.color &&
-                connectionState == other.connectionState
+            hasSameBatteryAs(other) && paired == other.paired && model == other.model &&
+                isLeftInEar == other.isLeftInEar && isRightInEar == other.isRightInEar &&
+                lidOpen == other.lidOpen && color == other.color && connectionState == other.connectionState
     }
 
     fun getMostRecentStatus(): AirPodsStatus? {
@@ -243,12 +235,6 @@ class BLEManager(private val context: Context) {
         }
     }
 
-    private fun formatBattery(byteVal: Int): Pair<Boolean, Int> {
-        val charging = (byteVal and 0x80) != 0
-        val level = byteVal and 0x7F
-        return Pair(charging, level)
-    }
-
     private fun processScanResult(result: ScanResult) {
         try {
             val scanRecord = result.scanRecord ?: return
@@ -278,11 +264,8 @@ class BLEManager(private val context: Context) {
             val encryptionKey = if (irkOwner != null && encryptionOwner != null && !irkOwner.equals(encryptionOwner, ignoreCase = true))
                 null else storedEncryptionKey
             val decryptedData = proximityDecryptor.decryptLastBlock(manufacturerData, encryptionKey)
-            val parsedStatus = (if (decryptedData != null && decryptedData.size == 16) {
-                parseProximityMessageWithDecryption(address, manufacturerData, decryptedData)
-            } else {
-                parseProximityMessage(address, manufacturerData)
-            }).copy(ownerAddress = irkOwner, lastSeen = result.timestampNanos / 1_000_000)
+            val parsedStatus = parseProximityMessage(address, manufacturerData,
+                decryptedData?.takeIf { it.size == 16 }, irkOwner, result.timestampNanos / 1_000_000)
             if (irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
             // Batch ordering is only local, and the same AirPods can rotate addresses.
             // Admit once across that identity before updating presence or any listener.
@@ -326,12 +309,7 @@ class BLEManager(private val context: Context) {
                         Log.d(TAG, "Ear state changed - Left: ${parsedStatus.isLeftInEar}, Right: ${parsedStatus.isRightInEar}")
                     }
 
-                    if (parsedStatus.leftBattery != previousStatus.leftBattery ||
-                        parsedStatus.rightBattery != previousStatus.rightBattery ||
-                        parsedStatus.caseBattery != previousStatus.caseBattery ||
-                        parsedStatus.isLeftCharging != previousStatus.isLeftCharging ||
-                        parsedStatus.isRightCharging != previousStatus.isRightCharging ||
-                        parsedStatus.isCaseCharging != previousStatus.isCaseCharging) {
+                    if (!parsedStatus.hasSameLevelsAs(previousStatus)) {
                         listener.onBatteryChanged(parsedStatus)
                         Log.d(TAG, "Battery changed - Left: ${parsedStatus.leftBattery}, Right: ${parsedStatus.rightBattery}, Case: ${parsedStatus.caseBattery}")
                     }
@@ -340,60 +318,6 @@ class BLEManager(private val context: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "Error processing scan result", t)
         }
-    }
-
-    private fun parseProximityMessageWithDecryption(address: String, data: ByteArray, decrypted: ByteArray): AirPodsStatus {
-        val paired = data[2].toInt() == 1
-        val model = AirPodsProximityModels.getModelName(data)
-
-        val status = data[5].toInt() and 0xFF
-//        val flagsCase = data[7].toInt() and 0xFF
-        val lid = data[8].toInt() and 0xFF
-        val color = colorNames[data[9].toInt()] ?: "Unknown"
-        val conn = connStates[data[10].toInt() and 0xFF] ?: "Unknown (${data[10].toInt()})"
-
-        val primaryLeft = ((status shr 5) and 0x01) == 1
-        val thisInCase = ((status shr 6) and 0x01) == 1
-        val xorFactor = primaryLeft xor thisInCase
-
-        val isLeftInEar = if (xorFactor) (status and 0x08) != 0 else (status and 0x02) != 0
-        val isRightInEar = if (xorFactor) (status and 0x02) != 0 else (status and 0x08) != 0
-
-        val isFlipped = !primaryLeft
-
-        val leftByteIndex = if (isFlipped) 2 else 1
-        val rightByteIndex = if (isFlipped) 1 else 2
-
-        val (isLeftCharging, rawLeftBattery) = formatBattery(decrypted[leftByteIndex].toInt() and 0xFF)
-        val (isRightCharging, rawRightBattery) = formatBattery(decrypted[rightByteIndex].toInt() and 0xFF)
-        val leftBattery = rawLeftBattery.takeIf { it in 0..100 }
-        val rightBattery = rawRightBattery.takeIf { it in 0..100 }
-
-        val rawCaseBatteryByte = decrypted[3].toInt() and 0xFF
-        val (isCaseCharging, rawCaseBattery) = formatBattery(rawCaseBatteryByte)
-
-        // Unavailable case reports must not refresh the age of an old percentage.
-        val caseBattery = rawCaseBattery.takeIf { it in 0..100 }
-
-        val lidOpen = ((lid shr 3) and 0x01) == 0
-
-        return AirPodsStatus(
-            address = address,
-            lastSeen = SystemClock.elapsedRealtime(),
-            paired = paired,
-            model = model,
-            leftBattery = leftBattery,
-            rightBattery = rightBattery,
-            caseBattery = caseBattery,
-            isLeftInEar = isLeftInEar,
-            isRightInEar = isRightInEar,
-            isLeftCharging = isLeftCharging,
-            isRightCharging = isRightCharging,
-            isCaseCharging = isCaseCharging,
-            lidOpen = lidOpen,
-            color = color,
-            connectionState = conn
-        )
     }
 
     private fun cleanupStaleDevices() {
@@ -421,61 +345,19 @@ class BLEManager(private val context: Context) {
         }
     }
 
-    private fun parseProximityMessage(address: String, data: ByteArray): AirPodsStatus {
-        val paired = data[2].toInt() == 1
-        val model = AirPodsProximityModels.getModelName(data)
-
-        val status = data[5].toInt() and 0xFF
-        val podsBattery = data[6].toInt() and 0xFF
-        val flagsCase = data[7].toInt() and 0xFF
-        val lid = data[8].toInt() and 0xFF
-        val color = colorNames[data[9].toInt()] ?: "Unknown"
-        val conn = connStates[data[10].toInt() and 0xFF] ?: "Unknown (${data[10].toInt()})"
-
-        val primaryLeft = ((status shr 5) and 0x01) == 1
-        val thisInCase = ((status shr 6) and 0x01) == 1
-        val xorFactor = primaryLeft xor thisInCase
-
-        val isLeftInEar = if (xorFactor) (status and 0x08) != 0 else (status and 0x02) != 0
-        val isRightInEar = if (xorFactor) (status and 0x02) != 0 else (status and 0x08) != 0
-
-        val isFlipped = !primaryLeft
-
-        val leftBatteryNibble = if (isFlipped) (podsBattery shr 4) and 0x0F else podsBattery and 0x0F
-        val rightBatteryNibble = if (isFlipped) podsBattery and 0x0F else (podsBattery shr 4) and 0x0F
-
-        val caseBattery = flagsCase and 0x0F
-        val flags = (flagsCase shr 4) and 0x0F
-
-        val isLeftCharging = if (isFlipped) (flags and 0x02) != 0 else (flags and 0x01) != 0
-        val isRightCharging = if (isFlipped) (flags and 0x01) != 0 else (flags and 0x02) != 0
-        val isCaseCharging = (flags and 0x04) != 0
-
-        val lidOpen = ((lid shr 3) and 0x01) == 0
-
-        fun decodeBattery(n: Int): Int? = when (n) {
-            in 0x0..0x9 -> n * 10
-            in 0xA..0xE -> 100
-            0xF -> null
-            else -> null
-        }
-
+    private fun parseProximityMessage(
+        address: String, data: ByteArray, decrypted: ByteArray?, owner: String?, lastSeen: Long
+    ): AirPodsStatus {
+        val fields = NativeBleStatus.decode(data, decrypted)
+        val connection = data[10].toInt()
         return AirPodsStatus(
-            address = address,
-            lastSeen = SystemClock.elapsedRealtime(),
-            paired = paired,
-            model = model,
-            leftBattery = decodeBattery(leftBatteryNibble),
-            rightBattery = decodeBattery(rightBatteryNibble),
-            caseBattery = decodeBattery(caseBattery),
-            isLeftInEar = isLeftInEar,
-            isRightInEar = isRightInEar,
-            isLeftCharging = isLeftCharging,
-            isRightCharging = isRightCharging,
-            isCaseCharging = isCaseCharging,
-            lidOpen = lidOpen,
-            color = color,
-            connectionState = conn
+            address = address, ownerAddress = owner, lastSeen = lastSeen,
+            paired = fields.paired, model = AirPodsProximityModels.getModelName(data),
+            leftBattery = fields.left.level, rightBattery = fields.right.level, caseBattery = fields.case.level,
+            isLeftCharging = fields.left.charging, isRightCharging = fields.right.charging, isCaseCharging = fields.case.charging,
+            isLeftInEar = fields.leftInEar, isRightInEar = fields.rightInEar, lidOpen = fields.lidOpen,
+            color = colorNames[data[9].toInt()] ?: "Unknown",
+            connectionState = connStates[connection and 0xFF] ?: "Unknown ($connection)"
         )
     }
 

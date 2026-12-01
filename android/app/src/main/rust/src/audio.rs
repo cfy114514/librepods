@@ -1,0 +1,176 @@
+//! Streaming RIFF reader for speech synthesis. The Java caller owns the stream
+//! and its reusable buffers. Native code never retains them between calls.
+use jni::JNIEnv;
+use jni::errors::{Error, Result};
+use jni::objects::{JByteArray, JObject, JShortArray, JThrowable};
+use jni::sys::{jint, jlong, jlongArray};
+use std::ptr;
+
+struct Header<'env, 'local> {
+    env: &'env mut JNIEnv<'local>,
+    stream: JObject<'local>,
+}
+
+impl Header<'_, '_> {
+    fn read_int(&mut self, method: &str) -> Result<i32> {
+        self.env.call_method(&self.stream, method, "()I", &[])?.i()
+    }
+
+    fn u32(&mut self) -> Result<u32> {
+        Ok((self.read_int("readInt")? as u32).swap_bytes())
+    }
+
+    fn u16(&mut self) -> Result<u16> {
+        Ok((self.read_int("readUnsignedShort")? as u16).swap_bytes())
+    }
+
+    fn invalid<T>(&mut self, message: &str) -> Result<T> {
+        self.env
+            .throw_new("java/lang/IllegalArgumentException", message)?;
+        Err(Error::JavaException)
+    }
+
+    fn require(&mut self, condition: bool, message: &str) -> Result<()> {
+        if condition {
+            Ok(())
+        } else {
+            self.invalid(message)
+        }
+    }
+
+    fn skip(&mut self, mut count: i64) -> Result<()> {
+        while count > 0 {
+            let skipped = self
+                .env
+                .call_method(&self.stream, "skip", "(J)J", &[count.into()])?
+                .j()?;
+            if skipped > 0 {
+                count -= skipped;
+            } else if self.read_int("read")? >= 0 {
+                count -= 1;
+            } else {
+                let eof = self.env.new_object("java/io/EOFException", "()V", &[])?;
+                self.env.throw(JThrowable::from(eof))?;
+                return Err(Error::JavaException);
+            }
+        }
+        Ok(())
+    }
+
+    fn parse(&mut self, limit: i64) -> Result<[i64; 4]> {
+        let tag = self.read_int("readInt")?.to_be_bytes();
+        self.require(&tag == b"RIFF", "Not RIFF")?;
+        let size = i64::from(self.u32()?);
+        self.require(
+            (36..=limit.wrapping_add(65536)).contains(&size),
+            "WAV too large",
+        )?;
+        let tag = self.read_int("readInt")?.to_be_bytes();
+        self.require(&tag == b"WAVE", "Not WAV")?;
+
+        let mut header_bytes = 12_i64;
+        let mut format = None;
+        loop {
+            let tag = self.read_int("readInt")?.to_be_bytes();
+            let size = i64::from(self.u32()?);
+            header_bytes += 8;
+            self.require(header_bytes <= 65536, "WAV header too large")?;
+            if &tag == b"data" {
+                let Some((channels, rate, bits)) = format else {
+                    return self.invalid("Invalid WAV data");
+                };
+                self.require((1..=limit).contains(&size), "Invalid WAV data")?;
+                self.require(size % (channels * bits / 8) == 0, "Truncated WAV frame")?;
+                return Ok([rate, channels, bits, size]);
+            }
+            self.require(size <= 65536 - header_bytes, "WAV header chunk too large")?;
+            if &tag == b"fmt " {
+                self.require(format.is_none() && size >= 16, "Invalid WAV format")?;
+                let encoding = self.u16()?;
+                let channels = i64::from(self.u16()?);
+                let rate = i64::from(self.u32()?);
+                let byte_rate = i64::from(self.u32()?);
+                let alignment = i64::from(self.u16()?);
+                let bits = i64::from(self.u16()?);
+                self.require(
+                    (1..=2).contains(&channels) && (8000..=48000).contains(&rate),
+                    "Unsupported WAV layout",
+                )?;
+                self.require(
+                    matches!((encoding, bits), (1, 8 | 16) | (3, 32)),
+                    "Unsupported WAV encoding",
+                )?;
+                self.require(
+                    alignment == channels * (bits / 8) && byte_rate == rate * alignment,
+                    "Invalid WAV alignment",
+                )?;
+                format = Some((channels, rate, bits));
+                self.skip(size - 16)?;
+            } else {
+                self.skip(size)?;
+            }
+            self.skip(size % 2)?;
+            header_bytes += size + size % 2;
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_readHeader<'local>(
+    env: JNIEnv<'local>,
+    _: JObject<'local>,
+    input: JObject<'local>,
+    limit: jlong,
+) -> jlongArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let values = Header { env, stream: input }.parse(limit)?;
+        let array = env.new_long_array(4)?;
+        env.set_long_array_region(&array, 0, &values)?;
+        Ok(array.into_raw())
+    })
+}
+
+fn convert(bytes: &[i8], dest: &mut [i16], width: usize) {
+    for (sample, data) in dest.iter_mut().zip(bytes.chunks_exact(width)) {
+        *sample = match data {
+            [b] => (i16::from(*b as u8) - 128) << 8,
+            [a, b] => i16::from_le_bytes([*a as u8, *b as u8]),
+            [a, b, c, d] => {
+                let value = f32::from_le_bytes([*a as u8, *b as u8, *c as u8, *d as u8]);
+                if value.is_finite() {
+                    // Kotlin roundToInt rounds ties toward +infinity, including negative ties.
+                    (f64::from(value.clamp(-1., 1.) * 32768.) + 0.5).floor() as i16
+                } else {
+                    0
+                }
+            }
+            _ => unreachable!("validated sample width"),
+        };
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_decode(
+    env: JNIEnv,
+    _: JObject,
+    bytes: JByteArray,
+    dest: JShortArray,
+    samples: jint,
+    bits: jint,
+) {
+    crate::jni_or(env, (), |env| {
+        let width = (bits / 8) as usize;
+        if !matches!(bits, 8 | 16 | 32)
+            || !(0..=4096).contains(&samples)
+            || samples as usize * width > 4096
+        {
+            return env.throw_new("java/lang/IllegalArgumentException", "Invalid PCM buffer");
+        }
+        let len = samples as usize;
+        let mut source = [0_i8; 4096];
+        let mut output = [0_i16; 4096];
+        env.get_byte_array_region(bytes, 0, &mut source[..len * width])?;
+        convert(&source[..len * width], &mut output[..len], width);
+        env.set_short_array_region(dest, 0, &output[..len])
+    })
+}

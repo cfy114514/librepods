@@ -20,17 +20,10 @@
 
 package me.kavishdevar.librepods
 
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.ServiceConnection
 import android.media.AudioManager
-import android.os.Build
 import android.os.Bundle
-import android.os.IBinder
 import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
@@ -77,6 +70,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,9 +85,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.presentation.components.AdaptiveRainbowBrush
 import me.kavishdevar.librepods.presentation.components.ControlCenterNoiseControlSegmentedButton
+import me.kavishdevar.librepods.presentation.components.getModeIconRes
+import me.kavishdevar.librepods.presentation.components.getModeLabel
 import me.kavishdevar.librepods.presentation.components.IconAreaSize
 import me.kavishdevar.librepods.presentation.components.VerticalVolumeSlider
-import me.kavishdevar.librepods.data.AirPodsNotifications
+import me.kavishdevar.librepods.data.AirPodsStatusUpdates
+import me.kavishdevar.librepods.data.BroadcastUpdates
 import me.kavishdevar.librepods.data.NoiseControlMode
 import me.kavishdevar.librepods.services.AirPodsService
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
@@ -108,30 +107,24 @@ class QuickSettingsDialogActivity : ComponentActivity() {
     private var closed = false
     private var isNoiseControlExpandedState by mutableStateOf(false)
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(className: ComponentName, service: IBinder) {
-            if (closed || !bindingAccepted) return
-            val binder = service as? AirPodsService.LocalBinder
-            if (binder == null) { finish(); return }
-            airPodsService = binder.getService()
+    private val connection = airPodsConnection(
+        accepts = { !closed && bindingAccepted },
+        connected = { service ->
+            airPodsService = service
             Log.d("QSActivity", "Service bound")
-        }
-
-        override fun onServiceDisconnected(name: ComponentName) {
+        },
+        disconnected = {
             airPodsService = null
             // A lost service still has a binding that onDestroy must release.
             finish()
-        }
-
-        override fun onBindingDied(name: ComponentName) { finish() }
-        override fun onNullBinding(name: ComponentName) { finish() }
-    }
+        },
+        invalid = { finish() }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
-        window.addFlags(WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         window.setGravity(Gravity.BOTTOM)
 
         bindingAttempted = true
@@ -148,12 +141,9 @@ class QuickSettingsDialogActivity : ComponentActivity() {
                 DraggableDismissBox(
                     onDismiss = { finish() },
                     onlyCollapseWhenClicked = {
-                        if (isNoiseControlExpandedState) {
-                            isNoiseControlExpandedState = false
-                            true
-                        } else {
-                            false
-                        }
+                        val wasExpanded = isNoiseControlExpandedState
+                        isNoiseControlExpandedState = false
+                        wasExpanded
                     }
                 ) {
                     if (airPodsService != null) {
@@ -208,18 +198,16 @@ fun DraggableDismissBox(
     )
 
     LaunchedEffect(isDragging) {
-        if (!isDragging) {
-            if (abs(dragOffset) < dismissThreshold) {
-                val springSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessHigh,
-                    visibilityThreshold = 0.1f
-                )
-                launch { animatedOffset.animateTo(0f, springSpec) }
-                launch { animatedScale.animateTo(1f, springSpec) }
-                launch { animatedAlpha.animateTo(1f, tween(100)) }
-                dragOffset = 0f
-            }
+        if (!isDragging && abs(dragOffset) < dismissThreshold) {
+            val springSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessHigh,
+                visibilityThreshold = 0.1f
+            )
+            launch { animatedOffset.animateTo(0f, springSpec) }
+            launch { animatedScale.animateTo(1f, springSpec) }
+            launch { animatedAlpha.animateTo(1f, tween(100)) }
+            dragOffset = 0f
         }
     }
 
@@ -291,7 +279,6 @@ fun DraggableDismissBox(
     }
 }
 
-@SuppressLint("UnspecifiedRegisterReceiverFlag")
 @Composable
 fun NewControlCenterDialogContent(
     service: AirPodsService?,
@@ -305,8 +292,9 @@ fun NewControlCenterDialogContent(
     var currentAncMode by remember { mutableStateOf(NoiseControlMode.TRANSPARENCY) }
     var isConvAwarenessEnabled by remember { mutableStateOf(false) }
 
-    var availableModes by remember(service) { mutableStateOf(
-        service?.supportedListeningModes().orEmpty().map { NoiseControlMode.entries[it - 1] }) }
+    fun supportedModes() = service?.supportedListeningModes().orEmpty().map { NoiseControlMode.entries[it - 1] }
+    fun mode(value: Int) = NoiseControlMode.entries.getOrElse(value - 1) { NoiseControlMode.TRANSPARENCY }
+    var availableModes by remember(service) { mutableStateOf(supportedModes()) }
 
     val applicationContext = context.applicationContext
     val volumeSession = remember(applicationContext) {
@@ -320,53 +308,32 @@ fun NewControlCenterDialogContent(
     val volume by volumeSession.state.collectAsState()
 
     DisposableEffect(service) {
-        val ancReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == AirPodsNotifications.ANC_DATA && service != null) {
-                    availableModes = service.supportedListeningModes().map { NoiseControlMode.entries[it - 1] }
-                    val newModeOrdinal = intent.getIntExtra("data", NoiseControlMode.TRANSPARENCY.ordinal + 1) - 1
-                    val newMode = NoiseControlMode.entries.getOrElse(newModeOrdinal) { NoiseControlMode.TRANSPARENCY }
-                    currentAncMode = newMode
-                    Log.d("QSActivity", "ANC Receiver updated mode to: $currentAncMode (available: ${availableModes.joinToString()})")
-                }
-            }
+        val anc = AirPodsStatusUpdates.observeMode(context, { service != null }) { intent ->
+            availableModes = supportedModes()
+            currentAncMode = mode(intent.getIntExtra("data", NoiseControlMode.TRANSPARENCY.wireValue))
+            Log.d("QSActivity", "ANC Receiver updated mode to: $currentAncMode (available: ${availableModes.joinToString()})")
         }
-        val filter = IntentFilter(AirPodsNotifications.ANC_DATA)
-        context.registerReceiver(ancReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        val preferences = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in setOf("off_listening_mode", "off_listening_mode_address", "airpods_model_number", "airpods_model_address", "mac_address")) {
-                availableModes = service?.supportedListeningModes().orEmpty().map { NoiseControlMode.entries[it - 1] }
-            }
-        }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(preferences)
+        val options = AirPodsStatusUpdates.observeModeOptions(sharedPreferences) { availableModes = supportedModes() }
 
         service?.let {
-            val initialModeOrdinal = it.getANC().minus(1)
-            val initialMode = NoiseControlMode.entries.getOrElse(initialModeOrdinal) { NoiseControlMode.TRANSPARENCY }
-            currentAncMode = initialMode
+            currentAncMode = mode(it.getANC())
             isConvAwarenessEnabled = sharedPreferences.getBoolean("conversational_awareness", true)
             Log.d("QSActivity", "Initial ANC: $currentAncMode, ConvAware: $isConvAwarenessEnabled")
         }
 
         onDispose {
-            sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferences)
-            context.unregisterReceiver(ancReceiver)
+            options.close()
+            anc.close()
         }
     }
 
     DisposableEffect(volumeSession, context) {
-        val volumeReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == "android.media.VOLUME_CHANGED_ACTION") {
-                    volumeSession.refresh()
-                }
-            }
-        }
-        val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-        context.registerReceiver(volumeReceiver, filter)
+        val volumeUpdates = BroadcastUpdates(context, listOf("android.media.VOLUME_CHANGED_ACTION"), flags = null) {
+            volumeSession.refresh()
+        }.register()
         onDispose {
             volumeSession.close()
-            context.unregisterReceiver(volumeReceiver)
+            volumeUpdates.close()
         }
     }
 
@@ -425,14 +392,10 @@ fun NewControlCenterDialogContent(
                             initialFraction = fraction,
                             onDragStateChange = {},
                             baseSliderHeight = (maxHeight - 16.dp).coerceIn(1.dp, 400.dp),
-                            baseSliderWidth = 145.dp,
                             baseCornerRadius = 48.dp,
-                            maxStretchFactor = 1.15f,
-                            minCompressionFactor = 0.875f,
                             stretchSensitivity = 0.3f,
                             compressionSensitivity = 0.3f,
                             cornerRadiusChangeFactor = -0.5f,
-                            directionalStretchRatio = 0.75f,
                             modifier = Modifier.width(145.dp).padding(vertical = 8.dp)
                         )
                     }
@@ -483,102 +446,30 @@ fun NewControlCenterDialogContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Top
                         ) {
-                            val noiseControlButtonBrush = if (currentAncMode == NoiseControlMode.ADAPTIVE) {
-                                AdaptiveRainbowBrush
-                            } else {
-                                null
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.weight(1f)
+                            val blue = SolidColor(Color(0xFF0A84FF))
+                            val modeLabel = if (currentAncMode == NoiseControlMode.NOISE_CANCELLATION) "Noise Cancel" else getModeLabel(currentAncMode)
+                            ControlCenterButton(
+                                modifier = Modifier.weight(1f),
+                                icon = getModeIconRes(currentAncMode),
+                                label = modeLabel,
+                                brush = if (currentAncMode == NoiseControlMode.ADAPTIVE) AdaptiveRainbowBrush else blue,
+                                onClick = { onNoiseControlExpandedChange(true) }
+                            )
+                            Spacer(Modifier.width(24.dp))
+                            ControlCenterButton(
+                                modifier = Modifier.weight(1f),
+                                icon = R.drawable.airpods,
+                                label = "Conversational\nAwareness",
+                                description = "Conversational Awareness",
+                                brush = if (isConvAwarenessEnabled) blue else SolidColor(Color(0x593C3C3E)),
+                                lineHeight = 14.sp
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(IconAreaSize)
-                                        .clip(CircleShape)
-                                        .background(
-                                            brush = noiseControlButtonBrush ?:
-                                                Brush.linearGradient(colors = listOf(Color(0xFF0A84FF), Color(0xFF0A84FF)))
-                                        )
-                                        .clickable(
-                                            onClick = { onNoiseControlExpandedChange(true) },
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = getModeIconRes(currentAncMode)),
-                                        contentDescription = getModeLabel(currentAncMode),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = getModeLabel(currentAncMode),
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                val newState = !isConvAwarenessEnabled
+                                service.enqueueInteractiveCommand(
+                                    AACPManager.Companion.ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value,
+                                    byteArrayOf(if (newState) 1 else 2)
                                 )
-                            }
-
-                            Spacer(modifier = Modifier.width(24.dp))
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(IconAreaSize)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                colors = listOf(
-                                                    if (isConvAwarenessEnabled) Color(0xFF0A84FF) else Color(0x593C3C3E),
-                                                    if (isConvAwarenessEnabled) Color(0xFF0A84FF) else Color(0x593C3C3E)
-                                                )
-                                            )
-                                        )
-                                        .clickable(
-                                            onClick = {
-                                                val newState = !isConvAwarenessEnabled
-                                                service.enqueueInteractiveCommand(
-                                                    AACPManager.Companion.ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value,
-                                                    byteArrayOf(if (newState) 1 else 2)
-                                                )
-                                                isConvAwarenessEnabled = newState
-                                            },
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.airpods),
-                                        contentDescription = "Conversational Awareness",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "Conversational\nAwareness",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    lineHeight = 14.sp
-                                )
+                                isConvAwarenessEnabled = newState
                             }
                         }
                     }
@@ -595,20 +486,26 @@ fun NewControlCenterDialogContent(
     }
 }
 
-private fun getModeIconRes(mode: NoiseControlMode): Int {
-    return when (mode) {
-        NoiseControlMode.OFF -> R.drawable.noise_cancellation
-        NoiseControlMode.TRANSPARENCY -> R.drawable.transparency
-        NoiseControlMode.ADAPTIVE -> R.drawable.adaptive
-        NoiseControlMode.NOISE_CANCELLATION -> R.drawable.noise_cancellation
-    }
-}
-
-private fun getModeLabel(mode: NoiseControlMode): String {
-    return when (mode) {
-        NoiseControlMode.OFF -> "Off"
-        NoiseControlMode.TRANSPARENCY -> "Transparency"
-        NoiseControlMode.ADAPTIVE -> "Adaptive"
-        NoiseControlMode.NOISE_CANCELLATION -> "Noise Cancel"
+@Composable
+private fun ControlCenterButton(
+    modifier: Modifier,
+    icon: Int,
+    label: String,
+    brush: Brush,
+    description: String = label,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    onClick: () -> Unit
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(
+            modifier = Modifier.size(IconAreaSize).clip(CircleShape).background(brush)
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(icon), description, Modifier.size(32.dp), tint = Color.White)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center, lineHeight = lineHeight)
     }
 }

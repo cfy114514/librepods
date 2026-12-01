@@ -108,30 +108,26 @@ fun VerticalVolumeSlider(
         label = "OverscrollAnimation"
     )
 
-    val maxOverscrollEffect = (maxStretchFactor - 1f).coerceAtLeast(0f)
+    val overscroll = abs(animatedOverscroll)
+    val stretch = min((maxStretchFactor - 1f).coerceAtLeast(0f), overscroll * stretchSensitivity)
+    val extraHeight = (stretch * baseSliderHeight.value).dp
+    val offsetY = if (overscroll > 0.001f) {
+        val offset = extraHeight * (directionalStretchRatio - 0.5f)
+        (-sign(animatedOverscroll) * offset.value).dp
+    } else 0.dp
+    val heightStretch = baseSliderHeight + extraHeight
+    val compression = min(1f - minCompressionFactor, overscroll * compressionSensitivity)
+    val widthCompression = baseSliderWidth * max(minCompressionFactor, 1f - compression)
+    val dynamicCornerRadius = baseCornerRadius * (1f - min(cornerRadiusChangeFactor, overscroll * cornerRadiusChangeFactor * 2f))
 
-    val stretchMultiplier = stretchSensitivity
-    val compressionMultiplier = compressionSensitivity
-
-    val overscrollDirection = sign(animatedOverscroll)
-
-    val totalStretchAmount = (min(maxOverscrollEffect, abs(animatedOverscroll) * stretchMultiplier) * baseSliderHeight.value).dp
-
-    val offsetY = if (abs(animatedOverscroll) > 0.001f) {
-        val asymmetricOffset = totalStretchAmount * (directionalStretchRatio - 0.5f)
-        (-overscrollDirection * asymmetricOffset.value).dp
-    } else {
-        0.dp
+    fun beginOrEndDrag(dragging: Boolean) {
+        isDragging = dragging
+        lastDragVolume = null
+        if (dragging) dragFraction = displayFraction
+        rawDragPosition = dragFraction
+        overscrollAmount = 0f
+        currentOnDragStateChange(dragging)
     }
-
-    val heightStretch = baseSliderHeight + totalStretchAmount
-
-    val widthCompression = baseSliderWidth * max(
-        minCompressionFactor,
-        1f - min(1f - minCompressionFactor, abs(animatedOverscroll) * compressionMultiplier)
-    )
-
-    val dynamicCornerRadius = baseCornerRadius * (1f - min(cornerRadiusChangeFactor, abs(animatedOverscroll) * cornerRadiusChangeFactor * 2f))
 
     Box(
         modifier = modifier,
@@ -174,21 +170,8 @@ fun VerticalVolumeSlider(
                             currentOnVolumeChange(newVolume)
                         }
                     },
-                    onDragStarted = {
-                        isDragging = true
-                        lastDragVolume = null
-                        dragFraction = displayFraction
-                        rawDragPosition = displayFraction
-                        overscrollAmount = 0f
-                        currentOnDragStateChange(true)
-                    },
-                    onDragStopped = {
-                        isDragging = false
-                        lastDragVolume = null
-                        overscrollAmount = 0f
-                        rawDragPosition = dragFraction
-                        currentOnDragStateChange(false)
-                    }
+                    onDragStarted = { beginOrEndDrag(true) },
+                    onDragStopped = { beginOrEndDrag(false) }
                 ),
             contentAlignment = Alignment.BottomCenter
         ) {

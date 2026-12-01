@@ -37,15 +37,8 @@ fun HearingHealthSettings(
 
     if (hasPPECapability && shouldShowHearingAid) {
         StyledList(title = stringResource(R.string.hearing_health)) {
-            StyledListItem(
-                name = stringResource(R.string.hearing_protection),
-                onClick = navigateToHearingProtection
-            )
-
-            StyledListItem(
-                name = stringResource(R.string.hearing_aid),
-                onClick = navigateToHearingAid
-            )
+            InfoRow(R.string.hearing_protection, onClick = navigateToHearingProtection)
+            InfoRow(R.string.hearing_aid, onClick = navigateToHearingAid)
         }
     } else if (shouldShowHearingAid) {
         StyledListItem(

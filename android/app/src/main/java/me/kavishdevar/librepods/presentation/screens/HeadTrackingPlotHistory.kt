@@ -26,6 +26,15 @@ internal class HeadTrackingPlotHistory(val capacity: Int) {
 
     fun verticalAt(index: Int): Float = vertical[storageIndex(index)]
 
+    /** Visit the two axes together in chronological order without dividing for each sample. */
+    inline fun forEachSample(visit: (Int, Float, Float) -> Unit) {
+        var slot = if (size == capacity) nextIndex else 0
+        repeat(size) { index ->
+            visit(index, horizontal[slot], vertical[slot])
+            if (++slot == capacity) slot = 0
+        }
+    }
+
     fun maxMagnitude(): Float {
         var maximum = 0f
         for (index in 0 until size) {

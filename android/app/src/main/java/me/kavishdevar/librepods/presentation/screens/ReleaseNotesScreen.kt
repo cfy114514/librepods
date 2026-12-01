@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.CarouselDefaults
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
-import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,19 +49,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.center
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -82,7 +83,6 @@ import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
-import kotlin.math.min
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,15 +90,8 @@ fun ReleaseNotesScreen(
     updates: List<UpdateItem>,
     releaseNotesShown: () -> Unit
 ) {
-    val state = rememberCarouselState(
-        initialItem = 0,
-        itemCount = { updates.size + 1 }
-    )
-
-    val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
+    val state = rememberCarouselState { updates.size + 1 }
+    val demoDesign = LocalDesignSystem.current
 
     LibrePodsTheme(m3eEnabled = true) {
         Column(
@@ -108,7 +101,7 @@ fun ReleaseNotesScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(topPadding))
+            Spacer(modifier = Modifier.height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
             Text(
                 text = stringResource(R.string.what_s_new),
                 style = MaterialTheme.typography.displayMedium,
@@ -118,24 +111,10 @@ fun ReleaseNotesScreen(
 
             val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
             val url = "https://github.com/kavishdevar/librepods/releases/v$versionName"
-            val fullText = "${stringResource(R.string.version)} $versionName"
-            val textColor = MaterialTheme.colorScheme.primary
-
-            val annotatedString = buildAnnotatedString {
-                append(fullText)
-                addLink(
-                    url = LinkAnnotation.Url(
-                        url = url,
-                        styles = TextLinkStyles(
-                            style = SpanStyle(color = textColor)
-                        )
-                    ),
-                    start = 0,
-                    end = fullText.length
-                )
-            }
+            val link = LinkAnnotation.Url(url, TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)))
+            val versionLabel = "${stringResource(R.string.version)} $versionName"
             Text(
-                text = annotatedString,
+                text = buildAnnotatedString { withLink(link) { append(versionLabel) } },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.tertiary,
                 textDecoration = TextDecoration.Underline
@@ -153,216 +132,105 @@ fun ReleaseNotesScreen(
                 flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state)
             ) { index ->
 
-                val shape = rememberMaskShape(RoundedCornerShape(48.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = shape,
+                    shape = rememberMaskShape(RoundedCornerShape(48.dp)),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                    ) {
-                        if (index != updates.size) {
-                            val updateItem = updates[index]
-
-                            val deviceBorderColor = MaterialTheme.colorScheme.tertiary
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .padding(top = 16.dp)
-                                    .heightIn(max = 700.dp)
-                                    .align(Alignment.TopCenter)
-                                    .drawWithCache {
-                                        val path = createTopWavyRectPath(
-                                            width = size.width,
-                                            height = size.height,
-                                            cornerRadius = 52.dp.toPx(),
-                                            amplitude = 4.dp.toPx(),
-                                            wavelength = 36.dp.toPx()
-                                        )
-                                        onDrawWithContent {
-                                            drawContent()
-
-                                            drawPath(
-                                                path,
-                                                color = deviceBorderColor,
-                                                style = Stroke(
-                                                    width = 4.dp.toPx()
-                                                )
-                                            )
-                                        }
-                                    }
-
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(2.dp)
-                                        .clip(RoundedCornerShape(50.dp))
-                                ) {
-                                    CompositionLocalProvider(
-                                        LocalDensity provides Density(
-                                            density = LocalDensity.current.density * 0.8f,
-                                            fontScale = LocalDensity.current.fontScale
-                                        ),
-                                        LocalDesignSystem provides if (m3eEnabled) DesignSystem.Material else DesignSystem.Apple
-                                    ) {
-                                        updateItem.demoComposeable()
-                                    }
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .padding(12.dp)
-                                    .aspectRatio(1f)
-                                    .background(
-                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.9f),
-                                        MaterialShapes.Arch.toShape()
-                                    )
-                                    .align(Alignment.BottomCenter)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(32.dp)
-                                        .align(Alignment.Center),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(updateItem.titleRes),
-                                        style = MaterialTheme.typography.displayMediumEmphasized,
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = stringResource(updateItem.descriptionRes),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        } else {
-                            var pressed by remember { mutableStateOf(false) }
-
-                            val morph = remember {
-                                Morph(
-                                    MaterialShapes.Cookie7Sided.normalized(),
-                                    MaterialShapes.SoftBurst.normalized()
-                                )
-                            }
-
-                            val morphProgress by animateFloatAsState(
-                                targetValue = if (pressed) 1f else 0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                ),
-                                label = "morph",
-                            )
-
-                            val rotationSpeed by animateFloatAsState(
-                                targetValue = if (pressed) 0f else 1f,
-                                animationSpec = tween(1200),
-                                label = "rotationSpeed"
-                            )
-
-                            var rotation by remember { mutableFloatStateOf(0f) }
-
-                            LaunchedEffect(Unit) {
-                                var lastFrame = withFrameNanos { it }
-
-                                while (true) {
-                                    val frame = withFrameNanos { it }
-
-                                    val dt = (frame - lastFrame) / 1_000_000_000f
-                                    lastFrame = frame
-
-                                    rotation += 60f * rotationSpeed * dt
-                                }
-                            }
-
-                            val path = remember { Path() }
-                            val matrix = remember { Matrix() }
-
-                            val tertiary = MaterialTheme.colorScheme.tertiary
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .align(Alignment.Center)
-                                    .pointerInput(Unit) {
-                                        detectTapGestures(
-                                            onPress = {
-                                                pressed = true
-                                                tryAwaitRelease()
-                                                pressed = false
-                                            }
-                                        )
-                                    }
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(260.dp)
-                                        .align(Alignment.Center)
-                                        .pointerInput(Unit) {
-                                            detectTapGestures(
-                                                onTap = { releaseNotesShown() },
-                                                onPress = {
-                                                    pressed = true
-                                                    tryAwaitRelease()
-                                                    pressed = false
-                                                }
-                                            )
-                                        }
-                                        .drawBehind {
-                                            val shapePath = morph.toPath(
-                                                progress = morphProgress,
-                                                path = path
-                                            )
-
-                                            val bounds = shapePath.getBounds()
-
-                                            val scale = min(
-                                                size.width / bounds.width,
-                                                size.height / bounds.height
-                                            ) * 0.9f
-
-                                            matrix.reset()
-                                            matrix.scale(scale, scale)
-
-                                            shapePath.transform(matrix)
-
-                                            shapePath.translate(
-                                                size.center -
-                                                    shapePath.getBounds().center
-                                            )
-
-                                            rotate(rotation) {
-                                                drawPath(
-                                                    path = shapePath,
-                                                    color = tertiary
-                                                )
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Default.ArrowForward,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(100.dp),
-                                        tint = MaterialTheme.colorScheme.onTertiary
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    if (index == updates.size) ReleaseNotesContinue(releaseNotesShown)
+                    else ReleaseNoteCard(updates[index], demoDesign)
                 }
             }
-            Spacer(modifier = Modifier.height(bottomPadding))
+            Spacer(modifier = Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
+        }
+    }
+}
+
+@Composable
+private fun ReleaseNoteCard(item: UpdateItem, demoDesign: DesignSystem) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val outline = if (LocalInspectionMode.current) ::previewCardOutline else ::createTopWavyRectPath
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp)
+                .heightIn(max = 700.dp).align(Alignment.TopCenter)
+                .drawWithCache {
+                    val path = outline(size.width, size.height, 52.dp.toPx(), 4.dp.toPx(), 36.dp.toPx())
+                    onDrawWithContent {
+                        drawContent()
+                        drawPath(path, color = colors.tertiary, style = Stroke(4.dp.toPx()))
+                    }
+                }
+        ) {
+            Box(Modifier.padding(2.dp).clip(RoundedCornerShape(50.dp))) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density * 0.8f, density.fontScale),
+                    LocalDesignSystem provides demoDesign
+                ) { item.demoComposeable() }
+            }
+        }
+        Box(
+            Modifier.padding(12.dp).aspectRatio(1f)
+                .background(colors.tertiary.copy(alpha = 0.9f), MaterialShapes.Arch.toShape())
+                .align(Alignment.BottomCenter),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(stringResource(item.titleRes), color = colors.onTertiary, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.displayMediumEmphasized)
+                Text(stringResource(item.descriptionRes), color = colors.onTertiary, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseNotesContinue(onContinue: () -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    val morph = remember { Morph(MaterialShapes.Cookie7Sided.normalized(), MaterialShapes.SoftBurst.normalized()) }
+    val morphProgress by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+        label = "morph"
+    )
+    val rotationSpeed by animateFloatAsState(if (pressed) 0f else 1f, tween(1200), label = "rotationSpeed")
+    var rotation by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var previous = withFrameNanos { it }
+        while (true) {
+            val frame = withFrameNanos { it }
+            val elapsedSeconds = (frame - previous) / 1_000_000_000f
+            previous = frame
+            rotation += 60f * rotationSpeed * elapsedSeconds
+        }
+    }
+
+    fun Modifier.handlePress(onTap: ((Offset) -> Unit)? = null) = pointerInput(Unit) {
+        detectTapGestures(onTap = onTap, onPress = {
+            pressed = true
+            tryAwaitRelease()
+            pressed = false
+        })
+    }
+
+    val path = remember { CenteredMorphPath() }
+    val color = MaterialTheme.colorScheme.tertiary
+    Box(Modifier.fillMaxSize().handlePress(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(260.dp).handlePress { onContinue() }.drawBehind {
+                val outline = path.get(morph, morphProgress, size, 0.9f)
+                rotate(rotation) { drawPath(outline, color) }
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = null,
+                modifier = Modifier.size(100.dp), tint = MaterialTheme.colorScheme.onTertiary)
         }
     }
 }
@@ -371,101 +239,54 @@ fun ReleaseNotesScreen(
 @Preview(uiMode = UI_MODE_NIGHT_NO, wallpaper = RED_DOMINATED_EXAMPLE, device = PIXEL_9_PRO_XL)
 @Composable
 fun ReleaseNotesScreenPreview() {
-    LibrePodsTheme(
-        m3eEnabled = false
-    ) {
-        ReleaseNotesScreen(
-            updates = updates,
-            releaseNotesShown = { }
-        )
-    }
+    LibrePodsTheme(m3eEnabled = false) { ReleaseNotesScreen(updates, releaseNotesShown = {}) }
 }
 
-// ai gen'd helper
 fun createTopWavyRectPath(
     width: Float,
     height: Float,
     cornerRadius: Float,
     amplitude: Float,
     wavelength: Float
-): Path {
-    return Path().apply {
-        moveTo(cornerRadius, 0f)
+): Path = Path().also { path ->
+    NativeCardShape.trace(path.asAndroidPath(), width, height, cornerRadius, amplitude, wavelength)
+}
 
-        var x = cornerRadius
+private object NativeCardShape {
+    init { System.loadLibrary("librepods_core") }
 
-        while (x < width - cornerRadius - wavelength) {
-            quadraticTo(
-                x + wavelength / 4f,
-                -amplitude,
-                x + wavelength / 2f,
-                0f
-            )
+    external fun trace(
+        path: android.graphics.Path, width: Float, height: Float,
+        radius: Float, amplitude: Float, wavelength: Float
+    )
+}
 
-            quadraticTo(
-                x + wavelength * 3f / 4f,
-                amplitude,
-                x + wavelength,
-                0f
-            )
-
-            x += wavelength
-        }
-
-        arcTo(
-            rect = Rect(
-                left = width - 2 * cornerRadius,
-                top = 0f,
-                right = width,
-                bottom = 2 * cornerRadius
-            ),
-            startAngleDegrees = -90f,
-            sweepAngleDegrees = 90f,
-            forceMoveTo = false
-        )
-
-        lineTo(width, height - cornerRadius)
-
-        arcTo(
-            rect = Rect(
-                left = width - 2 * cornerRadius,
-                top = height - 2 * cornerRadius,
-                right = width,
-                bottom = height
-            ),
-            startAngleDegrees = 0f,
-            sweepAngleDegrees = 90f,
-            forceMoveTo = false
-        )
-
-        lineTo(cornerRadius, height)
-
-        arcTo(
-            rect = Rect(
-                left = 0f,
-                top = height - 2 * cornerRadius,
-                right = 2 * cornerRadius,
-                bottom = height
-            ),
-            startAngleDegrees = 90f,
-            sweepAngleDegrees = 90f,
-            forceMoveTo = false
-        )
-
-        lineTo(0f, cornerRadius)
-
-        arcTo(
-            rect = Rect(
-                left = 0f,
-                top = 0f,
-                right = 2 * cornerRadius,
-                bottom = 2 * cornerRadius
-            ),
-            startAngleDegrees = 180f,
-            sweepAngleDegrees = 90f,
-            forceMoveTo = false
-        )
-
-        close()
+// Layoutlib renders previews on the host, where the Android JNI library is unavailable.
+private fun previewCardOutline(
+    width: Float,
+    height: Float,
+    cornerRadius: Float,
+    amplitude: Float,
+    wavelength: Float
+): Path = Path().apply {
+    moveTo(cornerRadius, 0f)
+    var x = cornerRadius
+    val end = width - cornerRadius - wavelength
+    while (end.isFinite() && x < end && x + wavelength > x) {
+        quadraticTo(x + wavelength / 4f, -amplitude, x + wavelength / 2f, 0f)
+        quadraticTo(x + wavelength * 3f / 4f, amplitude, x + wavelength, 0f)
+        x += wavelength
     }
+
+    val diameter = 2 * cornerRadius
+    val right = width - diameter
+    val bottom = height - diameter
+    arcTo(Rect(right, 0f, width, diameter), -90f, 90f, false)
+    lineTo(width, height - cornerRadius)
+    arcTo(Rect(right, bottom, width, height), 0f, 90f, false)
+    lineTo(cornerRadius, height)
+    arcTo(Rect(0f, bottom, diameter, height), 90f, 90f, false)
+    lineTo(0f, cornerRadius)
+    arcTo(Rect(0f, 0f, diameter, diameter), 180f, 90f, false)
+    close()
 }

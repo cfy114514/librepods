@@ -53,27 +53,12 @@ fun AboutCard(
 
     val serialNumber = remember { mutableIntStateOf(0) }
 
-    StyledList (title = stringResource(R.string.about)) {
-        StyledListItem(
-            name = stringResource(R.string.model_name),
-            description = modelName
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.model_number),
-            description = actualModel
-        )
-
-        StyledListItem (
-            name = stringResource(R.string.serial_number),
-            description = serialNumbers[serialNumber.intValue],
-            onClick = { serialNumber.intValue = (serialNumber.intValue + 1) % serialNumbers.size }
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.version),
-            description = version,
-            onClick = navigateToVersion,
-        )
+    StyledList(title = stringResource(R.string.about)) {
+        InfoRow(R.string.model_name, modelName)
+        InfoRow(R.string.model_number, actualModel)
+        InfoRow(R.string.serial_number, serialNumbers[serialNumber.intValue]) {
+            serialNumber.intValue = (serialNumber.intValue + 1) % serialNumbers.size
+        }
+        InfoRow(R.string.version, version, navigateToVersion)
     }
 }

@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.utils
 
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,26 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConflatedCallbackSessionTest {
-    private class QueuedDispatcher : CoroutineDispatcher() {
-        private val pending = ArrayDeque<Runnable>()
-        val queuedTasks: Int get() = pending.size
 
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            pending.addLast(block)
-        }
-
-        fun drain() {
-            var limit = 100
-            while (pending.isNotEmpty()) {
-                check(limit-- > 0) { "Callback queue did not quiesce" }
-                pending.removeFirst().run()
-            }
-        }
-    }
+    private val dispatcher = QueuedTestDispatcher(100, "Callback queue did not quiesce")
 
     @Test
     fun sensorBurstProducesOneQueuedTaskAndKeepsTheLatestDirection() {
-        val dispatcher = QueuedDispatcher()
         val heard = mutableListOf<Int>()
         val session = ConflatedCallbackSession<Int>(dispatcher, heard::add)
         repeat(10_000) { assertTrue(session.offer(it)) }
@@ -41,7 +25,6 @@ class ConflatedCallbackSessionTest {
 
     @Test
     fun stoppingSessionSuppressesAlreadyDispatchedSoundAndDetectionTasks() {
-        val dispatcher = QueuedDispatcher()
         val heard = mutableListOf<Int>()
         var detectionRan = false
         val session = ConflatedCallbackSession<Int>(dispatcher, heard::add)
@@ -56,7 +39,6 @@ class ConflatedCallbackSessionTest {
 
     @Test
     fun restartingDoesNotPlayOldFeedbackOrCancelNewSession() {
-        val dispatcher = QueuedDispatcher()
         val heard = mutableListOf<String>()
         val oldSession = ConflatedCallbackSession<String>(dispatcher, heard::add)
         oldSession.offer("old")

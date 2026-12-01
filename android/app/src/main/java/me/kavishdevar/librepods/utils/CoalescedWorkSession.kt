@@ -3,48 +3,32 @@ package me.kavishdevar.librepods.utils
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
-/** One worker and one dirty flag; requests do not extend the coalescing window. */
+/** One worker and one dirty flag. Requests do not extend the coalescing window. */
 internal class CoalescedWorkSession(
     dispatcher: CoroutineDispatcher,
-    private val windowMillis: Long = 100,
-    private val pause: suspend (Long) -> Unit = { delay(it) },
-    private val onError: (Exception) -> Unit = {},
-    private val work: () -> Unit
+    windowMillis: Long = 100,
+    pause: suspend (Long) -> Unit = { delay(it) },
+    onError: (Exception) -> Unit = {},
+    work: () -> Unit
 ) : Closeable {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val pending = Channel<Unit>(Channel.CONFLATED)
-
-    init {
-        require(windowMillis >= 0)
-        scope.launch {
-            for (request in pending) {
-                pause(windowMillis)
-                // Work reads current state, so requests already in this window are satisfied too.
-                pending.tryReceive()
-                if (!isActive) break
-                try {
-                    work()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    onError(error) // A transient host/permission failure must not kill future refreshes.
-                }
+    init { require(windowMillis >= 0) }
+    private val worker = ConflatedWorker<Unit>(dispatcher) { pending ->
+        for (request in pending) {
+            pause(windowMillis)
+            pending.tryReceive() // Work reads current state, including updates received during the wait.
+            if (!isActive) break
+            try {
+                work()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onError(error)
             }
         }
     }
-
-    fun request(): Boolean = pending.trySend(Unit).isSuccess
-
-    override fun close() {
-        pending.cancel()
-        scope.cancel()
-    }
+    fun request(): Boolean = worker.offer(Unit)
+    override fun close() = worker.close()
 }

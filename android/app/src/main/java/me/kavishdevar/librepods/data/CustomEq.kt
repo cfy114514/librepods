@@ -10,14 +10,8 @@ data class CustomEq(val state: Int, val low: Int, val mid: Int, val high: Int) {
         return state == 2
     }
 
-    fun toPacket(): ByteArray {
-        return byteArrayOf(
-            AACPManager.Companion.Opcodes.CUSTOM_EQ, 0x00,
-            0x05, 0x00, // length (LE)
-            0x01, state.toByte(),
-            low.toByte(), mid.toByte(), high.toByte()
-        )
-    }
+    fun toPacket(): ByteArray =
+        NativeEqualizer.encode(AACPManager.Companion.Opcodes.CUSTOM_EQ, state, low, mid, high)
 
     init {
         require(low in 0..100) { "low must be between 0 and 100, was $low" }

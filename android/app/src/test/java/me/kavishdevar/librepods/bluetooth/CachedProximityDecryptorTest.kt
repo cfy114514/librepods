@@ -1,8 +1,6 @@
 package me.kavishdevar.librepods.bluetooth
 
 import java.util.Base64
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
@@ -20,12 +18,13 @@ class CachedProximityDecryptorTest {
     private fun cipher(mode: Int, key: ByteArray): Cipher =
         Cipher.getInstance("AES/ECB/NoPadding").apply { init(mode, SecretKeySpec(key, "AES")) }
 
+    private var initializations = 0
+    private val decryptor = CachedProximityDecryptor(createCipher = {
+        initializations++
+        cipher(Cipher.DECRYPT_MODE, it)
+    })
+
     @Test fun repeatedAdvertisementsDecryptTheRealAesVectorWithOneCipherInitialization() {
-        var initializations = 0
-        val decryptor = CachedProximityDecryptor(createCipher = {
-            initializations++
-            cipher(Cipher.DECRYPT_MODE, it)
-        })
         val advertisement = ByteArray(11) { 0x07 } + ciphertext
         val original = advertisement.copyOf()
         repeat(10_000) { assertArrayEquals(plaintext, decryptor.decryptLastBlock(advertisement, encodedKey)) }
@@ -34,11 +33,6 @@ class CachedProximityDecryptorTest {
     }
 
     @Test fun keyRotationAndRemovalDoNotReuseThePreviousCipher() {
-        var initializations = 0
-        val decryptor = CachedProximityDecryptor(createCipher = {
-            initializations++
-            cipher(Cipher.DECRYPT_MODE, it)
-        })
         val nextKey = ByteArray(16) { (it + 16).toByte() }
         val nextEncodedKey = Base64.getEncoder().encodeToString(nextKey)
         val nextCiphertext = cipher(Cipher.ENCRYPT_MODE, nextKey).doFinal(plaintext)
@@ -69,11 +63,6 @@ class CachedProximityDecryptorTest {
     }
 
     @Test fun incompletePacketsAndMissingKeysDoNotInitializeCrypto() {
-        var initializations = 0
-        val decryptor = CachedProximityDecryptor(createCipher = {
-            initializations++
-            cipher(Cipher.DECRYPT_MODE, it)
-        })
         for (length in 0 until 16) {
             assertNull(decryptor.decryptLastBlock(ByteArray(length), encodedKey))
         }
@@ -89,19 +78,12 @@ class CachedProximityDecryptorTest {
         })
         val messages = List(4) { worker -> ByteArray(16) { (it + worker).toByte() } }
         val packets = messages.map { cipher(Cipher.ENCRYPT_MODE, key).doFinal(it) }
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val work = List(4) { worker ->
-                executor.submit {
-                    repeat(1_000) {
-                        assertArrayEquals(messages[worker], decryptor.decryptLastBlock(packets[worker], encodedKey))
-                    }
-                }
+        runConcurrentWorkers(4, task = { worker ->
+            repeat(1_000) {
+                assertArrayEquals(messages[worker], decryptor.decryptLastBlock(packets[worker], encodedKey))
             }
-            work.forEach { it.get(5, TimeUnit.SECONDS) }
+        }) {
             assertEquals(1, initializations.get())
-        } finally {
-            executor.shutdownNow()
         }
     }
 
@@ -110,19 +92,11 @@ class CachedProximityDecryptorTest {
         val nextKey = ByteArray(16) { (it + 16).toByte() }
         val keys = listOf(encodedKey, Base64.getEncoder().encodeToString(nextKey))
         val packets = listOf(ciphertext, cipher(Cipher.ENCRYPT_MODE, nextKey).doFinal(plaintext))
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val work = List(4) { worker ->
-                executor.submit {
-                    repeat(250) {
-                        val index = worker % 2
-                        assertArrayEquals(plaintext, decryptor.decryptLastBlock(packets[index], keys[index]))
-                    }
-                }
+        runConcurrentWorkers(4, task = { worker ->
+            repeat(250) {
+                val index = worker % 2
+                assertArrayEquals(plaintext, decryptor.decryptLastBlock(packets[index], keys[index]))
             }
-            work.forEach { it.get(5, TimeUnit.SECONDS) }
-        } finally {
-            executor.shutdownNow()
-        }
+        })
     }
 }

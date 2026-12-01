@@ -15,7 +15,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import me.kavishdevar.librepods.bluetooth.AACPManager
 import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.screens.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.AdaptiveStrengthScreen
@@ -59,14 +58,8 @@ fun AppNavGraph(
     backStack: SnapshotStateList<Screen>,
     airPodsViewModel: AirPodsViewModel,
 ) {
-    val navigate: (Screen) -> Unit = { screen ->
-        backStack.add(screen)
-    }
-
-    fun navigateToPurchase() {
-        navigate(Screen.Purchase)
-    }
-
+    val navigate: (Screen) -> Unit = { backStack.add(it) }
+    val navigateToPurchase = { navigate(Screen.Purchase) }
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
 
     SharedTransitionLayout {
@@ -79,261 +72,92 @@ fun AppNavGraph(
                 }
             },
             entryProvider = { screen ->
-                when (screen) {
-                    Screen.Onboarding ->
-                        NavEntry(screen) {
-                            OnboardingScreen {
-                                onboardingComplete()
-                                if (showReleaseNotes) navigate(Screen.ReleaseNotes) else navigate(Screen.AirPodsSettings)
+                NavEntry(screen) {
+                    if (screen.usesDeviceSettings && !airPodsViewModel.isReady) LoadingScreen()
+                    when (screen) {
+                        Screen.Onboarding -> OnboardingScreen {
+                            onboardingComplete()
+                            navigate(if (showReleaseNotes) Screen.ReleaseNotes else Screen.AirPodsSettings)
+                            backStack.remove(screen)
+                        }
+                        Screen.AirPodsSettings -> AirPodsSettingsRoute(airPodsViewModel, navigate, navigateToPurchase)
+                        Screen.AppSettings -> AppSettingsScreen(
+                            viewModel = viewModel<AppSettingsViewModel>(),
+                            navigate = navigate,
+                            navigateToPurchase = navigateToPurchase
+                        )
+                        Screen.Accessibility -> AccessibilitySettingsScreen(
+                            viewModel = airPodsViewModel,
+                            navigateToPurchase = navigateToPurchase,
+                            navigateToTransparencyCustomization = { navigate(Screen.TransparencyCustomization) }
+                        )
+                        Screen.HearingAid -> HearingAidScreen(
+                            viewModel = airPodsViewModel,
+                            onNavigateHearingAidAdjustments = { navigate(Screen.HearingAidAdjustments) },
+                            onNavigateHearingTest = { navigate(Screen.UpdateHearingTest) },
+                        )
+                        is Screen.CallControl -> CallControlScreen(airPodsViewModel, screen.action)
+                        Screen.ReleaseNotes -> ReleaseNotesScreen(updates = updates, releaseNotesShown = {
+                            if (showReleaseNotes) {
+                                navigate(Screen.AirPodsSettings)
                                 backStack.remove(screen)
+                                updatesShown()
+                            } else {
+                                backStack.removeAt(backStack.lastIndex)
                             }
-                        }
-                    Screen.AirPodsSettings ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            AirPodsSettingsRoute(
-                                viewModel = airPodsViewModel,
-                                navigateToRename = { navigate(Screen.Rename) },
-                                navigateToHearingProtection = { navigate(Screen.HearingProtection) },
-                                navigateToHearingAid = { navigate(Screen.HearingAid) },
-                                navigateToLeftLongPress = {
-                                    navigate(
-                                        Screen.LongPress("Left")
-                                    )
-                                },
-                                navigateToRightLongPress = {
-                                    navigate(
-                                        Screen.LongPress("Right")
-                                    )
-                                },
-                                navigateToPurchase = { navigate(Screen.Purchase) },
-                                navigateToAdaptiveStrength = { navigate(Screen.AdaptiveStrength) },
-                                navigateToEqualizer = { navigate(Screen.Equalizer) },
-                                navigateToHeadTracking = { navigate(Screen.HeadTracking) },
-                                navigateToAccessibility = { navigate(Screen.Accessibility) },
-                                navigateToVersion = { navigate(Screen.VersionInfo) },
-                                navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
-                                navigateToCallControlScreen = { navigate(Screen.CallControl(it)) },
-                                navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings) },
-                                navigateToLiveListen = { navigate(Screen.LiveListen) },
-                                navigateToLiveTranslation = { navigate(Screen.LiveTranslation) },
-                                navigateToCameraControl = { navigate(Screen.CameraControl) },
-                                navigateToBatteryHistory = { navigate(Screen.BatteryHistory) },
-                            )
-                        }
-
-                    Screen.Rename ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            RenameScreen(airPodsViewModel)
-                        }
-
-                    Screen.AppSettings ->
-                        NavEntry(screen) {
-                            val vm: AppSettingsViewModel = viewModel()
-                            AppSettingsScreen(
-                                viewModel = vm,
-                                navigateToPurchase = ::navigateToPurchase,
-                                navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
-                                navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
-                                navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
-                                navigateToBatteryHistory = { navigate(Screen.BatteryHistory) },
-                                navigateToLiveTranslation = { navigate(Screen.LiveTranslation) }
-                            )
-                        }
-
-                    Screen.Troubleshooting ->
-                        NavEntry(screen) {
-                            TroubleshootingScreen()
-                        }
-
-                    Screen.HeadTracking ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            HeadTrackingScreen(airPodsViewModel, ::navigateToPurchase)
-                        }
-
-                    Screen.Accessibility ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            AccessibilitySettingsScreen(
-                                viewModel = airPodsViewModel,
-                                navigateToPurchase = ::navigateToPurchase,
-                                navigateToTransparencyCustomization = { navigate(Screen.TransparencyCustomization) }
-                            )
-                        }
-
-                    Screen.TransparencyCustomization ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            TransparencySettingsScreen(airPodsViewModel)
-                        }
-
-                    Screen.HearingAid ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            HearingAidScreen(
-                                viewModel = airPodsViewModel,
-                                onNavigateHearingAidAdjustments = { navigate(Screen.HearingAidAdjustments) },
-                                onNavigateHearingTest = { navigate(Screen.UpdateHearingTest) },
-                            )
-                        }
-
-                    Screen.HearingAidAdjustments ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            HearingAidAdjustmentsScreen(airPodsViewModel)
-                        }
-
-                    Screen.AdaptiveStrength ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            AdaptiveStrengthScreen(airPodsViewModel, ::navigateToPurchase)
-                        }
-
-//                Screen.CameraControl ->
-//                    NavEntry(screen) {
-//                        CameraControlScreen(airPodsViewModel)
-//                    }
-
-                    Screen.OpenSourceLicenses ->
-                        NavEntry(screen) {
-                            OpenSourceLicensesScreen()
-                        }
-
-                    Screen.UpdateHearingTest ->
-                        NavEntry(screen) {
-                            UpdateHearingTestRoute(airPodsViewModel)
-                        }
-
-                    Screen.VersionInfo ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            VersionScreen(airPodsViewModel)
-                        }
-
-                    Screen.HearingProtection ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            HearingProtectionScreen(
-                                viewModel = airPodsViewModel,
-                                navigateToPurchase = ::navigateToPurchase
-                            )
-                        }
-
-                    Screen.Purchase ->
-                        NavEntry(screen) {
-                            val vm: PurchaseViewModel = viewModel()
-                            PurchaseScreen(vm, backStack)
-                        }
-
-                    Screen.Equalizer ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            EqualizerRoute(airPodsViewModel)
-                        }
-
-                    is Screen.LongPress ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            LongPress(
-                                viewModel = airPodsViewModel,
-                                name = screen.bud,
-                                navigateToPurchase = ::navigateToPurchase
-                            )
-                        }
-
-                    is Screen.CallControl ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            CallControlScreen(
-                                viewModel = airPodsViewModel,
-                                action = screen.action,
-                                onCallControlValueChanged = { flipped ->
-                                    airPodsViewModel.setControlCommandValue(
-                                        AACPManager.Companion.ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG,
-                                        if (flipped) byteArrayOf(0x00, 0x02) else byteArrayOf(
-                                            0x00,
-                                            0x03
-                                        )
-                                    )
-                                }
-                            )
-                        }
-
-                    Screen.LiveListen -> NavEntry(screen) { LiveListenScreen() }
-                    Screen.LiveTranslation -> NavEntry(screen) { LiveTranslationScreen() }
-                    Screen.CameraControl -> NavEntry(screen) { CameraControlScreen() }
-                    Screen.BatteryHistory -> NavEntry(screen) { BatteryHistoryScreen() }
-
-                    is Screen.MicrophoneSettings ->
-                        NavEntry(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            MicrophoneSettingsRoute(viewModel = airPodsViewModel)
-                        }
-
-                    is Screen.ReleaseNotes ->
-                        NavEntry(screen) {
-                            ReleaseNotesScreen(
-                                updates = updates,
-                                releaseNotesShown = {
-                                    if (showReleaseNotes) {
-                                        navigate(Screen.AirPodsSettings)
-                                        backStack.remove(screen)
-                                        updatesShown()
-                                    } else {
-                                        backStack.removeAt(backStack.lastIndex)
-                                    }
-                                }
-                            )
-                        }
+                        })
+                        Screen.Rename -> RenameScreen(airPodsViewModel)
+                        Screen.Troubleshooting -> TroubleshootingScreen()
+                        Screen.HeadTracking -> HeadTrackingScreen(airPodsViewModel, navigateToPurchase)
+                        Screen.TransparencyCustomization -> TransparencySettingsScreen(airPodsViewModel)
+                        Screen.HearingAidAdjustments -> HearingAidAdjustmentsScreen(airPodsViewModel)
+                        Screen.AdaptiveStrength -> AdaptiveStrengthScreen(airPodsViewModel, navigateToPurchase)
+                        Screen.OpenSourceLicenses -> OpenSourceLicensesScreen()
+                        Screen.UpdateHearingTest -> UpdateHearingTestRoute(airPodsViewModel)
+                        Screen.VersionInfo -> VersionScreen(airPodsViewModel)
+                        Screen.HearingProtection -> HearingProtectionScreen(
+                            viewModel = airPodsViewModel, navigateToPurchase = navigateToPurchase
+                        )
+                        Screen.Purchase -> PurchaseScreen(viewModel<PurchaseViewModel>(), backStack)
+                        Screen.Equalizer -> EqualizerRoute(airPodsViewModel)
+                        is Screen.LongPress -> LongPress(
+                            viewModel = airPodsViewModel, name = screen.bud, navigateToPurchase = navigateToPurchase
+                        )
+                        Screen.LiveListen -> LiveListenScreen()
+                        Screen.LiveTranslation -> LiveTranslationScreen()
+                        Screen.CameraControl -> CameraControlScreen()
+                        Screen.BatteryHistory -> BatteryHistoryScreen()
+                        Screen.MicrophoneSettings -> MicrophoneSettingsRoute(viewModel = airPodsViewModel)
+                    }
                 }
             },
             transitionSpec = {
                 slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 4 }
             },
-            popTransitionSpec = {
-                slideInHorizontally { -it / 4 } togetherWith slideOutHorizontally { it }
-            },
+            popTransitionSpec = { backSlide() },
             predictivePopTransitionSpec = { swipeEdge ->
                 if (m3eEnabled) {
-                    val enterOffset: (Int) -> Int =
-                        if (swipeEdge == EDGE_LEFT) {
-                            { -it / 6 }
-                        } else {
-                            { it / 6 }
-                        }
-
-                    val exitOffset: (Int) -> Int =
-                        if (swipeEdge == EDGE_LEFT) {
-                            { it / 8 }
-                        } else {
-                            { -it / 8 }
-                        }
-
-                    fadeIn(
-                        animationSpec = tween(250)
-                    ) +
-                        slideInHorizontally(
-                            initialOffsetX = enterOffset,
-                            animationSpec = tween(250)
-                        ) togetherWith
-                        fadeOut(
-                            targetAlpha = 0.75f,
-                            animationSpec = tween(250)
-                        ) +
-                        scaleOut(
-                            targetScale = 0.85f,
-                            animationSpec = tween(250)
-                        ) +
-                        slideOutHorizontally(
-                            targetOffsetX = exitOffset,
-                            animationSpec = tween(250)
-                        )
+                    val direction = if (swipeEdge == EDGE_LEFT) 1 else -1
+                    val enter = fadeIn(tween(250)) + slideInHorizontally(tween(250)) { -direction * it / 6 }
+                    val exit = fadeOut(tween(250), targetAlpha = 0.75f) +
+                        scaleOut(tween(250), targetScale = 0.85f) +
+                        slideOutHorizontally(tween(250)) { direction * it / 8 }
+                    enter togetherWith exit
                 } else {
-                    slideInHorizontally { -it / 4 } togetherWith slideOutHorizontally { it }
+                    backSlide()
                 }
             },
         )
     }
 }
+
+private fun backSlide() = slideInHorizontally { -it / 4 } togetherWith slideOutHorizontally { it }
+
+private val Screen.usesDeviceSettings: Boolean
+    get() = when (this) {
+        Screen.AirPodsSettings, Screen.Rename, Screen.HeadTracking, Screen.Accessibility,
+        Screen.TransparencyCustomization, Screen.HearingAid, Screen.HearingAidAdjustments,
+        Screen.AdaptiveStrength, Screen.VersionInfo, Screen.HearingProtection, Screen.Equalizer,
+        is Screen.LongPress, is Screen.CallControl, Screen.MicrophoneSettings -> true
+        else -> false
+    }

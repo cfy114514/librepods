@@ -51,48 +51,19 @@ fun AudioSettings(
     if (adaptiveVolumeCapability || conversationalAwarenessCapability || loudSoundReductionCapability || adaptiveAudioCapability) {
         StyledList(title = stringResource(R.string.audio)) {
             if (adaptiveVolumeCapability) {
-                StyledToggle(
-                    label = stringResource(R.string.personalized_volume),
-                    description = stringResource(R.string.personalized_volume_description),
-                    checked = adaptiveVolumeChecked,
-                    onCheckedChange = onAdaptiveVolumeCheckedChange,
-                    enabled = isPremium,
-                )
+                ToggleOption(R.string.personalized_volume, adaptiveVolumeChecked, onAdaptiveVolumeCheckedChange,
+                    R.string.personalized_volume_description, enabled = isPremium)
             }
-
             if (conversationalAwarenessCapability) {
-                StyledToggle(
-                    label = stringResource(R.string.conversational_awareness),
-                    description = stringResource(R.string.conversational_awareness_description),
-                    checked = conversationalAwarenessChecked,
-                    onCheckedChange = onConversationalAwarenessCheckedChange,
-                    enabled = isPremium,
-                )
+                ToggleOption(R.string.conversational_awareness, conversationalAwarenessChecked, onConversationalAwarenessCheckedChange,
+                    R.string.conversational_awareness_description, enabled = isPremium)
             }
-
             if (loudSoundReductionCapability && vendorIdHook) {
-                StyledToggle(
-                    label = stringResource(R.string.loud_sound_reduction),
-                    description = stringResource(R.string.loud_sound_reduction_description),
-                    checked = loudSoundReductionChecked,
-                    onCheckedChange = onLoudSoundReductionCheckedChange,
-                    enabled = isPremium,
-                )
+                ToggleOption(R.string.loud_sound_reduction, loudSoundReductionChecked, onLoudSoundReductionCheckedChange,
+                    R.string.loud_sound_reduction_description, enabled = isPremium)
             }
-
-            if (adaptiveAudioCapability) {
-                StyledListItem(
-                    name = stringResource(R.string.adaptive_audio),
-                    onClick = navigateToAdaptiveStrength,
-                )
-            }
-
-            if (customEqCapability) {
-                StyledListItem(
-                    name = stringResource(R.string.equalizer),
-                    onClick = navigateToEqualizer,
-                )
-            }
+            if (adaptiveAudioCapability) InfoRow(R.string.adaptive_audio, onClick = navigateToAdaptiveStrength)
+            if (customEqCapability) InfoRow(R.string.equalizer, onClick = navigateToEqualizer)
         }
     }
 }

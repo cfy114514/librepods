@@ -1,22 +1,10 @@
 #!/usr/bin/env python3
 """Run actual BLE expiry, audio takeover and profile dispatch code without Android."""
-import argparse
-import hashlib
-import os
 from pathlib import Path
-import shutil
-import subprocess
-import tempfile
+import sys
 
-
-def between(text, start, end):
-    for marker in (start, end):
-        if text.count(marker) != 1:
-            raise ValueError(f"Expected one source marker, found {text.count(marker)}: {marker!r}")
-    first, last = text.index(start), text.index(end)
-    if last <= first:
-        raise ValueError("Source markers are out of order")
-    return text[first:last].rstrip()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from regression_jvm import between, print_sources, render, run
 
 
 def function(text, marker):
@@ -51,33 +39,8 @@ def function(text, marker):
     raise ValueError(f"Unterminated declaration: {marker!r}")
 
 
-def main():
-    here = Path(__file__).resolve().parent
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--android-root", type=Path, default=here.parents[1])
-    parser.add_argument("--service-source", type=Path, help="Immutable service snapshot for regression proof")
-    parser.add_argument("--ownership-source", type=Path, help="Matching ownership snapshot, when replaying an old service")
-    parser.add_argument("--queue-source", type=Path, help="Matching profile queue snapshot, when replaying an old service")
-    parser.add_argument("--deadline-source", type=Path, help="Matching deadline snapshot, when replaying a service with explicit deadlines")
-    parser.add_argument("--compiler-lib", type=Path)
-    parser.add_argument("--save-generated", type=Path)
-    args = parser.parse_args()
-    compiler_lib = args.compiler_lib
-    if compiler_lib is None:
-        roots = [Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")), Path("/workspace/gradle-cache")]
-        jars = sorted({p for root in roots for p in root.glob("wrapper/dists/gradle-*-bin/*/gradle-*/lib/kotlin-compiler-embeddable-*.jar")})
-        if not jars: parser.error("No cached Kotlin compiler; set --compiler-lib or GRADLE_USER_HOME. Nothing is downloaded.")
-        compiler_lib = jars[-1].parent
-    if not any(compiler_lib.glob("kotlin-compiler-embeddable-*.jar")):
-        parser.error(f"No Kotlin compiler in {compiler_lib}")
-    java = shutil.which("java")
-    if not java: parser.error("java is required")
-    libraries = []
-    for pattern in ("kotlin-stdlib-*.jar", "annotations-*.jar", "kotlinx-coroutines-core*.jar"):
-        matches = sorted(compiler_lib.glob(pattern))
-        if not matches: parser.error(f"Missing {pattern} in {compiler_lib}")
-        libraries.extend(matches)
-    source = args.android_root.resolve() / "app/src/main/java/me/kavishdevar/librepods/services"
+def collect_sources(here, source, args, build):
+    source = source / "services"
     service_path = args.service_source or source / "AirPodsService.kt"
     ownership_path = args.ownership_source or source / "AudioProfileOwnership.kt"
     sources = [ownership_path, args.queue_source or source / "PendingProfileRequests.kt",
@@ -114,41 +77,30 @@ def main():
             "    private fun expireBlePresence()", "    private fun clearConnectionNotification()"
         ) if marker in service
     )
-    for path in (service_path, *sources):
-        print(f"SOURCE {path} sha256={hashlib.sha256(path.read_bytes()).hexdigest()}", flush=True)
-    content = (here / "BlePresenceLifecycleRegression.kt.in").read_text()
-    for key, value in replacements.items():
-        marker = f"@@{key}@@"
-        if content.count(marker) != 1: raise ValueError(f"Expected one template marker: {marker}")
-        content = content.replace(marker, value)
-    if "@@" in content: raise ValueError("Unresolved template marker")
-    publication = (here / "PublicationRace.kt.in").read_text()
-    if publication.count("@@PUBLICATION@@") != 1: raise ValueError("Expected one publication template marker")
-    publication = publication.replace("@@PUBLICATION@@", between(service,
+    print_sources(service_path, *sources)
+    content = render((here / "BlePresenceLifecycleRegression.kt.in").read_text(), replacements)
+    publication = render((here / "PublicationRace.kt.in").read_text(), {"PUBLICATION": between(service,
         "            // Publish AACP without waiting for the optional hearing-feature channel.",
-        "            serviceResources.ensureOpen()"))
-    if "@@" in publication: raise ValueError("Unresolved publication template marker")
+        "            serviceResources.ensureOpen()")})
     if args.save_generated:
         args.save_generated.parent.mkdir(parents=True, exist_ok=True)
         args.save_generated.write_text(content)
         args.save_generated.with_name(args.save_generated.stem + ".publication.kt").write_text(publication)
-    classpath = os.pathsep.join(map(str, libraries))
-    with tempfile.TemporaryDirectory(prefix="librepods-ble-presence-jvm-") as temporary:
-        build = Path(temporary)
-        generated = build / "BlePresenceLifecycleRegression.kt"
-        generated.write_text(content)
-        publication_file = build / "PublicationRace.kt"
-        publication_file.write_text(publication)
-        identity = build / "Identity.kt"
-        identity.write_text('package me.kavishdevar.librepods.data\nfun batteryHistoryIdentity(value: String?): String? = value?.takeIf { it.isNotBlank() }?.uppercase()\n')
-        classes = build / "classes"
-        subprocess.run([java, "-cp", str(compiler_lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
-                        "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", classpath, "-d", str(classes),
-                        *map(str, sources), str(identity), str(generated), str(publication_file)], check=True)
-        run = subprocess.run([java, "-cp", os.pathsep.join([str(classes), classpath]),
-                              "me.kavishdevar.librepods.services.BlePresenceLifecycleRegressionKt"])
-        raise SystemExit(run.returncode)
+    generated = build / "BlePresenceLifecycleRegression.kt"
+    generated.write_text(content)
+    publication_file = build / "PublicationRace.kt"
+    publication_file.write_text(publication)
+    identity = build / "Identity.kt"
+    identity.write_text('package me.kavishdevar.librepods.data\nfun batteryHistoryIdentity(value: String?): String? = value?.takeIf { it.isNotBlank() }?.uppercase()\n')
+    return [*sources, identity, generated, publication_file]
 
 
 if __name__ == "__main__":
-    main()
+    run(__file__, __doc__, "me.kavishdevar.librepods.services.BlePresenceLifecycleRegressionKt", collect_sources,
+        libraries=("kotlinx-coroutines-core*.jar",), path_options=(
+            ("--service-source", "Immutable service snapshot for regression proof"),
+            ("--ownership-source", "Matching ownership snapshot, when replaying an old service"),
+            ("--queue-source", "Matching profile queue snapshot, when replaying an old service"),
+            ("--deadline-source", "Matching deadline snapshot, when replaying a service with explicit deadlines"),
+            ("--save-generated", "Keep both extracted Kotlin files"),
+        ))

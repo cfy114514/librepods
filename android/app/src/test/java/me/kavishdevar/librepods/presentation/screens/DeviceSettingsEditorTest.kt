@@ -25,60 +25,57 @@ class DeviceSettingsEditorTest {
         )
     }
 
+    private val fixture = Fixture()
+
     @Test fun repeatedDeviceNotificationsAndUneditedPageExitNeverWrite() {
-        val f = Fixture()
         var displayed = 0
         repeat(100) { value ->
-            assertTrue(f.editor.applyDeviceUpdate { displayed = value })
+            assertTrue(fixture.editor.applyDeviceUpdate { displayed = value })
         }
-        f.editor.flush()
+        fixture.editor.flush()
         assertEquals(99, displayed)
-        assertTrue(f.writes.isEmpty())
-        assertTrue(f.scheduled.isEmpty())
+        assertTrue(fixture.writes.isEmpty())
+        assertTrue(fixture.scheduled.isEmpty())
     }
 
     @Test fun continuousDraggingOnlySendsLatestValueAfterOriginalDebounce() {
-        val f = Fixture()
-        repeat(100) { f.editor.userEdited(it) }
-        assertTrue(f.writes.isEmpty())
-        assertTrue(f.delays.all { it == 100L })
-        f.scheduled.forEach { it() }
-        assertEquals(listOf(99), f.writes)
+        repeat(100) { fixture.editor.userEdited(it) }
+        assertTrue(fixture.writes.isEmpty())
+        assertTrue(fixture.delays.all { it == 100L })
+        fixture.scheduled.forEach { it() }
+        assertEquals(listOf(99), fixture.writes)
     }
 
     @Test fun leavingPageFlushesFinalEditExactlyOnce() {
-        val f = Fixture()
-        f.editor.userEdited(1)
-        f.editor.userEdited(2)
-        f.editor.flush()
-        f.scheduled.forEach { it() }
-        f.editor.flush()
-        assertEquals(listOf(2), f.writes)
+        fixture.editor.userEdited(1)
+        fixture.editor.userEdited(2)
+        fixture.editor.flush()
+        fixture.scheduled.forEach { it() }
+        fixture.editor.flush()
+        assertEquals(listOf(2), fixture.writes)
     }
 
     @Test fun delayedOrNormalizedEchoCannotReplaceNewerUserDraft() {
-        val f = Fixture()
         var displayed = 2
-        f.editor.userEdited(1)
-        f.now = 2000
-        f.editor.userEdited(2)
-        f.now = 3000
-        assertFalse(f.editor.applyDeviceUpdate { displayed = 1 })
-        assertFalse(f.editor.applyDeviceUpdate { displayed = 3 })
+        fixture.editor.userEdited(1)
+        fixture.now = 2000
+        fixture.editor.userEdited(2)
+        fixture.now = 3000
+        assertFalse(fixture.editor.applyDeviceUpdate { displayed = 1 })
+        assertFalse(fixture.editor.applyDeviceUpdate { displayed = 3 })
         assertEquals(2, displayed)
-        f.editor.flush()
-        assertEquals(listOf(2), f.writes)
+        fixture.editor.flush()
+        assertEquals(listOf(2), fixture.writes)
     }
 
     @Test fun notificationsDoNotExtendSettlingWindowAfterFailedWrite() {
-        val f = Fixture()
-        f.editor.userEdited(2)
-        f.editor.flush()
-        f.now = 2499
-        assertFalse(f.editor.applyDeviceUpdate {})
-        f.now = 2500
-        assertTrue(f.editor.applyDeviceUpdate {})
-        assertEquals(listOf(2), f.writes)
+        fixture.editor.userEdited(2)
+        fixture.editor.flush()
+        fixture.now = 2499
+        assertFalse(fixture.editor.applyDeviceUpdate {})
+        fixture.now = 2500
+        assertTrue(fixture.editor.applyDeviceUpdate {})
+        assertEquals(listOf(2), fixture.writes)
     }
 
     @Test fun normalizedGainAndQuantizedAsymmetricEqEchoCannotChangePendingPacket() {
