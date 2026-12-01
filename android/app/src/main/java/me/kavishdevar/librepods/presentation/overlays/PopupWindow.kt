@@ -19,134 +19,60 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
-import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.PixelFormat
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import androidx.core.animation.doOnEnd
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.AirPodsNotifications
 import me.kavishdevar.librepods.data.Battery
-import me.kavishdevar.librepods.data.BroadcastUpdates
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatteryStatus
 import me.kavishdevar.librepods.databinding.PopupWindowBinding
 
-@SuppressLint("InflateParams", "ClickableViewAccessibility")
-class PopupWindow(
-    private val context: Context,
-    private val onCloseCallback: () -> Unit = {}
-) {
+@SuppressLint("ClickableViewAccessibility")
+class PopupWindow(private val context: Context, onCloseCallback: () -> Unit = {}) {
     private val views = PopupWindowBinding.inflate(LayoutInflater.from(context))
-    private val mView get() = views.root
-    private var isClosing = false
-    private val autoCloseHandler = Handler(Looper.getMainLooper())
-    private val autoClose = Runnable { close() }
-    private var batteryUpdateReceiver: BroadcastUpdates? = null
-
-    @Suppress("DEPRECATION")
-    private val mParams: WindowManager.LayoutParams = WindowManager.LayoutParams().apply {
-        height = WindowManager.LayoutParams.WRAP_CONTENT
-        val displayMetrics = context.resources.displayMetrics
-        val screenWidthDp = displayMetrics.widthPixels / displayMetrics.density
-        width = if (screenWidthDp >= 600) {
-            (400 * displayMetrics.density).toInt()
-        } else {
-            WindowManager.LayoutParams.MATCH_PARENT
-        }
-        type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        format = PixelFormat.TRANSLUCENT
-        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        dimAmount = 0.3f
-        flags = WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_FULLSCREEN or
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_DIM_BEHIND or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-    }
-
-    private val mWindowManager: WindowManager
+    private val window: OverlayWindow = OverlayWindow(views.root, views.video, 12000, ::close, onRemoved = onCloseCallback)
 
     init {
-        listOf(mView, views.closeButton, views.linearLayout).forEach { it.setOnClickListener { close() } }
-
+        views.root.setOnClickListener { close() }
+        views.closeButton.setOnClickListener { close() }
         @Suppress("DEPRECATION")
-        mView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+        views.root.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
-        mView.setOnTouchListener { _, event ->
-            val outside = event.action == MotionEvent.ACTION_DOWN && event.rawY < mView.top
+        views.root.setOnTouchListener { _, event ->
+            val outside = event.action == MotionEvent.ACTION_DOWN && event.rawY < views.root.top
             if (outside) close()
             outside
         }
-        mWindowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     }
 
-    @SuppressLint("InlinedApi", "SetTextI18s")
+    @Suppress("DEPRECATION")
     fun open(name: String = "AirPods Pro", batteryNotification: AirPodsNotifications.BatteryNotification, artworkRes: Int? = null) {
-        try {
-            if (mView.windowToken != null || mView.parent != null || isClosing) return
+        val metrics = context.resources.displayMetrics
+        val width = if (metrics.widthPixels / metrics.density >= 600) (400 * metrics.density).toInt() else LayoutParams.MATCH_PARENT
+        val flags = LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_FULLSCREEN or
+            LayoutParams.FLAG_DIM_BEHIND or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        val params = overlayLayout(width, Gravity.BOTTOM, flags).apply { dimAmount = 0.3f }
+        val opened = window.open(context, params, onBattery = ::updateBatteryStatusFromList) {
             views.name.text = name
-
             updateBatteryStatus(batteryNotification)
-
-            showOverlayArtwork(views.video, views.connectionArtwork, artworkRes) {
-                setVideoPath("android.resource://me.kavishdevar.librepods/" + R.raw.connected)
-                start()
-                setOnCompletionListener { start() }
-            }
-
-            updateOverlay { mWindowManager.addView(mView, mParams) }
-
-            val screenHeight = mView.resources.displayMetrics.heightPixels.toFloat()
-
-            mView.translationY = screenHeight
-            mView.alpha = 1f
-
-            ObjectAnimator.ofFloat(mView, View.TRANSLATION_Y, screenHeight, 0f).apply {
-                duration = 500
-                interpolator = DecelerateInterpolator()
-                start()
-            }
-
-            registerBatteryUpdateReceiver()
-
-            autoCloseHandler.postDelayed(autoClose, 12000)
-        } catch (e: Exception) {
-            Log.e("PopupWindow", "Error opening popup: ${e.message}")
-            onCloseCallback()
+            showOverlayArtwork(views.video, views.connectionArtwork, artworkRes, R.raw.connected)
+            views.root.translationY = metrics.heightPixels.toFloat()
         }
-    }
-
-    private fun registerBatteryUpdateReceiver() {
-        batteryUpdateReceiver = BroadcastUpdates(context, listOf(AirPodsNotifications.BATTERY_DATA), overlayReceiverFlags) {
-            it.overlayBatteries()?.let(::updateBatteryStatusFromList)
-        }
-        batteryUpdateReceiver?.register()
-    }
-
-    private fun unregisterBatteryUpdateReceiver() {
-        batteryUpdateReceiver?.let {
-            try {
-                it.close()
-                batteryUpdateReceiver = null
-            } catch (e: Exception) {
-                Log.e("PopupWindow", "Error unregistering battery receiver: ${e.message}")
-            }
+        if (opened) {
+            views.root.animate().translationY(0f).setDuration(500).setInterpolator(DecelerateInterpolator()).start()
         }
     }
 
@@ -160,41 +86,12 @@ class PopupWindow(
         views.caseBattery.text = label(BatteryComponent.CASE, "\uDBC3\uDE6C")
     }
 
-    @SuppressLint("SetTextI18s")
     fun updateBatteryStatus(batteryNotification: AirPodsNotifications.BatteryNotification) {
         updateBatteryStatusFromList(batteryNotification.getBattery())
     }
 
-    fun close() {
-        try {
-            if (isClosing) return
-            isClosing = true
-
-            autoCloseHandler.removeCallbacks(autoClose)
-            unregisterBatteryUpdateReceiver()
-
-            views.video.stopPlayback()
-
-            ObjectAnimator.ofFloat(mView, "translationY", mView.height.toFloat()).apply {
-                duration = 500
-                interpolator = AccelerateInterpolator()
-                doOnEnd {
-                    try {
-                        mView.visibility = View.GONE
-                        if (mView.parent != null) mWindowManager.removeView(mView)
-                    } catch (e: Exception) {
-                        Log.e("PopupWindow", "Error removing view: ${e.message}")
-                    } finally {
-                        isClosing = false
-                        onCloseCallback()
-                    }
-                }
-                start()
-            }
-        } catch (e: Exception) {
-            Log.e("PopupWindow", "Error closing popup: ${e.message}")
-            isClosing = false
-            onCloseCallback()
-        }
+    fun close() = window.close { done ->
+        views.root.animate().translationY(views.root.height.toFloat()).setDuration(500)
+            .setInterpolator(AccelerateInterpolator()).withEndAction(done).start()
     }
 }
