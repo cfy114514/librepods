@@ -18,5 +18,11 @@ internal object NativeAacp {
     /** Each reading packs unsigned component, level and status bytes, in that order. */
     external fun batteryReadings(packet: ByteArray): IntArray?
 
+    /** Start and exclusive end offsets for the 11 information fields. */
+    external fun informationRanges(packet: ByteArray): IntArray
+
+    /** Validates the declared record count against the length of the packet. */
+    external fun connectedDeviceCount(packet: ByteArray): Int
+
     fun routingDeviceType(flags: Int): String? = routingDeviceTypes.getOrNull((flags ushr 3) - 1)
 }

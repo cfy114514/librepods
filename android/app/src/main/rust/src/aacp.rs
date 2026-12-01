@@ -5,6 +5,7 @@ use std::ptr;
 
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
+const CONNECTED_DEVICES: i8 = 0x2e;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
@@ -117,5 +118,85 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_batter
         let output = env.new_int_array(readings.len() as i32)?;
         env.set_int_array_region(&output, 0, &readings)?;
         Ok(output.into_raw())
+    })
+}
+
+const INFORMATION_FIELDS: usize = 11;
+
+fn information_ranges(packet: &[u8]) -> Result<[jint; INFORMATION_FIELDS * 2], &'static str> {
+    if packet.len() < 7 {
+        return Err("Truncated information packet");
+    }
+    let mut cursor = 6 + packet[6..].iter().take_while(|&&byte| byte != 0).count();
+    let mut next_field = || {
+        cursor += packet[cursor..]
+            .iter()
+            .take_while(|&&byte| byte == 0)
+            .count();
+        let start = cursor;
+        cursor += packet[cursor..]
+            .iter()
+            .take_while(|&&byte| byte != 0)
+            .count();
+        [start as jint, cursor as jint]
+    };
+    // The first field after the binary prefix precedes the device name.
+    let [start, end] = next_field();
+    if start == end {
+        return Err("Information packet has no fields");
+    }
+    let mut ranges = [0; INFORMATION_FIELDS * 2];
+    for range in ranges.chunks_exact_mut(2) {
+        range.copy_from_slice(&next_field());
+    }
+    Ok(ranges)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_informationRanges(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jintArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let packet = env.convert_byte_array(packet)?;
+        match information_ranges(&packet) {
+            Ok(ranges) => {
+                let output = env.new_int_array(ranges.len() as jint)?;
+                env.set_int_array_region(&output, 0, &ranges)?;
+                Ok(output.into_raw())
+            }
+            Err(message) => {
+                env.throw_new("java/lang/IllegalArgumentException", message)?;
+                Ok(ptr::null_mut())
+            }
+        }
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_connectedDeviceCount(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jint {
+    crate::jni_or(env, 0, |env| {
+        let mut header = [0; 9];
+        let size = env.get_array_length(&packet)? as usize;
+        let error = if size < header.len() {
+            "Data array too short to parse Connected Devices Response"
+        } else {
+            env.get_byte_array_region(packet, 0, &mut header)?;
+            let count = header[8] as u8;
+            if header[4] != CONNECTED_DEVICES {
+                "Data array does not start with CONNECTED_DEVICES opcode"
+            } else if usize::from(count) > (size - header.len()) / 8 {
+                "Truncated connected devices list"
+            } else {
+                return Ok(jint::from(count));
+            }
+        };
+        env.throw_new("java/lang/IllegalArgumentException", error)?;
+        Ok(0)
     })
 }

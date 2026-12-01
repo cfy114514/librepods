@@ -66,6 +66,43 @@ class AacpPacketValidationTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun informationRangesHandlePaddingAndPreserveKotlinUtf8Replacement() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x1d, 0, 2, -43, 0, 4, 0, 0)
+        val name = "耳机 🎧"
+        val malformedUtf8 = byteArrayOf(0xed.toByte(), 0xa0.toByte(), 0x80.toByte())
+        val short = header + name.encodeToByteArray() + 0.toByte() + malformedUtf8
+        val partial = manager.parseInformationPacket(short)
+        assertEquals(name, partial.name)
+        assertEquals(malformedUtf8.decodeToString(), partial.modelNumber)
+        assertEquals("", partial.manufacturer)
+        assertEquals("", partial.version3)
+
+        val fields = listOf(name, "A3048", "Apple Inc.", "S", "V1", "V2", "H", "U", "L", "R", "V3")
+        val full = header + fields.joinToString("\u0000\u0000", postfix = "\u0000extra").encodeToByteArray()
+        assertEquals(AACPManager.Companion.AirPodsInformation(name, "A3048", "Apple Inc.",
+            "S", "V1", "V2", "H", "U", "L", "R", "V3"), manager.parseInformationPacket(full))
+    }
+
+    @Test fun connectedDevicesUseWireOrderAndRejectTruncatedRecords() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x2e, 0, 0, 0, 2)
+        val first = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66, -1, -128)
+        val second = byteArrayOf(0xaa.toByte(), 0xbb.toByte(), 0xcc.toByte(), -35, -18, -1, 1, 2)
+        val previous = AACPManager.Companion.ConnectedDevice("11:22:33:44:55:66", 0, 0, "Mac")
+        manager.javaClass.getDeclaredField("connectedDevices").apply { isAccessible = true }
+            .set(manager, listOf(previous))
+        assertEquals(listOf(previous.copy(info1 = -1, info2 = -128),
+            AACPManager.Companion.ConnectedDevice("AA:BB:CC:DD:EE:FF", 1, 2, null)),
+            manager.parseConnectedDevicesResponse(header + first + second + 0x7f.toByte()))
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseConnectedDevicesResponse(header + first + second.copyOf(7))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseConnectedDevicesResponse(header.copyOf().apply { this[4] = 0x1d } + first + second)
+        }
+        val many = header.copyOf().apply { this[8] = 130.toByte() } + ByteArray(130 * 8)
+        assertEquals(130, manager.parseConnectedDevicesResponse(many).size)
+    }
+
     @Test fun binaryRoutingReplyPreservesDeviceTypePriorityAndIndependentTags() {
         val header = byteArrayOf(4, 0, 4, 0, 0x11, 0, 0xff.toByte(), 5, 4, 3, 2, 1)
         fun flags(tags: String) = NativeAacp.routingFlags(header + tags.encodeToByteArray())

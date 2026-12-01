@@ -10,13 +10,14 @@
 - AACP battery packets are decoded once in Rust. Live state and history share the unsigned readings in their original order. Missing levels preserve the last known percentage in live state without creating a history reading.
 - The Rust AACP control codec builds both bare commands and complete send frames, and preserves the variable number of leading AACP headers on input. The service receives the already parsed command so the normal receive path decodes it once.
 - The ATT reader uses the receive buffer directly for frame inspection. Only an accepted reply or a notification value gets an owned copy, so queued data survives the next read.
-- The FOSS and Play debug APKs built and each passed all 620 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the new and updated JNI symbols on all four Android ABIs, each with load-segment alignment of at least 16 KiB. Windows host `cargo test --locked` and formatting checks also passed.
+- Rust locates AACP device-information fields and validates connected-device framing. Kotlin still applies its UTF-8 replacement rules, formats addresses in wire order, and owns the session snapshot.
+- The FOSS and Play debug APKs built and each passed all 622 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with AACP device-information and connected-device framing. Preserve optional fields, Kotlin's UTF-8 replacement behavior, address byte order, and session-scoped updates. Keep the Android socket, connection ownership and UI lifecycle in Kotlin while integrating Rust through the existing JNI library.
+Continue with AACP proximity-key framing. Preserve the firmware reply that ends after one complete known entry, reject entries that end partway through, and keep key storage in the existing Android code. Check the packet diagnostic path for unwanted copies of key material while working on this decoder.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

@@ -517,6 +517,7 @@ class AACPManager {
                 }
 
                 Opcodes.CONNECTED_DEVICES -> {
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Connected Devices Response: ${packet.toHexString(packetHex)}")
                     val parsed = parseConnectedDevicesResponse(packet)
                     if (!updateDeviceState(current) {
                         oldConnectedDevices = connectedDevices
@@ -962,22 +963,12 @@ class AACPManager {
     }
 
     fun parseConnectedDevicesResponse(data: ByteArray): List<ConnectedDevice> {
-        if (BuildConfig.DEBUG) Log.d(
-            TAG,
-            "Parsing Connected Devices Response: ${data.toHexString(packetHex)}"
-        )
-        if (data.size < 9) {
-            throw IllegalArgumentException("Data array too short to parse Connected Devices Response")
-        }
-        if (data[4] != Opcodes.CONNECTED_DEVICES) {
-            throw IllegalArgumentException("Data array does not start with CONNECTED_DEVICES opcode")
-        }
-        val deviceCount = data[8].toInt() and 0xFF
-        require(deviceCount <= (data.size - 9) / 8) { "Truncated connected devices list" }
+        val deviceCount = NativeAacp.connectedDeviceCount(data)
+        val previous = connectedDevices
         return List(deviceCount) { index ->
             val offset = 9 + 8 * index
             val mac = data.toHexString(offset, offset + 6, addressHex)
-            ConnectedDevice(mac, data[offset + 6], data[offset + 7], connectedDevices.find { it.mac == mac }?.type)
+            ConnectedDevice(mac, data[offset + 6], data[offset + 7], previous.find { it.mac == mac }?.type)
         }
     }
 
@@ -1009,17 +1000,14 @@ class AACPManager {
     }
 
     fun parseInformationPacket(packet: ByteArray): AirPodsInformation {
-        require(packet.size >= 7) { "Truncated information packet" }
-        var index = 6
-        while (index < packet.size && packet[index] != 0.toByte()) index++
+        val ranges = NativeAacp.informationRanges(packet)
+        var index = 0
         fun nextField(): String {
-            while (index < packet.size && packet[index] == 0.toByte()) index++
-            val start = index
-            while (index < packet.size && packet[index] != 0.toByte()) index++
-            return packet.decodeToString(start, index)
+            val start = ranges[index]
+            val end = ranges[index + 1]
+            index += 2
+            return packet.decodeToString(start, end)
         }
-        // The first non-empty field after the header precedes the device name.
-        require(nextField().isNotEmpty()) { "Information packet has no fields" }
 
         return AirPodsInformation(
             name = nextField(),
