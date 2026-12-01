@@ -1,4 +1,5 @@
 use jni::JNIEnv;
+use jni::errors::{Error, Result as JniResult};
 use jni::objects::{JByteArray, JObject};
 use jni::sys::{jboolean, jbyte, jbyteArray, jint, jintArray, jlong};
 use std::ptr;
@@ -6,6 +7,7 @@ use std::ptr;
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
 const CONNECTED_DEVICES: i8 = 0x2e;
+const PROXIMITY_KEYS_RESPONSE: i8 = 0x31;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
@@ -40,13 +42,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         } else {
             control_command(&env.convert_byte_array(packet)?)
         };
-        match decoded {
-            Ok(command) => Ok(command),
-            Err(message) => {
-                env.throw_new("java/lang/IllegalArgumentException", message)?;
-                Ok(0)
-            }
-        }
+        decoded.or_else(|message| invalid_packet(env, message))
     })
 }
 
@@ -160,17 +156,10 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inform
 ) -> jintArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let packet = env.convert_byte_array(packet)?;
-        match information_ranges(&packet) {
-            Ok(ranges) => {
-                let output = env.new_int_array(ranges.len() as jint)?;
-                env.set_int_array_region(&output, 0, &ranges)?;
-                Ok(output.into_raw())
-            }
-            Err(message) => {
-                env.throw_new("java/lang/IllegalArgumentException", message)?;
-                Ok(ptr::null_mut())
-            }
-        }
+        let ranges = information_ranges(&packet).or_else(|message| invalid_packet(env, message))?;
+        let output = env.new_int_array(ranges.len() as jint)?;
+        env.set_int_array_region(&output, 0, &ranges)?;
+        Ok(output.into_raw())
     })
 }
 
@@ -196,7 +185,70 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_connec
                 return Ok(jint::from(count));
             }
         };
-        env.throw_new("java/lang/IllegalArgumentException", error)?;
-        Ok(0)
+        invalid_packet(env, error)
+    })
+}
+
+fn invalid_packet<T>(env: &mut JNIEnv, message: &str) -> JniResult<T> {
+    env.throw_new("java/lang/IllegalArgumentException", message)?;
+    Err(Error::JavaException)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proximityKeyOffsets(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jintArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let size = env.get_array_length(&packet)? as usize;
+        let mut frame = [0; 7];
+        if size < frame.len() {
+            return invalid_packet(env, "Invalid proximity keys header");
+        }
+        env.get_byte_array_region(&packet, 0, &mut frame)?;
+        if frame[..HEADER.len()] != HEADER.map(|byte| byte as i8)
+            || frame[4] != PROXIMITY_KEYS_RESPONSE
+        {
+            return invalid_packet(env, "Invalid proximity keys header");
+        }
+
+        let mut keys = [[0; 2]; 2];
+        let mut known = 0;
+        let mut offset = frame.len();
+        let mut entry = [0; 4];
+        for _ in 0..frame[6] as u8 {
+            // Firmware 9A348 may overstate the count but ends at a complete key.
+            if offset == size && known > 0 {
+                break;
+            }
+            if size - offset < entry.len() {
+                return invalid_packet(env, "Truncated proximity key header");
+            }
+            // Read metadata only. The key bytes stay in the caller's array.
+            env.get_byte_array_region(&packet, offset as jint, &mut entry)?;
+            let key_type = jint::from(entry[0]);
+            let length = usize::from(entry[2] as u8);
+            offset += entry.len();
+            if length > size - offset {
+                return invalid_packet(env, "Truncated proximity key value");
+            }
+            if matches!(key_type, 1 | 4) {
+                if length != 16 {
+                    return invalid_packet(env, "Invalid proximity key length");
+                }
+                if let Some(key) = keys[..known].iter_mut().find(|key| key[0] == key_type) {
+                    key[1] = offset as jint;
+                } else {
+                    keys[known] = [key_type, offset as jint];
+                    known += 1;
+                }
+            }
+            offset += length;
+        }
+        let pairs = keys[..known].as_flattened();
+        let output = env.new_int_array(pairs.len() as jint)?;
+        env.set_int_array_region(&output, 0, pairs)?;
+        Ok(output.into_raw())
     })
 }

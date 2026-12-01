@@ -11,13 +11,14 @@
 - The Rust AACP control codec builds both bare commands and complete send frames, and preserves the variable number of leading AACP headers on input. The service receives the already parsed command so the normal receive path decodes it once.
 - The ATT reader uses the receive buffer directly for frame inspection. Only an accepted reply or a notification value gets an owned copy, so queued data survives the next read.
 - Rust locates AACP device-information fields and validates connected-device framing. Kotlin still applies its UTF-8 replacement rules, formats addresses in wire order, and owns the session snapshot.
-- The FOSS and Play debug APKs built and each passed all 622 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
+- Rust validates proximity-key entry headers without reading the key values. Android copies the selected keys only after validation and still accepts the firmware's complete single-key reply. New packet diagnostics hide the key payload and existing app history is redacted when loaded. Previously exported logs are outside this change.
+- The FOSS and Play debug APKs built and each passed all 624 JVM tests. The head-tracking stop/discovery reproduction passed all 26 cases, and the ATT reader lifecycle reproduction passed all 7. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with AACP proximity-key framing. Preserve the firmware reply that ends after one complete known entry, reject entries that end partway through, and keep key storage in the existing Android code. Check the packet diagnostic path for unwanted copies of key material while working on this decoder.
+Continue with the AACP audio-source and stem event decoders. Preserve the address byte order, enum values, and current packet admission rules. Where possible, remove intermediate arrays used only to reverse a MAC address before formatting.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

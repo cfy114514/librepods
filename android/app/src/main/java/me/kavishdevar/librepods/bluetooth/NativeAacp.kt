@@ -24,5 +24,8 @@ internal object NativeAacp {
     /** Validates the declared record count against the length of the packet. */
     external fun connectedDeviceCount(packet: ByteArray): Int
 
+    /** Validates the reply and returns pairs of known key types and offsets. */
+    external fun proximityKeyOffsets(packet: ByteArray): IntArray
+
     fun routingDeviceType(flags: Int): String? = routingDeviceTypes.getOrNull((flags ushr 3) - 1)
 }

@@ -396,28 +396,12 @@ class AACPManager {
     fun sendControlCommand(identifier: Byte, value: Int): Boolean = sendControlCommand(identifier, value.toByte())
 
     fun parseProximityKeysResponse(data: ByteArray): Map<ProximityKeyType, ByteArray> {
-        require(data.size >= 7 && hasExpectedHeader(data) && data[4] == Opcodes.PROXIMITY_KEYS_RSP) {
-            "Invalid proximity keys header"
-        }
-        val keyCount = data[6].toInt() and 0xFF
+        val keyOffsets = NativeAacp.proximityKeyOffsets(data)
         val keys = mutableMapOf<ProximityKeyType, ByteArray>()
-        var offset = 7
-        repeat(keyCount) {
-            // Firmware 9A348 has been reported to return only one complete key
-            // with a count of two. Accept complete entries at a clean boundary;
-            // a truncated entry must still fail without publishing any keys.
-            if (offset == data.size && keys.isNotEmpty()) return keys
-            require(data.size - offset >= 4) { "Truncated proximity key header" }
-            val keyType = data[offset]
-            val keyLength = data[offset + 2].toInt() and 0xFF
-            offset += 4
-            require(keyLength <= data.size - offset) { "Truncated proximity key value" }
-            val type = ProximityKeyType.entries.find { it.value == keyType }
-            if (type != null) {
-                require(keyLength == 16) { "Invalid proximity key length" }
-                keys[type] = data.copyOfRange(offset, offset + keyLength)
-            }
-            offset += keyLength
+        for (index in keyOffsets.indices step 2) {
+            val type = ProximityKeyType.fromByte(keyOffsets[index].toByte())
+            val offset = keyOffsets[index + 1]
+            keys[type] = data.copyOfRange(offset, offset + 16)
         }
         return keys
     }
@@ -452,13 +436,13 @@ class AACPManager {
         if (!hasExpectedHeader(packet)) {
             Log.w(
                 TAG, "Received packet does not start with expected header: ${
-                packet.toHexString(packetHex)
+                aacpDiagnosticPayload(packet, packetHex)
             }")
             return
         }
         if (packet.size < 6) {
             Log.w(
-                TAG, "Received packet too short: ${packet.toHexString(packetHex)}"
+                TAG, "Received packet too short: ${aacpDiagnosticPayload(packet, packetHex)}"
             )
             return
         }

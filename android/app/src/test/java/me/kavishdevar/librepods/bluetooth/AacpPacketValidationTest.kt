@@ -53,6 +53,29 @@ class AacpPacketValidationTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun proximityKeysKeepWireOrderAndTheLastValueForEachKnownType() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x31, 0, 4)
+        val unknown = byteArrayOf(2, 0, 2, 0, 9, 8)
+        val encryption = byteArrayOf(4, 0, 16, 0) + ByteArray(16) { 3 }
+        val identity = byteArrayOf(1, 0, 16, 0) + ByteArray(16) { 7 }
+        val replacement = byteArrayOf(4, 0, 16, 0) + ByteArray(16) { 5 }
+        val packet = header + unknown + encryption + identity + replacement
+        val keys = manager.parseProximityKeysResponse(packet)
+        packet.fill(0)
+        assertEquals(listOf(AACPManager.Companion.ProximityKeyType.ENC_KEY,
+            AACPManager.Companion.ProximityKeyType.IRK), keys.keys.toList())
+        assertArrayEquals(ByteArray(16) { 5 }, keys[AACPManager.Companion.ProximityKeyType.ENC_KEY])
+        assertArrayEquals(ByteArray(16) { 7 }, keys[AACPManager.Companion.ProximityKeyType.IRK])
+
+        val expectsTwo = header.copyOf().apply { this[6] = 2 }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseProximityKeysResponse(expectsTwo + unknown)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseProximityKeysResponse(expectsTwo + identity + encryption.copyOf(3))
+        }
+    }
+
     @Test fun shortAudioSourceAndEmptyInformationFailPredictably() {
         for (length in 0..12) {
             try {

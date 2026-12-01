@@ -43,6 +43,21 @@ class PacketLogFormatterTest {
         assertEquals("Data received: 01", formatter.received)
         assertEquals("Other: 01", formatter.entry)
     }
+
+    @Test fun keyReplyPayloadsAreHiddenInNewAndRestoredDiagnostics() {
+        val reply = byteArrayOf(4, 0, 4, 0, 0x31, 0, 1, 1, 0, 16, 0) + ByteArray(16) { 0x54 }
+        val hexFormat = HexFormat { upperCase = true; bytes.byteSeparator = " " }
+        val expected = "AirPods: Proximity key response (27 bytes, payload hidden)"
+        for (packet in listOf(reply, reply.copyOf().apply { this[0] = 0 })) {
+            formatter.format(packet, "AirPods")
+            assertEquals(expected, formatter.entry)
+            assertEquals("Data received: Proximity key response (27 bytes, payload hidden)", formatter.received)
+            assertEquals(expected, PacketLogFormatter.redactStoredEntry("AirPods: ${packet.toHexString(hexFormat)}"))
+        }
+        assertEquals(expected, PacketLogFormatter.redactStoredEntry(expected))
+        val unrelated = "AirPods: 04 00 04 00 19 00 31 31"
+        assertEquals(unrelated, PacketLogFormatter.redactStoredEntry(unrelated))
+    }
     @Test fun oversizedPacketsAreFormattedButNotRetainedAsMemoizedHistory() {
         val formatter = PacketLogFormatter(2)
         formatter.format(byteArrayOf(1), "AirPods")
