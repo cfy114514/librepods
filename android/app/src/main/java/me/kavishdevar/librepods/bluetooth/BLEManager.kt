@@ -246,6 +246,7 @@ class BLEManager(private val context: Context) {
 
             val manufacturerData = scanRecord.getManufacturerSpecificData(76) ?: return
             if (!AirPodsProximityModels.isValid(manufacturerData)) return
+            val observedAt = result.timestampNanos
 
             val irkBase64 = sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)
             val irkOwner = sharedPreferences.getString("IRK_owner", null)
@@ -257,6 +258,7 @@ class BLEManager(private val context: Context) {
                 observationOrder.reset()
                 statusIrk = irkBase64
             }
+            if (observationOrder.isObsolete(observedAt, SystemClock.elapsedRealtimeNanos())) return
             if (!rpaVerifier.verify(address, irkBase64)) return
 
             val storedEncryptionKey = sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.ENC_KEY.name, null)
@@ -265,11 +267,11 @@ class BLEManager(private val context: Context) {
                 null else storedEncryptionKey
             val decryptedData = proximityDecryptor.decryptLastBlock(manufacturerData, encryptionKey)
             val parsedStatus = parseProximityMessage(address, manufacturerData,
-                decryptedData, irkOwner, result.timestampNanos / 1_000_000)
+                decryptedData, irkOwner, observedAt / 1_000_000)
             if (irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
             // Batch ordering is only local, and the same AirPods can rotate addresses.
             // Admit once across that identity before updating presence or any listener.
-            if (!observationOrder.accept(result.timestampNanos, SystemClock.elapsedRealtimeNanos())) return
+            if (!observationOrder.accept(observedAt, SystemClock.elapsedRealtimeNanos())) return
 
             advertisementDeduplicator.markProcessed(address)
             // Retain the lid's existing grace period after an accepted delivery.
@@ -293,7 +295,7 @@ class BLEManager(private val context: Context) {
                     listener.onDeviceStatusChanged(parsedStatus, previousIdentityStatus)
                 }
 
-                if (lidState.observe(parsedStatus.lidOpen, result.timestampNanos)) {
+                if (lidState.observe(parsedStatus.lidOpen, observedAt)) {
                     listener.onLidStateChanged(parsedStatus.lidOpen)
                     Log.d(TAG, "Lid state ${if (parsedStatus.lidOpen) "opened" else "closed"}")
                 }

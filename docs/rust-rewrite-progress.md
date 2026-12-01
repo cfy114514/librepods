@@ -18,13 +18,14 @@
 - Rust builds the seven outbound TiPi layouts. Their bare and framed bytes match a fixture captured from the prior Kotlin writer, including case-sensitive source text, fixed padding and the nearby-UI offset. Kotlin still chooses the peers and sequences the sends.
 - Rust builds ATT read/write requests and decodes receive headers without copying their bodies. The Android mailbox retains one matching reply, and notifications with a high handle byte never alias a supported one-byte handle.
 - BLE proximity decoding now returns the model ID, color and connection code alongside battery and wear status in the same JNI value. Known labels and signed/unsigned unknown-code fallbacks match the existing scan behavior.
-- The FOSS and Play debug APKs built and each passed all 633 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 18, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
+- Expired, duplicate and superseded BLE observations now skip address verification, encryption-key lookup and payload decoding. Final admission still checks the current identity and timestamp after decoding.
+- The FOSS and Play debug APKs built and each passed all 634 JVM tests. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Both APKs contain the checked JNI symbols on all four Android ABIs. Windows host `cargo test --locked` and formatting checks also passed.
 - A disposable Android 36 x86_64 emulator started the FOSS APK and reported successful loading of the packaged Rust library.
 - Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 - The physical phone reported recovery mode over ADB. Bluetooth verification still requires a running Android device paired with AirPods.
 
 ## Next batch
 
-Continue with BLE scan work avoidance. Check whether stale or already superseded observations can skip key lookup and decryption before the existing final admission step. Keep the final timestamp, current identity, and callback checks in place.
+Continue with the Rust PCM sample conversion hot loop. Measure the current and proposed implementation with the same 8-, 16- and 32-bit sample blocks. Keep bit-for-bit PCM output and bound any performance claim to the measured host.
 
 The current work window ends on 2026-12-02 at 08:00 Asia/Shanghai.

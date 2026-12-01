@@ -31,10 +31,19 @@ private class Fixture : AutoCloseable {
     val newAddresses = mutableListOf<String>()
     val lids = mutableListOf<Boolean>()
     var disappearances = 0
+    var encryptionKeyLookups = 0
+        private set
+    var beforeEncryptionKeyLookup: (() -> Unit)? = null
     val values = mutableMapOf("IRK" to Base64.getEncoder().encodeToString(KEY),
         "IRK_owner" to OWNER, "mac_address" to OWNER)
     private val preferences = object : SharedPreferences {
-        override fun getString(key: String, default: String?): String? = values[key] ?: default
+        override fun getString(key: String, default: String?): String? {
+            if (key == "ENC_KEY") {
+                encryptionKeyLookups++
+                beforeEncryptionKeyLookup?.invoke()
+            }
+            return values[key] ?: default
+        }
     }
     val manager = BLEManager(Context(preferences, BluetoothManager(BluetoothAdapter(scanner)))).apply {
         setAirPodsStatusListener(object : BLEManager.AirPodsStatusListener {
@@ -257,6 +266,31 @@ private fun scanMetadataKeepsKnownAndUnknownLabels() = Fixture().use { f ->
     check(f.changed.single() == unknown)
 }
 
+private fun obsoleteObservationsSkipEncryptionKeyLookup() = Fixture().use { f ->
+    SystemClock.now = 20_000
+    f.single(seen = 1_000)
+    check(f.encryptionKeyLookups == 0 && f.battery.isEmpty())
+    f.single(seen = 19_000)
+    f.single(seen = 18_999, address = rotatingAddress())
+    f.single(seen = 19_000)
+    check(f.encryptionKeyLookups == 1 && f.battery.single().lastSeen == 19_000L)
+}
+
+private fun finalAdmissionUsesTimeAfterDecoding() = Fixture().use { f ->
+    SystemClock.now = 1_000
+    f.beforeEncryptionKeyLookup = { SystemClock.now = 1_001 }
+    f.single(seen = 1_001)
+    check(f.battery.single().lastSeen == 1_001L)
+
+    SystemClock.now = 2_000
+    f.beforeEncryptionKeyLookup = { SystemClock.now = 17_001 }
+    f.single(seen = 2_000)
+    check(f.encryptionKeyLookups == 2 && f.battery.single().lastSeen == 1_001L)
+    f.beforeEncryptionKeyLookup = null
+    f.single(seen = 17_000)
+    check(f.battery.last().lastSeen == 17_000L)
+}
+
 fun main() {
     check(BluetoothCryptography.verifyRPA(ADDRESS, KEY) && BluetoothCryptography.verifyRPA(rotatingAddress(), KEY))
     val cases = listOf(
@@ -277,7 +311,9 @@ fun main() {
         "new IRK resets ordering" to ::changingIrkResetsOrderingForTheNewIdentity,
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,
         "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond,
-        "scan metadata retains known and unknown labels" to ::scanMetadataKeepsKnownAndUnknownLabels
+        "scan metadata retains known and unknown labels" to ::scanMetadataKeepsKnownAndUnknownLabels,
+        "obsolete observations skip encryption key lookup" to ::obsoleteObservationsSkipEncryptionKeyLookup,
+        "final admission uses time after decoding" to ::finalAdmissionUsesTimeAfterDecoding
     )
     var failures = 0
     for ((name, test) in cases) {

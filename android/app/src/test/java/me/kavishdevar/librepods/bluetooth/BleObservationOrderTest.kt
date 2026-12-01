@@ -27,6 +27,17 @@ class BleObservationOrderTest {
         assertTrue(order.accept(ms(1_000), ms(16_000)))
     }
 
+    @Test fun precheckRejectsOnlyObservationsThatCannotBecomeCurrent() {
+        assertTrue(order.isObsolete(-1, ms(16_000)))
+        assertTrue(order.isObsolete(ms(1_000) - 1, ms(16_000)))
+        assertFalse(order.isObsolete(ms(1_000), ms(16_000)))
+        assertFalse(order.isObsolete(ms(17_000), ms(16_000)))
+        assertTrue(order.accept(ms(12_000), ms(16_000)))
+        assertTrue(order.isObsolete(ms(12_000), ms(16_000)))
+        assertFalse(order.isObsolete(ms(13_000), ms(16_000)))
+        assertTrue(order.accept(ms(12_500), ms(16_000)))
+    }
+
     @Test fun oldResultsCannotEstablishPresenceWithoutAnEarlierObservation() {
         assertFalse(order.accept(ms(1_000), ms(20_000)))
         assertTrue(order.accept(ms(19_000), ms(20_000)))

@@ -7,9 +7,14 @@ internal class BleObservationOrder(timeoutMillis: Long) {
     private val timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
     private var newestTimestampNanos: Long? = null
 
+    /** A future timestamp may become valid while the advertisement is being decoded. */
+    fun isObsolete(timestampNanos: Long, nowNanos: Long): Boolean =
+        timestampNanos < 0 ||
+            (timestampNanos <= nowNanos && nowNanos - timestampNanos > timeoutNanos) ||
+            newestTimestampNanos?.let { timestampNanos <= it } == true
+
     fun accept(timestampNanos: Long, nowNanos: Long): Boolean {
-        if (timestampNanos < 0 || timestampNanos > nowNanos || nowNanos - timestampNanos > timeoutNanos) return false
-        if (newestTimestampNanos?.let { timestampNanos <= it } == true) return false
+        if (timestampNanos > nowNanos || isObsolete(timestampNanos, nowNanos)) return false
         newestTimestampNanos = timestampNanos
         return true
     }
