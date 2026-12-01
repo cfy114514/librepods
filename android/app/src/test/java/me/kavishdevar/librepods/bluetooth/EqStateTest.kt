@@ -50,6 +50,26 @@ class EqStateTest {
         }
     }
 
+    @Test fun customEqKeepsBareAndFramedBytesAndSignedReadback() {
+        val eq = CustomEq(258, 0, 50, 100)
+        val bare = byteArrayOf(0x63, 0, 5, 0, 1, 2, 0, 50, 100)
+        val framed = byteArrayOf(4, 0, 4, 0) + bare
+        assertArrayEquals(bare, eq.toPacket())
+        assertArrayEquals(framed, eq.toFramedPacket())
+        assertEquals(eq.copy(state = 2), manager.parseCustomEqPacket(framed))
+
+        val extended = framed.copyOf(14).apply { this[9] = -128 }
+        assertEquals(eq.copy(state = -128), manager.parseCustomEqPacket(extended))
+        val unusualLength = extended.copyOf().apply {
+            this[6] = -1
+            this[7] = 1
+        }
+        assertEquals(511, NativeEqualizer.decode(unusualLength).toInt() and 0xffff)
+        extended[12] = -1
+        assertThrows(IllegalArgumentException::class.java) { manager.parseCustomEqPacket(extended) }
+        assertThrows(IllegalArgumentException::class.java) { manager.parseCustomEqPacket(framed.copyOf(12)) }
+    }
+
     @Test fun eqBuffersCannotBeChangedByTheirCallerOrReader() {
         val source = FloatArray(8) { it.toFloat() }
         manager.setHeadphoneEqState(source, phone = true, media = false)

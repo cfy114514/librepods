@@ -931,14 +931,20 @@ class AACPManager {
     }
 
     fun sendCustomEqPacket(customEq: CustomEq): Boolean {
-        return sendDataPacket(customEq.toPacket())
+        return sendPacket(customEq.toFramedPacket())
     }
 
     fun parseCustomEqPacket(packet: ByteArray): CustomEq {
-        val (length, state, low, mid, high) = NativeEqualizer.decode(packet)
+        val fields = NativeEqualizer.decode(packet)
+        val length = fields.toInt() and 0xffff
         if (length != 5) {
             Log.w(TAG, "parseCustomEqPacket: unexpected length ($length). parsing normally")
         }
-        return CustomEq(state, low, mid, high)
+        return CustomEq(
+            state = (fields ushr 16).toByte().toInt(),
+            low = (fields ushr 24).toByte().toInt(),
+            mid = (fields ushr 32).toByte().toInt(),
+            high = (fields ushr 40).toByte().toInt(),
+        )
     }
 }

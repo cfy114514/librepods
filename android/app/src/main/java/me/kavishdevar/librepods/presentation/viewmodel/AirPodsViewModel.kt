@@ -348,7 +348,7 @@ class AirPodsViewModel : ViewModel() {
     }
 
     private fun enqueueEq(eq: CustomEq) =
-        enqueueSetting(customEqWriteKey, service.aacpManager.createDataPacket(eq.toPacket()))
+        enqueueSetting(customEqWriteKey, eq.toFramedPacket())
 
     override fun onCleared() {
         synchronized(this) {

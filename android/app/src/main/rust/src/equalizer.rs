@@ -1,6 +1,7 @@
+use crate::aacp::{CUSTOM_EQ, HEADER};
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JFloatArray, JObject};
-use jni::sys::{jbyte, jbyteArray, jfloat, jint, jintArray};
+use jni::sys::{jboolean, jbyte, jbyteArray, jfloat, jint, jlong};
 use std::ptr;
 
 fn offset(level: i32, limit: f32) -> f32 {
@@ -19,22 +20,7 @@ fn level(offset: f32, limit: f32) -> Option<i32> {
     Some(100_i32.wrapping_sub(rounded))
 }
 
-fn packet(opcode: i8, state: i32, low: i32, mid: i32, high: i32) -> [u8; 9] {
-    [i32::from(opcode), 0, 5, 0, 1, state, low, mid, high].map(|value| value as u8)
-}
-
-fn fields(payload: [i8; 7]) -> [i32; 5] {
-    // The length is unsigned little-endian. State and band values historically
-    // used Kotlin Byte.toInt(); keep that signed conversion for invalid packets.
-    let [lo, hi, _, state, low, mid, high] = payload;
-    [
-        i32::from(u16::from_le_bytes([lo as u8, hi as u8])),
-        state.into(),
-        low.into(),
-        mid.into(),
-        high.into(),
-    ]
-}
+const CUSTOM_EQ_FRAME_SIZE: usize = HEADER.len() + 9;
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_offset(
@@ -92,16 +78,28 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_drag(
 pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_encode(
     env: JNIEnv,
     _: JObject,
-    opcode: jbyte,
     state: jint,
     low: jint,
     mid: jint,
     high: jint,
+    framed: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        Ok(env
-            .byte_array_from_slice(&packet(opcode, state, low, mid, high))?
-            .into_raw())
+        let mut packet = [0; CUSTOM_EQ_FRAME_SIZE];
+        packet[..HEADER.len()].copy_from_slice(&HEADER);
+        packet[HEADER.len()..].copy_from_slice(&[
+            CUSTOM_EQ,
+            0,
+            5,
+            0,
+            1,
+            state as u8,
+            low as u8,
+            mid as u8,
+            high as u8,
+        ]);
+        let start = if framed != 0 { 0 } else { HEADER.len() };
+        Ok(env.byte_array_from_slice(&packet[start..])?.into_raw())
     })
 }
 
@@ -110,22 +108,22 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_decode
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
-) -> jintArray {
-    crate::jni_or(env, ptr::null_mut(), |env| {
-        if env.get_array_length(&packet)? < 13 {
+) -> jlong {
+    crate::jni_or(env, 0, |env| {
+        if (env.get_array_length(&packet)? as usize) < CUSTOM_EQ_FRAME_SIZE {
             env.throw_new(
                 "java/lang/IllegalArgumentException",
                 "Truncated custom EQ packet",
             )?;
-            return Ok(ptr::null_mut());
+            return Ok(0);
         }
         let mut payload = [0; 7];
         // The AACP prefix has six bytes. Extra payload bytes are ignored.
         env.get_byte_array_region(&packet, 6, &mut payload)?;
-        let values = fields(payload);
-        let array = env.new_int_array(values.len() as i32)?;
-        env.set_int_array_region(&array, 0, &values)?;
-        Ok(array.into_raw())
+        let [len_lo, len_hi, _, state, low, mid, high] = payload.map(|byte| byte as u8);
+        Ok(i64::from_le_bytes([
+            len_lo, len_hi, state, low, mid, high, 0, 0,
+        ]))
     })
 }
 
@@ -207,17 +205,5 @@ mod tests {
         assert_eq!(level(-0.25, 25.0), Some(50)); // 49.5 rounds up, then the axis is inverted.
         assert_eq!(level(0.25, 25.0), Some(49));
         assert_eq!(level(0.0, 0.0), None);
-    }
-
-    #[test]
-    fn packet_retains_signed_fields_and_little_endian_length() {
-        assert_eq!(
-            packet(0x63, 258, 0, 50, 100),
-            [0x63, 0, 5, 0, 1, 2, 0, 50, 100]
-        );
-        assert_eq!(
-            fields([-1, 1, 1, -128, 0, 100, -1]),
-            [511, -128, 0, 100, -1]
-        );
     }
 }

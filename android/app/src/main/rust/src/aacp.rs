@@ -7,7 +7,7 @@ use std::ptr;
 
 mod routing;
 
-const HEADER: [u8; 4] = [4, 0, 4, 0];
+pub(crate) const HEADER: [u8; 4] = [4, 0, 4, 0];
 const BATTERY_INFO: u8 = 4;
 const EAR_DETECTION: u8 = 6;
 const CONTROL_COMMAND: u8 = 9;
@@ -25,7 +25,7 @@ const PROXIMITY_KEYS_RESPONSE: u8 = 0x31;
 const CONVERSATION_AWARENESS: u8 = 0x4b;
 const SET_FEATURE_FLAGS: u8 = 0x4d;
 const HEADPHONE_ACCOMMODATION: u8 = 0x53;
-const CUSTOM_EQ: u8 = 0x63;
+pub(crate) const CUSTOM_EQ: u8 = 0x63;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 const INVALID_HEADER: jint = -1;
