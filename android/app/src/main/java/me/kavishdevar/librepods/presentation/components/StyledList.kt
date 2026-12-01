@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,17 +105,10 @@ internal fun ListHeading(title: String?, material: Boolean, bottom: Dp = 12.dp) 
     }
 }
 
-@Composable
-internal fun segmentedItemShapes(index: Int, count: Int) = ListItemDefaults.shapes().run {
-    val outer = 24.dp
-    val inner = 8.dp
-    val top = if (count == 1 || index == 0) outer else inner
-    val bottom = if (count == 1 || index == count - 1) outer else inner
-    val round = RoundedCornerShape(outer)
-    copy(
-        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
-        pressedShape = round, selectedShape = round, hoveredShape = round
-    )
+internal fun settingsRowShape(index: Int, count: Int): RoundedCornerShape {
+    val top = if (index == 0) 24.dp else 8.dp
+    val bottom = if (index == count - 1) 24.dp else 8.dp
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
 class StyledListScope {

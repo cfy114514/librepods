@@ -56,7 +56,6 @@ import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.BackdropEffectScope
-import com.kyant.backdrop.shadow.Shadow
 import com.kyant.backdrop.effects.lens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -66,8 +65,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
-
-internal val thumbShadow = Shadow(radius = 4.dp, color = Color.Black.copy(0.05f))
 
 internal fun HapticFeedback.toggleChanged(checked: Boolean) =
     performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
