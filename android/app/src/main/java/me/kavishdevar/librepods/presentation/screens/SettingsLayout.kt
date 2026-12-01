@@ -105,9 +105,16 @@ internal fun SettingsColumn(
 
 /** Pages below the app bar have an additional 16 dp of space above and below their controls. */
 @Composable
-internal fun ScrollableSettingsPage(content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollableSettingsPage(content: @Composable ColumnScope.() -> Unit) =
+    ScrollableSettingsPage(0.dp, content = content)
+
+@Composable
+internal fun ScrollableSettingsPage(
+    spacing: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit
+) {
     SettingsColumn(
-        modifier = Modifier.settingsSurface().verticalScroll(rememberScrollState()),
+        modifier = modifier.settingsSurface().verticalScroll(rememberScrollState()),
+        spacing = spacing,
         topPadding = settingsTopPadding() + 16.dp,
         bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp,
         content = content

@@ -18,16 +18,11 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.bluetooth.ATTHandles
@@ -37,15 +32,13 @@ import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 
 @Composable
 fun HearingProtectionScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Unit) {
-    val backdrop = rememberLayerBackdrop()
     val state by viewModel.uiState.collectAsState()
 
-    SettingsColumn(modifier = Modifier.settingsSurface().layerBackdrop(backdrop)) {
+    ScrollableSettingsPage(spacing = 12.dp) {
         PremiumPrompt(!state.isPremium, navigateToPurchase)
 
         if (state.vendorIdHook) {
             LoudSoundReductionToggle(viewModel, state, title = R.string.environmental_noise)
-            Spacer(modifier = Modifier.height(12.dp))
         }
         DeviceControlToggle(viewModel, state, ControlCommandIdentifiers.PPE_TOGGLE_CONFIG,
             R.string.ppe, R.string.workspace_use_description, title = R.string.workspace_use)

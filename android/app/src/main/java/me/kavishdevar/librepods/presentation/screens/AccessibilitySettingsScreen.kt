@@ -18,10 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
@@ -31,21 +27,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledSlider
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
-import kotlin.io.encoding.ExperimentalEncodingApi
 
-@SuppressLint("DefaultLocale")
-@ExperimentalHazeMaterialsApi
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalEncodingApi::class)
 @Composable
 fun AccessibilitySettingsScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Unit, navigateToTransparencyCustomization: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
@@ -53,10 +43,7 @@ fun AccessibilitySettingsScreen(viewModel: AirPodsViewModel, navigateToPurchase:
     val hearingAid = state.controlStates[ControlCommandIdentifiers.HEARING_AID]
     val hearingAidEnabled = hearingAid?.firstOrNull()?.toInt() == 1 && hearingAid.getOrNull(1)?.toInt() == 1
 
-    SettingsColumn(
-        modifier = Modifier.settingsSurface().verticalScroll(rememberScrollState()),
-        spacing = 8.dp
-    ) {
+    ScrollableSettingsPage(spacing = 8.dp) {
         PremiumPrompt(!state.isPremium, navigateToPurchase)
 
         val speedLabels = listOf(R.string.default_option, R.string.slower, R.string.slowest).map { stringResource(it) }
