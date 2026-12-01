@@ -22,165 +22,99 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import me.kavishdevar.librepods.R
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
 @Composable
-fun VerticalVolumeSlider(
-    displayFraction: Float,
-    maxVolume: Int,
-    onVolumeChange: (Int) -> Unit,
-    initialFraction: Float,
-    onDragStateChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    baseSliderHeight: Dp = 400.dp,
-    baseSliderWidth: Dp = 145.dp,
-    baseCornerRadius: Dp = 45.dp,
-    maxStretchFactor: Float = 1.15f,
-    minCompressionFactor: Float = 0.875f,
-    stretchSensitivity: Float = 1.0f,
-    compressionSensitivity: Float = 1.0f,
-    cornerRadiusChangeFactor: Float = 0.2f,
-    directionalStretchRatio: Float = 0.75f
-) {
-    val trackColor = Color(0x593C3C3E)
-    val progressColor = Color.White
-
-    var dragFraction by remember { mutableFloatStateOf(initialFraction) }
-    var isDragging by remember { mutableStateOf(false) }
-    var lastDragVolume by remember { mutableStateOf<Int?>(null) }
-    val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
-    val currentOnDragStateChange by rememberUpdatedState(onDragStateChange)
+internal fun VerticalVolumeSlider(level: Int, maxVolume: Int, height: Dp, onVolumeChange: (Int) -> Unit) {
+    val displayFraction = level.toFloat() / maxVolume
+    var dragging by remember { mutableStateOf(false) }
+    var raw by remember { mutableFloatStateOf(displayFraction) }
+    var lastSent by remember { mutableStateOf<Int?>(null) }
+    val write by rememberUpdatedState(onVolumeChange)
+    val measuredHeight = with(LocalDensity.current) { height.toPx() }
+    val current = (if (dragging) raw else displayFraction).coerceIn(0f, 1f)
+    val fill by animateFloatAsState(current, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium), label = "Volume")
+    val over = if (dragging) ((raw - current) * 2f).coerceIn(-1f, 1f) else 0f
+    val stretch by animateFloatAsState(over, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "Stretch")
+    val magnitude = abs(stretch)
+    val addedHeight = height * min(0.15f, magnitude * 0.3f)
+    val width = 145.dp * (1f - magnitude * 0.3f).coerceAtLeast(0.875f)
+    val radius = 48.dp * (1f + maxOf(0.5f, magnitude))
+    var keyboardLevel by remember(level, maxVolume) { mutableIntStateOf(level) }
+    val position = (current * maxVolume).roundToInt()
+    val label = stringResource(R.string.volume_control)
     LaunchedEffect(displayFraction, maxVolume) {
-        if (isDragging && (displayFraction * maxVolume).roundToInt() != lastDragVolume) lastDragVolume = null
-    }
-
-    var rawDragPosition by remember { mutableFloatStateOf(initialFraction) }
-    var overscrollAmount by remember { mutableFloatStateOf(0f) }
-
-    val baseHeightPx = with(LocalDensity.current) { baseSliderHeight.toPx() }
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = (if (isDragging) dragFraction else displayFraction).coerceIn(0f, 1f),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "ProgressAnimation"
-    )
-
-    val animatedOverscroll by animateFloatAsState(
-        targetValue = overscrollAmount,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "OverscrollAnimation"
-    )
-
-    val overscroll = abs(animatedOverscroll)
-    val stretch = min((maxStretchFactor - 1f).coerceAtLeast(0f), overscroll * stretchSensitivity)
-    val extraHeight = (stretch * baseSliderHeight.value).dp
-    val offsetY = if (overscroll > 0.001f) {
-        val offset = extraHeight * (directionalStretchRatio - 0.5f)
-        (-sign(animatedOverscroll) * offset.value).dp
-    } else 0.dp
-    val heightStretch = baseSliderHeight + extraHeight
-    val compression = min(1f - minCompressionFactor, overscroll * compressionSensitivity)
-    val widthCompression = baseSliderWidth * max(minCompressionFactor, 1f - compression)
-    val dynamicCornerRadius = baseCornerRadius * (1f - min(cornerRadiusChangeFactor, overscroll * cornerRadiusChangeFactor * 2f))
-
-    fun beginOrEndDrag(dragging: Boolean) {
-        isDragging = dragging
-        lastDragVolume = null
-        if (dragging) dragFraction = displayFraction
-        rawDragPosition = dragFraction
-        overscrollAmount = 0f
-        currentOnDragStateChange(dragging)
+        if (dragging && (displayFraction * maxVolume).roundToInt() != lastSent) lastSent = null
     }
 
     Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .height(heightStretch)
-                .width(widthCompression)
-                .offset(y = offsetY)
-                .clip(RoundedCornerShape(dynamicCornerRadius))
-                .background(trackColor)
-                .pointerInput(maxVolume) {
-                    detectTapGestures { offset ->
-                        val newFraction = 1f - (offset.y / size.height).coerceIn(0f, 1f)
-                        dragFraction = newFraction
-                        rawDragPosition = newFraction
-                        overscrollAmount = 0f
-
-                        val newVolume = (newFraction * maxVolume).roundToInt()
-                        currentOnVolumeChange(newVolume)
-                    }
+        Modifier.size(width, height + addedHeight)
+            .offset(y = if (magnitude > 0.001f) addedHeight * (-sign(stretch) * 0.25f) else 0.dp)
+            .clip(RoundedCornerShape(radius)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..maxVolume.toFloat(), (maxVolume - 1).coerceAtLeast(0))
+                setProgress { next ->
+                    if (next.isFinite()) write(next.roundToInt().coerceIn(0, maxVolume))
+                    next.isFinite()
                 }
-                .draggable(
-                    orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta ->
-                        rawDragPosition -= (delta / baseHeightPx)
-
-                        dragFraction = rawDragPosition.coerceIn(0f, 1f)
-
-                        overscrollAmount = when {
-                            rawDragPosition > 1f -> min(1.0f, (rawDragPosition - 1f) * 2.0f)
-                            rawDragPosition < 0f -> max(-1.0f, rawDragPosition * 2.0f)
-                            else -> 0f
-                        }
-
-                        val newVolume = (dragFraction * maxVolume).roundToInt()
-                        if (newVolume != lastDragVolume) {
-                            lastDragVolume = newVolume
-                            currentOnVolumeChange(newVolume)
-                        }
-                    },
-                    onDragStarted = { beginOrEndDrag(true) },
-                    onDragStopped = { beginOrEndDrag(false) }
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(animatedProgress)
-                    .background(progressColor)
-            )
-        }
+            }
+            .onKeyEvent { event ->
+                val delta = when (event.key) {
+                    Key.DirectionUp, Key.DirectionRight -> 1
+                    Key.DirectionDown, Key.DirectionLeft -> -1
+                    else -> return@onKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) {
+                    keyboardLevel = (keyboardLevel + delta).coerceIn(0, maxVolume)
+                    write(keyboardLevel)
+                }
+                true
+            }.focusable()
+            .pointerInput(maxVolume) {
+                detectTapGestures { point ->
+                    raw = 1f - (point.y / size.height).coerceIn(0f, 1f)
+                    write((raw * maxVolume).roundToInt())
+                }
+            }
+            .draggable(
+                state = rememberDraggableState { delta ->
+                    raw -= delta / measuredHeight
+                    val value = (raw.coerceIn(0f, 1f) * maxVolume).roundToInt()
+                    if (value != lastSent) {
+                        lastSent = value
+                        write(value)
+                    }
+                },
+                orientation = Orientation.Vertical,
+                onDragStarted = { raw = displayFraction; lastSent = null; dragging = true },
+                onDragStopped = { dragging = false; lastSent = null }
+            ),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(fill).background(MaterialTheme.colorScheme.primary))
     }
 }
