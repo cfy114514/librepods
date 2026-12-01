@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.bluetooth
 
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AudioSourceType
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -128,7 +131,11 @@ class AacpPacketValidationTest {
 
     @Test fun binaryRoutingReplyPreservesDeviceTypePriorityAndIndependentTags() {
         val header = byteArrayOf(4, 0, 4, 0, 0x11, 0, 0xff.toByte(), 5, 4, 3, 2, 1)
-        fun flags(tags: String) = NativeAacp.routingFlags(header + tags.encodeToByteArray())
+        fun flags(tags: String): Int {
+            val reply = NativeAacp.decodeRoutingReply(header + tags.encodeToByteArray())
+            assertEquals("01:02:03:04:05:FF", NativeAacp.senderAddress(reply))
+            return NativeAacp.senderMetadata(reply).toInt()
+        }
 
         val both = flags("Android\u0000iPad\u0000SetOwnershipToFalse\u0000ReverseBannerTapped\u0000ShowNearbyUI")
         assertEquals("iPad", NativeAacp.routingDeviceType(both))
@@ -141,5 +148,35 @@ class AacpPacketValidationTest {
         assertEquals(NativeAacp.SHOW_NEARBY_UI, flags("ShowNearbyUI"))
         assertEquals(0, flags("setOwnershipToFalse\u0000ShowNearby"))
         assertNull(NativeAacp.routingDeviceType(0))
+    }
+
+    @Test fun audioSourceKeepsAddressByteOrderAndUnsignedOctets() {
+        val prefix = byteArrayOf(4, 0, 4, 0, 0x0e, 0, -1, 1, 0, -128, 0x32, -86)
+        val address = "AA:32:80:00:01:FF"
+        for (type in AudioSourceType.entries) {
+            assertEquals(address to type, manager.parseAudioSourceResponse(prefix + type.value + 0x44.toByte()))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseAudioSourceResponse(prefix + 0xff.toByte())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.parseAudioSourceResponse(prefix.copyOf().apply { this[4] = 0x11 } + 1.toByte())
+        }
+    }
+
+    @Test fun stemPressKeepsEveryPressAndBudPairAndRejectsMalformedEvents() {
+        val prefix = byteArrayOf(4, 0, 4, 0, 0x19, 0x7f)
+        for (press in StemPressType.entries) {
+            for (bud in StemPressBudType.entries) {
+                assertEquals(press to bud, manager.parseStemPressResponse(prefix + press.value + bud.value))
+            }
+        }
+        val singleLeft = prefix + 5.toByte() + 1.toByte()
+        for (bad in listOf(singleLeft.copyOf(7), singleLeft.copyOf(9),
+            singleLeft.copyOf().apply { this[4] = 0x0e },
+            singleLeft.copyOf().apply { this[6] = 4 },
+            singleLeft.copyOf().apply { this[7] = 3 })) {
+            assertThrows(IllegalArgumentException::class.java) { manager.parseStemPressResponse(bad) }
+        }
     }
 }

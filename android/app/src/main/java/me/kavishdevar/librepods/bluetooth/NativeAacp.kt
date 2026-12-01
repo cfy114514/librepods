@@ -6,6 +6,7 @@ internal object NativeAacp {
     const val SET_OWNERSHIP_TO_FALSE = 1
     const val REVERSE_BANNER_TAPPED = 2
     const val SHOW_NEARBY_UI = 4
+    private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray
@@ -13,7 +14,12 @@ internal object NativeAacp {
     /** Low byte is the identifier, followed by four value bytes and one length byte. */
     external fun decodeControlCommand(packet: ByteArray): Long
 
-    external fun routingFlags(packet: ByteArray): Int
+    /** Each returns the sender address in the low six bytes and event metadata above it. */
+    external fun decodeRoutingReply(packet: ByteArray): Long
+    external fun decodeAudioSource(packet: ByteArray): Long
+
+    /** Low byte is the press event, followed by the bud identifier. */
+    external fun decodeStemPress(packet: ByteArray): Int
 
     /** Each reading packs unsigned component, level and status bytes, in that order. */
     external fun batteryReadings(packet: ByteArray): IntArray?
@@ -26,6 +32,17 @@ internal object NativeAacp {
 
     /** Validates the reply and returns pairs of known key types and offsets. */
     external fun proximityKeyOffsets(packet: ByteArray): IntArray
+
+    fun senderMetadata(sender: Long): Byte = (sender ushr 48).toByte()
+
+    fun senderAddress(sender: Long): String = buildString(17) {
+        for (index in 5 downTo 0) {
+            if (index != 5) append(':')
+            val octet = (sender ushr (8 * index)).toInt() and 255
+            append(HEX_DIGITS[octet ushr 4])
+            append(HEX_DIGITS[octet and 15])
+        }
+    }
 
     fun routingDeviceType(flags: Int): String? = routingDeviceTypes.getOrNull((flags ushr 3) - 1)
 }

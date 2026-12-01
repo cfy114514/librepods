@@ -337,17 +337,13 @@ class AACPManager {
     }
 
     fun parseStemPressResponse(data: ByteArray): Pair<StemPressType, StemPressBudType> {
-        if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Stem Press Response: ${data.toHexString(packetHex)}")
-        if (data.size != 8) {
-            throw IllegalArgumentException("Data array too short to parse Stem Press Response")
-        }
-        if (data[4] != Opcodes.STEM_PRESS) {
-            throw IllegalArgumentException("Data array does not start with STEM_PRESS opcode")
-        }
-        val type = StemPressType.fromByte(data[6])
-            ?: throw IllegalArgumentException("Unknown Stem Press Type: ${data[5]}")
-        val bud = StemPressBudType.fromByte(data[7])
-            ?: throw IllegalArgumentException("Unknown Stem Press Bud Type: ${data[6]}")
+        val event = NativeAacp.decodeStemPress(data)
+        val press = event.toByte()
+        val side = (event ushr 8).toByte()
+        val type = StemPressType.fromByte(press)
+            ?: throw IllegalArgumentException("Unknown Stem Press Type: $press")
+        val bud = StemPressBudType.fromByte(side)
+            ?: throw IllegalArgumentException("Unknown Stem Press Bud Type: $side")
         return Pair(type, bud)
     }
 
@@ -488,7 +484,10 @@ class AACPManager {
 
                 Opcodes.PROXIMITY_KEYS_RSP -> receiver()?.onProximityKeysReceived(packet)
 
-                Opcodes.STEM_PRESS -> receiver()?.onStemPressReceived(packet)
+                Opcodes.STEM_PRESS -> {
+                    if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Stem Press Response: ${packet.toHexString(packetHex)}")
+                    receiver()?.onStemPressReceived(packet)
+                }
 
                 Opcodes.AUDIO_SOURCE -> {
                     try {
@@ -511,10 +510,9 @@ class AACPManager {
                 }
 
                 Opcodes.SMART_ROUTING_RESP -> {
-                    val flags = NativeAacp.routingFlags(packet)
-                    val sender =
-                        packet.sliceArray(6..11).reversedArray().toHexString(addressHex)
-
+                    val reply = NativeAacp.decodeRoutingReply(packet)
+                    val flags = NativeAacp.senderMetadata(reply).toInt()
+                    val sender = NativeAacp.senderAddress(reply)
                     val reportedType = NativeAacp.routingDeviceType(flags)
                     if (!updateDeviceState(current) {
                         if (reportedType != null) connectedDevices.find { it.mac == sender }?.type = reportedType
@@ -931,19 +929,11 @@ class AACPManager {
     }
 
     fun parseAudioSourceResponse(data: ByteArray): Pair<String, AudioSourceType> {
-
-        if (data.size < 13) {
-            throw IllegalArgumentException("Data array too short to parse Audio Source Response")
-        }
-        if (data[4] != Opcodes.AUDIO_SOURCE) {
-            throw IllegalArgumentException("Data array does not start with AUDIO_SOURCE opcode")
-        }
-        val macBytes = data.sliceArray(6..11).reversedArray()
-        val mac = macBytes.toHexString(addressHex)
-        val typeByte = data[12]
+        val source = NativeAacp.decodeAudioSource(data)
+        val typeByte = NativeAacp.senderMetadata(source)
         val type = AudioSourceType.fromByte(typeByte)
             ?: throw IllegalArgumentException("Unknown Audio Source Type: $typeByte")
-        return Pair(mac, type)
+        return Pair(NativeAacp.senderAddress(source), type)
     }
 
     fun parseConnectedDevicesResponse(data: ByteArray): List<ConnectedDevice> {

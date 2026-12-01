@@ -6,6 +6,8 @@ use std::ptr;
 
 const HEADER: [u8; 4] = [4, 0, 4, 0];
 const CONTROL_COMMAND: u8 = 9;
+const AUDIO_SOURCE: u8 = 0x0e;
+const STEM_PRESS: i8 = 0x19;
 const CONNECTED_DEVICES: i8 = 0x2e;
 const PROXIMITY_KEYS_RESPONSE: i8 = 0x31;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
@@ -68,28 +70,76 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     })
 }
 
-fn routing_flags(packet: &[u8]) -> i32 {
+fn pack_sender(address_le: [u8; 6], metadata: u8) -> jlong {
+    let [a, b, c, d, e, f] = address_le;
+    i64::from_le_bytes([a, b, c, d, e, f, metadata, 0])
+}
+
+fn routing_flags(packet: &[u8]) -> u8 {
     // These ASCII tags remain recognizable inside binary packets, including invalid UTF-8.
     let contains = |tag: &[u8]| packet.windows(tag.len()).any(|bytes| bytes == tag);
     let device_type = ROUTING_DEVICE_TYPES
         .iter()
         .position(|tag| contains(tag))
-        .map_or(0, |index| index as i32 + 1);
+        .map_or(0, |index| index as u8 + 1);
     (device_type << 3)
-        | i32::from(contains(b"SetOwnershipToFalse"))
-        | (i32::from(contains(b"ReverseBannerTapped")) << 1)
-        | (i32::from(contains(b"ShowNearbyUI")) << 2)
+        | u8::from(contains(b"SetOwnershipToFalse"))
+        | (u8::from(contains(b"ReverseBannerTapped")) << 1)
+        | (u8::from(contains(b"ShowNearbyUI")) << 2)
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_routingFlags(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeRoutingReply(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jlong {
+    crate::jni_or(env, 0, |env| {
+        let packet = env.convert_byte_array(packet)?;
+        let Some(address) = packet.get(6..).and_then(|data| data.first_chunk::<6>()) else {
+            return invalid_packet(env, "Truncated smart routing response");
+        };
+        Ok(pack_sender(*address, routing_flags(&packet)))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeAudioSource(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+) -> jlong {
+    crate::jni_or(env, 0, |env| {
+        if env.get_array_length(&packet)? < 13 {
+            return invalid_packet(env, "Data array too short to parse Audio Source Response");
+        }
+        let mut payload = [0; 9];
+        env.get_byte_array_region(packet, 4, &mut payload)?;
+        let [opcode, _, a, b, c, d, e, f, kind] = payload.map(|byte| byte as u8);
+        if opcode != AUDIO_SOURCE {
+            return invalid_packet(env, "Data array does not start with AUDIO_SOURCE opcode");
+        }
+        Ok(pack_sender([a, b, c, d, e, f], kind))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeStemPress(
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
 ) -> jint {
     crate::jni_or(env, 0, |env| {
-        let packet = env.convert_byte_array(packet)?;
-        Ok(routing_flags(&packet))
+        if env.get_array_length(&packet)? != 8 {
+            return invalid_packet(env, "Expected an 8-byte Stem Press Response");
+        }
+        let mut payload = [0; 4];
+        env.get_byte_array_region(packet, 4, &mut payload)?;
+        let [opcode, _, kind, bud] = payload;
+        if opcode != STEM_PRESS {
+            return invalid_packet(env, "Data array does not start with STEM_PRESS opcode");
+        }
+        Ok(jint::from(u16::from_le_bytes([kind as u8, bud as u8])))
     })
 }
 
