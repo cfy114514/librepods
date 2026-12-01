@@ -10,5 +10,8 @@ internal object NativeAacp {
 
     external fun routingFlags(packet: ByteArray): Int
 
+    /** Each reading packs unsigned component, level and status bytes, in that order. */
+    external fun batteryReadings(packet: ByteArray): IntArray?
+
     fun routingDeviceType(flags: Int): String? = routingDeviceTypes.getOrNull((flags ushr 3) - 1)
 }

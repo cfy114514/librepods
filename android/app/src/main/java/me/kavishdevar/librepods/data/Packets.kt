@@ -22,6 +22,7 @@ import android.os.Parcelable
 import android.util.Log
 import kotlinx.parcelize.Parcelize
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.bluetooth.NativeAacp
 
 enum class Enums(val value: ByteArray) {
     NOISE_CANCELLATION(byteArrayOf(0x0d)),
@@ -155,25 +156,33 @@ class AirPodsNotifications {
             caseLevel: Int,
             caseCharging: Boolean
         ) {
-            update(BatteryComponent.LEFT, leftLevel, chargingStatus(leftCharging))
-            update(BatteryComponent.RIGHT, rightLevel, chargingStatus(rightCharging))
-            update(BatteryComponent.CASE, caseLevel, chargingStatus(caseCharging))
+            updateDirect(BatteryComponent.LEFT, leftLevel, leftCharging)
+            updateDirect(BatteryComponent.RIGHT, rightLevel, rightCharging)
+            updateDirect(BatteryComponent.CASE, caseLevel, caseCharging)
         }
 
-        private fun chargingStatus(charging: Boolean) =
-            if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING
+        private fun updateDirect(component: Int, level: Int, charging: Boolean) {
+            update(component, level) {
+                Battery(component, level, if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
+            }
+        }
 
-        private fun update(component: Int, level: Int, status: Int) {
+        private inline fun update(component: Int, level: Int, valid: () -> Battery) {
             val previous = readings[component] ?: return
-            readings[component] = if (level in 0..100) Battery(component, level, status)
-                else previous.copy(status = BatteryStatus.DISCONNECTED)
+            readings[component] = if (level in 0..100) valid() else previous.copy(status = BatteryStatus.DISCONNECTED)
         }
 
-        @Synchronized fun setBattery(data: ByteArray) {
-            if (data.size != 22) return
-            for (offset in 7..17 step 5) {
-                update(data[offset].toInt() and 0xff, data[offset + 2].toInt() and 0xff,
-                    data[offset + 3].toInt() and 0xff)
+        fun setBattery(data: ByteArray) {
+            updateFromPacket(data)
+        }
+
+        /** Atomically update live state and return the original readings for history. */
+        @Synchronized internal fun updateFromPacket(data: ByteArray): List<Battery> {
+            val decoded = NativeAacp.batteryReadings(data) ?: return emptyList()
+            return decoded.map { packed ->
+                val reading = Battery(packed and 0xff, (packed ushr 8) and 0xff, packed ushr 16)
+                update(reading.component, reading.level) { reading }
+                reading
             }
         }
 

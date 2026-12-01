@@ -835,25 +835,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             @SuppressLint("MissingPermission")
             override fun onBatteryInfoReceived(batteryInfo: ByteArray) {
                 val owner = currentPacketPeer() ?: return
-                batteryNotification.setBattery(batteryInfo)
-                if (batteryInfo.size == 22) {
-                    batteryHistory.record(owner, listOf(7, 12, 17).map { offset ->
-                        Battery(batteryInfo[offset].toInt() and 0xFF, batteryInfo[offset + 2].toInt() and 0xFF,
-                            batteryInfo[offset + 3].toInt() and 0xFF)
-                    })
-                }
+                val readings = batteryNotification.updateFromPacket(batteryInfo)
+                if (readings.isNotEmpty()) batteryHistory.record(owner, readings)
                 updateBattery(force = false)
-//                CrossDevice.sendRemotePacket(batteryInfo)
-//                CrossDevice.batteryBytes = batteryInfo
 
-                for (battery in batteryNotification.getBattery()) {
+                val batteries = batteryNotification.getBattery()
+                for (battery in batteries) {
                     Log.d(
                         "AirPodsParser",
                         "${battery.getComponentName()}: ${battery.getStatusName()} at ${battery.level}% "
                     )
                 }
 
-                val batteries = batteryNotification.getBattery()
                 val buds = batteries.take(2)
                 val bothCharging = when {
                     buds.all { it.level in 0..100 && (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING) } -> true

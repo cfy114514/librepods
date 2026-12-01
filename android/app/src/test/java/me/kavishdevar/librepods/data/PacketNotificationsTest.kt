@@ -54,6 +54,18 @@ class PacketNotificationsTest {
         assertEquals(BatteryStatus.DISCONNECTED, battery.getBattery()[2].status)
     }
 
+    @Test fun historyReceivesExactWireReadingsWhileLiveStateKeepsTheLastValidLevel() {
+        val battery = AirPodsNotifications.BatteryNotification()
+        val data = byteArrayOf(4, 0, 4, 0, 4, 0, 3,
+            4, 1, 69, 5, 1, -1, 1, 82, -1, 1, 4, 1, -1, 1, 1)
+        assertTrue(battery.updateFromPacket(data.copyOf(21)).isEmpty())
+        val received = battery.updateFromPacket(data)
+        assertEquals(listOf(Battery(4, 69, 5), Battery(255, 82, 255), Battery(4, 255, 1)), received)
+        assertEquals(Battery(4, 69, BatteryStatus.DISCONNECTED), battery.getBattery().first())
+        val stored = BatteryHistorySnapshot().merge("11:22:33:44:55:66", received, 50)
+        assertEquals(mapOf(4 to BatteryHistoryReading(69, 50)), stored.readings)
+    }
+
     @Test fun ancNameTracksChangesAndShortEventsPreserveState() {
         val anc = AirPodsNotifications.ANC()
         anc.setStatus(byteArrayOf(2))
