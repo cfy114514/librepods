@@ -331,12 +331,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val headTrackingSession = serviceResources.track(HeadTrackingSession())
     private data class HeadTrackingRequest(
         val ticket: HeadTrackingSession.Ticket, val socket: BluetoothSocket, val deviceSession: Long,
-        val attempt: Long, val preferredAlternate: Boolean, val alternate: Boolean = preferredAlternate,
-        val retryOf: Long? = null, val motionService: Int? = null
+        val preferredAlternate: Boolean, val alternate: Boolean, val motionService: Int?,
+        val retryOf: HeadTrackingRequest? = null
     )
-    @Volatile private var appliedHeadTrackingRequest: HeadTrackingRequest? = null
     private val headTrackingBindingLock = Any()
-    private val headTrackingAttempts = AtomicLong()
     private val headTrackingStartup = HeadTrackingStartup<HeadTrackingRequest>()
     val headTrackingStatus = headTrackingStartup.status
     private var headTrackingStartupJob: Job? = null
@@ -1010,7 +1008,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             @SuppressLint("NewApi")
             override fun onHeadTrackingReceived(motion: HeadTrackingMotion) {
                 currentPacketPeer() ?: return
-                val applied = appliedHeadTrackingRequest
+                val applied = headTrackingStartup.applied
                 if (applied != null && applied.ticket.enabled && headTrackingRequestCurrent(applied)) {
                     // AACP has decoded and validated this sample; both consumers share it.
                     headTrackingStartup.received(applied)
@@ -1531,8 +1529,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 val peer = me.kavishdevar.librepods.data.batteryHistoryIdentity(macAddress)
                 if (previousHeadPeer != peer) HeadTracking.reset()
                 headTrackingSession.selectPeer(peer)
-                appliedHeadTrackingRequest = null
-                headTrackingStartup.clear()
+                headTrackingStartup.clear(forgetApplied = true)
                 gestureDetector?.stopDetection()
                 audioProfileOwnership.select(macAddress)
                 retireControlForChangedPeer()
@@ -3165,8 +3162,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         audioProfileOwnership.revoke()
         cameraGeneration.incrementAndGet()
         cameraActive = false
-        appliedHeadTrackingRequest = null
-        headTrackingStartup.clear()
+        headTrackingStartup.clear(forgetApplied = true)
         headTrackingSession.close()
         updateBleScanning(false)
         serviceResources.close()
@@ -3243,40 +3239,32 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val peer = selectedPeer() ?: return null
         val lease = headTrackingSession.acquire(consumer, peer) ?: return null
         applyHeadTrackingDesired(headTrackingSession.capture())
-        val closed = AtomicBoolean()
-        return Closeable {
-            if (closed.compareAndSet(false, true)) headTrackingSession.release(lease)?.let(::applyHeadTrackingDesired)
-        }
+        return Closeable { headTrackingSession.release(lease)?.let(::applyHeadTrackingDesired) }
     }
 
     private fun applyHeadTrackingDesired(ticket: HeadTrackingSession.Ticket) {
         if (serviceResources.isClosed || !headTrackingSession.isCurrent(ticket)) return
-        if (!ticket.enabled) synchronized(headTrackingBindingLock) {
-            headTrackingStartupJob?.cancel()
-            headTrackingStartupJob = null
-            headTrackingStartup.clear()
+        synchronized(headTrackingBindingLock) {
+            if (!ticket.enabled) {
+                headTrackingStartupJob?.cancel()
+                headTrackingStartupJob = null
+                headTrackingStartup.clear()
+            }
+            if (hasAppliedHeadTracking(ticket, headTrackingStartup.applied)) return
         }
-        val alreadyApplied = synchronized(headTrackingBindingLock) {
-            val applied = appliedHeadTrackingRequest
-            if (applied != null && applied.ticket == ticket &&
-                applied.preferredAlternate == sharedPreferences.getBoolean("use_alternate_head_tracking_packets", true) &&
-                headTrackingRequestCurrent(applied) &&
-                (!ticket.enabled || headTrackingStatus.value != HeadTrackingStatus.UNAVAILABLE)) true
-            else false
-        }
-        if (alreadyApplied) return
         if (ticket.enabled && aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)
                 ?.value?.firstOrNull()?.toInt() != 1) takeOver("call", startHeadTrackingAgain = true)
         enqueueHeadTrackingCommand(ticket)
     }
 
+    private fun hasAppliedHeadTracking(ticket: HeadTrackingSession.Ticket, applied: HeadTrackingRequest?): Boolean =
+        applied != null && applied.ticket == ticket && headTrackingRequestCurrent(applied) &&
+            (!ticket.enabled || headTrackingStatus.value != HeadTrackingStatus.UNAVAILABLE)
+
     private fun enqueueHeadTrackingCommand(ticket: HeadTrackingSession.Ticket, restart: Boolean = false) {
         if (!headTrackingSession.isCurrent(ticket) || serviceResources.isClosed) return
-        val applied = appliedHeadTrackingRequest
-        if (!restart && applied != null && applied.ticket == ticket &&
-            applied.preferredAlternate == sharedPreferences.getBoolean("use_alternate_head_tracking_packets", true) &&
-            headTrackingRequestCurrent(applied) &&
-            (!ticket.enabled || headTrackingStatus.value != HeadTrackingStatus.UNAVAILABLE)) return
+        val applied = headTrackingStartup.applied
+        if (!restart && hasAppliedHeadTracking(ticket, applied)) return
         val socket = BluetoothConnectionManager.aacpSocket
         if (socket == null || !isCurrentControlSocket(socket)) {
             headTrackingStartup.clear(if (ticket.enabled) HeadTrackingStatus.UNAVAILABLE else HeadTrackingStatus.INACTIVE)
@@ -3290,7 +3278,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 aacpManager.isCurrentDeviceSession(it.deviceSession)
         }?.alternate ?: preferred
         val request = HeadTrackingRequest(ticket, socket, aacpManager.captureDeviceSession(),
-            headTrackingAttempts.incrementAndGet(), preferred, alternate, motionService = aacpManager.headTrackingService)
+            preferred, alternate, aacpManager.headTrackingService)
         headTrackingCommands.offerIf(Unit, request) { headTrackingRequestCurrent(request) }
     }
 
@@ -3305,47 +3293,38 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             (!request.ticket.enabled || request.motionService == aacpManager.headTrackingService)
 
     private fun writeHeadTrackingRequest(request: HeadTrackingRequest) {
-        if (!headTrackingRequestCurrent(request)) return
-        if (appliedHeadTrackingRequest == request) return
-        if (request.retryOf != null && (appliedHeadTrackingRequest?.attempt != request.retryOf ||
+        if (!headTrackingRequestCurrent(request) || headTrackingStartup.applied === request) return
+        if (request.retryOf != null && (headTrackingStartup.applied !== request.retryOf ||
                 headTrackingStatus.value == HeadTrackingStatus.RECEIVING)) return
         val packet = request.motionService?.let {
             me.kavishdevar.librepods.bluetooth.RtBuddyHeadTracking.settingPacket(it, request.ticket.enabled)
         } ?: aacpManager.createFramedHeadTrackingPacket(request.ticket.enabled, request.alternate)
-        val sent = aacpManager.sendPacket(packet, request.socket) { headTrackingRequestCurrent(request) }
-        if (!sent) {
+        if (!aacpManager.sendPacket(packet, request.socket) { headTrackingRequestCurrent(request) }) {
             if (headTrackingRequestCurrent(request)) {
                 if (request.ticket.enabled) headTrackingStartup.failed() else headTrackingStartup.clear()
             }
             return
         }
-        if (!headTrackingRequestCurrent(request)) return
         // This short publication lock never covers socket output. Joining a consumer
         // cannot clear a successful publication between its check and assignment.
         synchronized(headTrackingBindingLock) {
             if (!headTrackingRequestCurrent(request)) return
             if (request.ticket.enabled) HeadTracking.reset()
-            appliedHeadTrackingRequest = request
             headTrackingStartupJob?.cancel()
-            headTrackingStartupJob = null
-            if (!request.ticket.enabled) headTrackingStartup.clear()
-            else {
-                headTrackingStartup.begin(request)
-                headTrackingStartupJob = serviceScope.launch {
-                    delay(2000)
-                    synchronized(headTrackingBindingLock) {
-                        if (appliedHeadTrackingRequest !== request || !headTrackingRequestCurrent(request)) return@launch
-                        if (headTrackingStartup.timedOut(request, canRetry = request.retryOf == null)) {
-                            Log.i(TAG, "No head tracking samples; trying the other start packet")
-                            val retry = request.copy(attempt = headTrackingAttempts.incrementAndGet(),
-                                alternate = !request.alternate, retryOf = request.attempt)
-                            headTrackingCommands.offerIf(Unit, retry) { headTrackingRequestCurrent(retry) }
-                        } else if (headTrackingStatus.value == HeadTrackingStatus.UNAVAILABLE) {
-                            Log.w(TAG, "Neither head tracking start packet produced sensor samples")
-                        }
+            headTrackingStartup.begin(request, request.ticket.enabled)
+            headTrackingStartupJob = if (request.ticket.enabled) serviceScope.launch {
+                delay(2000)
+                synchronized(headTrackingBindingLock) {
+                    if (headTrackingStartup.applied !== request || !headTrackingRequestCurrent(request)) return@launch
+                    if (headTrackingStartup.timedOut(request, canRetry = request.retryOf == null)) {
+                        Log.i(TAG, "No head tracking samples; trying the other start packet")
+                        val retry = request.copy(alternate = !request.alternate, retryOf = request)
+                        headTrackingCommands.offerIf(Unit, retry) { headTrackingRequestCurrent(retry) }
+                    } else if (headTrackingStatus.value == HeadTrackingStatus.UNAVAILABLE) {
+                        Log.w(TAG, "Neither head tracking start packet produced sensor samples")
                     }
                 }
-            }
+            } else null
         }
     }
 

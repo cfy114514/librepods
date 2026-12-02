@@ -15,9 +15,9 @@ def collect_sources(here, source, args, build):
     service, aacp = service_path.read_text(), aacp_path.read_text()
 
     # Unique, complete declaration boundaries avoid counting braces in Kotlin strings/comments.
-    request = between(service, "    private data class HeadTrackingRequest(", "    @Volatile private var appliedHeadTrackingRequest:")
+    request = between(service, "    private data class HeadTrackingRequest(", "    private val headTrackingBindingLock")
     request = replace_once(request, "private data class HeadTrackingRequest", "data class HeadTrackingRequest")
-    enqueue = between(service, "    private fun enqueueHeadTrackingCommand(", "    private fun headTrackingRequestCurrent(")
+    enqueue = between(service, "    private fun hasAppliedHeadTracking(", "    private fun headTrackingRequestCurrent(")
     guard = between(service, "    private fun headTrackingRequestCurrent(", "    private fun writeHeadTrackingRequest(")
     peer = between(service, "    private fun selectedPeer()", "    fun startHeadTracking()")
     write = between(service, "    private fun writeHeadTrackingRequest(", '    @SuppressLint("MissingPermission")\n    fun reconnectFromSavedMac()')

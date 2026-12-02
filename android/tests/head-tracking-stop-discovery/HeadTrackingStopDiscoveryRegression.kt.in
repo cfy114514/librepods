@@ -3,7 +3,6 @@ package me.kavishdevar.librepods.services
 import android.util.Log
 import java.io.Closeable
 import me.kavishdevar.librepods.VirtualTimeDispatcher
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +56,6 @@ private class Fixture : Closeable {
     val serviceResources = Flags()
     val headTrackingSession = HeadTrackingSession()
     val aacpManager = AACPManager()
-    val headTrackingAttempts = AtomicLong()
     val headTrackingStartup = HeadTrackingStartup<HeadTrackingRequest>()
     val headTrackingStatus = headTrackingStartup.status
     val dispatcher = VirtualTimeDispatcher()
@@ -69,7 +67,8 @@ private class Fixture : Closeable {
         CoroutineExceptionHandler { _, error -> startupErrors.add(error) })
     private var headTrackingStartupJob: Job? = null
     private val headTrackingBindingLock = Any()
-    var appliedHeadTrackingRequest: HeadTrackingRequest? = null
+    val appliedHeadTrackingRequest get() = headTrackingStartup.applied
+    var bluetoothPermission = true
     val headTrackingCommands = ObservedQueue<HeadTrackingRequest>(dispatcher, ::writeHeadTrackingRequest)
     val writes get() = aacpManager.writes
     init {
@@ -80,7 +79,8 @@ private class Fixture : Closeable {
         }
     }
     fun currentPacketPeer() = sharedPreferences.peer
-    fun isCurrentControlSocket(candidate: BluetoothSocket) = candidate === BluetoothConnectionManager.aacpSocket
+    fun isCurrentControlSocket(candidate: BluetoothSocket) =
+        bluetoothPermission && candidate === BluetoothConnectionManager.aacpSocket
 @@GUARD@@
 @@ENQUEUE@@
 @@DISCOVERY@@
@@ -91,9 +91,10 @@ private class Fixture : Closeable {
         dispatcher.drain()
         check(writes.size == 1)
         if (fallback) {
-            val first = appliedHeadTrackingRequest!!
-            headTrackingCommands.offer(Unit, first.copy(attempt = headTrackingAttempts.incrementAndGet(),
-                alternate = !first.alternate, retryOf = first.attempt))
+            val offered = headTrackingCommands.offered.size
+            startupDispatcher.advanceBy(1999)
+            check(headTrackingCommands.offered.size == offered) { "Fallback ran before two seconds" }
+            startupDispatcher.advanceBy(1)
             dispatcher.drain()
             check(writes.size == 2)
             check(appliedHeadTrackingRequest!!.alternate != preferred)
@@ -249,6 +250,15 @@ fun main() {
         check(state.writes.size == 2)
         check(state.appliedHeadTrackingRequest!!.ticket.enabled)
     }
+    fixtureTest("permission loss during final send guard rejects STOP") { state ->
+        state.start()
+        val applied = state.appliedHeadTrackingRequest
+        state.queueStop()
+        state.aacpManager.beforeSend = { state.bluetoothPermission = false }
+        state.dispatcher.drain()
+        check(state.writes.size == 1 && !state.aacpManager.sendGuards.last())
+        check(state.appliedHeadTrackingRequest === applied)
+    }
     fixtureTest("completed STOP stays stopped after discovery and next START uses new service") { state ->
         state.start()
         val stop = state.queueStop()
@@ -291,11 +301,37 @@ fun main() {
         val original = state.appliedHeadTrackingRequest!!
         check(original.motionService == null)
         state.assertReplacementWins(discoveredPacket(15, true), state::runStartupTimeout) { retry ->
-            check(retry.retryOf == original.attempt)
+            check(retry.retryOf === original)
             state.discover(15)
             val replacement = state.headTrackingCommands.offered.last()
             check(replacement.motionService == 15 && replacement.retryOf == null && replacement.ticket == original.ticket)
         }
+    }
+    fixtureTest("late retry cannot borrow a fresh START with identical settings") { state ->
+        state.start()
+        val original = state.appliedHeadTrackingRequest!!
+        state.runStartupTimeout()
+        val stale = state.headTrackingCommands.offered.last()
+        check(stale.retryOf === original)
+        state.enqueueHeadTrackingCommand(original.ticket, restart = true)
+        state.dispatcher.drain()
+        val replacement = state.appliedHeadTrackingRequest!!
+        check(replacement == original && replacement !== original)
+        check(state.writes.size == 2)
+        state.headTrackingCommands.offer(Unit, stale)
+        state.dispatcher.drain()
+        check(state.writes.size == 2 && state.appliedHeadTrackingRequest === replacement)
+    }
+    fixtureTest("closing the sample gate retains the working STOP variant") { state ->
+        state.start(fallback = true)
+        val applied = state.appliedHeadTrackingRequest!!
+        state.headTrackingStartup.clear()
+        state.headTrackingStartup.received(applied)
+        check(state.headTrackingStatus.value == HeadTrackingStatus.INACTIVE)
+        check(state.appliedHeadTrackingRequest === applied)
+        state.queueStop()
+        state.dispatcher.drain()
+        check(state.writes.last().contentEquals(legacyPrimaryStop))
     }
     fixtureTest("preview release preserves gesture until its final release") { state ->
         val preview = state.headTrackingSession.acquire(HeadTrackingSession.Consumer.PREVIEW, state.sharedPreferences.peer)!!
