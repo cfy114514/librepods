@@ -1,8 +1,5 @@
 package me.kavishdevar.librepods.presentation.screens
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -13,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsUiState
@@ -30,8 +26,6 @@ fun CallControlScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    val scrollState = rememberScrollState()
-
     val flipped = state.flippedCallControls()
 
     val pressOnceText = stringResource(R.string.press_once)
@@ -43,7 +37,7 @@ fun CallControlScreen(
     val pressOnceIsAction by remember { derivedStateOf { singlePressAction == pressOnceText } }
     val flippedValue = action != muteUnmuteText
 
-    SettingsColumn(modifier = Modifier.settingsSurface().verticalScroll(scrollState).padding(top = 8.dp)) {
+    SettingsColumn(modifier = Modifier.controlChoicesSurface()) {
         val labels = listOf(pressOnceText, pressTwiceText)
         ChoiceList(labels, selected = { (it == 0) == pressOnceIsAction }) { index ->
             singlePressAction = labels[index]

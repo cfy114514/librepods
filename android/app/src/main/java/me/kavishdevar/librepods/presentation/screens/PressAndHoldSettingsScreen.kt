@@ -23,10 +23,7 @@ package me.kavishdevar.librepods.presentation.screens
 import android.util.Log
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,9 +62,7 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
 
     val longPressAction = if (name.lowercase() == "left") state.leftAction else state.rightAction
 
-    val scrollState = rememberScrollState()
-
-    SettingsColumn(modifier = Modifier.settingsSurface().verticalScroll(scrollState).padding(top = 8.dp)) {
+    SettingsColumn(modifier = Modifier.controlChoicesSurface()) {
         val actions = listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT)
         ChoiceList(
             labels = listOf(stringResource(R.string.noise_control), stringResource(R.string.digital_assistant)),

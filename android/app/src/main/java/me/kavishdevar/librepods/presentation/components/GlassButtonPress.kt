@@ -25,6 +25,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
@@ -86,19 +88,20 @@ internal class GlassButtonPress(val scope: CoroutineScope) {
     private var origin by mutableStateOf(Offset.Zero)
     val progress get() = pressure.value.fastCoerceIn(0f, 1f)
 
-    private val shader = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        RuntimeShader("""
-            uniform float2 size;
-            layout(color) uniform half4 color;
-            uniform float radius;
-            uniform float2 offset;
-            half4 main(float2 coord) {
-                float dist = distance(coord, offset);
-                return color * smoothstep(radius, radius * 0.5, dist);
-            }
-        """)
-    } else null
-    private val brush = shader?.let { ShaderBrush(it) }
+    private val highlightPaint by lazy(LazyThreadSafetyMode.NONE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val shader = RuntimeShader("""
+                layout(color) uniform half4 color;
+                uniform float radius;
+                uniform float2 offset;
+                half4 main(float2 coord) {
+                    float dist = distance(coord, offset);
+                    return color * smoothstep(radius, radius * 0.5, dist);
+                }
+            """)
+            shader to ShaderBrush(shader)
+        } else null
+    }
 
     fun transform(layer: GraphicsLayerScope, maxScale: Float) = with(layer) {
         val scale = lerp(1f, 1f + maxScale, pressure.value)
@@ -116,10 +119,11 @@ internal class GlassButtonPress(val scope: CoroutineScope) {
     fun highlight(canvas: DrawScope) = with(canvas) {
         val amount = progress
         if (amount <= 0f) return@with
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null && brush != null) {
+        val paint = highlightPaint
+        if (paint != null) {
+            val (shader, brush) = paint
             drawRect(Color.White.copy(0.1f * amount), blendMode = BlendMode.Plus)
             val position = origin + offset.value
-            shader.setFloatUniform("size", size.width, size.height)
             shader.setColorUniform("color", Color.White.copy(0.15f * amount).toArgb())
             shader.setFloatUniform("radius", size.maxDimension)
             shader.setFloatUniform("offset", position.x.fastCoerceIn(0f, size.width), position.y.fastCoerceIn(0f, size.height))
@@ -160,14 +164,21 @@ internal class GlassButtonPress(val scope: CoroutineScope) {
 }
 
 @Composable
-internal fun rememberInnerShadowLayer() = rememberGraphicsLayer().apply {
-    compositingStrategy = CompositingStrategy.Offscreen
+internal fun rememberInnerShadowLayer(): GraphicsLayer {
+    val layer = rememberGraphicsLayer()
+    val radius = with(LocalDensity.current) { 4.dp.toPx() }
+    val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Decal) }
+    SideEffect {
+        layer.compositingStrategy = CompositingStrategy.Offscreen
+        layer.renderEffect = blur
+    }
+    return layer
 }
 
 internal fun DrawScope.drawInnerShadow(layer: GraphicsLayer, outline: Outline, opacity: Float) {
+    if (opacity <= 0f) return
     val radius = 4.dp.toPx()
     layer.alpha = opacity
-    layer.renderEffect = BlurEffect(radius, radius, TileMode.Decal)
     layer.record {
         drawOutline(outline, Color.Black.copy(0.2f))
         translate(0f, radius) {

@@ -43,3 +43,21 @@ The physical phone was still in recovery over ADB at 07:32 on 2026-12-02. End-to
 Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 
 The overnight work window ends on 2026-12-02 at 08:00 Asia/Shanghai.
+
+## Source reduction and Liquid Glass
+
+Count nonblank lines in tracked first-party Android production Kotlin, Java, Rust, C and C++ sources and headers under `android/app/src/main`. Exclude the vendored XZ decoder, tests, resources and generated files. The baseline is `801b5ad`, the parent of the first Android Rust commit.
+
+| Checkpoint | Lines | Change from baseline |
+| --- | ---: | ---: |
+| Before the Rust rewrite (`801b5ad`) | 34,095 | |
+| Overnight checkpoint (`302a16d`) | 26,992 | −20.83% |
+| Battery, glass buttons and retired Android utilities | 26,236 | −23.05% |
+| Half of the original source | ≤17,047 | −50% |
+
+- Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
+- The unused Radare offset finder and Bluetooth metadata declarations were removed. The rebuilt FOSS and Play APKs retain the Xposed Java and native entry lists and the native hook in all four ABIs.
+- Liquid Glass buttons create their touch highlight shader on the first press, reuse the inner-shadow blur and skip drawing a fully transparent inner shadow. The call, press-and-hold and microphone pages share their scroll layout.
+- Both debug APKs built and passed 639 JVM tests each. On an Android 36 x86_64 emulator, the Apple-style Settings and Troubleshooting buttons responded to touch and returned to the start screen in light and dark mode. The sampled idle screen and return button regions matched the earlier build pixel for pixel. The largest mean channel difference in sampled pressed regions was 0.172 out of 255. These comparisons cover the tested emulator screens.
+
+The next large reduction is the connection ownership and retirement code in `AirPodsService`. Consolidate the repeated socket cleanup and timeout paths while preserving optional ATT failure handling, queued reconnects and stale-reader rejection. Reaching half of the baseline requires a further reduction of 9,189 lines. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.

@@ -130,14 +130,16 @@ fun StyledIconButton(
                             }
                             val progress = press.progress
 
-                            val outline = shape.createOutline(size, layoutDirection, this)
-                            drawInnerShadow(innerShadowLayer, outline, progress)
+                            val outline = if (progress > 0f || !isDarkTheme) {
+                                shape.createOutline(size, layoutDirection, this)
+                            } else null
+                            if (outline != null) drawInnerShadow(innerShadowLayer, outline, progress)
 
                             if (surfaceColor.isSpecified) {
                                 drawRect(surfaceColor)
                             }
 
-                            if (!isDarkTheme) {
+                            if (!isDarkTheme && outline != null) {
                                 drawOutline(
                                     outline = outline,
                                     color = Color.Black.copy(0.4f),

@@ -91,7 +91,7 @@ fun StyledButton(
         DesignSystem.Apple -> {
             val isInteractive = enabled && isInteractive
             val haptics = LocalHapticFeedback.current
-            val press = rememberGlassButtonPress()
+            val press = if (isInteractive) rememberGlassButtonPress() else null
             var isPressed by remember { mutableStateOf(false) }
             val click = {
                 if (enabled) {
@@ -118,7 +118,7 @@ fun StyledButton(
                 }
             }
             val shape = RoundedCornerShape(28.dp)
-            val glass = if (isInteractive) {
+            val glass = if (press != null) {
                 Modifier.drawBackdrop(
                     backdrop, { shape },
                     effects = {
@@ -143,7 +143,7 @@ fun StyledButton(
                     .then(glass)
                     .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = click)
                     .then(
-                        if (isInteractive) Modifier.glassPressGestures(press, enabled, haptics)
+                        if (press != null) Modifier.glassPressGestures(press, enabled, haptics)
                         else Modifier.pressFeedback(onPressed = { isPressed = it }, onTap = click)
                     )
                     .height(48f.dp)

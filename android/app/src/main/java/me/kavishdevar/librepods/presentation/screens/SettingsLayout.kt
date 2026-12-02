@@ -84,6 +84,10 @@ internal fun Modifier.settingsSurface(): Modifier =
     fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
 
 @Composable
+internal fun Modifier.controlChoicesSurface(): Modifier =
+    settingsSurface().verticalScroll(rememberScrollState()).padding(top = 8.dp)
+
+@Composable
 internal fun SettingsColumn(
     modifier: Modifier,
     spacing: Dp = 0.dp,
