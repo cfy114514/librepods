@@ -683,4 +683,30 @@ passed packaging and 16 KiB alignment checks. Each ABI retained the previous 95
 JNI exports and added three. Native and preview drawing commands matched across
 4,675 outlines. The background popup remains on the paired-device checklist.
 
+## Bottom connection card after process restart
+
+Rust exposes the three-bit BLE lid-opening counter alongside the existing state
+and battery metadata. On the first scan after an Android process restart, the
+bottom card restores the last authenticated opening for the same phone boot and
+selected identity. A matching counter suppresses the repeated card. A different
+counter or a separately observed close and open can trigger the card again. The
+scanner loads that record before registration on the IO dispatcher, and a reset
+received before the read completes still clears the saved opening.
+
+An independent replay used four separate JVM processes and the production
+scanner and JNI. The baseline replayed a still-open lid after restart. The
+candidate suppressed that repeat, admitted a changed counter, showed the next
+opening after an observed close, and accepted a fresh opening after the boot
+number changed. The combined service-to-window test passed six background cases
+with the production bottom popup implementation. The BLE scan suite passed 46
+cases, and fault injections independently failed the same-opening and explicit
+reset assertions.
+
+FOSS and Play Debug each built and passed 816 JVM tests and Android Lint. Rust
+passed 56 tests, the standalone suites passed 366 scenarios, and the SDP hook
+fixture passed. The FOSS Release APK and Play Release bundle passed local
+packaging checks, including 98 JNI exports on all four ABIs and 16 KiB alignment.
+All 4,675 release-note drawing outlines matched. The paired-device checks in
+`popup-behavior.md` cover Android background behavior and process restart timing.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
