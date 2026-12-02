@@ -62,6 +62,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Shared hearing model, device information and hidden Apple toolbar rendering | 25,018 | −26.62% |
 | Connected-device decoding, Adaptive Audio rendering and shared history workers (`b907780`) | 25,014 | −26.63% |
 | Scene presets, stem shortcuts, battery sessions and connection health merged into the Rust branch | 27,834 | −18.36% |
+| Single-call routing replies, shared observation sampling and simplified settings | 27,682 | −18.81% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -131,6 +132,18 @@ The October branch's scene presets, per-side stem shortcuts, battery sessions, c
 
 After the merge, FOSS and Play Debug built, passed 733 JVM tests each and passed lint. Standalone tests passed 89 BLE, 75 overlay/disconnect and 103 scene, stem and observation scenarios. On Android 36, Apple light and Material dark opened and refreshed Connection Health, opened Scene Presets in demo mode and saved the camera action in the stem shortcut picker.
 
-The merged features increased first-party production source by 2,820 nonblank lines. A further 10,787 lines must be removed to reach half of the original source.
+The merged features increased first-party production source by 2,820 nonblank lines.
+
+The Rust AACP dispatcher now validates and decodes TiPi routing replies in one JNI call. The receive fixture verifies that reused-buffer trailing bytes never trigger callbacks and that the device type is updated before ownership and nearby-UI callbacks run. Rust also returns WAV metadata without allocating a Java array. PCM streaming retains unsigned RIFF lengths and reads bounded blocks even when the advertised length exceeds 2 GiB.
+
+The service uses one published control connection record and one receive-thread context. A generation check fences availability reads across connection replacement, including when the same empty state returns. Battery sessions and connection health share one sampler for in-flight reads and lifecycle retirement. Connected settings share their listener lifecycle and write preparation.
+
+Opaque Material sheets skip background sampling, vibrancy, blur and lens effects. On Android 36, Apple light Connection Health, Scene Presets and the shortcut picker matched the earlier app content pixel for pixel. Material dark Connection Health and Scene Presets also matched. The Material picker differed at 361 edge pixels, with a maximum channel difference of 13 out of 255. Both themes passed health refresh, opening Scene Presets and saving a stem shortcut.
+
+The troubleshooting list and log preview matched the previous build pixel for pixel. The emulator exercised individual deletion and a partial bulk deletion. A failed deletion kept the affected entry visible, and opening another log no longer replaces the file associated with a pending export.
+
+FOSS and Play Debug built and each passed 734 JVM tests. The Rust suite passed eleven tests. The standalone scene and session-health suites passed 41 and 32 scenarios respectively.
+
+This round removed 152 nonblank production lines. A further 10,635 lines must be removed to reach half of the original source.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
