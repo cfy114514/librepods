@@ -6,6 +6,8 @@ use jni::{
 };
 use std::mem::{align_of, size_of};
 
+const IMMEDIATE_FEEDBACK_THRESHOLD: i64 = 600;
+
 #[repr(C)]
 #[derive(Default)]
 struct Axis {
@@ -20,6 +22,7 @@ struct Axis {
 #[derive(Default)]
 struct Gesture {
     axes: [Axis; 2],
+    last_raw: [i32; 2],
     intervals: [f64; 5],
     interval_count: usize,
     sample_count: usize,
@@ -83,10 +86,30 @@ impl Axis {
 }
 
 impl Gesture {
-    fn sample(&mut self, horizontal: f64, vertical: f64, times: [i64; 2]) {
+    fn directional_feedback(&mut self, horizontal: i32, vertical: i32) -> i64 {
+        let current = [horizontal, vertical];
+        let [previous_horizontal, previous_vertical] =
+            std::mem::replace(&mut self.last_raw, current);
+        let horizontal_delta = i64::from(horizontal) - i64::from(previous_horizontal);
+        let vertical_delta = i64::from(vertical) - i64::from(previous_vertical);
+        let dominant_vertical = vertical_delta.abs() >= horizontal_delta.abs();
+        let delta = if dominant_vertical {
+            vertical_delta
+        } else {
+            horizontal_delta
+        };
+
+        if delta.abs() > IMMEDIATE_FEEDBACK_THRESHOLD {
+            (delta << 1) | i64::from(dominant_vertical)
+        } else {
+            0
+        }
+    }
+
+    fn sample(&mut self, horizontal: i32, vertical: i32, times: [i64; 2]) {
         self.sample_count = (self.sample_count + 1).min(8);
         for (index, value) in [horizontal, vertical].into_iter().enumerate() {
-            if self.axes[index].sample(value, self.sample_count) {
+            if self.axes[index].sample(f64::from(value), self.sample_count) {
                 if self.last_peak > 0 {
                     push(&mut self.intervals, (times[index] - self.last_peak) as f64);
                     self.interval_count = (self.interval_count + 1).min(5);
@@ -155,6 +178,17 @@ pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeGesture_stateBy
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeGesture_readDirectionalFeedback(
+    mut env: JNIEnv,
+    _: JClass,
+    buffer: JByteBuffer,
+    h: jint,
+    v: jint,
+) -> jlong {
+    with_state(&mut env, &buffer, |state| state.directional_feedback(h, v))
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeGesture_sample(
     mut env: JNIEnv,
     _: JClass,
@@ -165,7 +199,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeGesture_sample(
     v_time: jlong,
 ) {
     with_state(&mut env, &buffer, |state| {
-        state.sample(h as f64, v as f64, [h_time, v_time])
+        state.sample(h, v, [h_time, v_time])
     });
 }
 

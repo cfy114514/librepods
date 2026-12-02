@@ -300,4 +300,14 @@ Each revision passed 24 focused scene tests and 53 scene integration cases. All 
 
 FOSS and Play Debug each built and passed 756 JVM tests and Android Lint. Rust passed 12 tests and the standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks and contained all four new JNI entry points on every ABI. Paired-device scene results, battery display under live evidence and Liquid Glass pixels still require device verification.
 
+## BLE address authentication and head gesture feedback
+
+Rust prepares the BLE address and key bytes for AES, then compares the three-byte hash using RustCrypto AES. Android parses the address text and manages the IRK cache, ownership and final scan admission. Unsupported AES key lengths retain the platform provider's error behavior.
+
+The host replay matched `72a8363` for 49,659 synthetic address and key inputs, including supported AES key sizes, all individual hash bits, malformed address text, and exception precedence. The default build and the forced software AES backend both matched the JCA baseline. The Bluetooth known-answer vector also ran directly in Rust.
+
+Rust tracks the two raw head-gesture axes and applies the dominant-axis rule, vertical tie handling and strict feedback threshold. Android offers feedback before reading both clocks, recording the recognition sample and scheduling detection. The host replay matched `72a8363` across 64,520 inputs, including signed deltas, cancellation resets, ordered side effects and recognition scores.
+
+FOSS and Play Debug each built and passed 761 JVM tests and Android Lint. Rust passed 13 tests and the standalone suites passed 335 scenarios, including 33 BLE scan-ordering cases and 56 BLE presence scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. The RPA and gesture JNI entry points were present on all four ABIs. Live BLE admission, gesture feedback on a paired device and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

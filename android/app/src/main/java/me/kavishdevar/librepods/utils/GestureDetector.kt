@@ -38,21 +38,17 @@ class GestureDetector(
     companion object {
         private const val TAG = "GestureDetector"
 
-        private const val IMMEDIATE_FEEDBACK_THRESHOLD = 600
         private const val MAX_VALID_ORIENTATION_VALUE = 6000
     }
 
     private val audioResource = lazy { GestureFeedback(airPodsService.applicationContext) }
     private val audio get() = audioResource.value
-    private data class DirectionalFeedback(val vertical: Boolean, val value: Double)
     private var feedbackSession: ConflatedCallbackSession<DirectionalFeedback>? = null
     private var activeSessionToken: Any? = null
     private var headTrackingLease: Closeable? = null
     private var released = false
 
     private val motion by lazy { NativeGesture() }
-    private var previousHorizontal = 0.0
-    private var previousVertical = 0.0
     private var warmupSamples = 0
 
     private var detectionTasks: Channel<Pair<Long, () -> Unit>>? = null
@@ -165,18 +161,12 @@ class GestureDetector(
             return
         }
 
-        val horizontalDelta = horizontal - previousHorizontal
-        val verticalDelta = vertical - previousVertical
-
-        val dominantVertical = abs(verticalDelta) >= abs(horizontalDelta)
-        val delta = if (dominantVertical) verticalDelta else horizontalDelta
-        if (abs(delta) > IMMEDIATE_FEEDBACK_THRESHOLD) {
-            feedbackSession?.offer(DirectionalFeedback(dominantVertical, delta))
-            if (BuildConfig.DEBUG) Log.d(TAG, "Significant ${if (dominantVertical) "VERTICAL" else "HORIZONTAL"} movement: $delta")
+        val feedback = motion.feedback(horizontal, vertical)
+        if (feedback.isPresent) {
+            feedbackSession?.offer(feedback)
+            if (BuildConfig.DEBUG) Log.d(TAG, "Significant ${if (feedback.vertical) "VERTICAL" else "HORIZONTAL"} movement: ${feedback.value}")
         }
 
-        previousHorizontal = horizontal.toDouble()
-        previousVertical = vertical.toDouble()
         if (warmupSamples < 4) warmupSamples++
         val horizontalTime = if (warmupSamples == 4) SystemClock.elapsedRealtime() else 0L
         val verticalTime = if (warmupSamples == 4) SystemClock.elapsedRealtime() else 0L
@@ -205,8 +195,6 @@ class GestureDetector(
     @Synchronized
     private fun clearData() {
         motion.clear()
-        previousHorizontal = 0.0
-        previousVertical = 0.0
         warmupSamples = 0
     }
 }

@@ -1,10 +1,12 @@
 package me.kavishdevar.librepods.bluetooth
 
+import java.security.InvalidKeyException
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import me.kavishdevar.librepods.utils.BluetoothCryptography
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +28,47 @@ class CachedRpaVerifierTest {
         assertEquals(2, validations)
     }
 
+    @Test fun directVerificationUsesAllHashBitsAndPreservesExistingTextParsing() {
+        val spellings = listOf(address.lowercase(), "+070:0181:194:10d:-5:1aa", "7F:$address", "７０:８１:９４:０Ｄ:ＦＢ:ＡＡ")
+        spellings.forEach { spelling -> assertTrue(spelling, BluetoothCryptography.verifyRPA(spelling, key)) }
+        // The address matcher compares the AES hash for the supplied bytes without checking the address type.
+        assertTrue(BluetoothCryptography.verifyRPA("C0:02:01:7B:2B:3A", key))
+
+        repeat(24) { bit ->
+            val hash = "0dfbaa".hexToByteArray()
+            val index = bit / 8
+            hash[index] = (hash[index].toInt() xor (1 shl (bit % 8))).toByte()
+            val altered = hash.joinToString(":") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+            assertFalse("Changed hash bit $bit", BluetoothCryptography.verifyRPA("70:81:94:$altered", key))
+        }
+    }
+
+    @Test fun malformedAddressErrorsDoNotPoisonCachedTrust() {
+        assertTrue(verifier.verify(address, encodedKey))
+        for (malformed in listOf("", "XZ:$address", "70:81:94:0D:FB:")) {
+            assertThrows(NumberFormatException::class.java) { verifier.verify(malformed, encodedKey) }
+        }
+        repeat(2) {
+            assertThrows(IndexOutOfBoundsException::class.java) { verifier.verify("70:81:94:0D:FB", encodedKey) }
+        }
+        assertTrue(verifier.verify(address, encodedKey))
+        assertEquals(6, validations)
+    }
+
+    @Test fun directVerifierKeepsAesKeySizesAndInvalidKeyErrors() {
+        // Fixed AES-ECB outputs, using the verifier's little-endian key order and the same prand.
+        val vectors = mapOf(16 to "70:81:94:54:8F:87", 24 to "70:81:94:80:BE:33", 32 to "70:81:94:76:79:12")
+        for ((size, expected) in vectors) {
+            val synthetic = ByteArray(size) { it.toByte() }
+            assertTrue(BluetoothCryptography.verifyRPA(expected, synthetic))
+            assertFalse(BluetoothCryptography.verifyRPA(address, synthetic))
+        }
+        assertThrows(IllegalArgumentException::class.java) { BluetoothCryptography.verifyRPA(address, ByteArray(0)) }
+        for (size in listOf(15, 17, 23, 25, 31, 33)) {
+            assertThrows(InvalidKeyException::class.java) { BluetoothCryptography.verifyRPA(address, ByteArray(size)) }
+        }
+    }
+
     @Test fun aHundredThousandUnrelatedAdvertisementsNeedOneVerification() {
         repeat(100_000) { assertFalse(verifier.verify("70:81:94:0D:FB:AB", encodedKey)) }
         assertEquals(1, validations)
@@ -39,6 +82,21 @@ class CachedRpaVerifierTest {
         assertFalse(verifier.verify(address, null))
         assertTrue(verifier.verify(address, encodedKey))
         assertEquals(4, validations)
+    }
+
+    @Test fun keyRotationMovesTrustBetweenAddressesWithTheSameRandomPart() {
+        val first = "40:02:01:52:39:27"
+        val second = "40:02:01:D7:30:3D"
+        val otherKey = Base64.getEncoder().encodeToString(ByteArray(16))
+        for ((currentKey, matching, nonmatching) in listOf(
+            Triple(encodedKey, first, second), Triple(otherKey, second, first), Triple(encodedKey, first, second),
+        )) {
+            repeat(2) {
+                assertTrue(verifier.verify(matching, currentKey))
+                assertFalse(verifier.verify(nonmatching, currentKey))
+            }
+        }
+        assertEquals(6, validations)
     }
 
     @Test fun addressRetentionIsBoundedAndRecentEntriesRemainCached() {
