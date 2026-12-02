@@ -89,20 +89,20 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.navigation.Screen
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.data.Capability
+import me.kavishdevar.librepods.data.availableListeningModes
 import me.kavishdevar.librepods.presentation.MaterialIcons
-import me.kavishdevar.librepods.presentation.components.AboutCard
-import me.kavishdevar.librepods.presentation.components.AudioSettings
 import me.kavishdevar.librepods.presentation.components.BatteryView
 import me.kavishdevar.librepods.presentation.components.CallControlSettings
-import me.kavishdevar.librepods.presentation.components.ConnectionSettings
-import me.kavishdevar.librepods.presentation.components.HearingHealthSettings
+import me.kavishdevar.librepods.presentation.components.InfoRow
 import me.kavishdevar.librepods.presentation.components.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.SleepTimerSettings
 import me.kavishdevar.librepods.presentation.components.StyledButton
+import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
+import me.kavishdevar.librepods.presentation.components.ToggleOption
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsUiState
@@ -158,6 +158,10 @@ private fun AirPodsSettingsScreen(
 
     if (state.isLocallyConnected) {
         val capabilities = state.capabilities
+        val listeningModes = remember(capabilities, state.offListeningMode) {
+            availableListeningModes(capabilities, state.offListeningMode)
+        }
+        val listeningMode = state.controlStates[ControlCommandIdentifiers.LISTENING_MODE]?.firstOrNull()?.toInt()
 
         LazyColumn(
             modifier = Modifier
@@ -184,22 +188,21 @@ private fun AirPodsSettingsScreen(
                 )
             }
 
-            val hasHearingAidCapability =
-                state.instance?.model?.capabilities?.contains(Capability.HEARING_AID) == true
-            val hasPPECapability =
-                state.instance?.model?.capabilities?.contains(Capability.PPE) == true
-
-            if (hasHearingAidCapability || hasPPECapability) {
-                if (hasPPECapability || state.vendorIdHook) {
-                    gap("spacer_hearing_health", 24.dp)
-                }
-                item(key = "hearing_health") {
-                    HearingHealthSettings(
-                        hasPPECapability = hasPPECapability,
-                        hasHearingAidCapability = hasHearingAidCapability,
-                        vendorIdHook = state.vendorIdHook,
-                        navigateToHearingProtection = { navigate(Screen.HearingProtection) },
-                        navigateToHearingAid = { navigate(Screen.HearingAid) }
+            val hearingCapabilities = state.instance?.model?.capabilities.orEmpty()
+            val showProtection = Capability.PPE in hearingCapabilities
+            val showHearingAid = Capability.HEARING_AID in hearingCapabilities && state.vendorIdHook
+            settingsItem("hearing_health", spacing = 24.dp, visible = showProtection || showHearingAid) {
+                when {
+                    showProtection && showHearingAid -> StyledList(title = stringResource(R.string.hearing_health)) {
+                        InfoRow(R.string.hearing_protection) { navigate(Screen.HearingProtection) }
+                        InfoRow(R.string.hearing_aid) { navigate(Screen.HearingAid) }
+                    }
+                    showHearingAid -> StyledListItem(
+                        name = stringResource(R.string.hearing_aid), onClick = { navigate(Screen.HearingAid) }
+                    )
+                    else -> StyledListItem(
+                        title = stringResource(R.string.hearing_health), name = stringResource(R.string.hearing_protection),
+                        onClick = { navigate(Screen.HearingProtection) }
                     )
                 }
             }
@@ -207,13 +210,9 @@ private fun AirPodsSettingsScreen(
             settingsItem("noise_control", spacerKey = "spacer_noise", visible = Capability.LISTENING_MODE in capabilities) {
                 NoiseControlSettings(
                     showOffListeningMode = state.offListeningMode,
-                    supportedModes = me.kavishdevar.librepods.data.availableListeningModes(capabilities, state.offListeningMode),
-                    noiseControlModeValue = state.controlStates[ControlCommandIdentifiers.LISTENING_MODE]?.firstOrNull()?.toInt() ?: 3,
-                    onNoiseControlModeChanged = {
-                        device?.setControlCommandInt(
-                            ControlCommandIdentifiers.LISTENING_MODE, it
-                        )
-                    },
+                    supportedModes = listeningModes,
+                    noiseControlModeValue = listeningMode ?: 3,
+                    onNoiseControlModeChanged = { device?.setControlCommandInt(ControlCommandIdentifiers.LISTENING_MODE, it) },
                 )
             }
 
@@ -239,34 +238,44 @@ private fun AirPodsSettingsScreen(
             }
 
             settingsItem("audio") {
-                val adaptiveVolume = ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG
-                val conversation = ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG
-                AudioSettings(
-                    adaptiveVolumeCapability = Capability.ADAPTIVE_VOLUME in capabilities,
-                    conversationalAwarenessCapability = Capability.CONVERSATION_AWARENESS in capabilities,
-                    loudSoundReductionCapability = Capability.LOUD_SOUND_REDUCTION in capabilities,
-                    adaptiveAudioCapability = Capability.ADAPTIVE_AUDIO in capabilities,
-                    customEqCapability = capabilities.contains(Capability.CUSTOM_EQ),
-                    adaptiveVolumeChecked = state.controlStates[adaptiveVolume]?.firstOrNull()?.toInt() == 1,
-                    onAdaptiveVolumeCheckedChange = { device?.setControlCommandBoolean(adaptiveVolume, it) },
-                    conversationalAwarenessChecked = state.isPremium && state.controlStates[conversation]?.firstOrNull()?.toInt() == 1,
-                    onConversationalAwarenessCheckedChange = { device?.setControlCommandBoolean(conversation, it) },
-                    loudSoundReductionChecked = state.loudSoundReductionEnabled,
-                    onLoudSoundReductionCheckedChange = { device?.setLoudSoundReduction(it) },
-                    navigateToAdaptiveStrength = { navigate(Screen.AdaptiveStrength) },
-                    navigateToEqualizer = { navigate(Screen.Equalizer) },
-                    vendorIdHook = state.vendorIdHook,
-                    isPremium = state.isPremium
-                )
+                val adaptiveVolume = Capability.ADAPTIVE_VOLUME in capabilities
+                val conversation = Capability.CONVERSATION_AWARENESS in capabilities
+                val loudSoundReduction = Capability.LOUD_SOUND_REDUCTION in capabilities
+                val adaptiveAudio = Capability.ADAPTIVE_AUDIO in capabilities
+                if (adaptiveVolume || conversation || loudSoundReduction || adaptiveAudio) {
+                    StyledList(title = stringResource(R.string.audio)) {
+                        if (adaptiveVolume) {
+                            val command = ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG
+                            ToggleOption(R.string.personalized_volume,
+                                state.controlStates[command]?.firstOrNull()?.toInt() == 1,
+                                { device?.setControlCommandBoolean(command, it) },
+                                R.string.personalized_volume_description, enabled = state.isPremium)
+                        }
+                        if (conversation) {
+                            val command = ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG
+                            ToggleOption(R.string.conversational_awareness,
+                                state.isPremium && state.controlStates[command]?.firstOrNull()?.toInt() == 1,
+                                { device?.setControlCommandBoolean(command, it) },
+                                R.string.conversational_awareness_description, enabled = state.isPremium)
+                        }
+                        if (loudSoundReduction && state.vendorIdHook) {
+                            ToggleOption(R.string.loud_sound_reduction, state.loudSoundReductionEnabled,
+                                { device?.setLoudSoundReduction(it) }, R.string.loud_sound_reduction_description,
+                                enabled = state.isPremium)
+                        }
+                        if (adaptiveAudio) InfoRow(R.string.adaptive_audio) { navigate(Screen.AdaptiveStrength) }
+                        if (Capability.CUSTOM_EQ in capabilities) InfoRow(R.string.equalizer) { navigate(Screen.Equalizer) }
+                    }
+                }
             }
 
             settingsItem("connection") {
-                ConnectionSettings(
-                    automaticEarDetectionEnabled = state.automaticEarDetectionEnabled,
-                    onAutomaticEarDetectionChanged = { device?.setAutomaticEarDetectionEnabled(it) },
-                    automaticConnectionEnabled = state.automaticConnectionEnabled,
-                    onAutomaticConnectionChanged = { device?.setAutomaticConnectionEnabled(it) }
-                )
+                StyledList {
+                    ToggleOption(R.string.ear_detection, state.automaticEarDetectionEnabled,
+                        { device?.setAutomaticEarDetectionEnabled(it) })
+                    ToggleOption(R.string.automatically_connect, state.automaticConnectionEnabled,
+                        { device?.setAutomaticConnectionEnabled(it) }, R.string.automatically_connect_description)
+                }
             }
 
             fun link(key: String, label: Int, to: Screen, visible: Boolean = true,
@@ -306,11 +315,9 @@ private fun AirPodsSettingsScreen(
             settingsItem("sleep_timer", visible = Capability.LISTENING_MODE in capabilities) {
                 SleepTimerSettings(
                     endAt = SleepTimerManager.endAt(context),
-                    currentMode = state.controlStates[
-                        ControlCommandIdentifiers.LISTENING_MODE
-                    ]?.firstOrNull()?.toInt() ?: 1,
+                    currentMode = listeningMode ?: 1,
                     targetMode = SleepTimerManager.targetMode(context),
-                    availableModes = me.kavishdevar.librepods.data.availableListeningModes(capabilities, state.offListeningMode),
+                    availableModes = listeningModes,
                     onStartTimer = { minutes, targetMode ->
                         SleepTimerManager.start(context, minutes, targetMode)
                     },
@@ -329,13 +336,7 @@ private fun AirPodsSettingsScreen(
             }
 
             settingsItem("about", spacing = 32.dp) {
-                AboutCard(
-                    modelName = state.modelName,
-                    actualModel = state.actualModel,
-                    serialNumbers = state.serialNumbers,
-                    version = state.version3,
-                    navigateToVersion = { navigate(Screen.VersionInfo) }
-                )
+                AboutDevice(state, navigate)
             }
 
             settingsItem("disconnect_button", spacing = 28.dp, spacerKey = "spacer_disconnect") {
@@ -361,6 +362,24 @@ private fun AirPodsSettingsScreen(
         }
     } else {
         DisconnectedSettings(state.connectionSuccessful, bottomPadding, sharedPreferences, device, navigate)
+    }
+}
+
+@Composable
+private fun AboutDevice(state: AirPodsUiState, navigate: (Screen) -> Unit) {
+    var serialIndex by remember { mutableIntStateOf(0) }
+    val serial = state.serialNumbers.getOrNull(serialIndex).orEmpty()
+    val apple = LocalDesignSystem.current == DesignSystem.Apple
+    val serialLabel = when (serialIndex) {
+        1 -> if (apple) "􀀛 $serial" else "${stringResource(R.string.left)} $serial"
+        2 -> if (apple) "􀀧 $serial" else "${stringResource(R.string.right)} $serial"
+        else -> serial
+    }
+    StyledList(title = stringResource(R.string.about)) {
+        InfoRow(R.string.model_name, state.modelName)
+        InfoRow(R.string.model_number, state.actualModel)
+        InfoRow(R.string.serial_number, serialLabel) { serialIndex = (serialIndex + 1) % 3 }
+        InfoRow(R.string.version, state.version3) { navigate(Screen.VersionInfo) }
     }
 }
 
