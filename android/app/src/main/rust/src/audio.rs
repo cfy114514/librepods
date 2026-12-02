@@ -6,17 +6,27 @@ use jni::objects::{JByteArray, JObject, JShortArray, JThrowable, JValue};
 use jni::sys::{jfloat, jint, jlong};
 use std::slice;
 
+mod wave_header;
+
 const PCM_BLOCK_BYTES: usize = 4096;
 
-struct Header<'env, 'local> {
+struct JavaWaveInput<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
     stream: JObject<'local>,
     scratch: JByteArray<'local>,
 }
 
-impl Header<'_, '_> {
-    fn read_int(&mut self, method: &str) -> Result<i32> {
+impl JavaWaveInput<'_, '_> {
+    fn read_java_int(&mut self, method: &str) -> Result<i32> {
         self.env.call_method(&self.stream, method, "()I", &[])?.i()
+    }
+}
+
+impl wave_header::Input for JavaWaveInput<'_, '_> {
+    type Error = Error;
+
+    fn read_int(&mut self) -> Result<i32> {
+        self.read_java_int("readInt")
     }
 
     fn read<const N: usize>(&mut self) -> Result<[u8; N]> {
@@ -33,99 +43,14 @@ impl Header<'_, '_> {
         Ok(bytes.map(|byte| byte as u8))
     }
 
-    fn invalid<T>(&mut self, message: &str) -> Result<T> {
+    fn try_skip(&mut self, count: i64) -> Result<i64> {
         self.env
-            .throw_new("java/lang/IllegalArgumentException", message)?;
-        Err(Error::JavaException)
+            .call_method(&self.stream, "skip", "(J)J", &[count.into()])?
+            .j()
     }
 
-    fn require(&mut self, condition: bool, message: &str) -> Result<()> {
-        if condition {
-            Ok(())
-        } else {
-            self.invalid(message)
-        }
-    }
-
-    fn skip(&mut self, mut count: i64) -> Result<()> {
-        while count > 0 {
-            let skipped = self
-                .env
-                .call_method(&self.stream, "skip", "(J)J", &[count.into()])?
-                .j()?;
-            if skipped > 0 {
-                count -= skipped;
-            } else if self.read_int("read")? >= 0 {
-                count -= 1;
-            } else {
-                let eof = self.env.new_object("java/io/EOFException", "()V", &[])?;
-                self.env.throw(JThrowable::from(eof))?;
-                return Err(Error::JavaException);
-            }
-        }
-        Ok(())
-    }
-
-    fn parse(&mut self, limit: i64) -> Result<i64> {
-        let tag = self.read_int("readInt")?.to_be_bytes();
-        self.require(&tag == b"RIFF", "Not RIFF")?;
-        let size = i64::from((self.read_int("readInt")? as u32).swap_bytes());
-        self.require(
-            (36..=limit.saturating_add(65536)).contains(&size),
-            "WAV too large",
-        )?;
-        let tag = self.read_int("readInt")?.to_be_bytes();
-        self.require(&tag == b"WAVE", "Not WAV")?;
-
-        let mut header_bytes = 12_i64;
-        let mut format = None;
-        loop {
-            let [a, b, c, d, e, f, g, h] = self.read::<8>()?;
-            let tag = [a, b, c, d];
-            let size = i64::from(u32::from_le_bytes([e, f, g, h]));
-            header_bytes += 8;
-            self.require(header_bytes <= 65536, "WAV header too large")?;
-            if &tag == b"data" {
-                let Some((channels, rate, bits)) = format else {
-                    return self.invalid("Invalid WAV data");
-                };
-                self.require((1..=limit).contains(&size), "Invalid WAV data")?;
-                self.require(size % (channels * bits / 8) == 0, "Truncated WAV frame")?;
-                // The RIFF length is unsigned. Pack it above the rate and two small fields.
-                return Ok((size << 32) | (rate << 16) | (channels << 8) | bits);
-            }
-            self.require(size <= 65536 - header_bytes, "WAV header chunk too large")?;
-            if &tag == b"fmt " {
-                self.require(format.is_none() && size >= 16, "Invalid WAV format")?;
-                let fields = self.read::<16>()?;
-                let word = |i| u16::from_le_bytes([fields[i], fields[i + 1]]);
-                let dword = |i| i64::from(word(i)) | (i64::from(word(i + 2)) << 16);
-                let encoding = word(0);
-                let channels = i64::from(word(2));
-                let rate = dword(4);
-                let byte_rate = dword(8);
-                let alignment = i64::from(word(12));
-                let bits = i64::from(word(14));
-                self.require(
-                    (1..=2).contains(&channels) && (8000..=48000).contains(&rate),
-                    "Unsupported WAV layout",
-                )?;
-                self.require(
-                    matches!((encoding, bits), (1, 8 | 16) | (3, 32)),
-                    "Unsupported WAV encoding",
-                )?;
-                self.require(
-                    alignment == channels * (bits / 8) && byte_rate == rate * alignment,
-                    "Invalid WAV alignment",
-                )?;
-                format = Some((channels, rate, bits));
-                self.skip(size - 16)?;
-            } else {
-                self.skip(size)?;
-            }
-            self.skip(size % 2)?;
-            header_bytes += size + size % 2;
-        }
+    fn read_byte(&mut self) -> Result<i32> {
+        self.read_java_int("read")
     }
 }
 
@@ -138,12 +63,27 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_readHeader
     limit: jlong,
 ) -> jlong {
     crate::jni_or(env, 0, |env| {
-        Header {
-            env,
-            stream: input,
-            scratch,
+        let result = wave_header::parse(
+            &mut JavaWaveInput {
+                env,
+                stream: input,
+                scratch,
+            },
+            limit,
+        );
+        match result {
+            Ok(header) => Ok(header),
+            Err(wave_header::Error::Read(error)) => Err(error),
+            Err(wave_header::Error::Malformed(message)) => {
+                env.throw_new("java/lang/IllegalArgumentException", message)?;
+                Err(Error::JavaException)
+            }
+            Err(wave_header::Error::SkipEof) => {
+                let eof = env.new_object("java/io/EOFException", "()V", &[])?;
+                env.throw(JThrowable::from(eof))?;
+                Err(Error::JavaException)
+            }
         }
-        .parse(limit)
     })
 }
 
