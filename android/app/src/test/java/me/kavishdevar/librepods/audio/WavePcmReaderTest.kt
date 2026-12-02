@@ -7,6 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 class WavePcmReaderTest {
@@ -128,5 +130,16 @@ class WavePcmReaderTest {
             override fun read(): Int = prefix.read().also { if (it < 0) throw failure }
         }
         assertSame(failure, assertThrows(IOException::class.java) { WavePcmReader(broken) })
+    }
+
+    @Test fun unsignedDataLengthStillReadsABoundedBlock() {
+        val data = wav(byteArrayOf(129.toByte()), bits = 8)
+        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(4, 0x80000026u.toInt()).putInt(40, 0x80000001u.toInt())
+        WavePcmReader(ByteArrayInputStream(data), maxDataBytes = Long.MAX_VALUE).use { reader ->
+            val sample = ShortArray(1)
+            assertEquals(1, reader.read(sample))
+            assertArrayEquals(shortArrayOf(256), sample)
+        }
     }
 }

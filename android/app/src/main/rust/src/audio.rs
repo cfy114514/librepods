@@ -3,8 +3,8 @@
 use jni::JNIEnv;
 use jni::errors::{Error, Result};
 use jni::objects::{JByteArray, JObject, JShortArray, JThrowable, JValue};
-use jni::sys::{jint, jlong, jlongArray};
-use std::{ptr, slice};
+use jni::sys::{jint, jlong};
+use std::slice;
 
 const PCM_BLOCK_BYTES: usize = 4096;
 
@@ -66,7 +66,7 @@ impl Header<'_, '_> {
         Ok(())
     }
 
-    fn parse(&mut self, limit: i64) -> Result<[i64; 4]> {
+    fn parse(&mut self, limit: i64) -> Result<i64> {
         let tag = self.read_int("readInt")?.to_be_bytes();
         self.require(&tag == b"RIFF", "Not RIFF")?;
         let size = i64::from((self.read_int("readInt")? as u32).swap_bytes());
@@ -91,7 +91,8 @@ impl Header<'_, '_> {
                 };
                 self.require((1..=limit).contains(&size), "Invalid WAV data")?;
                 self.require(size % (channels * bits / 8) == 0, "Truncated WAV frame")?;
-                return Ok([rate, channels, bits, size]);
+                // The RIFF length is unsigned. Pack it above the rate and two small fields.
+                return Ok((size << 32) | (rate << 16) | (channels << 8) | bits);
             }
             self.require(size <= 65536 - header_bytes, "WAV header chunk too large")?;
             if &tag == b"fmt " {
@@ -135,17 +136,14 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_readHeader
     input: JObject<'local>,
     scratch: JByteArray<'local>,
     limit: jlong,
-) -> jlongArray {
-    crate::jni_or(env, ptr::null_mut(), |env| {
-        let values = Header {
+) -> jlong {
+    crate::jni_or(env, 0, |env| {
+        Header {
             env,
             stream: input,
             scratch,
         }
-        .parse(limit)?;
-        let array = env.new_long_array(4)?;
-        env.set_long_array_region(&array, 0, &values)?;
-        Ok(array.into_raw())
+        .parse(limit)
     })
 }
 
