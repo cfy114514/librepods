@@ -85,6 +85,7 @@ import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ProximityKeyType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
 import me.kavishdevar.librepods.bluetooth.EarDetectionReading
+import me.kavishdevar.librepods.bluetooth.ConversationAwarenessReading
 import me.kavishdevar.librepods.bluetooth.NativeAacp
 import me.kavishdevar.librepods.bluetooth.ATTHandles
 import me.kavishdevar.librepods.bluetooth.ATTManagerv2
@@ -829,13 +830,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 processEarDetectionChange(reading, source)
             }
 
-            override fun onConversationAwarenessReceived(level: Int) {
+            override fun onConversationAwarenessReceived(reading: ConversationAwarenessReading) {
                 val peer = currentPacketPeer() ?: return
+                val level = reading.level
                 if (level < 0) return
                 val socket = receivedControlObservations.get()?.socket ?: return
                 synchronized(conversationQueueLock) {
                     if (socket !== BluetoothConnectionManager.aacpSocket || !socket.isConnected || !peer.equals(macAddress, true)) return
-                    incomingConversationState.update(level)
+                    reading.desiredSpeaking?.let(incomingConversationState::applyDesired)
                     // Intermediate packets may replace the start packet in the Main queue;
                     // retain the speech phase derived from every accepted packet.
                     conversationUpdates.offer(ConversationUpdate(conversationGeneration.get(),

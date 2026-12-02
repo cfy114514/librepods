@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.data
 
 import java.lang.reflect.Proxy
 import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.ConversationAwarenessReading
 import me.kavishdevar.librepods.bluetooth.EarDetectionReading
 import me.kavishdevar.librepods.bluetooth.NativeAacp
 import org.junit.Assert.*
@@ -15,7 +16,9 @@ class PacketNotificationsTest {
 
     private fun conversationLevel(packet: ByteArray): Int {
         val frame = NativeAacp.inspectFrame(packet)
-        return if (frame >= 0 && frame.toByte() == 0x4b.toByte()) (frame ushr 8).toInt() - 1 else -1
+        return if (frame >= 0 && frame.toByte() == 0x4b.toByte()) {
+            ConversationAwarenessReading((frame ushr 8).toInt()).level
+        } else -1
     }
 
     @Test fun batterySnapshotRemainsImmutableAcrossDuplicateReportsAndNewReadings() {
@@ -167,10 +170,13 @@ class PacketNotificationsTest {
 
     @Test fun conversationDeliversUnsignedLevelsAndMarksMalformedFrames() {
         val manager = AACPManager()
-        val received = mutableListOf<Int>()
+        val received = mutableListOf<Pair<Int, Boolean?>>()
         val callback = AACPManager.PacketCallback::class.java
         manager.setPacketCallback(Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, method, args ->
-            if (method.name == "onConversationAwarenessReceived") received += args!![0] as Int
+            if (method.name.startsWith("onConversationAwarenessReceived")) {
+                val report = ConversationAwarenessReading(args!![0] as Int)
+                received += report.level to report.desiredSpeaking
+            }
             null
         } as AACPManager.PacketCallback)
         val frame = byteArrayOf(4, 0, 4, 0, 0x4b, 0, 2, 0, -99, 0)
@@ -185,10 +191,15 @@ class PacketNotificationsTest {
             assertEquals(-1, conversationLevel(invalid))
             val callbacks = received.size
             manager.receivePacket(invalid)
-            assertEquals(-1, received.removeAt(callbacks))
+            assertEquals(-1 to null, received.removeAt(callbacks))
         }
         manager.receivePacket(frame, manager.captureDeviceSession()) { false }
-        assertEquals((0..255).toList(), received)
+        val expected = (0..255).map { level -> level to when (level) {
+            1, 2 -> true
+            3, 6, 8, 9 -> false
+            else -> null
+        } }
+        assertEquals(expected, received)
     }
 
     @Test fun deviceOffReplyOverridesStalePreferenceInEitherDirection() {

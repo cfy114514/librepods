@@ -75,6 +75,18 @@ internal object NativeAacp {
 }
 
 @JvmInline
+internal value class ConversationAwarenessReading(private val encoded: Int) {
+    val level: Int get() = (encoded and 0x1ff) - 1
+
+    /** A null phase keeps the most recent observed speech state. */
+    val desiredSpeaking: Boolean? get() = when (encoded ushr 9) {
+        1 -> true
+        2 -> false
+        else -> null
+    }
+}
+
+@JvmInline
 internal value class EarDetectionReading(private val decoded: Int) {
     val isValid: Boolean get() = decoded >= 0
     val hasStandardStatus: Boolean get() = isValid && decoded and (1 shl 18) != 0

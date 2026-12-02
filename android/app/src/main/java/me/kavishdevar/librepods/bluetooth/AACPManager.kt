@@ -347,7 +347,7 @@ class AACPManager {
         fun onBatteryInfoReceived(batteryInfo: ByteArray) {}
         fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) = onBatteryInfoReceived(batteryInfo)
         fun onEarDetectionReceived(reading: EarDetectionReading)
-        fun onConversationAwarenessReceived(level: Int)
+        fun onConversationAwarenessReceived(reading: ConversationAwarenessReading)
         fun onControlCommandReceived(controlCommand: ControlCommand)
         fun onDeviceInformationReceived(deviceInformation: AirPodsInformation)
         fun onHeadTrackingReceived(motion: HeadTrackingMotion)
@@ -478,7 +478,8 @@ class AACPManager {
 
                 Opcodes.EAR_DETECTION -> receiver()?.onEarDetectionReceived(EarDetectionReading((frame ushr 8).toInt()))
 
-                Opcodes.CONVERSATION_AWARENESS -> receiver()?.onConversationAwarenessReceived((frame ushr 8).toInt() - 1)
+                Opcodes.CONVERSATION_AWARENESS ->
+                    receiver()?.onConversationAwarenessReceived(ConversationAwarenessReading((frame ushr 8).toInt()))
 
                 Opcodes.HEADTRACKING -> {
                     receiveHeadTracking(packet, packet.size, current)

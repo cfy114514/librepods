@@ -110,8 +110,14 @@ fn inspect_frame<E>(
             reported | (worn << 16) | (i64::from(size == 8) << 18) | ear_playback_plans(worn)
         }
         CONVERSATION_AWARENESS if size == 10 && prefix[5..8] == [0, 2, 0] => {
-            // Leave zero for a malformed notification.
-            i64::from(prefix[9]) + 1
+            let level = prefix[9];
+            let phase = match level {
+                1 | 2 => 1,
+                3 | 6 | 8 | 9 => 2,
+                _ => 0,
+            };
+            // The low nine bits hold level + 1, leaving zero for a malformed notification.
+            (i64::from(level) + 1) | (phase << 9)
         }
         STEM_PRESS if size == 8 => i64::from(u16::from_le_bytes([prefix[6], prefix[7]])),
         STEM_PRESS => INVALID_STEM_PRESS_SIZE,
@@ -752,6 +758,30 @@ mod tests {
             reads,
             [FrameRead::Region(0, 13), FrameRead::Region(size - 2, 2)]
         );
+    }
+
+    #[test]
+    fn conversation_reports_carry_the_wire_level_and_speech_phase() {
+        let mut packet = [4, 0, 4, 0, CONVERSATION_AWARENESS, 0, 2, 0, 0x81, 0];
+        let beginnings = [1, 2];
+        let endings = [3, 6, 8, 9];
+        for level in 0..=u8::MAX {
+            packet[9] = level;
+            let (result, reads) = inspect_fixture(&packet, None);
+            let result = result.unwrap();
+            assert_eq!(result as u8, CONVERSATION_AWARENESS);
+            assert_eq!((result >> 8) & 0x1ff, i64::from(level) + 1);
+            let phase =
+                i64::from(beginnings.contains(&level)) + 2 * i64::from(endings.contains(&level));
+            assert_eq!(result >> 17, phase);
+            assert_eq!(reads, [FrameRead::Region(0, 10)]);
+        }
+        packet[6] = 3;
+        assert_eq!(
+            inspect_fixture(&packet, None).0,
+            Ok(i64::from(CONVERSATION_AWARENESS))
+        );
+        assert_eq!(inspect_fixture(&packet[..9], None).0, Ok(TRUNCATED_PAYLOAD));
     }
 
     #[test]
