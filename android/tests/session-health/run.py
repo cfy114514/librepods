@@ -98,7 +98,14 @@ def main():
     harness_bytes = {path.relative_to(here): path.read_bytes()
                      for path in [*sorted((here / "stubs").glob("*.kt")),
                                   *sorted(here.glob("*Integration.kt"))]}
-    if b"NativeAacp.inspectBatteryFrame(" not in source_bytes["bluetooth/AACPManager.kt"]:
+    aacp_source = source_bytes["bluetooth/AACPManager.kt"]
+    if b"onConversationAwarenessReceived(reading: ConversationAwarenessReading)" not in aacp_source:
+        callback_fixture = Path("SessionHealthIntegration.kt")
+        harness_bytes[callback_fixture] = harness_bytes[callback_fixture].replace(
+            b"import me.kavishdevar.librepods.bluetooth.ConversationAwarenessReading\n", b""
+        ).replace(b"onConversationAwarenessReceived(reading: ConversationAwarenessReading)",
+                  b"onConversationAwarenessReceived(level: Int)")
+    if b"NativeAacp.inspectBatteryFrame(" not in aacp_source:
         # Archived AACP sources deliver only the raw packet and the session flag.
         battery_fixture = Path("BatterySessionIntegration.kt")
         harness_bytes[battery_fixture] = harness_bytes[battery_fixture].replace(
