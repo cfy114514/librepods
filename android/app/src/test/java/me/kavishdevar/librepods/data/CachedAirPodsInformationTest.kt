@@ -36,10 +36,11 @@ class CachedAirPodsInformationTest {
     }
     @Test fun everyKnownModelAliasKeepsItsActualNumberAndCapabilities() {
         for (model in AirPodsModels.models) for (number in model.modelNumber) {
-            val info = cachedAirPodsInformation(values(number))!!
+            val snapshot = values(number)
+            val info = cachedAirPodsInformation(snapshot)!!
             assertSame(model, info.instance.model)
             assertEquals(number, info.instance.actualModelNumber)
-            assertEquals(model.capabilities, ownedListeningCapabilities(number, peer, peer))
+            assertEquals(availableListeningModes(model.capabilities, true), cachedListeningModes(snapshot, allowOff = true))
         }
     }
     @Test fun cachedFieldsAreAnImmutableSnapshot() {

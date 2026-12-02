@@ -4,10 +4,6 @@ package me.kavishdevar.librepods.data
 internal fun isOffListeningModeAllowed(deviceValue: ByteArray?, fallback: Boolean): Boolean =
     deviceValue?.firstOrNull()?.let { it == 0x01.toByte() } ?: fallback
 
-/** A saved option only describes the peer that supplied or received that setting. */
-internal fun ownedOffListeningMode(value: Boolean?, owner: String, selected: String): Boolean =
-    value != false || matchingAirPodsAddress(owner, selected) == null
-
 /** Canonical visual/cycle order, independent of the protocol's numeric mode ordering. */
 internal fun availableListeningModes(capabilities: Set<Capability>?, allowOff: Boolean): List<Int> {
     if (capabilities == null || Capability.LISTENING_MODE !in capabilities) return emptyList()
@@ -30,11 +26,6 @@ internal fun toggleListeningModeMask(mask: Int, modeBit: Int): Int =
 /** Cycle the saved wire mask used by the legacy mode-change broadcast. */
 internal fun nextListeningMode(currentMode: Int, configByte: Int, offModeEnabled: Boolean): Int =
     NativeListeningModes.nextMode(currentMode, configByte, offModeEnabled)
-
-/** A cached model cannot authorize controls for a different selected device. */
-internal fun ownedListeningCapabilities(model: String, owner: String, selected: String): Set<Capability>? {
-    return ownedAirPodsModel(model, owner, selected)?.capabilities
-}
 
 internal object NativeListeningModes {
     init { System.loadLibrary("librepods_core") }

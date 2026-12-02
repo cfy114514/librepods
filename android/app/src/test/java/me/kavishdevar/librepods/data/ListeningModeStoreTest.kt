@@ -12,13 +12,14 @@ class ListeningModeStoreTest {
         "off_listening_mode" to off
     )
     @Test fun knownOwnerPreservesEnabledAndDisabledValuesWithCanonicalAddresses() {
-        assertFalse(ownedOffListeningMode(false, selected.lowercase(), selected))
-        assertTrue(ownedOffListeningMode(true, selected, selected.lowercase()))
+        assertFalse(cachedOffListeningMode(values("A2084", owner = selected.lowercase())))
+        assertTrue(cachedOffListeningMode(values("A2084", off = true) + ("mac_address" to selected.lowercase())))
     }
     @Test fun missingUnknownAndOtherPeerOwnersDoNotReuseTheirOption() {
-        for (owner in listOf("", "invalid", other)) assertTrue(ownedOffListeningMode(false, owner, selected))
-        assertTrue(ownedOffListeningMode(false, selected, ""))
-        assertTrue(ownedOffListeningMode(null, selected, selected))
+        for (owner in listOf("", "invalid", other)) assertTrue(cachedOffListeningMode(values("A2084", owner)))
+        val snapshot = values("A2084")
+        assertTrue(cachedOffListeningMode(snapshot + ("mac_address" to "")))
+        assertTrue(cachedOffListeningMode(snapshot + ("off_listening_mode" to null)))
     }
     @Test fun bothAirPodsFiveVariantsUseOnlyTheirOwnedOption() {
         for (model in listOf("A3531", "A3439")) {

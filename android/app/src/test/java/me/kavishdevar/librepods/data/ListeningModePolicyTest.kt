@@ -22,10 +22,14 @@ class ListeningModePolicyTest {
         assertNull(nextListeningMode(3, emptyList()))
     }
     @Test fun cachedModelMustBelongToTheCurrentSelectedPeer() {
-        assertEquals(AirPodsPro1().capabilities, ownedListeningCapabilities("A2084", "aa:bb:cc:dd:ee:ff", "AA:BB:CC:DD:EE:FF"))
-        assertNull(ownedListeningCapabilities("A2084", "AA:BB:CC:DD:EE:FF", "11:22:33:44:55:66"))
-        assertNull(ownedListeningCapabilities("A2084", "", "AA:BB:CC:DD:EE:FF"))
-        assertNull(ownedListeningCapabilities("unknown", "AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:FF"))
+        val snapshot = mapOf(
+            "airpods_model_number" to "A2084", "airpods_model_address" to "aa:bb:cc:dd:ee:ff",
+            "mac_address" to "AA:BB:CC:DD:EE:FF",
+        )
+        assertEquals(listOf(1, 3, 2), cachedListeningModes(snapshot, allowOff = true))
+        assertTrue(cachedListeningModes(snapshot + ("mac_address" to "11:22:33:44:55:66")).isEmpty())
+        assertTrue(cachedListeningModes(snapshot + ("airpods_model_address" to "")).isEmpty())
+        assertTrue(cachedListeningModes(snapshot + ("airpods_model_number" to "unknown")).isEmpty())
     }
     @Test fun cyclesStayWithinSupportedModesForEveryKnownModelAndOffPreference() {
         for (model in AirPodsModels.models) for (off in listOf(false, true)) {

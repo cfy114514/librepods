@@ -5,9 +5,6 @@ internal data class CachedAirPodsInformation(val owner: String, val instance: Ai
 internal fun matchingAirPodsAddress(owner: String, selected: String): String? =
     batteryHistoryIdentity(selected)?.takeIf { it == batteryHistoryIdentity(owner) }
 
-internal fun ownedAirPodsModel(model: String, owner: String, selected: String): AirPodsBase? =
-    matchingAirPodsAddress(owner, selected)?.let { AirPodsModels.getModelByModelNumber(model) }
-
 /** All fields come from one preference snapshot, including the selected peer and information owner. */
 internal fun cachedAirPodsInformation(values: Map<String, *>): CachedAirPodsInformation? {
     fun string(key: String) = values[key] as? String ?: ""
