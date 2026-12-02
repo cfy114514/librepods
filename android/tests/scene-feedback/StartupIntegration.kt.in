@@ -1,0 +1,180 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
+package me.kavishdevar.librepods.bluetooth
+
+import android.bluetooth.BluetoothSocket
+import java.io.IOException
+import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.VirtualTimeDispatcher
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.Opcodes
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ProximityKeyType
+import me.kavishdevar.librepods.data.AirPodsNotifications
+
+private const val handshake = "00000400010002000000000000000000"
+private const val features = "040004004d00d700000000000000"
+private const val notifications = "040004000f00ffffffff"
+private const val bothKeys = "0400040030000500"
+private const val equalizer = "04000400290000ffffffffffffff"
+private const val discovery = "04000400170000001000040008012200"
+private const val irkOnly = "0400040030000100"
+private val startupEvents = listOf(
+    0L to handshake, 0L to features, 0L to notifications, 0L to "#sleep", 0L to bothKeys,
+    200L to handshake, 400L to features, 600L to notifications, 800L to equalizer, 800L to discovery,
+    1000L to bothKeys, 1000L to "#head", 1000L to "#incoming", 1000L to "#broadcast", 1000L to "#stems",
+    6000L to handshake, 6000L to features, 6000L to notifications, 6000L to irkOnly
+)
+private val startupWrites = startupEvents.filterNot { it.second.startsWith("#") }
+
+/** The manager and startup bodies are production code. Platform I/O and callbacks are observable substitutes. */
+private class StartupFixture : AutoCloseable {
+    private class Peer(val address: String)
+    private class Receipt(val deviceSession: Long)
+    private class HeadRequest(val enabled: Boolean, val peer: String)
+    private class Broadcast {
+        var capturedDevice: Peer? = null
+        fun putExtra(name: String, value: Peer) { if (name == "device") capturedDevice = value }
+    }
+
+    val clock = VirtualTimeDispatcher()
+    val events = mutableListOf<Pair<Long, String>>()
+    private fun record(value: String) { events += clock.now to value }
+    var afterWrite: () -> Unit = {}
+    var failNextWrite = false
+    val wire = object : OutputStream() {
+        override fun write(value: Int) { error("Sender should write complete frames") }
+        override fun write(packet: ByteArray) {
+            if (failNextWrite) {
+                failNextWrite = false
+                throw IOException("Controlled startup write failure")
+            }
+            record(packet.toHexString())
+            afterWrite()
+        }
+    }
+    val socket = WireSocket(wire)
+    val aacpManager = AACPManager()
+    private val received = Receipt(aacpManager.beginDeviceSession())
+    private val serviceScope = CoroutineScope(Job() + clock)
+    private val device = Peer("AA:BB:CC:DD:EE:FF")
+    var selectedPeer = device.address
+    private val headTrackingSession = object { fun capture() = HeadRequest(true, device.address) }
+    private val handleIncomingCallOnceConnected = true
+    val written get() = events.filterNot { it.second.startsWith("#") }
+
+    init { BluetoothConnectionManager.aacpSocket = socket }
+
+    private fun isCurrentConnection() = BluetoothConnectionManager.aacpSocket === socket && socket.isConnected
+    private fun isCurrentControlSocket(socket: BluetoothSocket) =
+        isCurrentConnection() && socket === this.socket && selectedPeer == device.address
+    private fun requestSleepTimerDelivery() = record("#sleep")
+    private fun enqueueHeadTrackingCommand(head: HeadRequest) = record("#head")
+    private fun handleIncomingCall() = record("#incoming")
+    private fun broadcastToApp(action: String, configure: Broadcast.() -> Unit) {
+        expect(action == AirPodsNotifications.AIRPODS_CONNECTED, "Unexpected startup broadcast")
+        expect(Broadcast().apply(configure).capturedDevice === device, "Startup broadcast must retain captured peer")
+        record("#broadcast")
+    }
+    private fun setupStemActions() = record("#stems")
+
+    fun start() {
+        val connectedSocket = socket
+@@IMMEDIATE@@
+        serviceScope.launch {
+            var startupSequence: Job?
+@@DELAYED@@
+        }
+    }
+
+    override fun close() {
+        serviceScope.cancel()
+        clock.drain()
+        BluetoothConnectionManager.aacpSocket = null
+    }
+}
+
+private fun exactStartupFramesAndSchedule() {
+    StartupFixture().use { fixture ->
+        fixture.start()
+        expect(fixture.events == startupEvents.take(5), "Immediate registration order differs: ${fixture.events}")
+        fixture.clock.advanceTo(5999)
+        expect(fixture.events == startupEvents.dropLast(4), "Repeated startup sequence differs: ${fixture.events}")
+        fixture.clock.advanceTo(6000)
+        expect(fixture.events == startupEvents, "Delayed registration order differs: ${fixture.events}")
+    }
+}
+
+private fun replacementWhileWritingStartupGroups() {
+    for ((at, expectedCount) in listOf(0L to 1, 800L to 8, 6000L to 11)) {
+        StartupFixture().use { fixture ->
+            val replacement = WireSocket()
+            fixture.afterWrite = {
+                if (fixture.clock.now == at) BluetoothConnectionManager.aacpSocket = replacement
+            }
+            fixture.start()
+            fixture.clock.advanceTo(6500)
+            expect(fixture.written == startupWrites.take(expectedCount), "Stale frame was written after retirement at $at ms")
+            expect((replacement.wire as java.io.ByteArrayOutputStream).size() == 0,
+                "Startup frame reached the replacement socket after retirement at $at ms")
+        }
+    }
+}
+
+private fun sameSocketResetAndPeerChangesFenceStartupContinuation() {
+    for (newSession in listOf(true, false)) {
+        StartupFixture().use { fixture ->
+            fixture.start()
+            fixture.clock.advanceTo(399)
+            fixture.clock.queueDueAt(400)
+            if (newSession) fixture.aacpManager.beginDeviceSession()
+            else fixture.selectedPeer = "00:11:22:33:44:55"
+            fixture.clock.advanceTo(6500)
+            expect(fixture.written == startupWrites.take(5), "A ready continuation borrowed replacement session or peer")
+            val callbacksRan = "#broadcast" in fixture.events.map { it.second }
+            expect(callbacksRan != newSession, "Generation retirement and a temporary wire policy must remain distinct")
+        }
+    }
+}
+
+private fun retirementWhileStartupWaitsForOutputMonitor() {
+    StartupFixture().use { fixture ->
+        val resolved = CountDownLatch(1)
+        fixture.socket.onResolve = { resolved.countDown() }
+        val replacement = WireSocket()
+        withWorker { worker ->
+            val start = synchronized(fixture.wire) {
+                val pending = worker.submit { fixture.start() }
+                resolved.reached("startup writer captured the original stream")
+                BluetoothConnectionManager.aacpSocket = replacement
+                pending
+            }
+            start.get(5, TimeUnit.SECONDS)
+        }
+        fixture.clock.advanceTo(6500)
+        expect(fixture.written.isEmpty(), "Retired startup waited then wrote to old socket")
+        expect((replacement.wire as java.io.ByteArrayOutputStream).size() == 0, "Startup retargeted the replacement")
+    }
+}
+
+private fun startupStillAdvancesAfterOrdinaryWriteFailure() {
+    StartupFixture().use { fixture ->
+        fixture.failNextWrite = true
+        fixture.start()
+        fixture.clock.advanceTo(6500)
+        expect(fixture.events == startupEvents.drop(1), "A still-current startup did not recover after a send error")
+    }
+}
+
+internal fun startupIntegrationCases(): List<IntegrationCase> = listOf(
+    "startup_wire_bytes_order_and_timing" to ::exactStartupFramesAndSchedule,
+    "startup_replacement_between_group_frames" to ::replacementWhileWritingStartupGroups,
+    "startup_ready_continuation_requires_captured_session_and_peer" to ::sameSocketResetAndPeerChangesFenceStartupContinuation,
+    "startup_waiting_on_output_monitor_does_not_retarget" to ::retirementWhileStartupWaitsForOutputMonitor,
+    "startup_current_connection_continues_after_send_failure" to ::startupStillAdvancesAfterOrdinaryWriteFailure,
+)

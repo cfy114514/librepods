@@ -69,6 +69,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Shared Rust receive classification, atomic service flags and settings input | 27,404 | −19.62% |
 | Rust Transparency frames, shared BLE admission and embedded settings controls | 27,244 | −20.09% |
 | Shared AACP and ATT ownership, profile state and Hearing Aid confirmation | 27,211 | −20.19% |
+| Bound Rust AACP startup frames and shared device settings rows | 27,128 | −20.43% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -203,5 +204,15 @@ The standalone suites passed 319 scenarios. The BLE publication replay rejected 
 FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature, 16 KiB ZIP alignment and four-ABI checks.
 
 This checkpoint removes another 33 nonblank production lines. The source is 6,884 lines below the original count, with 10,164 lines remaining to reach half.
+
+One Rust encoder produces all six AACP startup request forms, including the separately framed handshake and RtBuddy head-tracking discovery. The immediate, spaced, and delayed requests keep their order and key masks. The sender checks the originating AACP socket and device session through the last output-stream lock check. A host comparison against `5df869f` matched the output bytes or exception for all 65,536 selector and key-mask combinations.
+
+The device settings page uses its existing rows directly for call controls and press-and-hold actions. The source comparison preserved row order, labels, navigation, state and the Apple and Material previews. ATT refresh keeps its pending, publishing, subscribed and finished phases in one field. Device pixel comparison remains outstanding.
+
+The standalone suites passed 324 scenarios. The startup replay exercised all three send schedules, connection replacement inside each send group, an old writer blocked on the output stream, a new session on the same socket, peer selection changes and an ordinary write failure. The ATT refresh replay gave the same results for all five before and after scenarios. Rust passed 11 tests, and native and preview drawing commands matched for all 4,675 release-note outlines.
+
+FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the shared startup JNI entry point on all four ABIs.
+
+This checkpoint removes another 83 nonblank production lines. The source is 6,967 lines below the original count, with 10,081 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

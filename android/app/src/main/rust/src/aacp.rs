@@ -155,18 +155,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_handshakePacket(
-    env: JNIEnv,
-    _: JObject,
-) -> jbyteArray {
-    crate::jni_or(env, ptr::null_mut(), |env| {
-        // The handshake is already complete and has a distinct header.
-        let packet = [0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-        Ok(env.byte_array_from_slice(&packet)?.into_raw())
-    })
-}
-
-#[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeStartupRequest(
     env: JNIEnv,
     _: JObject,
@@ -174,15 +162,21 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     key_mask: jbyte,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
+        // Selector zero is the complete handshake, with its own header.
+        if opcode == 0 {
+            let packet = [0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            return Ok(env.byte_array_from_slice(&packet)?.into_raw());
+        }
         let request_keys = [REQUEST_PROXIMITY_KEYS, 0, key_mask as u8, 0];
         let payload: &[u8] = match opcode as u8 {
             REQUEST_NOTIFICATIONS => &[REQUEST_NOTIFICATIONS, 0, 255, 255, 255, 255],
             SET_FEATURE_FLAGS => &[SET_FEATURE_FLAGS, 0, 0xd7, 0, 0, 0, 0, 0, 0, 0],
             REQUEST_PROXIMITY_KEYS => &request_keys,
             ENABLE_HEADPHONE_EQ => &[ENABLE_HEADPHONE_EQ, 0, 0, 255, 255, 255, 255, 255, 255, 255],
+            HEAD_TRACKING => &[HEAD_TRACKING, 0, 0, 0, 0x10, 0, 4, 0, 8, 1, 0x22, 0],
             _ => return invalid_packet(env, "Unsupported AACP startup request"),
         };
-        let mut packet = [0; HEADER.len() + 10];
+        let mut packet = [0; HEADER.len() + 12];
         let length = HEADER.len() + payload.len();
         packet[..HEADER.len()].copy_from_slice(&HEADER);
         packet[HEADER.len()..length].copy_from_slice(payload);

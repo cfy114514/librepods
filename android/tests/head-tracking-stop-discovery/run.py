@@ -34,7 +34,9 @@ def collect_sources(here, source, args, build):
     admission = between(aacp, "        val current = { isCurrentDeviceSession(generation) && canReceive() }\n"
                         "        fun receiver() = if (current()) callback else null",
                         admission_end)
-    receive = between(aacp, "    private fun receiveHeadTracking(", "    fun sendNotificationRequest(")
+    receive_end = ("    internal fun sendStartupRequest(" if "    internal fun sendStartupRequest(" in aacp
+                   else "    fun sendNotificationRequest(")
+    receive = between(aacp, "    private fun receiveHeadTracking(", receive_end)
     header = between(aacp, "        private val HEADER_BYTES =", "        data class ControlCommandStatus(")
     data_packet = between(aacp, "    fun createDataPacket(", "    fun createControlCommandPacket(") if "    fun createDataPacket(" in aacp else ""
     if "    fun createStartHeadTrackingPacket()" not in aacp:

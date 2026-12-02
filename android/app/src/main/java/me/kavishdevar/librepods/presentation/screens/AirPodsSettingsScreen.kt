@@ -97,13 +97,11 @@ import me.kavishdevar.librepods.data.availableListeningModes
 import me.kavishdevar.librepods.presentation.MaterialIcons
 import me.kavishdevar.librepods.presentation.components.BatterySessionCard
 import me.kavishdevar.librepods.presentation.components.BatteryView
-import me.kavishdevar.librepods.presentation.components.CallControlSettings
 import me.kavishdevar.librepods.presentation.components.InfoRow
 import me.kavishdevar.librepods.presentation.components.LocalSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.components.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard
-import me.kavishdevar.librepods.presentation.components.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.ScenePresetsDialog
 import me.kavishdevar.librepods.presentation.components.SettingsBottomSheet
 import me.kavishdevar.librepods.presentation.components.SleepTimerSettings
@@ -245,20 +243,26 @@ private fun AirPodsSettingsScreen(
             }
 
             settingsItem("press_hold", visible = Capability.STEM_CONFIG in capabilities) {
-                PressAndHoldSettings(
-                    leftAction = state.leftAction,
-                    rightAction = state.rightAction,
-                    navigateToLeftLongPress = { navigate(Screen.LongPress("Left")) },
-                    navigateToRightLongPress = { navigate(Screen.LongPress("Right")) }
-                )
+                StyledList(title = stringResource(R.string.press_and_hold_airpods)) {
+                    InfoRow(R.string.left, stemActionLabel(state.leftAction)) { navigate(Screen.LongPress("Left")) }
+                    InfoRow(R.string.right, stemActionLabel(state.rightAction)) { navigate(Screen.LongPress("Right")) }
+                }
             }
 
             settingsItem("call_control", spacerKey = "spacer_call") {
                 val flipped = state.flippedCallControls()
-                CallControlSettings(
-                    flipped = flipped,
-                    navigateToCallControlScreen = { navigate(Screen.CallControl(it)) }
-                )
+                val pressOnce = stringResource(R.string.press_once)
+                val pressTwice = stringResource(R.string.press_twice)
+                val (muteAction, hangUpAction) = remember {
+                    if (flipped) pressTwice to pressOnce else pressOnce to pressTwice
+                }
+                val mute = stringResource(R.string.mute_unmute)
+                val hangUp = stringResource(R.string.hang_up)
+                StyledList(title = stringResource(R.string.call_controls)) {
+                    InfoRow(R.string.answer_call, pressOnce)
+                    InfoRow(R.string.mute_unmute, muteAction) { navigate(Screen.CallControl(mute)) }
+                    InfoRow(R.string.hang_up, hangUpAction) { navigate(Screen.CallControl(hangUp)) }
+                }
             }
 
             item(key = "upgrade_button") {

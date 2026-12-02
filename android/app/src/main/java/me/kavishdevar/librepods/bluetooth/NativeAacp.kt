@@ -20,7 +20,6 @@ internal object NativeAacp {
     /** Low byte is the identifier, followed by four value bytes and one length byte. */
     external fun decodeControlCommand(packet: ByteArray): Long
 
-    external fun handshakePacket(): ByteArray
     external fun encodeStartupRequest(opcode: Byte, keyMask: Byte): ByteArray
     external fun encodeRename(name: String): ByteArray
     external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray

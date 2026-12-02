@@ -26,8 +26,6 @@ internal object RtBuddyHeadTracking {
         return motion != null
     }
 
-    fun discoveryPacket(): ByteArray = byteArrayOf(4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0, 4, 0, 8, 1, 0x22, 0)
-
     fun settingPacket(service: Int, enabled: Boolean): ByteArray {
         require(service in 1..255)
         return encodeSettingPacket(service, enabled)

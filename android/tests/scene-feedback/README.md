@@ -6,7 +6,7 @@ Run from any directory after the scene feature sources are present:
 python3 /path/to/librepods/android/tests/scene-feedback/run.py
 ```
 
-To test another worktree or run the four optional negative controls:
+To test another worktree or run the optional negative controls:
 
 ```sh
 python3 android/tests/scene-feedback/run.py --android-root /path/to/other/android --negative-controls
@@ -28,7 +28,7 @@ identify the tested source when a development worktree has uncommitted changes.
 All compilation output and mutated copies are removed on exit. Use
 `--case case_name` to run one named case.
 
-The 41 integration cases check these contracts:
+The integration cases check these contracts:
 
 - Outgoing writes and ordinary optimistic cache/listener notifications cannot
   produce incoming device reports or advance the receive watermark.
@@ -81,6 +81,11 @@ The 41 integration cases check these contracts:
   mapped manual settings still retire their scene result with `SETTING_CHANGED`.
 - Real model capability and premium policies omit unsupported settings and hide
   unsupported scenes.
+- AACP startup sends exact immediate, spaced and delayed wire bytes. A virtual
+  clock checks the packet and callback order. Replacing the connection between
+  writes, changing the session on the same socket, and waiting on an old output
+  monitor never redirects startup packets. A still-current startup continues
+  after a transport write failure.
 
 Latches and held stream monitors establish event order; timeouts only bound a
 failure. The Android stubs provide socket properties, logging, resource IDs and
@@ -100,7 +105,7 @@ build or device checks. Observer close tests cover future packets.
 `APPLIED` means the target value was observed after dispatch and successful
 write; it does not prove the scene caused that report.
 
-With `--negative-controls`, a passing normal run is followed by four compilable
+With `--negative-controls`, a passing normal run is followed by compilable
 mutations made only in temporary source copies:
 
 1. Publish an outgoing optimistic write through the receive path. The
@@ -113,6 +118,11 @@ mutations made only in temporary source copies:
    synchronizing context. The
    `manual_prefix_refreshes_context_before_history_supersession` assertion must
    fail for the same-MAC session change before its context notification.
+5. Resolve a fresh global socket for each startup frame. The
+   `startup_replacement_between_group_frames` assertion must fail.
+6. Remove the startup device-session check. The
+   `startup_ready_continuation_requires_captured_session_and_peer` assertion
+   must fail when a new session reuses the same socket.
 
 A compiler error does not count as a successful negative control. Each mutation
 must fail its named runtime assertion. If its source anchor changes, the runner

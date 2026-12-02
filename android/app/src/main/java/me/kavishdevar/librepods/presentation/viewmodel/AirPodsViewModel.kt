@@ -250,6 +250,7 @@ class AirPodsViewModel : ViewModel() {
     private val attUiVersions = AtomicLongArray(ATTHandles.entries.size)
     private val attPendingWrites = AtomicReferenceArray<AttSettingWrite?>(ATTHandles.entries.size)
     private enum class AttRefreshKind { LOAD, NOTIFICATIONS }
+    private enum class AttRefreshPhase { PENDING, PUBLISHING, SUBSCRIBED, FINISHED }
     private data class AttBinding(val owner: AirPodsService, val reader: ATTManagerv2.ReaderLease,
         val deviceSession: Long, val settingsVersion: Long, val bindingId: Long) {
         fun sameReader(other: AttBinding): Boolean = reader.identity === other.reader.identity &&
@@ -258,9 +259,7 @@ class AirPodsViewModel : ViewModel() {
     }
     private class AttRefreshRequest(val kind: AttRefreshKind, val binding: AttBinding,
         val versions: LongArray, val pending: BooleanArray) {
-        val finished = AtomicBoolean()
-        val publishing = AtomicBoolean()
-        @Volatile var subscribed = false
+        @Volatile var phase = AttRefreshPhase.PENDING
     }
     private var attRefreshes: InteractiveCommandQueue<AttRefreshKind, AttRefreshRequest>? = null
     private val attRequests = AtomicReferenceArray<AttRefreshRequest?>(AttRefreshKind.entries.size)
@@ -525,7 +524,7 @@ class AirPodsViewModel : ViewModel() {
         if (!isReady || isDemoMode || !::service.isInitialized || ServiceManager.getService() !== service) return null
         val state = _uiState.value
         val peer = state.selectedPeer ?: return null
-        if (peer != batteryHistoryIdentity(sharedPreferences.getString("mac_address", "") ?: "")) return null
+        if (peer != selectedPeer()) return null
         val socket = BluetoothConnectionManager.aacpSocket ?: return null
         if (!service.isCurrentControlSocket(socket)) return null
         return SceneContext(peer, state.selectedPeerVersion, state.serviceBindingId, service.aacpManager.captureDeviceSession())
@@ -714,13 +713,15 @@ class AirPodsViewModel : ViewModel() {
     }
 
     private fun loadInstance() {
-        val selected = batteryHistoryIdentity(sharedPreferences.getString("mac_address", "") ?: "")
+        val selected = selectedPeer()
         val instance = service.airpodsInstanceFor(selected)
         if (renamePeerIdentity != selected) { renamePeerIdentity = selected; renamePeerVersion++ }
 
         _uiState.update { it.copy(device = instance, demo = false, selectedPeer = selected, selectedPeerVersion = renamePeerVersion) }
         synchronizeSceneContext()
     }
+
+    private fun selectedPeer() = batteryHistoryIdentity(sharedPreferences.getString("mac_address", ""))
 
     fun reconnectFromSavedMac() {
         service.reconnectFromSavedMac()
@@ -779,15 +780,12 @@ class AirPodsViewModel : ViewModel() {
         return next
     }
 
-    @Synchronized
-    fun startHeadTracking() {
-        preview?.requested = true
-        renewHeadPreviewLease()
-    }
+    fun startHeadTracking() = setHeadTrackingRequested(true)
+    fun stopHeadTracking() = setHeadTrackingRequested(false)
 
     @Synchronized
-    fun stopHeadTracking() {
-        preview?.requested = false
+    private fun setHeadTrackingRequested(requested: Boolean) {
+        preview?.requested = requested
         renewHeadPreviewLease()
     }
 
@@ -800,8 +798,7 @@ class AirPodsViewModel : ViewModel() {
         headPreviewLease = if (previewActive && ::service.isInitialized && !isDemoMode)
             service.acquireHeadTracking(me.kavishdevar.librepods.services.HeadTrackingSession.Consumer.PREVIEW) else null
         previous?.close()
-        val peer = if (::sharedPreferences.isInitialized) me.kavishdevar.librepods.data.batteryHistoryIdentity(
-            sharedPreferences.getString("mac_address", "") ?: "") else null
+        val peer = if (::sharedPreferences.isInitialized) selectedPeer() else null
         val owner = if (::service.isInitialized && !isDemoMode && previewActive) service else null
         headPreviewStatusJob?.cancel()
         val statusToken = Any()
@@ -839,7 +836,7 @@ class AirPodsViewModel : ViewModel() {
         _uiState.update { state ->
             if (attUiVersions.get(handle.ordinal) != version) state else state.withAttValue(handle, ownedValue)
         }
-        if (binding == null || request == null) return
+        if (request == null) return
         val writer = attWrites
         if (writer == null) {
             attPendingWrites.compareAndSet(handle.ordinal, request, null)
@@ -848,16 +845,13 @@ class AirPodsViewModel : ViewModel() {
         writer.offer(handle, request, onComplete = {
             if (attPendingWrites.compareAndSet(handle.ordinal, request, null) && !request.confirmed.get()) {
                 viewModelScope.launch(Dispatchers.Main.immediate) {
-                    if (validAttBinding(binding) && attUiVersions.get(handle.ordinal) == version) loadATT()
+                    if (validAttBinding(request.binding) && attUiVersions.get(handle.ordinal) == version) loadATT()
                 }
             }
         })
     }
 
-    private fun refreshAttConnection() {
-        loadATT()
-        refreshATT(AttRefreshKind.NOTIFICATIONS)
-    }
+    private fun refreshAttConnection() = AttRefreshKind.entries.forEach(::refreshATT)
 
     fun loadATT() = refreshATT(AttRefreshKind.LOAD)
 
@@ -868,7 +862,7 @@ class AirPodsViewModel : ViewModel() {
         val versions = if (kind == AttRefreshKind.LOAD) LongArray(ATTHandles.entries.size, attUiVersions::get) else LongArray(0)
         val old = attRequests.get(slot)
         if (old != null && old.binding.sameContext(binding) && old.versions.contentEquals(versions) &&
-            (!old.finished.get() || old.subscribed)) return
+            old.phase != AttRefreshPhase.FINISHED) return
         val pending = BooleanArray(versions.size) { index ->
             attPendingWrites.get(index)?.let {
                 it.uiVersion == versions[index] && it.binding.sameReader(binding)
@@ -877,8 +871,9 @@ class AirPodsViewModel : ViewModel() {
         val request = AttRefreshRequest(kind, binding, versions, pending)
         attRequests.set(slot, request)
         worker.offer(kind, request, onComplete = {
-            if (!request.publishing.get()) request.finished.set(true)
-            if (kind == AttRefreshKind.NOTIFICATIONS && !request.subscribed) attRequests.compareAndSet(slot, request, null)
+            if (request.phase == AttRefreshPhase.PENDING) request.phase = AttRefreshPhase.FINISHED
+            if (kind == AttRefreshKind.NOTIFICATIONS && request.phase == AttRefreshPhase.FINISHED)
+                attRequests.compareAndSet(slot, request, null)
         })
     }
 
@@ -911,13 +906,14 @@ class AirPodsViewModel : ViewModel() {
         if (!valid()) return
         val manager = request.binding.owner.attManager
         if (request.kind == AttRefreshKind.NOTIFICATIONS) {
-            request.subscribed = ATTCCCDHandles.entries.all { valid() &&
-                manager.enableNotificationIfCurrent(request.binding.reader, it, valid) } && valid()
+            if (ATTCCCDHandles.entries.all { valid() && manager.enableNotificationIfCurrent(request.binding.reader, it, valid) } && valid()) {
+                request.phase = AttRefreshPhase.SUBSCRIBED
+            }
             return
         }
         val values = ATTHandles.entries.associateWith { if (valid()) manager.getCharacteristicIfCurrent(request.binding.reader, it, valid) else null }
         if (!valid()) return
-        request.publishing.set(true)
+        request.phase = AttRefreshPhase.PUBLISHING
         viewModelScope.launch(Dispatchers.Main.immediate) {
             if (!valid()) return@launch
             _uiState.update { state ->
@@ -927,7 +923,7 @@ class AirPodsViewModel : ViewModel() {
                         attUiVersions.get(handle.ordinal) == request.versions[handle.ordinal] }
                 }
             }
-        }.invokeOnCompletion { request.finished.set(true) }
+        }.invokeOnCompletion { request.phase = AttRefreshPhase.FINISHED }
     }
 
     private fun observeATT() {
@@ -936,7 +932,7 @@ class AirPodsViewModel : ViewModel() {
         resources.track(service.attManager.registerReaderNotifications { source, handle, value ->
             val request = attRequests.get(slot) ?: return@registerReaderNotifications
             if (resources.isClosed || !validAttTransport(request.binding) ||
-                source.identity !== request.binding.reader.identity || (request.finished.get() && !request.subscribed)) return@registerReaderNotifications
+                source.identity !== request.binding.reader.identity || request.phase == AttRefreshPhase.FINISHED) return@registerReaderNotifications
             val attribute = ATTHandles.entries.find { it.value == (handle.toInt() and 0xFF) } ?: return@registerReaderNotifications
             val version = attUiVersions.incrementAndGet(attribute.ordinal)
             val ownedValue = value.copyOf()

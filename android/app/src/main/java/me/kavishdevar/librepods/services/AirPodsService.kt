@@ -80,6 +80,8 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AirPodsInformation
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.Opcodes
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ProximityKeyType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
 import me.kavishdevar.librepods.bluetooth.EarDetectionReading
@@ -2498,11 +2500,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         fun isCurrentAttConnection(att: BluetoothSocket): Boolean =
             isCurrentConnection() && BluetoothConnectionManager.attSocket === att
 
-        suspend fun currentAfter(delayMillis: Long): Boolean {
-            delay(delayMillis)
-            return isCurrentConnection()
-        }
-
         try {
             if (!connectionAttempts.isCurrent(connection) || BluetoothConnectionManager.aacpSocket?.isConnected == true) return
             // Preserve MAC-before-handshake ordering without blocking the main thread.
@@ -2567,30 +2564,38 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
             broadcastToApp(AirPodsNotifications.AIRPODS_L2CAP_CONNECTED)
-            aacpManager.sendPacket(aacpManager.createHandshakePacket())
-            aacpManager.sendSetFeatureFlagsPacket()
-            aacpManager.sendNotificationRequest()
+            val startupCurrent = {
+                isCurrentConnection() && aacpManager.isCurrentDeviceSession(received.deviceSession)
+            }
+            val canSendStartup = { startupCurrent() && isCurrentControlSocket(connectedSocket) }
+            fun request(opcode: Byte, keyMask: Byte = 0) =
+                aacpManager.sendStartupRequest(opcode, keyMask, connectedSocket, canSendStartup)
+            suspend fun currentAfter(delayMillis: Long): Boolean {
+                delay(delayMillis)
+                return startupCurrent()
+            }
+            val registration = byteArrayOf(Opcodes.STARTUP_HANDSHAKE, Opcodes.SET_FEATURE_FLAGS, Opcodes.REQUEST_NOTIFICATIONS)
+            registration.forEach { request(it) }
             requestSleepTimerDelivery()
-            val bothKeys = (AACPManager.Companion.ProximityKeyType.IRK.value +
-                AACPManager.Companion.ProximityKeyType.ENC_KEY.value).toByte()
-            aacpManager.sendRequestProximityKeys(bothKeys)
+            val irk = ProximityKeyType.IRK.value
+            val bothKeys = (irk + ProximityKeyType.ENC_KEY.value).toByte()
+            request(Opcodes.PROXIMITY_KEYS_REQ, bothKeys)
 
             val readerJob = serviceScope.launch {
                 var startupSequence: Job? = null
                 try {
                     // Drain incoming replies immediately while the spaced startup requests run.
                     startupSequence = launch startup@ {
+                        for (opcode in registration) {
+                            if (!currentAfter(200)) return@startup
+                            request(opcode)
+                        }
                         if (!currentAfter(200)) return@startup
-                        aacpManager.sendPacket(aacpManager.createHandshakePacket())
+                        request(Opcodes.ENABLE_HEADPHONE_EQ)
+                        request(Opcodes.HEADTRACKING)
                         if (!currentAfter(200)) return@startup
-                        aacpManager.sendSetFeatureFlagsPacket()
-                        if (!currentAfter(200)) return@startup
-                        aacpManager.sendNotificationRequest()
-                        if (!currentAfter(200)) return@startup
-                        aacpManager.sendSomePacketIDontKnowWhatItIs()
-                        aacpManager.sendPacket(me.kavishdevar.librepods.bluetooth.RtBuddyHeadTracking.discoveryPacket())
-                        if (!currentAfter(200)) return@startup
-                        aacpManager.sendRequestProximityKeys(bothKeys)
+                        request(Opcodes.PROXIMITY_KEYS_REQ, bothKeys)
+                        if (!startupCurrent()) return@startup
                         // Resume only an explicitly requested session for this exact peer. Settings
                         // discovery alone never enables head tracking or claims audio ownership.
                         val head = headTrackingSession.capture()
@@ -2598,10 +2603,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                         if (handleIncomingCallOnceConnected) handleIncomingCall()
                         launch handshake@ {
                             if (!currentAfter(5000)) return@handshake
-                            aacpManager.sendPacket(aacpManager.createHandshakePacket())
-                            aacpManager.sendSetFeatureFlagsPacket()
-                            aacpManager.sendNotificationRequest()
-                            aacpManager.sendRequestProximityKeys(AACPManager.Companion.ProximityKeyType.IRK.value)
+                            registration.forEach { request(it) }
+                            request(Opcodes.PROXIMITY_KEYS_REQ, irk)
                         }
                         broadcastToApp(AirPodsNotifications.AIRPODS_CONNECTED) { putExtra("device", device) }
                         setupStemActions()

@@ -316,7 +316,7 @@ private fun aacpIntegrationCases(): List<IntegrationCase> = listOf(
 )
 
 fun main(args: Array<String>) {
-    val all = aacpIntegrationCases() + sceneIntegrationCases()
+    val all = aacpIntegrationCases() + sceneIntegrationCases() + startupIntegrationCases()
     val selected = if (args.isEmpty()) all else all.filter { it.first == args.single() }
     expect(selected.isNotEmpty(), "Unknown integration case: ${args.toList()}")
     var failed = 0

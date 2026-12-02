@@ -93,6 +93,18 @@ def extracted_interactive_service(snapshot, template):
             .replace("@@INTERACTIVE_ENQUEUE@@", enqueue)).encode()
 
 
+def extracted_startup(snapshot, template):
+    text = snapshot[SERVICE_SOURCE].decode().replace("\r\n", "\n")
+    first_request = "            val startupCurrent ="
+    if first_request not in text:
+        return ("package me.kavishdevar.librepods.bluetooth\n"
+                "internal fun startupIntegrationCases() = emptyList<IntegrationCase>()\n").encode()
+    immediate = between(text, first_request, "            val readerJob = serviceScope.launch")
+    delayed = between(text, "                    startupSequence = launch startup@ {",
+                      "                    val buffer = ByteArray(1024)")
+    return template.replace("@@IMMEDIATE@@", immediate).replace("@@DELAYED@@", delayed).encode()
+
+
 def main():
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
@@ -100,7 +112,7 @@ def main():
     parser.add_argument("--compiler-lib", type=Path, help="Cached Gradle distribution lib directory")
     parser.add_argument("--case", help="Run only the named integration case")
     parser.add_argument("--negative-controls", action="store_true",
-                        help="Also prove four isolated deliberately broken source snapshots fail targeted cases")
+                        help="Also prove isolated deliberately broken source snapshots fail targeted cases")
     options = parser.parse_args()
     compiler_lib = options.compiler_lib
     if compiler_lib is None:
@@ -124,7 +136,12 @@ def main():
         source_bytes[relative] = path.read_bytes()
     harness_bytes = {path.relative_to(here): path.read_bytes()
                      for path in [*sorted((here / "stubs").glob("*.kt")), *sorted(here.glob("*Integration.kt"))]}
+    if b"            val startupCurrent =" in source_bytes[SERVICE_SOURCE]:
+        test_sources = android_root / "app/src/test/java/me/kavishdevar/librepods"
+        for name in ("QueuedTestDispatcher.kt", "VirtualTimeDispatcher.kt"):
+            harness_bytes[Path(name)] = (test_sources / name).read_bytes()
     service_template = (here / "InteractiveService.kt.in").read_text()
+    startup_template = (here / "StartupIntegration.kt.in").read_text()
     revision = subprocess.run(["git", "-C", str(android_root), "rev-parse", "HEAD"],
                               text=True, capture_output=True)
     dirty = subprocess.run(["git", "-C", str(android_root), "status", "--porcelain", "--", "."],
@@ -136,6 +153,7 @@ def main():
     try:
         _, excerpts = extracted_manual_scene_adapter(source_bytes)
         extracted_interactive_service(source_bytes, service_template)
+        extracted_startup(source_bytes, startup_template)
     except ValueError as error:
         parser.error(str(error))
     print(f"Extracted SHA256 {hashlib.sha256(excerpts).hexdigest()} ViewModel manual prefix, mapper and synchronizer", flush=True)
@@ -160,6 +178,9 @@ def main():
         service_source = build / "InteractiveService.kt"
         service_source.write_bytes(extracted_interactive_service(snapshot, service_template))
         sources.append(service_source)
+        startup_source = build / "StartupIntegration.kt"
+        startup_source.write_bytes(extracted_startup(snapshot, startup_template))
+        sources.append(startup_source)
         resources = re.findall(r"R\.(drawable|string)\.(\w+)",
                                (snapshot["data/AirPods.kt"] + snapshot["data/Packets.kt"]).decode())
         resource_stub = build / "R.kt"
@@ -217,7 +238,21 @@ def main():
              "manual_prefix_refreshes_context_before_history_supersession",
              "Actual manual prefix must refresh same-MAC session context before superseding historical observed result"),
         )
+        if b"            val startupCurrent =" in source_bytes[SERVICE_SOURCE]:
+            mutations += (
+                ("startup_resolves_global_socket_again", SERVICE_SOURCE,
+                 "aacpManager.sendStartupRequest(opcode, keyMask, connectedSocket, canSendStartup)",
+                 "aacpManager.sendPacket(NativeAacp.encodeStartupRequest(opcode, keyMask))",
+                 "startup_replacement_between_group_frames", "Startup frame reached the replacement socket"),
+                ("startup_ignores_captured_session", SERVICE_SOURCE,
+                 "                isCurrentConnection() && aacpManager.isCurrentDeviceSession(received.deviceSession)",
+                 "                isCurrentConnection()",
+                 "startup_ready_continuation_requires_captured_session_and_peer",
+                 "A ready continuation borrowed replacement session or peer"),
+            )
         for name, relative, original, replacement, case, required_assertion in mutations:
+            if options.case and options.case != case:
+                continue
             text = source_bytes[relative].decode().replace("\r\n", "\n")
             if text.count(original) != 1:
                 parser.error(f"Negative-control anchor changed in {relative}; review mutation {name}. No production files were edited.")

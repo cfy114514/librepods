@@ -43,6 +43,7 @@ class AACPManager {
     companion object {
         @Suppress("unused")
         object Opcodes {
+            const val STARTUP_HANDSHAKE: Byte = 0
             const val SET_FEATURE_FLAGS: Byte = 0x4D
             const val REQUEST_NOTIFICATIONS: Byte = 0x0F
             const val BATTERY_INFO: Byte = 0x04
@@ -418,11 +419,6 @@ class AACPManager {
         return keys
     }
 
-    fun sendRequestProximityKeys(type: Byte): Boolean {
-        Log.d(TAG, "Requesting proximity keys of type: ${type.toString(16)}")
-        return sendPacket(NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type))
-    }
-
     /** Dispatches a socket read and returns an owned packet only when it needs a diagnostic log. */
     internal fun receiveSocketPacket(
         buffer: ByteArray, size: Int, generation: Long, canReceive: () -> Boolean
@@ -602,13 +598,12 @@ class AACPManager {
             }
         }
 
-    fun sendNotificationRequest(): Boolean =
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0))
-
-    fun sendSetFeatureFlagsPacket(): Boolean =
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0))
-
-    fun createHandshakePacket(): ByteArray = NativeAacp.handshakePacket()
+    internal fun sendStartupRequest(
+        opcode: Byte, keyMask: Byte, socket: BluetoothSocket, canSend: () -> Boolean
+    ): Boolean {
+        if (opcode == Opcodes.PROXIMITY_KEYS_REQ) Log.d(TAG, "Requesting proximity keys of type: ${keyMask.toString(16)}")
+        return sendPacket(NativeAacp.encodeStartupRequest(opcode, keyMask), socket, canSend)
+    }
 
     internal fun createFramedHeadTrackingPacket(enabled: Boolean, alternate: Boolean): ByteArray =
         RtBuddyHeadTracking.legacySettingPacket(enabled, alternate)
@@ -782,11 +777,6 @@ class AACPManager {
                 previous.find { it.mac == mac }?.type
             )
         }
-    }
-
-    fun sendSomePacketIDontKnowWhatItIs() {
-        // Enable equalizer settings on the device.
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.ENABLE_HEADPHONE_EQ, 0))
     }
 
     fun disconnected() {

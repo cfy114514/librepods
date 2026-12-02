@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.bluetooth
 
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AudioSourceType
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.Opcodes
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
 import org.junit.Assert.*
@@ -12,7 +13,7 @@ class AacpPacketValidationTest {
     @Test fun outboundStartupKeepsHandshakeAndFramedRequestsDistinct() {
         val header = byteArrayOf(4, 0, 4, 0)
         val handshake = byteArrayOf(0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-        assertArrayEquals(handshake, manager.createHandshakePacket())
+        assertArrayEquals(handshake, NativeAacp.encodeStartupRequest(Opcodes.STARTUP_HANDSHAKE, 0))
         val notification = byteArrayOf(0x0f, 0, -1, -1, -1, -1)
         val features = byteArrayOf(0x4d, 0, -41, 0, 0, 0, 0, 0, 0, 0)
         val allKeys = byteArrayOf(0x30, 0, 5, 0)
@@ -22,6 +23,10 @@ class AacpPacketValidationTest {
         }
         assertArrayEquals(header + byteArrayOf(0x30, 0, 1, 0),
             NativeAacp.encodeStartupRequest(0x30, 1))
+        assertArrayEquals(
+            header + byteArrayOf(0x17, 0, 0, 0, 0x10, 0, 4, 0, 8, 1, 0x22, 0),
+            NativeAacp.encodeStartupRequest(Opcodes.HEADTRACKING, 0)
+        )
     }
 
     @Test fun truncatedPacketsNeverReachFixedOffsetCallbacks() {
