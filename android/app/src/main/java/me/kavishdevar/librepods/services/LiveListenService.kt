@@ -27,35 +27,24 @@ import me.kavishdevar.librepods.audio.startOn
 
 /** User-started microphone relay; never starts from boot or a Bluetooth broadcast. */
 class LiveListenService : LiveAudioService(feature) {
-    private val sessions get() = LiveListenController.sessions
     private var lease: LiveListenSessions.Lease? = null
+    // Main-thread command delivery cannot interleave with publishing or clearing the worker and lease.
     private var worker: Thread? = null
     @Volatile override var routedOutputId: Int? = null
         private set
 
-    override fun routeLost() = stopWithError(LiveListenError.ROUTE_CHANGED)
+    override fun routeLost() = stopCapture(LiveListenError.ROUTE_CHANGED)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val id = acknowledgeCommand(intent, startId, sessions::find, sessions::finish,
-            permissionFailure = { it.stop(LiveListenError.PERMISSION) }, leaseId = { lease?.id }) {
-            sessions.stop()
-            worker?.interrupt()
-            stopSelf()
-        } ?: return START_NOT_STICKY
-        val session = sessions.find(id)
-        if (intent?.action != feature.startAction || session == null || !session.active) {
-            session?.let { if (microphoneOwnership.cancelPending(it)) sessions.finish(it) }
-            if (lease == null && worker == null) stopSelf(startId)
-            return START_NOT_STICKY
-        }
-        if (worker != null) return START_NOT_STICKY
-        if (!microphoneOwnership.claim(session)) { stopSelf(startId); return START_NOT_STICKY }
+        val session = claimCommand(intent, startId, sessions::find, sessions::finish,
+            permissionFailure = { it.stop(LiveListenError.PERMISSION) },
+            currentLease = { lease }, stop = { stopCapture() }) ?: return START_NOT_STICKY
         lease = session
         try {
             if (!hasCapturePermissions(bluetooth = true)) throw AudioRelayException(LiveListenError.PERMISSION)
             showForeground(session.id, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             val granted = requestSpeechFocus(mainHandler) {
-                if (lease === session) stopWithError(LiveListenError.FOCUS_LOST)
+                if (lease === session) stopCapture(LiveListenError.FOCUS_LOST)
             }
             if (!granted) throw AudioRelayException(LiveListenError.FOCUS_LOST)
             worker = Thread({ runRelay(session, startId) }, "LibrePods-LiveListen").apply {
@@ -104,7 +93,7 @@ class LiveListenService : LiveAudioService(feature) {
                 override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
                     if (lease === session && session.active && configs?.any {
                         it.clientAudioSessionId == input.audioSessionId && it.isClientSilenced
-                    } == true) stopWithError(LiveListenError.NO_MICROPHONE)
+                    } == true) stopCapture(LiveListenError.NO_MICROPHONE)
                 }
             }
             input.registerAudioRecordingCallback(mainExecutor, recordingMonitor)
@@ -137,7 +126,7 @@ class LiveListenService : LiveAudioService(feature) {
             if (input.activeRecordingConfiguration?.isClientSilenced == true) throw AudioRelayException(LiveListenError.NO_MICROPHONE)
             val listener = AudioRouting.OnRoutingChangedListener {
                 if (lease === session && session.active && (!track.isRoutedOnlyTo(output) || input.routedDevice?.id != microphone.id)) {
-                    stopWithError(LiveListenError.ROUTE_CHANGED)
+                    stopCapture(LiveListenError.ROUTE_CHANGED)
                 }
             }
             routing = listener
@@ -184,18 +173,16 @@ class LiveListenService : LiveAudioService(feature) {
         stopSelf(startId)
     }
 
-    private fun stopWithError(reason: LiveListenError) {
+    private fun stopCapture(reason: LiveListenError? = null) {
         val session = lease ?: return
         sessions.stop(session, reason)
         worker?.interrupt()
         stopSelf()
     }
 
-    override fun onTimeout(startId: Int) {
-        if (!bootstrapOnly) return
+    override fun onBootstrapTimeout() {
         lease?.stop(LiveListenError.INITIALIZATION)
         worker?.interrupt()
-        stopSelf(startId)
     }
 
     override fun onDestroy() {
@@ -210,18 +197,15 @@ class LiveListenService : LiveAudioService(feature) {
 
     companion object {
         private val feature = LiveAudioFeature.LISTEN
+        private val sessions get() = LiveListenController.sessions
         private const val SAMPLE_RATE = 48000
         private const val CHUNK_SAMPLES = 480
 
-        fun start(context: Context) = context.onAudioServiceMain {
-            val sessions = LiveListenController.sessions
-            val session = sessions.begin() ?: return@onAudioServiceMain
-            feature.start(context, session, session.id, bluetooth = true, reject = {
-                session.stop(if (it == CaptureStartError.BUSY) LiveListenError.MICROPHONE_BUSY else LiveListenError.PERMISSION)
-            }, finish = { sessions.finish(session) })
-        }
+        fun start(context: Context) = feature.start(context, { sessions.begin() }, bluetooth = true,
+            reject = { session, error ->
+                session.stop(if (error == CaptureStartError.BUSY) LiveListenError.MICROPHONE_BUSY else LiveListenError.PERMISSION)
+            }, finish = { sessions.finish(it) })
 
-        fun stop(context: Context) = feature.stop(context,
-            { LiveListenController.sessions.stop() }, { LiveListenController.sessions.finish(it) })
+        fun stop(context: Context) = feature.stop(context, { sessions.stop() }, { sessions.finish(it) })
     }
 }

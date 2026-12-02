@@ -12,9 +12,9 @@ internal data class LiveListenState(
 
 /** The old worker must release its microphone before another session can start. */
 internal class LiveListenSessions {
-    internal class Lease(val id: Long) {
+    internal class Lease(override val id: Long) : CaptureLease {
         private val running = AtomicBoolean(true)
-        val active: Boolean get() = running.get()
+        override val active: Boolean get() = running.get()
         @Volatile var error: LiveListenError? = null
             private set
 
@@ -42,16 +42,12 @@ internal class LiveListenSessions {
         if (current === lease && lease.active) mutableState.value = LiveListenState(LiveListenPhase.LISTENING)
     }
 
-    @Synchronized fun stop(): Lease? {
-        current?.stop()
-        if (current != null) mutableState.value = LiveListenState(LiveListenPhase.STOPPING)
-        return current
-    }
-
-    @Synchronized fun stop(lease: Lease, reason: LiveListenError) {
-        if (current !== lease) return
-        lease.stop(reason)
+    @Synchronized fun stop(lease: Lease? = null, reason: LiveListenError? = null): Lease? {
+        val session = lease ?: current ?: return null
+        if (current !== session) return null
+        session.stop(reason)
         mutableState.value = LiveListenState(LiveListenPhase.STOPPING)
+        return current
     }
 
     @Synchronized fun finish(lease: Lease) {

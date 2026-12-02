@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.translation
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.kavishdevar.librepods.audio.CaptureLease
 
 internal enum class TranslationOutput { AIRPODS, CAPTIONS, SPEAKER }
 internal enum class TranslationPhase { IDLE, STARTING, LISTENING, STOPPING }
@@ -9,9 +10,7 @@ internal enum class TranslationError {
     PERMISSION, MICROPHONE_BUSY, NO_RECOGNIZER, NO_TRANSLATOR, LANGUAGE_MODEL,
     NO_VOICE, NO_HEADPHONES, ROUTE_CHANGED, AUDIO, TRANSLATION, TIMEOUT, SERVICE
 }
-internal data class TranslationPair(val source: String, val target: String) {
-    val key: String get() = "$source|$target"
-}
+internal data class TranslationPair(val source: String, val target: String)
 internal data class TranslationLine(val id: Long, val original: String, val translated: String = "")
 internal data class TranslationState(
     val phase: TranslationPhase = TranslationPhase.IDLE,
@@ -21,8 +20,8 @@ internal data class TranslationState(
 )
 
 internal class TranslationSessions {
-    class Lease internal constructor(val id: Long, val pair: TranslationPair, val output: TranslationOutput) {
-        @Volatile var active = true
+    class Lease internal constructor(override val id: Long, val pair: TranslationPair, val output: TranslationOutput) : CaptureLease {
+        @Volatile override var active = true
             internal set
     }
     private var nextId = 1L

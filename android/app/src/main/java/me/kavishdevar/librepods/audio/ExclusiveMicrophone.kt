@@ -1,5 +1,10 @@
 package me.kavishdevar.librepods.audio
 
+internal interface CaptureLease {
+    val id: Long
+    val active: Boolean
+}
+
 /** A stop request does not free ownership until that service releases its audio resources. */
 internal class ExclusiveMicrophone {
     private var owner: Any? = null

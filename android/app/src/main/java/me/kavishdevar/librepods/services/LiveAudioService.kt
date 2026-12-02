@@ -23,10 +23,11 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import me.kavishdevar.librepods.MainActivity
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.audio.CaptureLease
 import me.kavishdevar.librepods.audio.microphoneOwnership
 import me.kavishdevar.librepods.audio.speechAttributes
 
-internal fun Context.onAudioServiceMain(action: () -> Unit) {
+private fun Context.onAudioServiceMain(action: () -> Unit) {
     if (Looper.myLooper() == Looper.getMainLooper()) action() else mainExecutor.execute(action)
 }
 
@@ -48,20 +49,20 @@ internal enum class LiveAudioFeature(
     val startAction = "me.kavishdevar.librepods.${action}_START"
     val stopAction = "me.kavishdevar.librepods.${action}_STOP"
 
-    fun start(context: Context, session: Any, id: Long, bluetooth: Boolean,
-        reject: (CaptureStartError) -> Unit, finish: () -> Unit) {
-        if (!microphoneOwnership.acquire(session)) {
-            reject(CaptureStartError.BUSY)
-            finish()
-            return
+    fun <T : CaptureLease> start(context: Context, begin: () -> T?, bluetooth: Boolean,
+        reject: (T, CaptureStartError) -> Unit, finish: (T) -> Unit) = context.onAudioServiceMain {
+        val session = begin() ?: return@onAudioServiceMain
+        val error = when {
+            !microphoneOwnership.acquire(session) -> CaptureStartError.BUSY
+            !context.hasCapturePermissions(bluetooth) -> CaptureStartError.PERMISSION
+            else -> try {
+                context.startForegroundService(intent(context, startAction, session.id))
+                return@onAudioServiceMain
+            } catch (_: Exception) { CaptureStartError.SERVICE }
         }
-        val error = if (!context.hasCapturePermissions(bluetooth)) CaptureStartError.PERMISSION else try {
-            context.startForegroundService(intent(context, startAction, id))
-            return
-        } catch (_: Exception) { CaptureStartError.SERVICE }
-        reject(error)
-        microphoneOwnership.release(session)
-        finish()
+        reject(session, error)
+        if (error != CaptureStartError.BUSY) microphoneOwnership.release(session)
+        finish(session)
     }
 
     fun <T : Any> stop(context: Context, stopSession: () -> T?, finish: (T) -> Unit) = context.onAudioServiceMain {
@@ -130,13 +131,20 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
 
     private enum class State { STOPPED, STARTING, ACTIVE }
     private var state = State.STOPPED
-    protected val bootstrapOnly get() = state == State.STARTING
+
+    final override fun onTimeout(startId: Int) {
+        if (state != State.STARTING) return
+        onBootstrapTimeout()
+        stopSelf(startId)
+    }
+
+    protected abstract fun onBootstrapTimeout()
 
     /** Even a cancelled pending start must acknowledge Android's foreground-service deadline. */
-    protected fun <T : Any> acknowledgeCommand(
+    internal fun <T : CaptureLease> claimCommand(
         intent: Intent?, startId: Int, find: (Long) -> T?, finish: (T) -> Unit,
-        permissionFailure: (T) -> Unit, leaseId: () -> Long?, stop: () -> Unit
-    ): Long? {
+        permissionFailure: (T) -> Unit, currentLease: () -> T?, stop: () -> Unit
+    ): T? {
         val id = intent?.getLongExtra("session", -1) ?: -1L
         if (state == State.STOPPED) {
             try {
@@ -152,10 +160,20 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
                 return null
             }
         }
-        if (intent?.action != feature.stopAction) return id
-        if (id == leaseId()) stop()
-        // Stop can clear the lease synchronously.
-        if (leaseId() == null) stopSelf(startId)
+        if (intent?.action == feature.stopAction) {
+            if (id == currentLease()?.id) stop()
+            // Stop can clear the lease synchronously.
+            if (currentLease() == null) stopSelf(startId)
+            return null
+        }
+        if (currentLease() != null) return null
+        val session = find(id)
+        if (intent?.action != feature.startAction || session == null || !session.active) {
+            if (session != null && microphoneOwnership.cancelPending(session)) finish(session)
+        } else if (microphoneOwnership.claim(session)) {
+            return session
+        }
+        stopSelf(startId)
         return null
     }
 
