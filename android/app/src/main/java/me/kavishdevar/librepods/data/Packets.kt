@@ -59,6 +59,11 @@ data class Battery(val component: Int, val level: Int, val status: Int) : Parcel
     }
 }
 
+internal fun batteryReadingsFromWireSlots(slots: IntArray): List<Battery> = List(3) { index ->
+    val offset = 3 * index
+    Battery(slots[offset], slots[offset + 1], slots[offset + 2])
+}
+
 enum class NoiseControlMode(val englishLabel: String, val labelRes: Int, val iconRes: Int, val descriptionRes: Int) {
     OFF("Off", R.string.off, R.drawable.noise_cancellation, R.string.listening_mode_off_description),
     NOISE_CANCELLATION("Noise Cancellation", R.string.noise_cancellation, R.drawable.noise_cancellation,
@@ -159,13 +164,14 @@ class AirPodsNotifications {
         }
 
         /** Atomically update live state and return the original readings for history. */
-        @Synchronized internal fun updateFromPacket(data: ByteArray): List<Battery> {
-            if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
-            val received = List(3) { index ->
-                val offset = index * 3
-                val reading = Battery(packetReadings[offset], packetReadings[offset + 1], packetReadings[offset + 2])
+        @Synchronized internal fun updateFromPacket(data: ByteArray, decodedReadings: List<Battery>? = null): List<Battery> {
+            val received = decodedReadings ?: run {
+                if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
+                batteryReadingsFromWireSlots(packetReadings)
+            }
+            if (received.isEmpty()) return received
+            for (reading in received) {
                 update(reading.component, reading.level) { reading }
-                reading
             }
             publishSnapshot()
             return received

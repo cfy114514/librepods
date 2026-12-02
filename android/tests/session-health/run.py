@@ -98,6 +98,12 @@ def main():
     harness_bytes = {path.relative_to(here): path.read_bytes()
                      for path in [*sorted((here / "stubs").glob("*.kt")),
                                   *sorted(here.glob("*Integration.kt"))]}
+    if b"NativeAacp.inspectBatteryFrame(" not in source_bytes["bluetooth/AACPManager.kt"]:
+        # Archived AACP sources deliver only the raw packet and the session flag.
+        battery_fixture = Path("BatterySessionIntegration.kt")
+        harness_bytes[battery_fixture] = harness_bytes[battery_fixture].replace(
+            b", decodedReadings: List<Battery>) {", b") {", 1
+        ).replace(b"cache.updateFromPacket(batteryInfo, decodedReadings)", b"cache.updateFromPacket(batteryInfo)", 1)
     coroutines = list(compiler_lib.glob("kotlinx-coroutines-core-jvm-*.jar"))
     if not coroutines:
         parser.error(f"No cached kotlinx-coroutines-core-jvm jar in {compiler_lib}")

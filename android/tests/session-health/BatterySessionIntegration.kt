@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.bluetooth.AACPManager
 import me.kavishdevar.librepods.bluetooth.BluetoothConnectionManager
 import me.kavishdevar.librepods.data.AirPodsNotifications
+import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatterySessionRepository
 import me.kavishdevar.librepods.data.BatterySessionObserver
 import me.kavishdevar.librepods.data.BatterySessionPresentation
@@ -44,11 +45,11 @@ private class BatteryFixture : Closeable {
         BluetoothConnectionManager.aacpSocket = socket
         aacp.beginDeviceSession()
         aacp.setPacketCallback(object : BatteryCallback() {
-            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) {
+            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean, decodedReadings: List<Battery>) {
                 callbacks.incrementAndGet()
                 val read = requireNotNull(incoming.get())
                 beforeRecord(batteryInfo)
-                val readings = cache.updateFromPacket(batteryInfo)
+                val readings = cache.updateFromPacket(batteryInfo, decodedReadings)
                 if (sessionFrame && read.connection?.recordReceived(readings, read.at) == true) recorded.incrementAndGet()
             }
         })
@@ -57,15 +58,21 @@ private class BatteryFixture : Closeable {
     fun receive(
         packet: ByteArray = batteryFrame(), at: Long = clock.now,
         token: BatterySessionRepository.Connection? = connection,
-        generation: Long = aacp.captureDeviceSession()
+        generation: Long = aacp.captureDeviceSession(),
+        beforeDelivery: (() -> Unit)? = null,
     ) {
+        val previous = incoming.get()
+        var guardChecks = 0
         incoming.set(Read(token, at))
         try {
             val buffer = packet.copyOf(1024)
             aacp.receiveSocketPacket(buffer, packet.size, generation) {
+                if (beforeDelivery != null && ++guardChecks == 2) beforeDelivery()
                 BluetoothConnectionManager.aacpSocket === socket && socket.isConnected
             }
-        } finally { incoming.remove() }
+        } finally {
+            if (previous == null) incoming.remove() else incoming.set(previous)
+        }
     }
 
     fun record(packet: ByteArray, token: BatterySessionRepository.Connection? = connection, at: Long = clock.now): Boolean {
@@ -156,6 +163,19 @@ private fun retiredProtocolSessionNeverCallsBatteryConsumer() {
         expectEquals(baseline, f.snapshot(), "Retired protocol frame cannot add a sample")
         f.receive()
         expectEquals(1, f.recorded.get(), "Fresh AACP generation still records")
+    }
+}
+
+private fun nestedBatteryDeliveryRetainsTheOuterReadings() {
+    BatteryFixture().use { f ->
+        val inner = batteryFrame(left = 31)
+        val outer = batteryFrame(left = 73)
+        f.receive(outer, beforeDelivery = {
+            f.receive(inner)
+            expectEquals(31, f.cache.getBattery().first().level, "Nested receive publishes its own readings")
+        })
+        expectEquals(2, f.callbacks.get(), "Both accepted battery packets reached the callback")
+        expectEquals(73, f.cache.getBattery().first().level, "Nested validation cannot overwrite outer wire readings")
     }
 }
 
@@ -550,6 +570,7 @@ internal fun batteryCases(): List<IntegrationCase> = listOf(
     "battery_cache_write_and_flow_restart_are_not_observations" to ::cachesWritesAndCollectorRestartsDoNotCreateObservations,
     "battery_malformed_and_absent_connection_do_not_record" to ::malformedFramesAndAbsentConnectionCannotRecord,
     "battery_retired_protocol_session_never_calls_consumer" to ::retiredProtocolSessionNeverCallsBatteryConsumer,
+    "battery_nested_delivery_retains_outer_readings" to ::nestedBatteryDeliveryRetainsTheOuterReadings,
     "battery_inflight_callback_is_fenced_by_same_peer_reconnect" to ::callbackCapturedBeforeSamePeerReconnectCannotRecord,
     "battery_inflight_callback_is_fenced_by_service_recreation" to ::callbackCapturedBeforeServiceLeaseReplacementCannotRecord,
     "battery_older_callback_cannot_overwrite_newer_report" to ::delayedOlderCallbackCannotOverwriteNewerRawReport,

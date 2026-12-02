@@ -786,9 +786,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private fun initializeAACPManagerCallback() {
         aacpManager.setPacketCallback(object : AACPManager.PacketCallback {
             @SuppressLint("MissingPermission")
-            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) {
+            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean, decodedReadings: List<Battery>) {
                 val owner = currentPacketPeer() ?: return
-                val readings = batteryNotification.updateFromPacket(batteryInfo)
+                val readings = batteryNotification.updateFromPacket(batteryInfo, decodedReadings)
                 if (readings.isNotEmpty()) {
                     if (sessionFrame) receivedControlObservations.get()?.let { received ->
                         received.battery?.recordReceived(readings, received.receivedAt)

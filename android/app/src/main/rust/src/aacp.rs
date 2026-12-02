@@ -94,7 +94,7 @@ fn inspect_frame<E>(
         return Ok(TRUNCATED_PAYLOAD);
     }
     let payload = match opcode {
-        BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..7] == [0, 3]),
+        BATTERY_INFO => battery_session_frame(size, prefix[5], prefix[6]),
         CONTROL_COMMAND => pack_control(prefix[6], [prefix[7], prefix[8], prefix[9], prefix[10]]),
         EAR_DETECTION => {
             // Report the original positions, but use the final pair for media policy.
@@ -474,6 +474,45 @@ fn has_header(frame: &[i8]) -> bool {
     frame.starts_with(&HEADER.map(|byte| byte as i8))
 }
 
+fn battery_session_frame(size: usize, subopcode: u8, count: u8) -> jlong {
+    jlong::from(size == BATTERY_INFO_SIZE && subopcode == 0 && count == 3)
+}
+
+fn battery_readings(payload: &[i8]) -> [[jint; 3]; 3] {
+    // Keep all three slots in wire order, including unknown or repeated components.
+    let mut readings = [[0; 3]; 3];
+    for (reading, &[component, _, level, status, _]) in
+        readings.iter_mut().zip(payload.as_chunks::<5>().0)
+    {
+        *reading = [component, level, status].map(|byte| jint::from(byte as u8));
+    }
+    readings
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspectBatteryFrame(
+    env: JNIEnv,
+    _: JObject,
+    packet: JByteArray,
+    output: JIntArray,
+) -> jlong {
+    crate::jni_or(env, INVALID_HEADER, |env| {
+        if env.get_array_length(&packet)? as usize != BATTERY_INFO_SIZE {
+            return Ok(TRUNCATED_PAYLOAD);
+        }
+        let mut frame = [0; BATTERY_INFO_SIZE];
+        env.get_byte_array_region(packet, 0, &mut frame)?;
+        if !has_header(&frame) || frame[4] as u8 != BATTERY_INFO {
+            return Ok(INVALID_HEADER);
+        }
+        let readings = battery_readings(&frame[7..]);
+        env.set_int_array_region(output, 0, readings.as_flattened())?;
+        let session_frame =
+            battery_session_frame(BATTERY_INFO_SIZE, frame[5] as u8, frame[6] as u8);
+        Ok((session_frame << 8) | jlong::from(BATTERY_INFO))
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeBatteryReadings(
     env: JNIEnv,
@@ -487,12 +526,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         }
         let mut payload = [0; 15];
         env.get_byte_array_region(packet, 7, &mut payload)?;
-        // Keep all three slots in wire order, including unknown or repeated components.
-        let encoded = payload.as_chunks::<5>().0;
-        let mut readings = [[0; 3]; 3];
-        for (reading, &[component, _, level, status, _]) in readings.iter_mut().zip(encoded) {
-            *reading = [component, level, status].map(|byte| jint::from(byte as u8));
-        }
+        let readings = battery_readings(&payload);
         env.set_int_array_region(output, 0, readings.as_flattened())?;
         Ok(JNI_TRUE)
     })

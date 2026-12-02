@@ -27,6 +27,7 @@ def collect_sources(here, source, args, build):
     guard = replace_once(guard, "private fun headTrackingRequestCurrent", "fun headTrackingRequestCurrent")
     discovery = replace_once(discovery, "override fun", "fun")
     admission_end = next(marker for marker in (
+        "        val decodedBattery = if (packet.size",
         "        val frame = NativeAacp.inspectFrame(packet)",
         "        val opcode = NativeAacp.receivedOpcode(packet)",
         "        if (!hasExpectedHeader(packet))",

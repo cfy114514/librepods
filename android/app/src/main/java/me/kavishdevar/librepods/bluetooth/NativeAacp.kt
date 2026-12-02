@@ -9,6 +9,7 @@ internal object NativeAacp {
     const val INVALID_HEADER = -1L
     const val SHORT_HEADER = -2L
     const val TRUNCATED_PAYLOAD = -3L
+    const val BATTERY_INFO_SIZE = 22
     const val HEADPHONE_WRONG_SIZE = 1
     const val HEADPHONE_WRONG_IDENTIFIER = 2
     const val INVALID_STEM_PRESS_SIZE = 0x10000
@@ -50,6 +51,9 @@ internal object NativeAacp {
 
     /** Writes three unsigned component, level and status triples in wire order, or returns false for a wrong-sized packet. */
     external fun decodeBatteryReadings(packet: ByteArray, readings: IntArray): Boolean
+
+    /** Inspects an exact-sized battery frame and fills its readings only if the outer header is valid. */
+    external fun inspectBatteryFrame(packet: ByteArray, readings: IntArray): Long
 
     /** The 11 information fields in wire order, with empty strings for absent fields. */
     external fun informationFields(packet: ByteArray): Array<String>

@@ -26,9 +26,11 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.utils.OwnedCallbackSlot
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicLong
+import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.NativeEqualizer
+import me.kavishdevar.librepods.data.batteryReadingsFromWireSlots
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
@@ -37,6 +39,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * constructing and parsing packets for communication with AirPods.
  */
 class AACPManager {
+    private val batteryWireSlots = ThreadLocal.withInitial { IntArray(9) }
     @Volatile private var listeningModes: (() -> List<Int>)? = null
     internal fun setListeningModePolicy(policy: () -> List<Int>) { listeningModes = policy }
     private val TAG = "AACPManager[${System.identityHashCode(this)}]"
@@ -346,6 +349,8 @@ class AACPManager {
     internal interface PacketCallback {
         fun onBatteryInfoReceived(batteryInfo: ByteArray) {}
         fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) = onBatteryInfoReceived(batteryInfo)
+        fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean, readings: List<Battery>) =
+            onBatteryInfoReceived(batteryInfo, sessionFrame)
         fun onEarDetectionReceived(reading: EarDetectionReading)
         fun onConversationAwarenessReceived(reading: ConversationAwarenessReading)
         fun onControlCommandReceived(controlCommand: ControlCommand)
@@ -437,7 +442,11 @@ class AACPManager {
         val current = { isCurrentDeviceSession(generation) && canReceive() }
         fun receiver() = if (current()) callback else null
         if (!current()) return
-        val frame = NativeAacp.inspectFrame(packet)
+        val decodedBattery = if (packet.size == NativeAacp.BATTERY_INFO_SIZE && packet[4] == Opcodes.BATTERY_INFO) {
+            batteryWireSlots.get()
+        } else null
+        val frame = if (decodedBattery == null) NativeAacp.inspectFrame(packet)
+            else NativeAacp.inspectBatteryFrame(packet, decodedBattery)
         if (frame in NativeAacp.TRUNCATED_PAYLOAD..NativeAacp.INVALID_HEADER) {
             val message = when (frame) {
                 NativeAacp.INVALID_HEADER ->
@@ -453,7 +462,11 @@ class AACPManager {
 
         try {
             when (val wireOpcode = frame.toByte()) {
-                Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet, frame ushr 8 != 0L)
+                Opcodes.BATTERY_INFO -> {
+                    // Snapshot before the session guard or the receiver can reenter the parser.
+                    val readings = decodedBattery?.let(::batteryReadingsFromWireSlots).orEmpty()
+                    receiver()?.onBatteryInfoReceived(packet, frame ushr 8 != 0L, readings)
+                }
 
                 Opcodes.CONTROL_COMMAND -> {
                     val controlCommand = try {
