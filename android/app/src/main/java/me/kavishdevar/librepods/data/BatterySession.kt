@@ -7,23 +7,16 @@ internal const val BATTERY_SESSION_MAX_GAP_MS = 5L * 60 * 1000
 internal const val BATTERY_SESSION_MAX_DELIVERY_AGE_MS = 15_000L
 internal const val BATTERY_SESSION_MIN_SPAN_MS = 15L * 60 * 1000
 
-/** Every point comes from an incoming report, never from a timer or a cached percentage. */
-internal data class BatterySessionObservation(
-    val receivedAtElapsedMs: Long,
-    val level: Int,
-    val charging: Boolean,
-    val segment: Long
-)
+/** A discharge point from an incoming report, never a timer or cached percentage. */
+internal data class BatterySessionObservation(val receivedAtElapsedMs: Long, val level: Int)
 
-internal enum class BatterySessionPartState { WAITING, DISCHARGING, CHARGING, UNAVAILABLE }
-internal enum class BatterySessionInterruption { CONNECTION, CHARGING, UNAVAILABLE, LEVEL_CHANGE, GAP, CLOCK }
+internal enum class BatterySessionPartState { WAITING, DISCHARGING, CHARGING, UNAVAILABLE, CLOCK_CHANGED }
 
+/** Observations contain only the bud's current uninterrupted discharge. */
 internal data class BatterySessionSeries(
     val component: Int,
     val observations: List<BatterySessionObservation> = emptyList(),
     val state: BatterySessionPartState = BatterySessionPartState.WAITING,
-    val segment: Long = 0,
-    val interruption: BatterySessionInterruption = BatterySessionInterruption.CONNECTION,
     val lastReceivedAtElapsedMs: Long? = null,
     val level: Int? = null
 )

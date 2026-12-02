@@ -257,14 +257,13 @@ private fun rawComponentIdentityAndInterruptionsKeepBudsIndependent() {
         // 9 points over 15 minutes at 61% is about 102. Conservative results stay below both.
         expect(leftMinutes in 1..85 && rightMinutes in 1..102, "Estimates stay finite, positive and below raw constant-drain projection")
         expect(leftMinutes < rightMinutes, "Faster-draining left bud has shorter remaining time in this fixture")
-        val rightSegment = observed.right.segment
-
         f.clock.advance(5 * MINUTE)
         f.receive(batteryFrame(left = 69, right = 58, leftStatus = 1, case = 100, order = listOf(8, 4, 2)))
         shown = batterySessionPresentation(PEER_A, f.snapshot(), f.clock.now)
         expectEquals(BatterySessionEstimateState.CHARGING, shown.left.state, "Charging left cannot keep a drain estimate")
         expect(shown.left.roughRemainingMinutes == null, "Charging left estimate is withdrawn")
-        expectEquals(rightSegment, f.snapshot().right.segment, "Left charging does not reset right segment")
+        expect(f.snapshot().left.observations.isEmpty(), "Retired discharge and charging points are discarded")
+        expectEquals(observed.right.observations, f.snapshot().right.observations.dropLast(1), "Left charging does not reset right segment")
         expectEquals(BatterySessionEstimateState.ROUGH_ESTIMATE, shown.right.state, "Right estimate survives independent left charging")
 
         f.clock.advance(5 * MINUTE)

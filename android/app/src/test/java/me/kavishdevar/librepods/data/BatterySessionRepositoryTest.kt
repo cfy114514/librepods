@@ -27,6 +27,15 @@ class BatterySessionRepositoryTest {
         assertEquals(2, snapshot().right.observations.size)
     }
 
+    @Test fun sameReceiptTimeCanFillOnlyThePreviouslyOmittedSide() {
+        assertTrue(record(left(90)))
+        val first = snapshot()
+        assertTrue(record(left(1), right(80)))
+        assertEquals(first.left, snapshot().left)
+        assertEquals(listOf(80), snapshot().right.observations.map { it.level })
+        assertFalse(record(right(1)))
+    }
+
     @Test fun zeroIsRealButInvalidReportsAndDuplicatesCannotKeepCachedPercentagesLive() {
         assertTrue(record(left(0), right(80)))
         assertEquals(0, snapshot().left.level)
@@ -36,6 +45,7 @@ class BatterySessionRepositoryTest {
         assertNull(snapshot().right.level)
         assertEquals(BatterySessionPartState.UNAVAILABLE, snapshot().left.state)
         assertEquals(BatterySessionPartState.UNAVAILABLE, snapshot().right.state)
+        assertTrue(snapshot().left.observations.isEmpty() && snapshot().right.observations.isEmpty())
         now++
         record(left(50, 99), right(50, BatteryStatus.DISCONNECTED))
         assertEquals(BatterySessionPartState.UNAVAILABLE, snapshot().left.state)
@@ -44,34 +54,30 @@ class BatterySessionRepositoryTest {
 
     @Test fun chargingOptimizedChargingUpwardJumpsAndLargeFallsBreakOnlyTheirSide() {
         record(left(90), right(80))
-        val original = snapshot()
         now += 60_000
         record(left(89, BatteryStatus.CHARGING), right(79))
         assertEquals(BatterySessionPartState.CHARGING, snapshot().left.state)
-        assertNotEquals(original.left.segment, snapshot().left.segment)
-        assertEquals(original.right.segment, snapshot().right.segment)
+        assertTrue(snapshot().left.observations.isEmpty())
+        assertEquals(listOf(80, 79), snapshot().right.observations.map { it.level })
         now += 60_000
         record(left(89, BatteryStatus.OPTIMIZED_CHARGING), right(80))
         assertEquals(BatterySessionPartState.CHARGING, snapshot().left.state)
-        assertNotEquals(original.right.segment, snapshot().right.segment)
-        val chargingSegment = snapshot().left.segment
+        assertTrue(snapshot().left.observations.isEmpty())
+        assertEquals(listOf(80), snapshot().right.observations.map { it.level })
         now += 60_000
         record(left(88), right(60))
-        assertNotEquals(chargingSegment, snapshot().left.segment)
-        assertEquals(BatterySessionInterruption.LEVEL_CHANGE, snapshot().right.interruption)
-        assertEquals(1, snapshot().left.observations.count { it.segment == snapshot().left.segment })
+        assertEquals(listOf(88), snapshot().left.observations.map { it.level })
+        assertEquals(listOf(60), snapshot().right.observations.map { it.level })
     }
 
     @Test fun exactGapBoundaryContinuesButLargerGapStartsFresh() {
         record(left(90))
-        val original = snapshot().left.segment
         now += BATTERY_SESSION_MAX_GAP_MS
         record(left(89))
-        assertEquals(original, snapshot().left.segment)
+        assertEquals(listOf(90, 89), snapshot().left.observations.map { it.level })
         now += BATTERY_SESSION_MAX_GAP_MS + 1
         record(left(88))
-        assertNotEquals(original, snapshot().left.segment)
-        assertEquals(BatterySessionInterruption.GAP, snapshot().left.interruption)
+        assertEquals(listOf(88), snapshot().left.observations.map { it.level })
     }
 
     @Test fun futurePreconnectionOldAndOutOfOrderCallbacksAreIgnoredWithoutRefreshing() {
@@ -137,7 +143,7 @@ class BatterySessionRepositoryTest {
         now = 50
         assertFalse(record(left(88)))
         assertTrue(snapshot().left.observations.isEmpty())
-        assertEquals(BatterySessionInterruption.CLOCK, snapshot().left.interruption)
+        assertEquals(BatterySessionPartState.CLOCK_CHANGED, snapshot().left.state)
         now++
         assertTrue(record(left(87)))
         assertEquals(listOf(87), snapshot().left.observations.map { it.level })
@@ -148,16 +154,23 @@ class BatterySessionRepositoryTest {
             now++
             record(left(50 + index % 2), right(80))
         }
-        assertEquals(BATTERY_SESSION_MAX_OBSERVATIONS, snapshot().left.observations.size)
+        assertEquals(listOf(51), snapshot().left.observations.map { it.level })
         assertEquals(1, snapshot().right.observations.size)
         repeat(400) {
             now += 60_000
             record(left(50), right(80))
         }
         for (side in listOf(snapshot().left, snapshot().right)) {
-            assertTrue(side.observations.size <= BATTERY_SESSION_MAX_OBSERVATIONS)
+            assertEquals(BATTERY_SESSION_MAX_OBSERVATIONS, side.observations.size)
             assertTrue(side.observations.all { now - it.receivedAtElapsedMs <= BATTERY_SESSION_WINDOW_MS })
         }
+        repeat(50) {
+            now += BATTERY_SESSION_MAX_GAP_MS
+            record(left(50), right(80))
+        }
+        val sparse = snapshot().left.observations
+        assertEquals(49, sparse.size)
+        assertEquals(now - BATTERY_SESSION_WINDOW_MS, sparse.first().receivedAtElapsedMs)
     }
 
     @Test fun unchangedReportsAreThinnedWithoutLosingTheActualLatestReceiptTime() {

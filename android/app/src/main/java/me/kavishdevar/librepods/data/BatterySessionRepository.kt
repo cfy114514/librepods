@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.data
 
 import java.io.Closeable
-import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,21 +11,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * worker, timer, persistence or application callback. Closing an old handle cannot affect its heir.
  */
 internal class BatterySessionRepository(private val elapsedRealtime: () -> Long) {
-    private class Side(val component: Int) {
-        val observations = ArrayDeque<BatterySessionObservation>()
-        var state = BatterySessionPartState.WAITING
-        var segment = 0L
-        var interruption = BatterySessionInterruption.CONNECTION
-        var lastReceivedAt: Long? = null
-        var level: Int? = null
+    private class Side(val component: Int, private var state: BatterySessionPartState) {
+        private val observations = ArrayDeque<BatterySessionObservation>()
+        private var lastReceivedAt: Long? = null
+        private var level: Int? = null
 
-        fun interrupt(reason: BatterySessionInterruption) {
-            segment++
-            interruption = reason
-        }
-
-        fun snapshot() = BatterySessionSeries(component, observations.toList(), state, segment,
-            interruption, lastReceivedAt, level)
+        fun snapshot() = BatterySessionSeries(component, observations.toList(), state, lastReceivedAt, level)
 
         fun prune(now: Long) {
             while (observations.isNotEmpty() &&
@@ -36,34 +26,30 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
             }
         }
 
-        fun record(battery: Battery?, received: Long) {
+        fun record(batteries: List<Battery>, received: Long): Boolean {
             val previousTime = lastReceivedAt
-            if (previousTime != null && received <= previousTime) return
-            lastReceivedAt = received
-            if (battery == null || !battery.isAvailableReading()) {
-                interrupt(BatterySessionInterruption.UNAVAILABLE)
-                state = BatterySessionPartState.UNAVAILABLE
-                level = null
-                return
-            }
-            val charging = battery.status == BatteryStatus.CHARGING ||
-                battery.status == BatteryStatus.OPTIMIZED_CHARGING
+            if (previousTime != null && received <= previousTime) return false
+            val reports = batteries.filter { it.component == component }
+            if (reports.isEmpty()) return false
+            // Omission leaves the side alone. Duplicates invalidate it, even if one looks valid.
+            val battery = reports.singleOrNull()?.takeIf { it.isAvailableReading() }
             val previousLevel = level
-            when {
-                charging && state != BatterySessionPartState.CHARGING -> interrupt(BatterySessionInterruption.CHARGING)
-                !charging && state != BatterySessionPartState.DISCHARGING -> interrupt(interruption)
-                previousTime != null && received - previousTime > BATTERY_SESSION_MAX_GAP_MS -> interrupt(BatterySessionInterruption.GAP)
-                !charging && previousLevel != null &&
-                    (battery.level > previousLevel || abs(battery.level - previousLevel) > 10) ->
-                    interrupt(BatterySessionInterruption.LEVEL_CHANGE)
+            lastReceivedAt = received
+            level = battery?.level
+            if (battery == null || battery.status != BatteryStatus.NOT_CHARGING) {
+                observations.clear()
+                state = if (battery == null) BatterySessionPartState.UNAVAILABLE else BatterySessionPartState.CHARGING
+                return true
             }
-            state = if (charging) BatterySessionPartState.CHARGING else BatterySessionPartState.DISCHARGING
-            level = battery.level
+            if (previousTime != null && received - previousTime > BATTERY_SESSION_MAX_GAP_MS ||
+                previousLevel != null && battery.level !in (previousLevel - 10)..previousLevel) observations.clear()
+            state = BatterySessionPartState.DISCHARGING
             val last = observations.lastOrNull()
-            if (last == null || last.segment != segment || last.level != battery.level ||
+            if (last == null || last.level != battery.level ||
                 received - last.receivedAtElapsedMs >= BATTERY_SESSION_SAMPLE_INTERVAL_MS) {
-                observations.addLast(BatterySessionObservation(received, battery.level, charging, segment))
+                observations.addLast(BatterySessionObservation(received, battery.level))
             }
+            return true
         }
     }
 
@@ -76,8 +62,10 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
     private var startedAt = 0L
     private var lastClock: Long? = null
     private var lastPacketAt: Long? = null
-    private var left = Side(BatteryComponent.LEFT)
-    private var right = Side(BatteryComponent.RIGHT)
+    private var sides = freshSides()
+
+    private fun freshSides(state: BatterySessionPartState = BatterySessionPartState.WAITING) =
+        listOf(Side(BatteryComponent.LEFT, state), Side(BatteryComponent.RIGHT, state))
 
     internal class Lease internal constructor(private val repository: BatterySessionRepository, private val owner: Any) : Closeable {
         fun connect(address: String): Connection? = repository.connect(owner, address)
@@ -125,8 +113,7 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         val previousClock = lastClock
         if (now < 0 || (previousClock != null && now < previousClock)) {
             // An elapsed-clock discontinuity cannot share a regression window with old points.
-            left = Side(BatteryComponent.LEFT).apply { interruption = BatterySessionInterruption.CLOCK }
-            right = Side(BatteryComponent.RIGHT).apply { interruption = BatterySessionInterruption.CLOCK }
+            sides = freshSides(BatterySessionPartState.CLOCK_CHANGED)
             startedAt = now.coerceAtLeast(0)
             lastClock = now
             lastPacketAt = null
@@ -138,14 +125,8 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
             lastPacketAt?.let { received < it } == true) return false
 
         var accepted = false
-        for (side in listOf(left, right)) {
-            val reports = batteries.filter { it.component == side.component }
-            // Omitted parts do not acquire a report time. Contradictory duplicates invalidate the
-            // affected part; never pick whichever duplicate happens to be first or last.
-            if (reports.isNotEmpty() && side.lastReceivedAt?.let { received <= it } != true) {
-                side.record(reports.singleOrNull(), received)
-                accepted = true
-            }
+        for (side in sides) {
+            if (side.record(batteries, received)) accepted = true
             side.prune(now)
         }
         if (accepted) lastPacketAt = received
@@ -171,11 +152,11 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         address = ""
         lastClock = null
         lastPacketAt = null
-        left = Side(BatteryComponent.LEFT)
-        right = Side(BatteryComponent.RIGHT)
+        sides = freshSides()
     }
 
     private fun publish() {
+        val (left, right) = sides
         state.value = BatterySessionSnapshot(address, connection != null, left.snapshot(), right.snapshot())
     }
 }
