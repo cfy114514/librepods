@@ -18,6 +18,7 @@ internal value class BleStatusFields(private val bits: Long) {
     val leftInEar get() = bits and (1L shl 25) != 0L
     val rightInEar get() = bits and (1L shl 26) != 0L
     val lidOpen get() = bits and (1L shl 27) != 0L
+    val lidOpenCounter get() = (bits ushr 28).toInt() and 7
     val modelId get() = (bits ushr 32).toInt() and 0xffff
     val colorCode get() = (bits ushr 48).toByte()
     val connectionCode get() = (bits ushr 56).toByte()

@@ -16,8 +16,14 @@ same open state leave it dismissed. An authenticated close followed by an open c
 the card again. Changing the selected device or identity and turning Bluetooth off
 reset the lid observation. The first explicit Classic disconnect also resets it.
 The next explicit Classic connection allows a later disconnect to reset it again.
-Service recreation in the same process retains that record. Each window owns its
-dismissal callback. Before attaching a view, the app checks the current service,
+Service recreation in the same process retains that record. After a process restart
+in the same phone boot, the first authenticated open report for the same peer and
+identity uses the saved three-bit opening counter. The same count leaves the card
+dismissed. A changed count or a newly observed close followed by an open can show
+it again. The runtime checkpoint is excluded from backup. A process killed before
+the asynchronous write completes can lose that update. The three-bit counter can
+repeat if every intervening transition was missed. Each window owns its dismissal callback.
+Before attaching a view, the app checks the current service,
 selected peer, identity key, lid state, setting and permission.
 
 Window attachment reports success explicitly. A failed attachment or setup step
@@ -90,3 +96,8 @@ background with the lid still open. The opening should produce one bottom card
 in total. A separate physical close and reopening should produce one more bottom
 card. Record the bottom card with the case and earbud artwork separately from any
 top island.
+
+For the process-restart case, allow the first card to dismiss before terminating
+the LibrePods process. Restart LibrePods with the same lid still open and the
+phone's Bluetooth Classic link unchanged. Check that no card appears for that
+opening, then close the case and open it again to check for one new card.

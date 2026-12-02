@@ -29,7 +29,10 @@ private fun rotatingAddress(key: ByteArray = KEY): String {
         .joinToString(":") { "%02X".format(it) }
 }
 
-private class Fixture(enabled: Boolean = true) : AutoCloseable {
+private class Fixture(
+    enabled: Boolean = true, runtimePreferences: SharedPreferences? = null, bootCount: Int = -1,
+    peer: String = OWNER
+) : AutoCloseable {
     val scanner = BluetoothLeScanner()
     val adapter = BluetoothAdapter(scanner).apply { isEnabled = enabled }
     val battery = mutableListOf<BLEManager.AirPodsStatus>()
@@ -43,7 +46,7 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
         private set
     var beforeEncryptionKeyLookup: (() -> Unit)? = null
     val values = mutableMapOf("IRK" to Base64.getEncoder().encodeToString(KEY),
-        "IRK_owner" to OWNER, "mac_address" to OWNER)
+        "IRK_owner" to peer, "mac_address" to peer)
     private val preferences = object : SharedPreferences {
         override fun getString(key: String, default: String?): String? {
             if (key == "ENC_KEY") {
@@ -54,7 +57,7 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
         }
     }
     private val bluetooth = BluetoothManager(adapter)
-    private val application = Context(preferences, bluetooth)
+    private val application = Context(preferences, bluetooth, runtimePreferences = runtimePreferences, bootCount = bootCount)
     val manager = startManager()
 
     fun startManager() = BLEManager(Context(preferences, bluetooth, application)).apply {
@@ -71,21 +74,121 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
         })
         startScanning()
     }
-    fun single(address: String = ADDRESS, seen: Long, state: Int = 5, percent: Int = 80, lidOpen: Boolean = true) {
-        scanner.callback!!.onScanResult(1, result(address, seen, state, percent, lidOpen))
+    fun single(address: String = ADDRESS, seen: Long, state: Int = 5, percent: Int = 80,
+               lidOpen: Boolean = true, lidOpenCounter: Int = 0) {
+        scanner.callback!!.onScanResult(1, result(address, seen, state, percent, lidOpen, lidOpenCounter = lidOpenCounter))
     }
     override fun close() { manager.stopScanning() }
 }
 
 private fun result(address: String = ADDRESS, seen: Long, state: Int = 5, percent: Int = 80,
     lidOpen: Boolean = true, nanos: Long = seen * 1_000_000, valid: Boolean = true,
-    model: Int = 0x3020, color: Int = 0): ScanResult {
+    model: Int = 0x3020, color: Int = 0, lidOpenCounter: Int = 0): ScanResult {
     val data = ByteArray(27)
     data[0] = 7; data[1] = if (valid) 25 else 24; data[2] = 1
     data[3] = (model ushr 8).toByte(); data[4] = model.toByte()
     data[5] = 0x20; data[6] = ((percent / 10) * 17).toByte(); data[7] = 8
-    data[8] = if (lidOpen) 0 else 8; data[9] = color.toByte(); data[10] = state.toByte()
+    data[8] = ((if (lidOpen) 0 else 8) or lidOpenCounter).toByte()
+    data[9] = color.toByte(); data[10] = state.toByte()
     return ScanResult(BluetoothDevice(address), ScanRecord(data), nanos)
+}
+
+private class OpeningPreferences : SharedPreferences {
+    var stored: String? = null
+        private set
+    var writes = 0
+        private set
+
+    override fun getString(key: String, default: String?): String? {
+        check(key == "opening")
+        return stored ?: default
+    }
+
+    override fun edit() = object : SharedPreferences.Editor {
+        private var next: String? = null
+
+        override fun putString(key: String, value: String) = apply {
+            check(key == "opening")
+            next = value
+        }
+
+        override fun remove(key: String) = apply { check(key == "opening"); next = null }
+
+        override fun apply() {
+            stored = next
+            writes++
+        }
+    }
+}
+
+private fun saveColdOpening(preferences: OpeningPreferences, counter: Int = 7) {
+    Fixture(runtimePreferences = preferences, bootCount = 3).use { first ->
+        SystemClock.now = 1_000
+        first.single(seen = 1_000, lidOpenCounter = counter)
+        check(first.lids == listOf(true))
+    }
+}
+
+private fun coldRestartDoesNotReplayAnOpenLid() {
+    val preferences = OpeningPreferences()
+    SystemClock.now = 900
+    saveColdOpening(preferences)
+    Fixture(runtimePreferences = preferences, bootCount = 3, peer = OWNER.lowercase()).use { successor ->
+        SystemClock.now = 2_000
+        successor.single(seen = 900, lidOpen = false, lidOpenCounter = 7)
+        successor.single(seen = 2_000, lidOpenCounter = 7)
+        check(successor.lids.isEmpty()) { "Cold restart replayed the same open lid: ${successor.lids}" }
+        check(successor.manager.getMostRecentStatus()?.lidOpen == true)
+        check(preferences.writes == 1) { "Restored opening was written again" }
+        SystemClock.now = 3_000
+        successor.single(seen = 3_000, lidOpen = false, lidOpenCounter = 7)
+        check(preferences.stored == null)
+        SystemClock.now = 4_000
+        successor.single(seen = 4_000, lidOpenCounter = 0)
+        check(successor.lids == listOf(false, true))
+    }
+}
+
+private fun coldRestartAdmitsADifferentOpenCounter() {
+    val preferences = OpeningPreferences()
+    SystemClock.now = 900
+    saveColdOpening(preferences)
+    Fixture(runtimePreferences = preferences, bootCount = 3).use { successor ->
+        SystemClock.now = 2_000
+        successor.single(seen = 2_000, lidOpenCounter = 0)
+        check(successor.lids == listOf(true))
+    }
+    Fixture(runtimePreferences = preferences, bootCount = 3).use { successor ->
+        SystemClock.now = 3_000
+        successor.single(seen = 3_000, lidOpenCounter = 0)
+        check(successor.lids.isEmpty())
+    }
+}
+
+private fun coldRestartDoesNotReuseAnotherBootOrPeer() {
+    for ((bootCount, peer) in listOf(4 to OWNER, 3 to "11:22:33:44:55:66")) {
+        val preferences = OpeningPreferences()
+        SystemClock.now = 900
+        saveColdOpening(preferences)
+        Fixture(runtimePreferences = preferences, bootCount = bootCount, peer = peer).use { successor ->
+            SystemClock.now = 2_000
+            successor.single(seen = 2_000, lidOpenCounter = 7)
+            check(successor.lids == listOf(true))
+        }
+    }
+}
+
+private fun coldRestartHonorsAnExplicitConnectionReset() {
+    val preferences = OpeningPreferences()
+    SystemClock.now = 900
+    saveColdOpening(preferences)
+    Fixture(runtimePreferences = preferences, bootCount = 3).use { successor ->
+        check(successor.manager.resetLidObservation(OWNER))
+        check(preferences.stored == null)
+        SystemClock.now = 2_000
+        successor.single(seen = 2_000, lidOpenCounter = 7)
+        check(successor.lids == listOf(true))
+    }
 }
 
 private fun encryptProximityTail(key: ByteArray, primary: Int, secondary: Int, case: Int): ByteArray {
@@ -802,6 +905,10 @@ fun main() {
         "timeout cleanup does not revive delayed presence" to ::timeoutCleanupDoesNotRestoreDelayedPresence,
         "silence dismisses without rearming lid" to ::silenceDismissesWithoutRearmingTheLid,
         "service recreation does not replay an open lid" to ::serviceRecreationDoesNotReplayAnOpenLid,
+        "cold restart suppresses the same opening" to ::coldRestartDoesNotReplayAnOpenLid,
+        "cold restart admits a different opening counter" to ::coldRestartAdmitsADifferentOpenCounter,
+        "cold restart discards history for another boot or peer" to ::coldRestartDoesNotReuseAnotherBootOrPeer,
+        "cold restart honors an explicit Classic reset" to ::coldRestartHonorsAnExplicitConnectionReset,
         "overlapping retired scan cannot rearm the replacement lid" to ::lateCloseFromAnOverlappingManagerCannotRearmTheSuccessor,
         "recreation retains only the popup watermark" to ::recreationRetainsOnlyThePopupWatermark,
         "recreation retains the classic disconnect boundary" to ::recreationRetainsTheClassicDisconnectBoundary,

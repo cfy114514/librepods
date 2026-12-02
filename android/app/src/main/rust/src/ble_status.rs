@@ -33,10 +33,12 @@ fn decode(data: &[u8; 11], decrypted: Option<&[u8; 4]>) -> i64 {
     } else {
         (2, 8)
     };
+    let lid = data[8];
     let flags = u8::from(data[2] == 1)
         | (u8::from(status & left_bit != 0) << 1)
         | (u8::from(status & right_bit != 0) << 2)
-        | (u8::from(data[8] & 8 == 0) << 3);
+        | (u8::from(lid & 8 == 0) << 3)
+        | ((lid & 7) << 4);
     // The existing model table reads the two wire bytes in big-endian order.
     i64::from_le_bytes([
         left, right, case, flags, data[4], data[3], data[9], data[10],
@@ -94,5 +96,16 @@ mod tests {
             decode(&data, Some(&precise)).to_le_bytes(),
             [77 | 128, 22, 123 | 128, 0b0101, 0x20, 0xFF, 0x04, 0xFF]
         );
+    }
+
+    #[test]
+    fn lid_state_and_open_counter_are_independent() {
+        let mut data = [0; 11];
+        for lid in 0..=u8::MAX {
+            data[8] = lid;
+            let flags = decode(&data, None).to_le_bytes()[3];
+            assert_eq!((flags >> 4) & 7, lid & 7);
+            assert_eq!(flags & 8 != 0, lid & 8 == 0);
+        }
     }
 }

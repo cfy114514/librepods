@@ -8,7 +8,8 @@ def ble_manager_sources(source, tests):
         "BLEManager", "BleAdvertisementDeduplicator", "BleLidState", "BleMaintenanceTask",
         "AirPodsProximityModels", "CachedRpaVerifier", "CachedProximityDecryptor")]
     # Pre-fix snapshots perform observation ordering directly inside the manager.
-    return [*sources, *sorted(bluetooth.glob("BleObservationOrder.kt")), source / "utils/BluetoothCryptography.kt",
+    return [*sources, *sorted(bluetooth.glob("BleObservationOrder.kt")), *bluetooth.glob("PopupLidCheckpoint.kt"),
+            source / "utils/BluetoothCryptography.kt",
             *sorted((tests / "ble-scan-ordering/stubs").glob("*.kt"))]
 
 

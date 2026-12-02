@@ -67,6 +67,7 @@ class AirPodsProximityModelsTest {
             this[5] = 0x20
             this[6] = 0x98.toByte()
             this[7] = 0x07
+            this[8] = 0x8d.toByte()
             this[9] = 0x0c
             this[10] = 0x80.toByte()
         }
@@ -80,6 +81,8 @@ class AirPodsProximityModelsTest {
             assertEquals(0x0c.toByte(), status.colorCode)
             assertEquals(0x80.toByte(), status.connectionCode)
             assertTrue(status.paired)
+            assertFalse(status.lidOpen)
+            assertEquals(5, status.lidOpenCounter)
         }
     }
 

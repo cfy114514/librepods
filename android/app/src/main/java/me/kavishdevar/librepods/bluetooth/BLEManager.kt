@@ -106,7 +106,9 @@ class BLEManager(private val context: Context) : Closeable {
         Log.e(TAG, "Unable to decrypt proximity data", it)
     })
     private val lidState = BleLidState()
-    private val popupLidHistory = ProcessBleLidHistory.claim(context.applicationContext)
+    private val popupLidHistory = context.applicationContext.let { application ->
+        ProcessBleLidHistory.claim(application) { PopupLidCheckpoint.open(application) }
+    }
     private val observationOrder = BleObservationOrder(STALE_DEVICE_TIMEOUT_MS)
     private val advertisementDeduplicator = BleAdvertisementDeduplicator()
 
@@ -313,8 +315,8 @@ class BLEManager(private val context: Context) : Closeable {
             val encryptionKey = if (irkOwner != null && encryptionOwner != null && !irkOwner.equals(encryptionOwner, ignoreCase = true))
                 null else storedEncryptionKey
             val decryptedData = proximityDecryptor.decryptLastBlock(manufacturerData, encryptionKey)
-            val parsedStatus = parseProximityMessage(address, manufacturerData,
-                decryptedData, irkOwner, observedAt / 1_000_000)
+            val fields = NativeBleStatus.decode(manufacturerData, decryptedData)
+            val parsedStatus = parseProximityMessage(address, fields, irkOwner, observedAt / 1_000_000)
             val previousStatus: AirPodsStatus?
             val previousIdentityStatus: AirPodsStatus?
             val lidChanged: Boolean
@@ -335,7 +337,9 @@ class BLEManager(private val context: Context) : Closeable {
                 mostRecentAddress = address
                 // Persist only popup evidence across service owners, not scan/status admission.
                 val popupPeer = selectedPeer ?: sharedPreferences.getString("mac_address", "").orEmpty()
-                val transition = popupLidHistory.observe(popupPeer.trim(), irkBase64, observedAt, parsedStatus.lidOpen)
+                val transition = popupLidHistory.observe(
+                    popupPeer.trim(), irkBase64, observedAt, fields.lidOpen, fields.lidOpenCounter
+                )
                 synchronized(lidState) {
                     // Retain the lid's grace period after an accepted delivery.
                     lidChanged = transition != null &&
@@ -406,9 +410,8 @@ class BLEManager(private val context: Context) : Closeable {
     }
 
     private fun parseProximityMessage(
-        address: String, data: ByteArray, decrypted: ByteArray?, owner: String?, lastSeen: Long
+        address: String, fields: BleStatusFields, owner: String?, lastSeen: Long
     ): AirPodsStatus {
-        val fields = NativeBleStatus.decode(data, decrypted)
         val connection = fields.connectionCode.toInt()
         return AirPodsStatus(
             address = address, ownerAddress = owner, lastSeen = lastSeen,
