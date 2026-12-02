@@ -30,7 +30,6 @@ private class MainQueue : CoroutineScope {
 private class Resettable { var resets = 0; fun clear() { resets++ }; fun reset() { resets++ } }
 private class WorkQueue<K, V> { var isClosed = false; var last: V? = null; fun offer(key: K, value: V) { last = value } }
 private class Configuration {
-    var bleOnlyMode = false
     var takeoverWhenDisconnected = true
     var takeoverWhenMediaStart = true
     var takeoverWhenRingingCall = true
