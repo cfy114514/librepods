@@ -19,7 +19,7 @@ import me.kavishdevar.librepods.presentation.screens.HearingAidScreen
 import me.kavishdevar.librepods.presentation.screens.HearingProtectionScreen
 import me.kavishdevar.librepods.presentation.screens.LoadingScreen
 import me.kavishdevar.librepods.presentation.screens.LongPress
-import me.kavishdevar.librepods.presentation.screens.MicrophoneSettingsRoute
+import me.kavishdevar.librepods.presentation.screens.MicrophoneSettingsScreen
 import me.kavishdevar.librepods.presentation.screens.LiveTranslationScreen
 import me.kavishdevar.librepods.presentation.screens.LiveListenScreen
 import me.kavishdevar.librepods.presentation.screens.CameraControlScreen
@@ -42,7 +42,6 @@ import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 fun AppNavGraph(
     showReleaseNotes: Boolean = false,
     updatesShown: () -> Unit = {},
-    showOnboarding: Boolean = false,
     onboardingComplete: () -> Unit = {},
     backStack: SnapshotStateList<Screen>,
     airPodsViewModel: AirPodsViewModel,
@@ -113,7 +112,7 @@ fun AppNavGraph(
                     Screen.LiveTranslation -> LiveTranslationScreen()
                     Screen.CameraControl -> CameraControlScreen()
                     Screen.BatteryHistory -> BatteryHistoryScreen()
-                    Screen.MicrophoneSettings -> MicrophoneSettingsRoute(viewModel = airPodsViewModel)
+                    Screen.MicrophoneSettings -> MicrophoneSettingsScreen(airPodsViewModel)
                 }
             }
         },

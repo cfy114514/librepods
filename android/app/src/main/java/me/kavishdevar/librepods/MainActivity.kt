@@ -51,7 +51,6 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.android.play.core.review.ReviewManagerFactory
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.data.AirPodsNotifications
-import me.kavishdevar.librepods.data.ControlCommandRepository
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.components.StartupSettingsGate
 import me.kavishdevar.librepods.presentation.viewmodel.StartupSettingsSnapshot
@@ -153,8 +152,7 @@ fun Main(startup: StartupSettingsSnapshot) {
                 accepts = { !disposed && currentConnection === it },
                 connected = { service ->
                     connectedService = service
-                    airPodsViewModel.init(service, ControlCommandRepository(service.aacpManager),
-                        sharedPreferences, context.applicationContext)
+                    airPodsViewModel.init(service, sharedPreferences, context.applicationContext)
                     service.requestConnectionNotificationRefresh()
                     if (!sharedPreferences.contains("first_connection_successful_time")) sharedPreferences.edit {
                         putLong("first_connection_successful_time", System.currentTimeMillis())

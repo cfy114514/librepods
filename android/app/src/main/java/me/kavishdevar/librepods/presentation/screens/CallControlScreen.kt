@@ -3,7 +3,6 @@ package me.kavishdevar.librepods.presentation.screens
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,31 +16,17 @@ import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CallControlScreen(
-    viewModel: AirPodsViewModel,
-    action: String,
-    onCallControlValueChanged: (Boolean) -> Unit = { flipped ->
-        viewModel.setControlCommandValue(ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG, byteArrayOf(0, if (flipped) 2 else 3))
-    }
-) {
+fun CallControlScreen(viewModel: AirPodsViewModel, action: String) {
     val state by viewModel.uiState.collectAsState()
-
-    val flipped = state.flippedCallControls()
-
-    val pressOnceText = stringResource(R.string.press_once)
-    val pressTwiceText = stringResource(R.string.press_twice)
-    val muteUnmuteText = stringResource(R.string.mute_unmute)
-
-    var singlePressAction by remember { mutableStateOf(if ((action == muteUnmuteText) == !flipped) pressOnceText else pressTwiceText) }
-
-    val pressOnceIsAction by remember { derivedStateOf { singlePressAction == pressOnceText } }
-    val flippedValue = action != muteUnmuteText
+    val muteAction = action == stringResource(R.string.mute_unmute)
+    var pressOnce by remember { mutableStateOf(muteAction != state.flippedCallControls()) }
 
     SettingsColumn(modifier = Modifier.controlChoicesSurface()) {
-        val labels = listOf(pressOnceText, pressTwiceText)
-        ChoiceList(labels, selected = { (it == 0) == pressOnceIsAction }) { index ->
-            singlePressAction = labels[index]
-            onCallControlValueChanged(if (index == 0) flippedValue else !flippedValue)
+        val labels = listOf(stringResource(R.string.press_once), stringResource(R.string.press_twice))
+        ChoiceList(labels, selected = { (it == 0) == pressOnce }) { index ->
+            pressOnce = index == 0
+            val flipped = pressOnce != muteAction
+            viewModel.setControlCommandValue(ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG, byteArrayOf(0, if (flipped) 2 else 3))
         }
     }
 }

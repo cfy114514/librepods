@@ -108,7 +108,6 @@ fun NavigationRoot(
         AppNavGraph(
             showReleaseNotes = showReleaseNotes,
             updatesShown = updatesShown,
-            showOnboarding = showOnboarding,
             onboardingComplete = onboardingComplete,
             backStack = backStack,
             airPodsViewModel = airPodsViewModel,

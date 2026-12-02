@@ -65,8 +65,6 @@ import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatteryStatus
 import me.kavishdevar.librepods.data.Capability
-import me.kavishdevar.librepods.data.observedDeviceControls
-import me.kavishdevar.librepods.data.ControlCommandRepository
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.StemAction
 import me.kavishdevar.librepods.data.RemoteXposedPreferences
@@ -76,6 +74,35 @@ import me.kavishdevar.librepods.services.ServiceManager
 import me.kavishdevar.librepods.utils.KeyedWorkSession
 import me.kavishdevar.librepods.utils.InteractiveCommandQueue
 import java.io.Closeable
+
+private val observedDeviceControls = listOf(
+    ControlCommandIdentifiers.MIC_MODE,
+    ControlCommandIdentifiers.DOUBLE_CLICK_INTERVAL,
+    ControlCommandIdentifiers.CLICK_HOLD_INTERVAL,
+    ControlCommandIdentifiers.LISTENING_MODE_CONFIGS,
+    ControlCommandIdentifiers.ONE_BUD_ANC_MODE,
+    ControlCommandIdentifiers.LISTENING_MODE,
+    ControlCommandIdentifiers.AUTO_ANSWER_MODE,
+    ControlCommandIdentifiers.CHIME_VOLUME,
+    ControlCommandIdentifiers.VOLUME_SWIPE_INTERVAL,
+    ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG,
+    ControlCommandIdentifiers.VOLUME_SWIPE_MODE,
+    ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG,
+    ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG,
+    ControlCommandIdentifiers.HEARING_AID,
+    ControlCommandIdentifiers.AUTO_ANC_STRENGTH,
+    ControlCommandIdentifiers.HPS_GAIN_SWIPE,
+    ControlCommandIdentifiers.HEARING_ASSIST_CONFIG,
+    ControlCommandIdentifiers.ALLOW_OFF_OPTION,
+    ControlCommandIdentifiers.STEM_CONFIG,
+    ControlCommandIdentifiers.SLEEP_DETECTION_CONFIG,
+    ControlCommandIdentifiers.ALLOW_AUTO_CONNECT,
+    ControlCommandIdentifiers.EAR_DETECTION_CONFIG,
+    ControlCommandIdentifiers.AUTOMATIC_CONNECTION_CONFIG,
+    ControlCommandIdentifiers.OWNS_CONNECTION,
+    ControlCommandIdentifiers.PPE_TOGGLE_CONFIG,
+    ControlCommandIdentifiers.DYNAMIC_END_OF_CHARGE
+)
 
 @Suppress("ArrayInDataClass")
 data class AirPodsUiState(
@@ -93,7 +120,6 @@ data class AirPodsUiState(
     val offListeningMode: Boolean = true,
 
     val battery: List<Battery> = emptyList(),
-    val ancMode: Int = 3,
 
     val modelName: String = "",
     val actualModel: String = "",
@@ -107,8 +133,6 @@ data class AirPodsUiState(
     val headTrackingStatus: HeadTrackingStatus = HeadTrackingStatus.INACTIVE,
     val headGesturesEnabled: Boolean = true,
 
-    val eqData: FloatArray = floatArrayOf(),
-
     val automaticEarDetectionEnabled: Boolean = true,
     val automaticConnectionEnabled: Boolean = true,
 
@@ -121,7 +145,6 @@ data class AirPodsUiState(
 
     val isPremium: Boolean = false,
     val billingReady: Boolean = false,
-    val billingError: Boolean = false,
     val vendorIdHook: Boolean = false,
 
     val dynamicEndOfCharge: Boolean = false,
@@ -219,7 +242,6 @@ class AirPodsViewModel : ViewModel() {
     private var nextServiceBindingId = 0L
     private var renamePeerIdentity: String? = null
     @Volatile private var renamePeerVersion = 0L
-    private lateinit var controlRepo: ControlCommandRepository
     private data class SettingWrite(val socket: BluetoothSocket, val packet: ByteArray,
         val deviceSession: Long, val settingsVersion: Long)
     private val settingsVersion = AtomicLong()
@@ -256,7 +278,7 @@ class AirPodsViewModel : ViewModel() {
     var isReady by mutableStateOf(false)
         private set
 
-    fun init(service: AirPodsService, controlRepo: ControlCommandRepository, sharedPreferences: SharedPreferences, appContext: Context) {
+    fun init(service: AirPodsService, sharedPreferences: SharedPreferences, appContext: Context) {
         // The Activity can reconnect or be recreated while this ViewModel survives.
         // Keep one set of observers for a service, and release the old set on replacement.
         if (isReady && this.service === service) {
@@ -269,7 +291,6 @@ class AirPodsViewModel : ViewModel() {
         }
         clearObservers()
         this.service = service
-        this.controlRepo = controlRepo
         this.sharedPreferences = sharedPreferences
         this.appContext = appContext
         val bindingId = ++nextServiceBindingId
@@ -378,7 +399,7 @@ class AirPodsViewModel : ViewModel() {
         billingJob = null
         clearATTJobs()
         listeners.forEach { (id, listener) ->
-            controlRepo.remove(id, listener)
+            service.aacpManager.unregisterControlCommandListener(id, listener)
         }
         listeners.clear()
         customEqObserver?.close()
@@ -403,7 +424,7 @@ class AirPodsViewModel : ViewModel() {
         billingJob = viewModelScope.launch {
             var lastPremium: Boolean? = null
             BillingManager.provider.entitlementChanges().collect { entitlement ->
-                _uiState.update { it.copy(billingReady = entitlement.ready, billingError = entitlement.failed) }
+                _uiState.update { it.copy(billingReady = entitlement.ready) }
                 if (!entitlement.ready || entitlement.premium == lastPremium) return@collect
                 val premium = entitlement.premium
                 lastPremium = premium
@@ -453,17 +474,12 @@ class AirPodsViewModel : ViewModel() {
                 if (!AirPodsStatusUpdates.connected) {
                     clearATTJobs()
                     _uiState.update {
-                        it.copy(isLocallyConnected = false, controlStates = emptyMap(), ancMode = 1,
-                            eqData = floatArrayOf(), customEq = CustomEq(1, 50, 50, 50),
+                        it.copy(isLocallyConnected = false, controlStates = emptyMap(), customEq = CustomEq(1, 50, 50, 50),
                             loudSoundReductionEnabled = false, hearingAidData = byteArrayOf(), transparencyData = byteArrayOf())
                     }
                 }
             },
             AirPodsNotifications.BATTERY_DATA to { _uiState.update { it.copy(battery = service.getBattery()) } },
-            AirPodsNotifications.EQ_DATA to { intent ->
-                val bands = intent.getFloatArrayExtra("eqData") ?: floatArrayOf()
-                _uiState.update { it.copy(eqData = bands) }
-            },
             AirPodsNotifications.AIRPODS_INFORMATION_UPDATED to { loadInstance() }
         )
         statusUpdates = BroadcastUpdates(appContext, actions.keys, active = { !isDemoMode }) { intent ->
@@ -506,29 +522,23 @@ class AirPodsViewModel : ViewModel() {
     fun setControlCommandByte(identifier: ControlCommandIdentifiers, value: Byte) =
         setControlCommandValue(identifier, byteArrayOf(value))
 
-    fun observeControl(identifier: ControlCommandIdentifiers) {
-        if (identifier in listeners) return
+    private fun observeAACP() {
         val owner = service
+        val manager = owner.aacpManager
         val bindingId = _uiState.value.serviceBindingId
-        val listener = controlRepo.observe(identifier) { value ->
-            _uiState.update { state ->
-                if (isDemoMode || service !== owner || state.serviceBindingId != bindingId) return@update state
-                val current = state.controlStates[identifier]
-                if (current?.contentEquals(value) == true) return@update state
-
-                state.withControlValue(identifier, value, fromDevice = true)
+        for (identifier in observedDeviceControls) {
+            val listener = AACPManager.ControlCommandListener { command ->
+                _uiState.update { state ->
+                    if (isDemoMode || service !== owner || state.serviceBindingId != bindingId ||
+                        state.controlStates[identifier]?.contentEquals(command.value) == true) state
+                    else state.withControlValue(identifier, command.value, fromDevice = true)
+                }
             }
+            manager.registerControlCommandListener(identifier, listener)
+            listeners[identifier] = listener
         }
-
-        listeners[identifier] = listener
-    }
-
-    fun observeAACP() {
-        observedDeviceControls.forEach(::observeControl)
-        customEqObserver?.close()
-        val currentService = service
-        customEqObserver = currentService.aacpManager.registerCustomEqCallback { customEq ->
-            if (service === currentService && !isDemoMode) _uiState.update { it.copy(customEq = customEq) }
+        customEqObserver = manager.registerCustomEqCallback { customEq ->
+            if (service === owner && !isDemoMode) _uiState.update { it.copy(customEq = customEq) }
         }
     }
 
@@ -555,8 +565,7 @@ class AirPodsViewModel : ViewModel() {
         _uiState.update { it.copy(
             isLocallyConnected = AirPodsStatusUpdates.connected,
             battery = owner.getBattery(),
-            ancMode = controlRepo.getValue(ControlCommandIdentifiers.LISTENING_MODE)?.get(0)?.toInt() ?: 1,
-            controlStates = controlRepo.getMap(),
+            controlStates = owner.aacpManager.getControlCommandStatusSnapshot().associate { it.identifier to it.value },
             vendorIdHook = RemoteXposedPreferences.currentState().vendorIdHook
         ) }
     }
@@ -624,12 +633,7 @@ class AirPodsViewModel : ViewModel() {
     }
 
     private fun loadEq() {
-        _uiState.update {
-            it.copy(
-                customEq = service.aacpManager.customEq,
-                eqData = service.aacpManager.eqData
-            )
-        }
+        _uiState.update { it.copy(customEq = service.aacpManager.customEq) }
     }
 
     private fun loadInstance() {
@@ -910,10 +914,6 @@ class AirPodsViewModel : ViewModel() {
         settingsVersion.incrementAndGet()
         isDemoMode = true
         _uiState.update { demoState.copy(serviceBindingId = it.serviceBindingId) }
-    }
-
-    fun sendPhoneMediaEQ(eq: FloatArray, phoneByte: Byte, mediaByte: Byte) {
-        service.aacpManager.sendPhoneMediaEQ(eq, phoneByte, mediaByte)
     }
 
     fun setLongPressAction(side: String, action: StemAction) {
