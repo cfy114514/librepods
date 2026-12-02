@@ -327,12 +327,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val renameCommands = serialUpdates(setOf(Unit), "Rename command failed", ::writeRenameRequest)
     private enum class TakeoverAction { MUSIC, CALL, REVERSE, MANUAL, HEAD_TRACKING }
     private data class TakeoverRequest(
-        val action: TakeoverAction, val reason: String, val peer: String, val generation: Long, val deviceSession: Long?,
-        val socket: BluetoothSocket?, val selfMac: String?, val manual: Boolean, val headTracking: Boolean,
+        val action: TakeoverAction, val plan: TakeoverPlan, val peer: String, val generation: Long, val deviceSession: Long?,
+        val socket: BluetoothSocket?, val selfMac: String?,
         val headGeneration: Long? = null, val bleGeneration: Long
-    ) {
-        val explicit: Boolean get() = action == TakeoverAction.REVERSE || manual || headTracking
-    }
+    )
     private val takeoverGeneration = AtomicLong()
     private val blePresenceGeneration = AtomicLong()
     private val takeoverRequests = serialUpdates(TakeoverAction.entries.toSet(), "Audio takeover failed", ::performTakeover)
@@ -2257,35 +2255,34 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         takingOverFor: String, manualTakeOverAfterReversed: Boolean = false,
         startHeadTrackingAgain: Boolean = false
     ) {
-        if (takingOverFor !in setOf("music", "call", "reverse") || serviceResources.isClosed) return
-        val action = when {
-            takingOverFor == "reverse" -> TakeoverAction.REVERSE
-            manualTakeOverAfterReversed -> TakeoverAction.MANUAL
-            startHeadTrackingAgain -> TakeoverAction.HEAD_TRACKING
-            takingOverFor == "call" -> TakeoverAction.CALL
-            else -> TakeoverAction.MUSIC
+        val reason = when (takingOverFor) {
+            "music" -> TakeoverReason.MUSIC
+            "call" -> TakeoverReason.CALL
+            "reverse" -> TakeoverReason.REVERSE
+            else -> return
         }
+        if (serviceResources.isClosed) return
         val peer = selectedPeer() ?: return
+        val plan = planTakeoverRequest(reason, manualTakeOverAfterReversed, startHeadTrackingAgain)
         val socket = BluetoothConnectionManager.aacpSocket
-        val request = TakeoverRequest(action, takingOverFor, peer, takeoverGeneration.get(),
+        val request = TakeoverRequest(TakeoverAction.entries[plan.actionIndex], plan, peer, takeoverGeneration.get(),
             socket?.let { aacpManager.captureDeviceSession() }, socket,
             me.kavishdevar.librepods.data.batteryHistoryIdentity(localMac),
-            manualTakeOverAfterReversed, startHeadTrackingAgain,
-            if (startHeadTrackingAgain) headTrackingSession.capture().id else null,
+            if (plan.captureHeadTracking) headTrackingSession.capture().id else null,
             blePresenceGeneration.get())
-        if (takeoverEnabled(request)) takeoverRequests.offer(action, request)
+        if (takeoverEnabled(request)) takeoverRequests.offer(request.action, request)
     }
 
-    private fun takeoverEnabled(request: TakeoverRequest): Boolean = request.explicit || when (request.reason) {
-        "music" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_MEDIA_START)
-        "call" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_RINGING_CALL)
+    private fun takeoverEnabled(request: TakeoverRequest): Boolean = request.plan.explicit || when {
+        request.plan.music -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_MEDIA_START)
+        request.plan.call -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_RINGING_CALL)
         else -> false
     }
 
     private fun takeoverCurrent(request: TakeoverRequest, socket: BluetoothSocket? = request.socket): Boolean =
         !takeoverRequests.isClosed && !serviceResources.isClosed && ServiceManager.getService() === this &&
             request.generation == takeoverGeneration.get() && takeoverEnabled(request) &&
-            (request.explicit || request.socket != null || request.bleGeneration == blePresenceGeneration.get()) &&
+            (request.plan.explicit || request.socket != null || request.bleGeneration == blePresenceGeneration.get()) &&
             (request.headGeneration == null || headTrackingSession.currentStart(request.headGeneration) != null) &&
             (request.deviceSession == null || aacpManager.isCurrentDeviceSession(request.deviceSession)) &&
             request.peer == selectedPeer() &&
@@ -2307,19 +2304,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 self == me.kavishdevar.librepods.data.batteryHistoryIdentity(localMac) }
             val owns = aacpManager.getControlCommandStatus(
                 AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION)?.value?.firstOrNull()?.toInt()
-            val reverse = request.reason == "reverse"
+            val reverse = request.plan.reverse
             if (!reverse) {
                 if (!XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false) ||
-                    (!request.explicit && owns == 0)) return
+                    (!request.plan.explicit && owns == 0)) return
                 val source = aacpManager.audioSource
                 if (owns == 1 && (source?.mac.equals(self, ignoreCase = true) ||
                         source?.type == AACPManager.Companion.AudioSourceType.NONE)) return
-                if (disconnectedBecauseReversed && !request.manual) return
+                if (disconnectedBecauseReversed && !request.plan.manual) return
             }
             if (!current() || !aacpManager.sendTakeoverPackets(self, reverse, socket, current) || !current()) return
             val media = connectAudioForTakeover(request, socket.remoteDevice, socket, sourceCurrent = current) ?: return
             if (!current()) return
-            if (request.manual || reverse) {
+            if (request.plan.clearReversal) {
                 disconnectedBecauseReversed = false
                 sendBatteryNotification()
             }
@@ -2329,7 +2326,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
 
         val status = bleManager.getMostRecentStatus()
-        if (!request.explicit) {
+        if (!request.plan.explicit) {
             if (status?.isLeftInEar == false && status.isRightInEar == false) return
             val allowed = when (status?.connectionState) {
                 "Disconnected" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_DISCONNECTED)
@@ -2346,10 +2343,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         if (!takeoverCurrent(request)) return
         val media = connectAudioForTakeover(request, target, null) {
             device = target
-            if (request.reason == "music") {
+            if (request.plan.music) {
                 MediaController.pausedWhileTakingOver = true
                 MediaController.sendPause(true)
-            } else if (request.reason == "call" && !request.headTracking) handleIncomingCallOnceConnected = true
+            } else if (request.plan.markIncomingCall) handleIncomingCallOnceConnected = true
         } ?: return
         if (!takeoverCurrent(request) || !audioProfileOwnership.isCurrentMedia(media)) return
         // The primary connection timeout must not stall the routing request queue.
@@ -2383,20 +2380,20 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private fun scheduleTakeoverResume(
         request: TakeoverRequest, socket: BluetoothSocket, media: AudioProfileOwnership.MediaTicket, deviceSession: Long
     ) {
-        if (request.reason != "music" && !request.headTracking) return
+        if (!request.plan.music && !request.plan.resumeHeadTracking) return
         fun current() = takeoverCurrent(request, socket) && aacpManager.isCurrentDeviceSession(deviceSession) &&
             mediaOperationCurrent(socket, media)
         serviceScope.launch {
             delay(500)
             if (!current()) return@launch
-            if (request.reason == "music") MediaController.sendPlay(replayWhenPaused = true)
-            else if (request.headTracking) launch(Dispatchers.Main) {
+            if (request.plan.music) MediaController.sendPlay(replayWhenPaused = true)
+            else if (request.plan.resumeHeadTracking) launch(Dispatchers.Main) {
                 delay(500)
                 val ticket = request.headGeneration?.let(headTrackingSession::currentStart)
                 if (current() && ticket != null) enqueueHeadTrackingCommand(ticket, restart = true)
             }
             delay(1000)
-            if (current() && request.reason == "music") MediaController.sendPlay(force = true)
+            if (current() && request.plan.music) MediaController.sendPlay(force = true)
         }
     }
 
@@ -2406,7 +2403,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         sourceCurrent: () -> Boolean = { true }, beforeConnect: () -> Unit = {}
     ): AudioProfileOwnership.MediaTicket? {
         val valid = { takeoverCurrent(request, socket) && sourceCurrent() }
-        val ticket = if (request.explicit) audioProfileOwnership.beginExplicitConnectIfSelected(target.address, valid)
+        val ticket = if (request.plan.explicit) audioProfileOwnership.beginExplicitConnectIfSelected(target.address, valid)
         else {
             val selection = audioProfileOwnership.captureSelection(target.address) ?: return null
             audioProfileOwnership.beginExplicitConnectIfCurrent(selection, valid, userInitiated = false)

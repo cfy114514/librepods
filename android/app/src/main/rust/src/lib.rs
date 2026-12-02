@@ -29,6 +29,7 @@ mod scene_feedback;
 mod scene_presets;
 mod sleep_timer;
 mod stem_shortcut;
+mod takeover;
 mod temporary_premium;
 
 use jni::{JNIEnv, errors::Error};

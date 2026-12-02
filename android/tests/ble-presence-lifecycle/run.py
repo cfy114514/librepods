@@ -47,6 +47,8 @@ def collect_sources(here, source, args, build):
     sources = [ownership_path, args.queue_source or source / "PendingProfileRequests.kt",
                source / "ConnectionAttempts.kt", source / "CloseableResourceScope.kt", source / "HeadTrackingSession.kt"]
     service = service_path.read_text()
+    if "planTakeoverRequest(" in service:
+        sources.append(source / "TakeoverPlan.kt")
     deadline_marker = "    private val audioConnectDeadline = serviceResources.track(AudioConnectDeadline(audioProfileOwnership, serviceScope))"
     if "private val audioConnectDeadline" in service:
         if service.count(deadline_marker) != 1: raise ValueError("Audio deadline initializer changed")
