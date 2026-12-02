@@ -1,0 +1,259 @@
+package me.kavishdevar.librepods.presentation.overlays
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewPropertyAnimator
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.VideoView
+import java.util.concurrent.atomic.AtomicLong
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.bluetooth.BleLidState
+import me.kavishdevar.librepods.bluetooth.ProcessBleLidHistory
+import me.kavishdevar.librepods.data.AirPods4
+import me.kavishdevar.librepods.data.AirPodsBase
+import me.kavishdevar.librepods.data.AirPodsNotifications
+
+private const val TAG = "PopupServiceWindow"
+private const val MODE_PRIVATE = 0
+private const val PEER = "12:34:56:78:9A:BC"
+private const val NAME = "Fixture AirPods"
+private const val LID_CLOSE_TIMEOUT_MS = @@LID_TIMEOUT_MS@@L
+private const val WINDOW_TIMEOUT_MS = 12_000L
+
+private open class Service {
+    val applicationContext = Context()
+}
+
+private class Preferences {
+    fun getString(key: String, fallback: String?) = when (key) {
+        "mac_address" -> PEER
+        "IRK" -> "synthetic-identity"
+        "name" -> NAME
+        else -> fallback
+    }
+
+    fun getBoolean(key: String, fallback: Boolean) = fallback
+}
+
+private object Settings {
+    fun canDrawOverlays(service: Service) = true
+}
+
+private object ServiceManager {
+    var current: AirPodsService? = null
+    fun getService() = current
+}
+
+private object Dispatchers {
+    object Main { val immediate = Any() }
+}
+
+private class ServiceScope {
+    fun launch(dispatcher: Any, action: () -> Unit) {
+        check(dispatcher === Dispatchers.Main.immediate)
+        if (Looper.myLooper() == Looper.getMainLooper()) action()
+        else check(Handler(Looper.getMainLooper()).post(action))
+    }
+}
+
+private object SystemClock {
+    fun elapsedRealtime() = Handler.now
+}
+
+private data class LidStatus(val lidOpen: Boolean)
+private class LidListener(val onLidStateChanged: (Boolean) -> Unit, val onLidAdvertisementsExpired: () -> Unit)
+
+/** Supplies already-admitted synthetic reports from one identity and one scanner lease. */
+private class LidSource(private val airPodsStatusListener: LidListener) : AutoCloseable {
+    private val sharedPreferences = Preferences()
+    private val popupLidHistory = ProcessBleLidHistory.claim(Any())
+    private val lidState = BleLidState()
+    private var timestamp = 0L
+    private var status: LidStatus? = null
+
+    fun getMostRecentStatus() = status
+
+    fun advertisement(open: Boolean) {
+        val parsedStatus = LidStatus(open)
+        status = parsedStatus
+        val selectedPeer: String? = PEER
+        val irkBase64 = sharedPreferences.getString("IRK", null)
+        val observedAt = ++timestamp
+        var lidChanged: Boolean
+@@LID_REDUCE@@
+        val listener = airPodsStatusListener
+        fun isCurrent() = true
+@@LID_CALLBACK@@
+    }
+
+    fun expire() = checkLidStateTimeout()
+    override fun close() = popupLidHistory.close()
+
+@@BLE_EXPIRY@@
+}
+
+private class AirPodsService : Service(), AutoCloseable {
+    private val serviceResources = object { val isClosed = false }
+    private val serviceScope = ServiceScope()
+    private val sharedPreferences = Preferences()
+    private val bleScanningRequested = true
+    private val bleManager = LidSource(LidListener(::onLidStateChanged, ::onLidAdvertisementsExpired))
+    private class SelectedDevice(val model: AirPodsBase)
+    private val airpodsInstance: SelectedDevice? = SelectedDevice(AirPods4())
+    private val batteryNotification = AirPodsNotifications.BatteryNotification().apply {
+        setBatteryDirect(80, false, 70, false, 60, false)
+    }
+    var notificationRefreshes = 0
+        private set
+
+    fun getSharedPreferences(name: String, mode: Int): Preferences {
+        check(name == "settings" && mode == MODE_PRIVATE)
+        return sharedPreferences
+    }
+
+    fun requestConnectionNotificationRefresh() { notificationRefreshes++ }
+    fun advertisement(open: Boolean) = deliver { bleManager.advertisement(open) }
+    fun expire() = deliver { bleManager.expire() }
+
+    private fun deliver(action: () -> Unit) {
+        Looper.background(action)
+        Handler.advanceBy(0)
+    }
+
+    override fun close() = bleManager.close()
+
+@@SERVICE_FIELDS@@
+
+@@SERVICE_POPUP@@
+
+@@SERVICE_LID@@
+}
+
+private object LifecycleOwner
+private interface DefaultLifecycleObserver {
+    fun onStart(owner: LifecycleOwner)
+    fun onResume(owner: LifecycleOwner)
+    fun onStop(owner: LifecycleOwner)
+}
+
+/** Runs the production observer with a fixture binding to the same live service. */
+private fun returnToActivityAndLeave(service: AirPodsService, whileStarted: () -> Unit) {
+    var connectedService: AirPodsService? = null
+    fun bindService() {
+        check(connectedService == null)
+        connectedService = checkNotNull(ServiceManager.getService())
+    }
+
+    fun unbindService() {
+        check(connectedService === service)
+        connectedService = null
+    }
+
+@@ACTIVITY_OBSERVER@@
+    observer.onStart(LifecycleOwner)
+    observer.onResume(LifecycleOwner)
+    whileStarted()
+    observer.onStop(LifecycleOwner)
+    check(connectedService == null)
+    check(ServiceManager.getService() === service)
+    check(service.notificationRefreshes == 1)
+}
+
+private enum class Dismissal { BLE_SILENCE, WINDOW_TIMER, OUTSIDE_TOUCH }
+
+private fun replay(dismissal: Dismissal) {
+    Handler.reset()
+    ViewPropertyAnimator.reset()
+    AirPodsService().use { service ->
+        ServiceManager.current = service
+        val context = service.applicationContext
+        val windowManager = context.windowManager
+        fun verifyWindow() {
+            val window = windowManager.attached.single()
+            val caseArtwork = window.findViewById<ImageView>(R.id.connection_artwork)
+            check(caseArtwork.visibility == View.VISIBLE && caseArtwork.imageResource == R.drawable.airpods_4)
+            check(!window.findViewById<VideoView>(R.id.video).playing)
+            check(window.findViewById<TextView>(R.id.name).text == NAME)
+            check(window.findViewById<TextView>(R.id.case_battery).text.endsWith("60%"))
+            check(service.popupShown && context.receivers.size == 1 && Handler.pending.size == 1)
+        }
+
+        fun verifyReleased() {
+            check(!service.popupShown && windowManager.attached.isEmpty()) { "Dismissal left the bottom card live" }
+            check(context.receivers.isEmpty() && Handler.pending.isEmpty() && ViewPropertyAnimator.running.isEmpty())
+        }
+
+        // No Activity binding is present during the original opening.
+        service.advertisement(false)
+        service.advertisement(true)
+        ViewPropertyAnimator.finishAll()
+        verifyWindow()
+        check(windowManager.addCalls == 1)
+
+        when (dismissal) {
+            Dismissal.BLE_SILENCE -> {
+                Handler.advanceBy(LID_CLOSE_TIMEOUT_MS)
+                service.expire()
+                check(service.popupShown) { "BLE expiry fired at the inclusive boundary" }
+                Handler.advanceBy(1)
+                service.expire()
+            }
+            Dismissal.WINDOW_TIMER -> {
+                // Keep the scanner's lid observation fresh until the window timer itself closes.
+                repeat(5) {
+                    Handler.advanceBy(2_000)
+                    service.advertisement(true)
+                    service.expire()
+                }
+                Handler.advanceBy(WINDOW_TIMEOUT_MS - Handler.now - 1)
+                check(service.popupShown)
+                Handler.advanceBy(1)
+            }
+            Dismissal.OUTSIDE_TOUCH -> {
+                val event = MotionEvent(MotionEvent.ACTION_OUTSIDE)
+                check(windowManager.attached.single().dispatchTouchEvent(event)) { "Outside touch was ignored" }
+            }
+        }
+        ViewPropertyAnimator.finishAll()
+        verifyReleased()
+        check(windowManager.removeCalls == 1)
+
+        Handler.advanceBy(45_000)
+        service.expire()
+        service.advertisement(true)
+        returnToActivityAndLeave(service) { service.advertisement(true) }
+        service.advertisement(true)
+        check(windowManager.addCalls == 1) { "An unchanged open lid attached a second bottom card" }
+        verifyReleased()
+
+        service.advertisement(false)
+        service.advertisement(true)
+        ViewPropertyAnimator.finishAll()
+        check(windowManager.addCalls == 2) { "A genuine close and reopen must attach one more bottom card" }
+        verifyWindow()
+        service.advertisement(true)
+        check(windowManager.addCalls == 2)
+        service.advertisement(false)
+        ViewPropertyAnimator.finishAll()
+        verifyReleased()
+        check(windowManager.removeCalls == 2)
+        ServiceManager.current = null
+    }
+}
+
+fun main() {
+    for (sdk in listOf(33, 36)) {
+        Build.VERSION.SDK_INT = sdk
+        for (dismissal in Dismissal.entries) {
+            replay(dismissal)
+            println("PASS API $sdk ${dismissal.name}: background opening, same-lid return and genuine reopening")
+        }
+    }
+    println("6 popup service-to-window scenarios, 0 failures")
+}
