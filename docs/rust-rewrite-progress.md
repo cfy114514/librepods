@@ -661,4 +661,26 @@ messages with JNI checking enabled. The common verification path measured a
 median of 266 ns before and 195 ns afterward on the x86 host. This measures the
 direct helper on a cache miss. Android scan timing requires separate measurement.
 
+## Owned listening modes and device takeover
+
+Rust resolves the available listening modes and the next mode using the selected
+model, the saved settings owner, and the current device reply. Kotlin checks
+socket ownership before passing a device reply to Rust and keeps the preference
+and device writes. Separate production replays matched `b02f88e` on 1,119,744
+preference cases and 328,960 device-reply cases. The fallback cases also ran with
+no native library loaded.
+
+Rust computes the initial takeover policy once for each valid request, including
+queue priority, whether to reverse the connection, and whether to resume audio
+or restart head tracking. Kotlin manages live connection state and callbacks.
+Replaying the production service methods matched 142,106 ordered events in 1,740
+scenarios, including connection replacements, delays, and platform failures.
+
+FOSS and Play Debug each built and passed 816 JVM tests and Android Lint. Rust
+passed 55 tests, the standalone suites passed 356 scenarios, and the SDP hook
+fixture passed. The Debug APKs, unsigned FOSS Release APK, and Play Release bundle
+passed packaging and 16 KiB alignment checks. Each ABI retained the previous 95
+JNI exports and added three. Native and preview drawing commands matched across
+4,675 outlines. The background popup remains on the paired-device checklist.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
