@@ -119,6 +119,34 @@ class ScenePresetControllerTest {
         assertEquals(SceneSettingStatus.APPLIED, controller.result().status)
     }
 
+    @Test fun duplicateDispatchAndReportKeepTheirFirstSequenceAndValue() {
+        val controller = controller()
+        val command = controller.begin(context, plan(mode)).single()
+        controller.writeStarted(command, Long.MIN_VALUE)
+        controller.writeStarted(command, Long.MAX_VALUE)
+        controller.received(context, mode.setting, 3, Long.MIN_VALUE + 1)
+        controller.received(context, mode.setting, mode.value, Long.MIN_VALUE + 1)
+        controller.writeFinished(command, true)
+        assertEquals(SceneSettingStatus.WAITING, controller.result().status)
+
+        controller.received(context, mode.setting, mode.value, Long.MIN_VALUE + 2)
+        assertEquals(SceneSettingResult(mode, SceneSettingStatus.APPLIED, SceneResultDetail.DEVICE_REPORTED), controller.result())
+    }
+
+    @Test fun newerDifferentValueDuringTheWriteReplacesAnEarlierMatch() {
+        val controller = controller()
+        val command = controller.begin(context, plan(mode)).single()
+        controller.writeStarted(command, 10)
+        controller.received(context, mode.setting, mode.value, 11)
+        controller.received(context, mode.setting, 3, 12)
+        controller.writeFinished(command, true)
+        controller.dispatchCompleted(command)
+        assertEquals(SceneSettingStatus.WAITING, controller.result().status)
+
+        controller.expire(command.attempt)
+        assertEquals(SceneSettingResult(mode, SceneSettingStatus.UNCONFIRMED, SceneResultDetail.DIFFERENT_VALUE), controller.result())
+    }
+
     @Test fun aGroupCanHaveIndependentObservedFailedAndUnconfirmedSettings() {
         val controller = controller()
         val commands = controller.begin(context, plan(mode, conversation, volume))
@@ -147,6 +175,21 @@ class ScenePresetControllerTest {
         controller.send(fresh, 30)
         controller.received(reconnected, mode.setting, mode.value, 31)
         assertEquals(SceneSettingStatus.APPLIED, controller.result().status)
+    }
+
+    @Test fun ambiguousRetryExpiryKeepsTheEarlierRequestReasonAfterADifferentReport() {
+        val controller = controller()
+        val first = controller.begin(context, plan(mode)).single()
+        controller.send(first)
+        controller.expire(first.attempt)
+
+        val retry = controller.begin(context, plan(mode)).single()
+        controller.send(retry, 20)
+        controller.received(context, mode.setting, 3, 21)
+        assertEquals(SceneSettingStatus.WAITING, controller.result().status)
+        controller.expire(retry.attempt)
+        assertEquals(SceneSettingResult(mode, SceneSettingStatus.UNCONFIRMED, SceneResultDetail.EARLIER_REQUEST_UNRESOLVED),
+            controller.result())
     }
 
     @Test fun replacingAnUnsentRunDoesNotCreateFalseRetryAmbiguity() {
@@ -201,6 +244,26 @@ class ScenePresetControllerTest {
         controller.received(context, mode.setting, mode.value, 21)
         assertEquals(SceneSettingStatus.UNCONFIRMED, controller.result().status)
         assertEquals(SceneResultDetail.EARLIER_REQUEST_UNRESOLVED, controller.result().detail)
+    }
+
+    @Test fun retiredDispatchCanInvalidateAnAlreadyAppliedSuccessorAndItsRetry() {
+        val controller = controller()
+        val retired = controller.begin(context, plan(mode)).single()
+        val successor = controller.begin(context, plan(mode)).single()
+        controller.send(successor, 20)
+        controller.received(context, mode.setting, mode.value, 21)
+        assertEquals(SceneSettingStatus.APPLIED, controller.result().status)
+
+        controller.writeStarted(retired, 10)
+        controller.writeFinished(retired, true)
+        assertEquals(SceneSettingResult(mode, SceneSettingStatus.UNCONFIRMED, SceneResultDetail.SETTING_CHANGED), controller.result())
+        assertFalse(controller.isCurrent(successor))
+
+        val retry = controller.begin(context, plan(mode)).single()
+        controller.send(retry, 30)
+        controller.received(context, mode.setting, mode.value, 31)
+        assertEquals(SceneSettingResult(mode, SceneSettingStatus.UNCONFIRMED, SceneResultDetail.EARLIER_REQUEST_UNRESOLVED),
+            controller.result())
     }
 
     @Test fun dispatchRacingTheTimeoutDoesNotKeepAnUntrueNotSentResult() {

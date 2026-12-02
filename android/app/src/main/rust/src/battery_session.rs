@@ -6,7 +6,8 @@ use jni::{
 
 const MAX_REMAINING_MINUTES: i32 = 12 * 60;
 const MS_PER_MINUTE: f64 = 60_000.0;
-const INSUFFICIENT_DRAIN: jint = -1;
+const COLLECTING: i32 = -1;
+const INSUFFICIENT_DRAIN: i32 = -2;
 
 fn remaining_minutes(
     points: &[[i64; 2]],
@@ -46,8 +47,40 @@ fn remaining_minutes(
     Some(minutes / 5 * 5)
 }
 
+fn project_discharge(
+    retained: &mut Vec<[i64; 2]>,
+    last_received: i64,
+    age: i64,
+    level: i32,
+    min_span: i64,
+    limit: usize,
+) -> i64 {
+    // An unchanged report can be too recent to retain, while still ending a real trend.
+    let append_endpoint = retained
+        .last()
+        .is_some_and(|point| point[0] < last_received);
+    let points = if append_endpoint {
+        retained.push([last_received, level.into()]);
+        &retained[retained.len().saturating_sub(limit)..]
+    } else {
+        retained
+    };
+    let duration = points
+        .first()
+        .map_or(0, |point| last_received.wrapping_sub(point[0]));
+    let observed_minutes = (duration / 60_000).min(i64::from(i32::MAX)) as i32;
+    let outcome = if points.len() < 4 || duration < min_span {
+        COLLECTING
+    } else {
+        remaining_minutes(points, last_received, age, level, min_span).unwrap_or(INSUFFICIENT_DRAIN)
+    };
+    (i64::from(outcome) << 33)
+        | (i64::from(append_endpoint) << 32)
+        | i64::from(observed_minutes as u32)
+}
+
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_remainingMinutes(
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_projectDischarge(
     env: JNIEnv,
     _: JObject,
     observations: JLongArray,
@@ -55,23 +88,30 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_r
     age: jlong,
     level: jint,
     min_span: jlong,
-) -> jint {
-    crate::jni_or(env, INSUFFICIENT_DRAIN, |env| {
+    limit: jint,
+) -> jlong {
+    let fallback = i64::from(COLLECTING) << 33;
+    crate::jni_or(env, fallback, |env| {
         let len = env.get_array_length(&observations)? as usize;
         if !len.is_multiple_of(2) {
             env.throw_new(
                 "java/lang/IllegalArgumentException",
                 "Expected battery observation timestamp/level pairs",
             )?;
-            return Ok(INSUFFICIENT_DRAIN);
+            return Ok(fallback);
         }
-        let mut packed = vec![0; len];
-        env.get_long_array_region(&observations, 0, &mut packed)?;
-        let (points, _) = packed.as_chunks::<2>();
-        Ok(
-            remaining_minutes(points, last_received, age, level, min_span)
-                .unwrap_or(INSUFFICIENT_DRAIN),
-        )
+        let count = len / 2;
+        let mut points = Vec::with_capacity(count + 1);
+        points.resize(count, [0; 2]);
+        env.get_long_array_region(&observations, 0, points.as_flattened_mut())?;
+        Ok(project_discharge(
+            &mut points,
+            last_received,
+            age,
+            level,
+            min_span,
+            limit as usize,
+        ))
     })
 }
 

@@ -22,9 +22,9 @@ discovery checks `GRADLE_USER_HOME` (or `~/.gradle`) and `/workspace/gradle-cach
 `--compiler-lib /path/to/gradle/lib` overrides it.
 No Gradle process, downloads, device or Bluetooth hardware are needed.
 
-Each run prints the source root, Git HEAD, dirty state and SHA256 of every
-production source, then compiles temporary copies of the bytes read. The hashes
-identify the tested source when a development worktree has uncommitted changes.
+Each run prints the source root, Git HEAD, dirty state and SHA256 of each
+production Kotlin source, then compiles temporary copies of the bytes read. The
+normal Rust build uses the selected checkout.
 All compilation output and mutated copies are removed on exit. Use
 `--case case_name` to run one named case.
 
@@ -120,7 +120,8 @@ mutations made only in temporary source copies:
 
 1. Publish an outgoing optimistic write through the receive path. The
    `outgoing_cache_and_listeners_never_become_reports` assertion must fail.
-2. Remove the successful-write prerequisite for confirmation. The
+2. Remove the successful-write prerequisite for confirmation from a temporary
+   copy of the Rust reducer, or the Kotlin controller on older checkouts. The
    `matching_reply_during_failed_flush_cannot_apply` assertion must fail.
 3. Remove the context-ownership check from manual supersession. The
    `manual_changes_on_replacement_preserve_earlier_results` assertion must fail.

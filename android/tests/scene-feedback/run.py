@@ -121,6 +121,11 @@ def extracted_tipi(snapshot, template):
             .replace("@@RELEASE@@", release)).encode()
 
 
+def build_native(rust_root, target):
+    subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(target)],
+                   cwd=rust_root, env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
+
+
 def main():
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
@@ -143,6 +148,7 @@ def main():
     if not java:
         parser.error("java is required")
     android_root = options.android_root.resolve()
+    rust_root = android_root / "app/src/main/rust"
     source = android_root / "app/src/main/java/me/kavishdevar/librepods"
     source_bytes = {}
     for relative in (*PRODUCTION_SOURCES, SCENE_VIEWMODEL_SOURCE, SERVICE_SOURCE):
@@ -181,7 +187,7 @@ def main():
         parser.error(f"No cached kotlinx-coroutines-core-jvm jar in {compiler_lib}")
     library_jars = [*compiler_lib.glob("kotlin-stdlib-*.jar"), *compiler_lib.glob("annotations-*.jar"), *coroutines]
     classpath = os.pathsep.join(map(str, library_jars))
-    def compile_and_run(snapshot, build, case=None, capture=False):
+    def compile_and_run(snapshot, build, native_target, case=None, capture=False):
         # Compile immutable copies, including when another worktree is still being edited.
         sources = []
         for relative, data in snapshot.items():
@@ -233,25 +239,27 @@ def main():
     with tempfile.TemporaryDirectory(prefix="librepods-scene-feedback-jvm-") as temporary:
         build = Path(temporary)
         native_target = build / "cargo-target"
-        subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(native_target)],
-                       cwd=android_root / "app/src/main/rust",
-                       env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
-        result = compile_and_run(source_bytes, build / "baseline", options.case)
+        build_native(rust_root, native_target)
+        result = compile_and_run(source_bytes, build / "baseline", native_target, options.case)
         if result.returncode or not options.negative_controls:
             raise SystemExit(result.returncode)
-        written_guard = ("!entry.written" if b"var written = false" in source_bytes["data/ScenePresetController.kt"]
-                         else "entry.written != true")
+        native_feedback = "src/scene_feedback.rs"
+        controller_source = "data/ScenePresetController.kt"
+        if b"NativeSceneFeedback.receive(" in source_bytes[controller_source]:
+            write_guard = (native_feedback, "    if !written || !report_matches {\n", "    if !report_matches {\n")
+        else:
+            written = "!entry.written" if b"var written = false" in source_bytes[controller_source] else "entry.written != true"
+            write_guard = (controller_source, f"if ({written} || entry.reported != entry.command.target.value) return",
+                           "if (entry.reported != entry.command.target.value) return")
         mutations = (
             ("optimistic_write_published_as_receive", "bluetooth/AACPManager.kt",
              "setControlCommandStatusValue(ControlCommandIdentifiers.fromByte(controlCommand.identifier)!!, controlCommand.value, current)",
              "setControlCommandStatusValue(ControlCommandIdentifiers.fromByte(controlCommand.identifier)!!, controlCommand.value, current)\n"
              "                storeReceivedControlCommand(NativeAacp.inspectFrame(packet), current)",
              "outgoing_cache_and_listeners_never_become_reports", None),
-            ("confirmation_before_write_success", "data/ScenePresetController.kt",
-             f"if ({written_guard} || entry.reported != entry.command.target.value) return",
-             "if (entry.reported != entry.command.target.value) return",
-             "matching_reply_during_failed_flush_cannot_apply", None),
-            ("manual_edit_rewrites_previous_context", "data/ScenePresetController.kt",
+            ("confirmation_before_write_success", *write_guard,
+             "matching_reply_during_failed_flush_cannot_apply", "Reply while write is incomplete must be staged"),
+            ("manual_edit_rewrites_previous_context", controller_source,
              "if (entry.command.context != context) return",
              "// Removed context ownership guard for the isolated negative control.",
              "manual_changes_on_replacement_preserve_earlier_results", None),
@@ -276,13 +284,24 @@ def main():
         for name, relative, original, replacement, case, required_assertion in mutations:
             if options.case and options.case != case:
                 continue
-            text = source_bytes[relative].decode().replace("\r\n", "\n")
+            is_native = relative == native_feedback
+            text = (rust_root / relative).read_text() if is_native else source_bytes[relative].decode().replace("\r\n", "\n")
             if text.count(original) != 1:
                 parser.error(f"Negative-control anchor changed in {relative}; review mutation {name}. No production files were edited.")
+            changed = text.replace(original, replacement, 1)
             snapshot = dict(source_bytes)
-            snapshot[relative] = text.replace(original, replacement, 1).encode()
+            mutation_build = build / name
+            mutation_target = native_target
             print(f"Checking isolated negative control: {name}", flush=True)
-            result = compile_and_run(snapshot, build / name, case, capture=True)
+            if is_native:
+                rust_copy = mutation_build / "rust"
+                shutil.copytree(rust_root, rust_copy, ignore=shutil.ignore_patterns("target"))
+                (rust_copy / relative).write_text(changed)
+                mutation_target = mutation_build / "cargo-target"
+                build_native(rust_copy, mutation_target)
+            else:
+                snapshot[relative] = changed.encode()
+            result = compile_and_run(snapshot, mutation_build, mutation_target, case, capture=True)
             failures = [line for line in result.stdout.splitlines() if line.startswith(f"FAIL {case}:")
                         and (required_assertion is None or required_assertion in line)]
             if result.returncode == 0 or not failures:

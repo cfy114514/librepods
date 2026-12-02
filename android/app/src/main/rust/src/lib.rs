@@ -13,6 +13,7 @@ mod head_tracking;
 mod hearing;
 mod orientation;
 mod receiver;
+mod scene_feedback;
 mod sleep_timer;
 
 use jni::{JNIEnv, errors::Error};

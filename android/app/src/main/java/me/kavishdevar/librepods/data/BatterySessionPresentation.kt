@@ -47,34 +47,38 @@ private fun presentBatterySessionSide(
         return BatterySessionSidePresentation(series.component, BatterySessionEstimateState.CHARGING, level)
 
     val retained = series.observations
-    // Retention may omit a recent unchanged report. It is still a real received observation, so
-    // use that exact timestamp as the end point without generating periodic synthetic samples.
-    val points = if (retained.lastOrNull()?.receivedAtElapsedMs?.let { it < lastReceived } == true)
-        (retained + BatterySessionObservation(lastReceived, level))
-            .takeLast(BATTERY_SESSION_MAX_OBSERVATIONS)
-    else retained
-    val duration = points.firstOrNull()?.let { lastReceived - it.receivedAtElapsedMs } ?: 0L
-    val base = BatterySessionSidePresentation(series.component, BatterySessionEstimateState.COLLECTING,
-        level, points, (duration / 60_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-    if (points.size < 4 || duration < BATTERY_SESSION_MIN_SPAN_MS) return base
-
-    val observations = LongArray(points.size * 2)
-    points.forEachIndexed { index, point ->
+    val observations = LongArray(retained.size * 2)
+    retained.forEachIndexed { index, point ->
         observations[2 * index] = point.receivedAtElapsedMs
         observations[2 * index + 1] = point.level.toLong()
     }
-    val minutes = NativeBatterySession.remainingMinutes(
-        observations, lastReceived, now - lastReceived, level, BATTERY_SESSION_MIN_SPAN_MS
+    val projection = NativeBatterySession.projectDischarge(
+        observations, lastReceived, now - lastReceived, level,
+        BATTERY_SESSION_MIN_SPAN_MS, BATTERY_SESSION_MAX_OBSERVATIONS
     )
-    return if (minutes < 0) base.copy(state = BatterySessionEstimateState.INSUFFICIENT_DRAIN)
-    else base.copy(state = BatterySessionEstimateState.ROUGH_ESTIMATE, roughRemainingMinutes = minutes)
+    val points = if (projection and (1L shl 32) != 0L)
+        (retained + BatterySessionObservation(lastReceived, level))
+            .takeLast(BATTERY_SESSION_MAX_OBSERVATIONS)
+    else retained
+    val outcome = (projection shr 33).toInt()
+    val state = when (outcome) {
+        NativeBatterySession.COLLECTING -> BatterySessionEstimateState.COLLECTING
+        NativeBatterySession.INSUFFICIENT_DRAIN -> BatterySessionEstimateState.INSUFFICIENT_DRAIN
+        else -> BatterySessionEstimateState.ROUGH_ESTIMATE
+    }
+    return BatterySessionSidePresentation(
+        series.component, state, level, points, projection.toInt(), outcome.takeIf { it >= 0 }
+    )
 }
 
 private object NativeBatterySession {
     init { System.loadLibrary("librepods_core") }
 
-    /** Observations are chronological timestamp/level pairs. A negative result means insufficient drain. */
-    external fun remainingMinutes(
-        observations: LongArray, lastReceived: Long, age: Long, level: Int, minSpan: Long
-    ): Int
+    const val COLLECTING = -1
+    const val INSUFFICIENT_DRAIN = -2
+
+    /** Observed minutes in the low word, endpoint flag in bit 32, signed outcome in the upper bits. */
+    external fun projectDischarge(
+        observations: LongArray, lastReceived: Long, age: Long, level: Int, minSpan: Long, limit: Int
+    ): Long
 }

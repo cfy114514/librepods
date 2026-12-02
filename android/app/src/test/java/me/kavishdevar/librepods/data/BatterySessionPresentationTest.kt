@@ -129,6 +129,44 @@ class BatterySessionPresentationTest {
         assertEquals(series.lastReceivedAtElapsedMs, display().left.points.last().receivedAtElapsedMs)
     }
 
+    @Test fun newEndpointDisplacesOnlyTheOldestPointAtTheRetentionLimit() {
+        val retained = List(BATTERY_SESSION_MAX_OBSERVATIONS) { minute ->
+            BatterySessionObservation(minute * 60_000L, 70)
+        }
+        val lastReceived = retained.last().receivedAtElapsedMs + 1_000
+        val series = BatterySessionSeries(
+            BatteryComponent.LEFT, retained, BatterySessionPartState.DISCHARGING, lastReceived, 70
+        )
+        val snapshot = BatterySessionSnapshot(peer, true, series)
+        val side = batterySessionPresentation(peer, snapshot, lastReceived).left
+        val endpoint = BatterySessionObservation(lastReceived, 70)
+        assertEquals(BatterySessionEstimateState.INSUFFICIENT_DRAIN, side.state)
+        assertEquals(retained.drop(1) + endpoint, side.points)
+        assertEquals(238, side.observedMinutes)
+        assertNull(side.roughRemainingMinutes)
+    }
+
+    @Test fun elapsedMinutesKeepSignedAndSaturatedResultsWithoutChangingPointOrder() {
+        val discharging = BatterySessionSeries(
+            BatteryComponent.LEFT, state = BatterySessionPartState.DISCHARGING, level = 80
+        )
+        val snapshot = BatterySessionSnapshot(peer, true)
+        val later = listOf(BatterySessionObservation(120_000, 80), BatterySessionObservation(180_000, 80))
+        val earlier = listOf(BatterySessionObservation(0, 80))
+        val negative = discharging.copy(observations = later, lastReceivedAtElapsedMs = 60_000)
+        val saturated = discharging.copy(observations = earlier, lastReceivedAtElapsedMs = Long.MAX_VALUE)
+        val negativeDisplay = batterySessionPresentation(peer, snapshot.copy(left = negative), 60_000).left
+        val saturatedDisplay = batterySessionPresentation(peer, snapshot.copy(left = saturated), Long.MAX_VALUE).left
+
+        assertEquals(later, negativeDisplay.points)
+        assertEquals(-1, negativeDisplay.observedMinutes)
+        assertEquals(earlier + BatterySessionObservation(Long.MAX_VALUE, 80), saturatedDisplay.points)
+        assertEquals(Int.MAX_VALUE, saturatedDisplay.observedMinutes)
+        assertTrue(listOf(negativeDisplay, saturatedDisplay).all {
+            it.state == BatterySessionEstimateState.COLLECTING && it.roughRemainingMinutes == null
+        })
+    }
+
     @Test fun zeroAndVeryLargeMonotonicTimestampsStayFinite() {
         mature(start = 3)
         assertEquals(0, display().left.roughRemainingMinutes)

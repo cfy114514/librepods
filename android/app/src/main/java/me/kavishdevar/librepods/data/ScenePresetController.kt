@@ -115,23 +115,17 @@ internal class ScenePresetController {
     @Synchronized fun writeFinished(command: SceneCommand, success: Boolean) {
         val entry = activeEntry(command) ?: return
         entry.written = success
-        if (!success) {
-            // A write/flush error after dispatch may have reached the device partially or fully.
-            finishUncertain(entry, SceneResultDetail.WRITE_FAILED)
-        } else if (entry.boundary == null) {
-            // An observer failure must not turn a completed write into a confirmation.
-            unresolved.add(command.target.setting)
-            finishUncertain(entry, SceneResultDetail.NO_DEVICE_REPORT)
-        } else confirmIfPossible(entry)
+        applyFeedback(entry, NativeSceneFeedback.writeFinished(success, entry.boundary != null,
+            entry.reported == command.target.value, entry.ambiguous))
         publish()
     }
 
     @Synchronized fun dispatchCompleted(command: SceneCommand) {
         val entry = activeEntry(command) ?: return
-        if (!entry.written) {
-            finishUncertain(entry, if (entry.boundary == null) SceneResultDetail.NOT_SENT else SceneResultDetail.NO_DEVICE_REPORT)
-            publish()
-        }
+        val feedback = entry.finishReason(expired = false)
+        if (feedback == NativeSceneFeedback.IGNORED) return
+        applyFeedback(entry, feedback)
+        publish()
     }
 
     @Synchronized fun rejected(command: SceneCommand) {
@@ -144,10 +138,12 @@ internal class ScenePresetController {
         if (context != reportContext) return
         val entry = entries[setting]?.takeIf { it.active } ?: return
         val boundary = entry.boundary ?: return
-        if (sequence <= boundary || sequence <= entry.latestSequence) return
+        val feedback = NativeSceneFeedback.receive(boundary, entry.latestSequence, sequence,
+            entry.written, value == entry.command.target.value, entry.ambiguous)
+        if (feedback == NativeSceneFeedback.IGNORED) return
         entry.latestSequence = sequence
         entry.reported = value
-        confirmIfPossible(entry)
+        applyFeedback(entry, feedback)
         publish()
     }
 
@@ -171,13 +167,7 @@ internal class ScenePresetController {
     @Synchronized fun expire(expectedAttempt: Long) {
         if (attempt != expectedAttempt) return
         entries.values.filter { it.active }.forEach { entry ->
-            val detail = when {
-                entry.boundary == null -> SceneResultDetail.NOT_SENT
-                entry.ambiguous -> SceneResultDetail.EARLIER_REQUEST_UNRESOLVED
-                entry.reported != null -> SceneResultDetail.DIFFERENT_VALUE
-                else -> SceneResultDetail.NO_DEVICE_REPORT
-            }
-            finishUncertain(entry, detail)
+            applyFeedback(entry, entry.finishReason(expired = true))
         }
         publish()
     }
@@ -186,13 +176,21 @@ internal class ScenePresetController {
         context == command.context && it.command == command
     }
     private fun activeEntry(command: SceneCommand): Entry? = entry(command)?.takeIf { it.active }
-    private fun confirmIfPossible(entry: Entry) {
-        if (!entry.written || entry.reported != entry.command.target.value) return
-        if (entry.ambiguous) {
-            finishUncertain(entry, SceneResultDetail.EARLIER_REQUEST_UNRESOLVED)
-        } else {
-            unresolved.remove(entry.command.target.setting)
-            entry.result = entry.result.copy(status = SceneSettingStatus.APPLIED, detail = SceneResultDetail.DEVICE_REPORTED)
+    private fun Entry.finishReason(expired: Boolean): Int = NativeSceneFeedback.finishReason(
+        expired, written, boundary != null, reported != null, ambiguous)
+
+    private fun applyFeedback(entry: Entry, feedback: Int) {
+        when (feedback) {
+            NativeSceneFeedback.WAITING -> return
+            NativeSceneFeedback.WRITE_WITHOUT_DISPATCH -> {
+                unresolved.add(entry.command.target.setting)
+                finishUncertain(entry, SceneResultDetail.NO_DEVICE_REPORT)
+            }
+            SceneResultDetail.DEVICE_REPORTED.ordinal -> {
+                unresolved.remove(entry.command.target.setting)
+                entry.result = entry.result.copy(status = SceneSettingStatus.APPLIED, detail = SceneResultDetail.DEVICE_REPORTED)
+            }
+            else -> finishUncertain(entry, SceneResultDetail.entries[feedback])
         }
     }
     private fun finishUncertain(entry: Entry, detail: SceneResultDetail) {
@@ -205,4 +203,21 @@ internal class ScenePresetController {
         mutableState.value = SceneApplyState(attempt, preset, entries.values.map { it.result },
             entries.values.any { it.active }, connectionChanged)
     }
+}
+
+private object NativeSceneFeedback {
+    init { System.loadLibrary("librepods_core") }
+
+    const val IGNORED = -1
+    const val WAITING = -2
+    const val WRITE_WITHOUT_DISPATCH = -3
+
+    /** Feedback uses SceneResultDetail ordinals for completed decisions. */
+    external fun receive(boundary: Long, latest: Long, sequence: Long,
+        written: Boolean, reportMatches: Boolean, ambiguous: Boolean): Int
+
+    external fun writeFinished(success: Boolean, dispatched: Boolean, reportMatches: Boolean, ambiguous: Boolean): Int
+
+    external fun finishReason(expired: Boolean, written: Boolean, dispatched: Boolean,
+        reported: Boolean, ambiguous: Boolean): Int
 }

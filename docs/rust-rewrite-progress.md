@@ -286,4 +286,18 @@ The INFORMATION replay matched `871e852` for 134,927 packets, including consecut
 
 FOSS and Play Debug each built and passed 750 JVM tests and Android Lint. Rust passed 12 tests and the standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. Each contained both new JNI entry points on all four ABIs. Connection-health behavior with paired AirPods and Liquid Glass pixels still require device verification.
 
+## Scene preset confirmation and discharge projection
+
+Rust accepts scene reports only when their signed sequence follows both the dispatch boundary and the newest accepted report. It classifies write completion, missing dispatch evidence and expiration. Kotlin owns the attempt and transport checks, unresolved history, AACP writes and state publication.
+
+The host replay matched `b7985b4` at 907,786 operation checkpoints in 50,297 scenarios. It compared ordered results, queued commands and their eligibility across signed sequence boundaries, connection replacement and late write or report callbacks. All four statuses and 11 result details were exercised.
+
+The battery session now selects the retained sample window, accounts for the latest real observation, computes the observed duration and decides estimate readiness in Rust. Kotlin uses those results to assemble the presentation.
+
+The discharge replay matched 55,400 complete presentations from `b7985b4`, including both components, ordered sample values, observed minutes and optional remaining time. The battery presentation and repository suites passed 24 tests on each revision.
+
+Each revision passed 24 focused scene tests and 53 scene integration cases. All six negative controls failed their intended assertions. Removing the Rust write-success guard reproduced an early APPLIED result while a matching report was still pending the write outcome.
+
+FOSS and Play Debug each built and passed 756 JVM tests and Android Lint. Rust passed 12 tests and the standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks and contained all four new JNI entry points on every ABI. Paired-device scene results, battery display under live evidence and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
