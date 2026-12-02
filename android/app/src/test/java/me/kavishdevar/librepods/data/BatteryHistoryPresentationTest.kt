@@ -59,13 +59,30 @@ class BatteryHistoryPresentationTest {
         assertNull(preview.readings[2].level)
     }
 
-    @Test fun detailReusesTheAlreadyFormattedOldestRow() {
-        val value = BatteryHistorySnapshot(peer, mapOf(4 to BatteryHistoryReading(80, now - 10_000),
-            2 to BatteryHistoryReading(70, now - 20_000)))
-        var formats = 0
-        val detailed = batteryHistoryPresentation(peer, value, true, 7, now) { part, at -> formats++; "$part:$at" }
-        assertEquals(2, formats)
-        assertEquals(detailed.readings[1].reportedAt, detailed.oldestReportedAt)
+    @Test fun detailFormatsInComponentOrderAndReusesTheFirstOldestRow() {
+        val oldest = now - 20_000
+        val recent = now - 10_000
+        val value = BatteryHistorySnapshot(peer, mapOf(
+            BatteryComponent.CASE to BatteryHistoryReading(60, recent),
+            BatteryComponent.RIGHT to BatteryHistoryReading(70, oldest),
+            BatteryComponent.LEFT to BatteryHistoryReading(80, oldest)
+        ))
+        val formatted = mutableListOf<Pair<Int, Long>>()
+        val formatTime: (Int, Long) -> String = { part, at ->
+            formatted += part to at
+            "$part:$at"
+        }
+
+        val detailed = batteryHistoryPresentation(peer, value, true, 7, now, formatTime = formatTime)
+        assertEquals(listOf(BatteryComponent.LEFT to oldest, BatteryComponent.RIGHT to oldest,
+            BatteryComponent.CASE to recent), formatted)
+        assertEquals(detailed.readings[0].reportedAt, detailed.oldestReportedAt)
+
+        formatted.clear()
+        val preview = batteryHistoryPresentation(peer, value, true, 7, now,
+            includeReadingTimes = false, formatTime = formatTime)
+        assertEquals(listOf(BatteryComponent.LEFT to oldest), formatted)
+        assertEquals(detailed.oldestReportedAt, preview.oldestReportedAt)
     }
 
     @Test fun formatterKeepsUnchangedPartsAndInvalidationRefreshesAllText() {

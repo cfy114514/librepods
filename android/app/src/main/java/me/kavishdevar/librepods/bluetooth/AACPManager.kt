@@ -613,16 +613,6 @@ class AACPManager {
         return NativeAacp.encodeRename(name)
     }
 
-    private enum class RoutingRequest(val code: Int) {
-        MEDIA_STOPPED(1), MEDIA_PLAYING(2)
-    }
-
-    private fun routingPacket(request: RoutingRequest, target: String, source: String? = null): ByteArray =
-        NativeAacp.encodeRoutingRequest(request.code, target, source)
-
-    private fun mediaRoutingRequest(streamingState: Boolean): RoutingRequest =
-        if (streamingState) RoutingRequest.MEDIA_PLAYING else RoutingRequest.MEDIA_STOPPED
-
     internal fun sendNewRoutingDevice(
         selfMacAddress: String, targetMacAddress: String, socket: BluetoothSocket, canSend: () -> Boolean
     ) {
@@ -639,10 +629,10 @@ class AACPManager {
 
     internal fun createMediaInformationData(selfMacAddress: String, streamingState: Boolean): ByteArray? {
         val self = me.kavishdevar.librepods.data.batteryHistoryIdentity(selfMacAddress) ?: return null
-        val target = connectedDevices.asSequence()
-            .mapNotNull { me.kavishdevar.librepods.data.batteryHistoryIdentity(it.mac) }
-            .firstOrNull { it != self } ?: return null
-        return routingPacket(mediaRoutingRequest(streamingState), target, self)
+        val hosts = connectedDevices
+        if (hosts.isEmpty()) return null
+        val addresses = hosts.map { it.mac.trim() }.toTypedArray()
+        return NativeAacp.encodeMediaInformation(self, addresses, streamingState)
     }
 
     /** Capture one host list and preserve the established routing packet order. */

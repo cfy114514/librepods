@@ -380,4 +380,18 @@ The sender replay matched all 424 scenarios. It compared socket writes, flushes,
 
 FOSS and Play Debug each built and passed 795 JVM tests and Android Lint. Rust passed 25 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks, and all four ABIs exported the new JNI entry points. Mode cycling and TiPi takeover on paired AirPods, plus Liquid Glass pixels, still require device verification.
 
+## Battery history display and TiPi media state
+
+Rust validates historical levels and timestamps in one call for the left bud, right bud and case. It selects the oldest eligible timestamp and keeps the first component on a tie. Kotlin retains peer matching, the first valid live reading, and local formatting. The history summary, detail view and widget use the same selection. Missing or fully covered history returns without native work, including the initial empty history view.
+
+The host replay matched `8967b2b` for 47,430 results and events. It compared complete widget rows, the oldest raw timestamp, detail and summary text, and formatter order and failures. Cases included exact expiry, signed timestamp boundaries, tied history and duplicate live readings.
+
+Rust selects the first valid nonlocal TiPi host and encodes the playing or stopped frame. Kotlin trims one captured host snapshot and keeps the original local address validation and media observation and socket guards. An empty host snapshot returns before the native call.
+
+The media replay matched `8967b2b` across 145,322 requests. All 74,945 generated frames matched byte for byte, including 37,502 playing frames. The 70,377 absent results matched as well. Both revisions passed 31 focused AACP tests.
+
+The service sender matched 172 additional scenarios. The replay exercised admission, observation and ownership checks, socket replacement, and write and flush failures through the existing sender.
+
+FOSS and Play Debug each built and passed 798 JVM tests and Android Lint. Rust passed 27 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. The widget display and media-state behavior on Android hardware and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

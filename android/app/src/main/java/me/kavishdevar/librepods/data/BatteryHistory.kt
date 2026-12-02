@@ -43,7 +43,6 @@ internal data class DisplayBattery(
     val observedAt: Long? = null
 )
 
-/** Historical data is display-only: it must never drive charging or audio policy. */
 internal fun displayBatteries(
     address: String,
     live: List<Battery>,
@@ -52,19 +51,56 @@ internal fun displayBatteries(
     showHistory: Boolean,
     now: Long,
     maxAge: Long = DEFAULT_BATTERY_HISTORY_AGE_MS
-): List<DisplayBattery> {
+): List<DisplayBattery> = selectDisplayBatteries(address, live, liveAvailable, history, showHistory, now, maxAge).readings
+
+internal data class DisplayBatterySelection(val readings: List<DisplayBattery>, val oldestHistoryIndex: Int?)
+
+/** Historical data is display-only: it must never drive charging or audio policy. */
+internal fun selectDisplayBatteries(
+    address: String,
+    live: List<Battery>,
+    liveAvailable: Boolean,
+    history: BatteryHistorySnapshot,
+    showHistory: Boolean,
+    now: Long,
+    maxAge: Long
+): DisplayBatterySelection {
     val showStored = showHistory && maxAge > 0 && batteryHistoryIdentity(address) == history.address
-    return batteryComponents.map { component ->
+    val candidates = batteryComponents.mapTo(ArrayList(batteryComponents.size)) { component ->
         val current = if (liveAvailable) live.firstOrNull { it.component == component && it.isAvailableReading() } else null
         if (current != null) {
             DisplayBattery(component, current.level, current.status != BatteryStatus.NOT_CHARGING)
         } else {
-            val stored = history.readings[component]?.takeIf {
-                showStored && it.level in 0..100 && it.observedAt in 1..now && now - it.observedAt <= maxAge
-            }
+            val stored = history.readings[component]?.takeIf { showStored }
             DisplayBattery(component, stored?.level, historical = stored != null, observedAt = stored?.observedAt)
         }
     }
+    if (candidates.none { it.historical }) return DisplayBatterySelection(candidates, null)
+
+    val (left, right, case) = candidates
+    val accepted = NativeBatteryHistory.select(
+        now, maxAge,
+        left.level ?: -1, left.observedAt ?: 0L,
+        right.level ?: -1, right.observedAt ?: 0L,
+        case.level ?: -1, case.observedAt ?: 0L
+    )
+    for ((index, reading) in candidates.withIndex()) {
+        if (reading.historical && accepted and (1 shl index) == 0) {
+            candidates[index] = DisplayBattery(reading.component)
+        }
+    }
+    val oldestIndex = ((accepted ushr batteryComponents.size) - 1).takeIf { it >= 0 }
+    return DisplayBatterySelection(candidates, oldestIndex)
+}
+
+private object NativeBatteryHistory {
+    init { System.loadLibrary("librepods_core") }
+
+    /** Three eligibility bits followed by the 1-based oldest slot, or zero for no oldest slot. */
+    external fun select(
+        now: Long, maxAge: Long,
+        leftLevel: Int, leftAt: Long, rightLevel: Int, rightAt: Long, caseLevel: Int, caseAt: Long
+    ): Int
 }
 
 /** Persist at level changes and at most once per interval for unchanged reports. */

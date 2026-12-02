@@ -1,0 +1,76 @@
+//! Display eligibility and oldest observation for left, right and case history.
+use jni::JNIEnv;
+use jni::objects::JObject;
+use jni::sys::{jint, jlong};
+
+const SLOTS: usize = 3;
+
+fn selection(now: jlong, max_age: jlong, readings: [(jint, jlong); SLOTS]) -> jint {
+    if max_age <= 0 {
+        return 0;
+    }
+    let mut eligible = 0;
+    let mut oldest = None;
+    for (index, (level, seen)) in readings.into_iter().enumerate() {
+        if !(0..=100).contains(&level) || !(1..=now).contains(&seen) || now - seen > max_age {
+            continue;
+        }
+        eligible |= 1 << index;
+        if oldest.is_none_or(|(_, earliest)| seen < earliest) {
+            oldest = Some((index, seen));
+        }
+    }
+    eligible | oldest.map_or(0, |(index, _)| ((index + 1) as jint) << SLOTS)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatteryHistory_select(
+    _: JNIEnv,
+    _: JObject,
+    now: jlong,
+    max_age: jlong,
+    left_level: jint,
+    left_at: jlong,
+    right_level: jint,
+    right_at: jlong,
+    case_level: jint,
+    case_at: jlong,
+) -> jint {
+    selection(
+        now,
+        max_age,
+        [
+            (left_level, left_at),
+            (right_level, right_at),
+            (case_level, case_at),
+        ],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expiry_is_inclusive_and_only_eligible_history_can_be_oldest() {
+        assert_eq!(selection(80, 10, [(0, 69), (100, 70), (25, 79)]), 0b10_110);
+        assert_eq!(selection(80, 10, [(31, 81), (101, 72), (50, 0)]), 0);
+        assert_eq!(selection(1, 0, [(50, 1), (50, 1), (50, 1)]), 0);
+    }
+
+    #[test]
+    fn valid_max_timestamp_and_ties_keep_the_first_eligible_slot() {
+        assert_eq!(
+            selection(
+                jlong::MAX,
+                1,
+                [(50, jlong::MIN), (50, jlong::MAX), (50, jlong::MAX)]
+            ),
+            0b10_110
+        );
+        assert_eq!(
+            selection(jlong::MAX, jlong::MAX, [(50, 1), (50, 1), (50, 1)]),
+            0b01_111
+        );
+    }
+}

@@ -39,4 +39,16 @@ class MediaInformationTest {
         manager.resetDeviceState()
         assertNull(manager.createMediaInformationData(self, true))
     }
+
+    @Test fun firstValidHostUsesJvmTrimAndKeepsUppercaseSourceBytes() {
+        val later = "11:22:33:44:55:66"
+        val manager = manager(
+            "\u0085$later", "\u001C${self.lowercase()}\u001F", "\u2007${other.lowercase()}\u00A0",
+            "$later\u202F", "$other\uD800"
+        )
+        val source = "\u001E${self.lowercase()}\u2007"
+        assertArrayEquals(RoutingFixture.PLAYING.packet(other, self), manager.createMediaInformationData(source, true))
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self), manager.createMediaInformationData(source, false))
+        assertNull(manager.createMediaInformationData("\u0085$self", false))
+    }
 }

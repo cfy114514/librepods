@@ -33,7 +33,7 @@ import me.kavishdevar.librepods.MainActivity
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryHistorySnapshot
-import me.kavishdevar.librepods.data.displayBatteries
+import me.kavishdevar.librepods.data.selectDisplayBatteries
 
 class BatteryWidget : RefreshableWidget(WidgetPublications.Kind.BATTERY, ACTION_REFRESH) {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
@@ -67,9 +67,10 @@ class BatteryWidget : RefreshableWidget(WidgetPublications.Kind.BATTERY, ACTION_
             val address = settings.getString("mac_address", "")
             val showHistory = settings.getBoolean("show_battery_history", true)
             val historyDays = settings.getInt("battery_history_days", 7)
-            val batteries = displayBatteries(address.orEmpty(), live, liveAvailable, history,
+            val selection = selectDisplayBatteries(address.orEmpty(), live, liveAvailable, history,
                 showHistory, System.currentTimeMillis(), historyDays.coerceIn(1, 30) * 86_400_000L)
-            val oldestHistory = batteries.filter { it.historical }.mapNotNull { it.observedAt }.minOrNull()
+            val batteries = selection.readings
+            val oldestHistory = selection.oldestHistoryIndex?.let { batteries[it].observedAt }
             val phone = if (showPhone) context.getSystemService(BatteryManager::class.java) else null
             val phoneLevel = phone?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
             val phoneCharging = phone?.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING

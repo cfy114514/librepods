@@ -31,6 +31,9 @@ internal object NativeAacp {
     external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray
     external fun encodeNewRoutingDevice(source: String, target: String): Array<ByteArray>?
 
+    /** Routes to the first valid nonlocal host using the uppercase source and trimmed host strings. */
+    external fun encodeMediaInformation(source: String, hosts: Array<String>, streaming: Boolean): ByteArray?
+
     /** The source is normalized to uppercase, and host strings are trimmed by the caller. */
     external fun encodeTakeoverBatch(source: String, hosts: Array<String>, reverse: Boolean): Array<ByteArray>?
 

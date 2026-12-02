@@ -195,6 +195,46 @@ fn put_routing_frame(
     put_frame(env, output, index, &packet[..end])
 }
 
+fn host_address(env: &mut JNIEnv, hosts: &JObjectArray, index: jint) -> JniResult<Option<[u8; 6]>> {
+    let host = JString::from(env.get_object_array_element(hosts, index)?);
+    let host = env.auto_local(host);
+    let text = env.get_string(&host)?;
+    let text: Cow<'_, str> = (&text).into();
+    Ok(target_address(&text))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeMediaInformation(
+    env: JNIEnv,
+    _: JObject,
+    source: JString,
+    hosts: JObjectArray,
+    streaming: jboolean,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let source_java = env.get_string(&source)?;
+        let source: Cow<'_, str> = (&source_java).into();
+        let Some(own_address) = target_address(&source) else {
+            return Ok(ptr::null_mut());
+        };
+        let request = if streaming != JNI_FALSE {
+            MEDIA_PLAYING
+        } else {
+            MEDIA_STOPPED
+        };
+        for index in 0..env.get_array_length(&hosts)? {
+            if let Some(target) = host_address(env, &hosts, index)?
+                && target != own_address
+            {
+                let (packet, end) = encode(request, target, source.as_bytes())
+                    .or_else(|message| invalid_packet(env, message))?;
+                return Ok(env.byte_array_from_slice(&packet[..end])?.into_raw());
+            }
+        }
+        Ok(ptr::null_mut())
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeTakeoverBatch(
     env: JNIEnv,
@@ -213,11 +253,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
         let mut targets = Vec::new();
         let host_count = env.get_array_length(&hosts)?;
         for index in 0..host_count {
-            let host = JString::from(env.get_object_array_element(&hosts, index)?);
-            let host = env.auto_local(host);
-            let host_java = env.get_string(&host)?;
-            let host: Cow<'_, str> = (&host_java).into();
-            if let Some(address) = target_address(&host)
+            if let Some(address) = host_address(env, &hosts, index)?
                 && seen.insert(address)
             {
                 targets.push(address);

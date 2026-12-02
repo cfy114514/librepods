@@ -50,6 +50,17 @@ class BatteryHistoryTest {
         assertFalse(output[2].charging)
     }
 
+    @Test fun theFirstAvailableLiveDuplicateSuppliesBothLevelAndChargingStatus() {
+        val history = BatteryHistorySnapshot().merge(first, listOf(left(90)), time)
+        val live = listOf(
+            left(127, BatteryStatus.CHARGING),
+            left(48),
+            left(72, BatteryStatus.OPTIMIZED_CHARGING)
+        )
+        val output = displayBatteries(first, live, true, history, true, time)
+        assertEquals(DisplayBattery(BatteryComponent.LEFT, level = 48), output[0])
+    }
+
     @Test fun disconnectionNeverTreatsTheLastLiveObjectsAsCurrent() {
         val live = listOf(left(90, BatteryStatus.CHARGING))
         assertTrue(displayBatteries(first, live, false, BatteryHistorySnapshot(), true, time).all { it.level == null })
@@ -68,6 +79,24 @@ class BatteryHistoryTest {
         assertNull(displayBatteries("", emptyList(), false, history, true, time)[0].level)
         val corrected = history.merge(first, listOf(left(89)), time - 10)
         assertEquals(time - 10, corrected.readings[BatteryComponent.LEFT]?.observedAt)
+    }
+
+    @Test fun signedTimestampExtremesStillRequireAReadingBetweenOneAndNow() {
+        val history = BatteryHistorySnapshot(first, mapOf(
+            BatteryComponent.LEFT to BatteryHistoryReading(20, 1),
+            BatteryComponent.RIGHT to BatteryHistoryReading(40, Long.MAX_VALUE),
+            BatteryComponent.CASE to BatteryHistoryReading(60, Long.MIN_VALUE)
+        ))
+        val latest = displayBatteries(first, emptyList(), false, history, true,
+            Long.MAX_VALUE, maxAge = Long.MAX_VALUE - 1)
+        assertEquals(listOf(20, 40, null), latest.map { it.level })
+        assertEquals(listOf(1L, Long.MAX_VALUE, null), latest.map { it.observedAt })
+
+        val previous = displayBatteries(first, emptyList(), false, history, true,
+            Long.MAX_VALUE - 1, maxAge = Long.MAX_VALUE - 1)
+        assertEquals(listOf(20, null, null), previous.map { it.level })
+        assertTrue(displayBatteries(first, emptyList(), false, history, true,
+            Long.MIN_VALUE, maxAge = Long.MAX_VALUE).all { it.level == null })
     }
 
     @Test fun repeatedReportsAreThrottledButChangesAndDisconnectFlushImmediately() {

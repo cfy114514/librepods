@@ -3,6 +3,7 @@ mod aacp;
 mod att;
 mod audio;
 mod audio_profile_ownership;
+mod battery_history;
 mod battery_session;
 mod battery_view;
 mod ble_proximity;
