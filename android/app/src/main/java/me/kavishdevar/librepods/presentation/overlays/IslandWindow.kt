@@ -44,7 +44,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.animation.doOnEnd
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -119,8 +118,8 @@ class IslandWindow(context: Context) {
         }) {
             service?.islandOpen = true
             finishing = false
-            views.root.minimumHeight = restingHeight
-            views.root.updateLayoutParams<FrameLayout.LayoutParams> { height = LayoutParams.WRAP_CONTENT }
+            setMinimumHeight(restingHeight)
+            setContentHeight(LayoutParams.WRAP_CONTENT)
             views.islandDeviceName.textSize = 24f
             views.islandConnectedText.textSize = 16f
             setTextMargin(0)
@@ -253,12 +252,26 @@ class IslandWindow(context: Context) {
         restore?.cancel()
     }
 
+    private fun setContentHeight(height: Int) {
+        val params = views.root.layoutParams
+        if (params.height == height) return
+        params.height = height
+        views.root.layoutParams = params
+    }
+
+    private fun setMinimumHeight(height: Int) {
+        if (views.root.minimumHeight != height) views.root.minimumHeight = height
+    }
+
     private fun setTextMargin(margin: Int) {
-        views.islandDeviceName.updateLayoutParams<LinearLayout.LayoutParams> { topMargin = margin }
+        val params = views.islandDeviceName.layoutParams as LinearLayout.LayoutParams
+        if (params.topMargin == margin) return
+        params.topMargin = margin
+        views.islandDeviceName.layoutParams = params
     }
 
     private fun applyCustomStretchEffect(amount: Float) {
-        views.root.minimumHeight = (initialHeight * (1f + (amount / 300f).coerceAtMost(4f))).toInt()
+        setMinimumHeight((initialHeight * (1f + (amount / 300f).coerceAtMost(4f))).toInt())
         setTextMargin((amount * 0.8f).toInt())
         (views.root.background as? GradientDrawable)?.cornerRadius = 56f
         window.resize(screenHeight)
@@ -272,7 +285,7 @@ class IslandWindow(context: Context) {
         }
         val margin = (views.islandDeviceName.layoutParams as LinearLayout.LayoutParams).topMargin
         restore = AnimatorSet().apply {
-            playTogether(restoreInt(views.root.minimumHeight, initialHeight) { views.root.minimumHeight = it },
+            playTogether(restoreInt(views.root.minimumHeight, initialHeight, ::setMinimumHeight),
                 restoreInt(margin, 0, ::setTextMargin))
             start()
         }
@@ -327,8 +340,8 @@ class IslandWindow(context: Context) {
         }
         val stretch = animate(0f, 1f, expandMs, OvershootInterpolator(0.5f)) { progress ->
             val targetHeight = (screenHeight * 0.7f).toInt()
-            views.root.minimumHeight = (initialHeight + (targetHeight - initialHeight) * progress).toInt()
-            views.root.updateLayoutParams<FrameLayout.LayoutParams> { height = LayoutParams.MATCH_PARENT }
+            setMinimumHeight((initialHeight + (targetHeight - initialHeight) * progress).toInt())
+            setContentHeight(LayoutParams.MATCH_PARENT)
             setTextMargin((400 * progress).toInt())
             views.islandDeviceName.textSize = 24f + progress * 8f
             views.islandConnectedText.textSize = 16f + progress * 4f

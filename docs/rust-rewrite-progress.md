@@ -54,6 +54,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Overnight checkpoint (`302a16d`) | 26,992 | −20.83% |
 | Battery, glass buttons and retired Android utilities | 26,236 | −23.05% |
 | Connection cleanup, live audio, headset metadata and shared scaffold | 26,082 | −23.50% |
+| Profile registration, retired AACP sends and connection island | 25,999 | −23.75% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -67,4 +68,10 @@ Rust validates the inner head-tracking envelope during the existing JNI call. Th
 
 Apple and Material share one scaffold. In Android 36 emulator comparisons, the home and settings screens matched pixel for pixel below the status bar in both light and dark mode. Settings navigation and back worked in all four configurations. The Apple header continued to blur content while scrolling. The manual scrolls landed at slightly different positions in the two builds.
 
-The next reduction target is the Bluetooth profile acquisition and queued reconnect code in `AirPodsService`, with separate A2DP and HEADSET ownership and deadlines. The remaining gap to half is 9,035 lines. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.
+A2DP and HEADSET create a listener only when entering a platform registration. Requests joining an outstanding registration reuse it, and the next proxy takes the existing ordered map of pending actions. An undelivered registration can still outlive its request deadline, so the service retains it for a later callback. The shared pause action retains the existing permission gates and is still queued independently for each profile.
+
+Rust returns validated AACP reply offsets in one JNI primitive, eliminating the temporary Java array. Unknown key records, duplicate ordering and complete single-key replies remain covered. Removed unused direct-send wrappers after checking production callers, while keeping queued writes and their legacy packet fixtures.
+
+The connection island skips layout writes when the integer height or text margin stays the same. In an Android 36 emulator, the static region of the resting island matched the earlier build in light and dark mode. Short-pull rebound, upward dismissal and downward expansion into the app worked in both modes. FOSS and Play each passed 640 JVM tests. Rust passed 8 tests, and the standalone disconnect, BLE presence, and head-tracking suites passed 14, 52, and 26 cases respectively.
+
+Reaching half requires a further reduction of 8,952 lines. The next reduction target is the duplicated online and offline widget publication path. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.
