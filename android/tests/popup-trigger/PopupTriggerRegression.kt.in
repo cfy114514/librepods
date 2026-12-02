@@ -103,6 +103,7 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     }
     private fun getSharedPreferences(name: String, mode: Int) = sharedPreferences
     private fun invalidateConnectionObservations() { observationInvalidations++ }
+    private fun resetConnectedIsland() = Unit
     // Actual BLE presence retirement is verified by tests/ble-presence-lifecycle.
     private fun expireBlePresence() = Unit
     fun adapter(enabled: Boolean) {

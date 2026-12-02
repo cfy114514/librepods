@@ -24,7 +24,8 @@ def collect_sources(here, source, args, build):
     if "pendingAttSocket.get()" in sender:
         sender = "        val pendingAttSocket = AtomicReference(att)\n" + sender
     stale_watch = between(service, "    private fun clearStaleA2dpConnectionReceiver()", "    private fun dispatchProfileCleanup(")
-    popup = between(service, "    var popupShown = false", "    var islandOpen = false")
+    island_start = "    var islandOpen = false" if "    var islandOpen = false" in service else "    private var islandWindow:"
+    popup = between(service, "    var popupShown = false", island_start)
     dispatch = between(service, "                for (request in requests) {", "\n            }\n        } catch (_: java.util.concurrent.CancellationException)")
     revoke = between(service, "    private fun revokeAudioRestore(", "    private fun restoreAudio(")
     revoke = revoke.replace("private fun revokeAudioRestore", "fun revokeAudioRestore", 1)

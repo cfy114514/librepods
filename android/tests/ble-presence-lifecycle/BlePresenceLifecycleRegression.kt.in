@@ -124,6 +124,7 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
     // Actual adapter branch; scanner/UI/diagnostic collaborators do not retire BLE presence.
     private fun updateBleScanning(enabled: Boolean) = Unit
     private fun invalidateConnectionObservations() = Unit
+    private fun resetConnectedIsland() = Unit
     fun adapter(enabled: Boolean) {
         val intent = AdapterStateIntent(BluetoothAdapter.ACTION_STATE_CHANGED,
             if (enabled) BluetoothAdapter.STATE_ON else BluetoothAdapter.STATE_OFF)

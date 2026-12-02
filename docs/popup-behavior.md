@@ -3,8 +3,11 @@
 The bottom popup responds to an observed lid opening from the selected AirPods'
 authenticated BLE advertisements. It requires the existing overlay permission and
 the bottom-popup setting. An ordinary control-channel reconnect alone does not
-force it open. The top island keeps its existing connection, takeover and
-ear-detection conditions.
+force it open. The top island shows “Connected” once for the selected AirPods'
+Bluetooth Classic connection. Hiding the window or reopening only the AACP
+control channel does not rearm it. A Classic link disconnection, turning
+Bluetooth off or changing the selected AirPods allows a new connection to show
+it again. Takeover and transfer statuses can still replace the top island.
 
 Closing a bottom popup releases that window's display state. Closing and reopening
 the lid can therefore show another popup while the control connection stays alive.

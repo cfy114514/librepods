@@ -12,7 +12,8 @@ def collect_sources(here, source, args, build):
     service = service_path.read_text(encoding="utf-8")
     current = 'private val bleScanUpdates' in service
     replacements = {
-        'POPUP': between(service, '    var popupShown = false', '    var islandOpen = false'),
+        'POPUP': between(service, '    var popupShown = false',
+                         '    var islandOpen = false' if '    var islandOpen = false' in service else '    private var islandWindow:'),
         'LID': between(service, '        override fun onLidStateChanged(',
                        '        override fun onEarStateChanged(').replace('override fun', 'fun', 1),
         'SCAN': between(service, '    @Volatile private var bleScanningRequested = false', '    companion object {\n        private val pendingAudioProfiles') if current else '',

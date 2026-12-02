@@ -671,8 +671,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         updatePhoneBatteryReceiver()
         val serviceIntentFilter = IntentFilter().apply {
-            addAction("android.bluetooth.device.action.ACL_CONNECTED")
-            addAction("android.bluetooth.device.action.ACL_DISCONNECTED")
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction("android.bluetooth.device.action.BOND_STATE_CHANGED")
             addAction("android.bluetooth.device.action.NAME_CHANGED")
             addAction("android.bluetooth.adapter.action.CONNECTION_STATE_CHANGED")
@@ -862,6 +862,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             override fun onEarDetectionReceived(earDetection: ByteArray) {
+                val source = receivedControlObservations.get()?.socket ?: return
                 currentPacketPeer() ?: return
                 val reading = NativeAacp.readEarDetection(earDetection)
                 if (!reading.isValid) return
@@ -872,7 +873,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     "AirPodsParser",
                     "Ear Detection: ${earDetectionNotification.status[0]} ${earDetectionNotification.status[1]}"
                 )
-                processEarDetectionChange(reading)
+                processEarDetectionChange(reading, source)
             }
 
             override fun onConversationAwarenessReceived(conversationAwareness: ByteArray) {
@@ -1300,7 +1301,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    private fun processEarDetectionChange(reading: EarDetectionReading) {
+    private fun processEarDetectionChange(reading: EarDetectionReading, source: BluetoothSocket) {
         fun worn(left: Byte, right: Byte) = (if (left == 0.toByte()) 1 else 0) + (if (right == 0.toByte()) 1 else 0)
         val previous = earDetectionNotification.status.let { worn(it[0], it[1]) }
         earDetectionNotification.updateStatus(reading)
@@ -1309,7 +1310,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val current = reading.wornCount
         var restoring = false
         if (previous == 0 && current > 0) {
-            if (islandWindow?.isVisible != true) showIsland(this, earbudBatteryLevel())
+            showIsland(this, earbudBatteryLevel(), sourceSocket = source)
             restoring = restoreAudio(playWhenConnected = true)
             if (MediaController.getMusicActive()) MediaController.userPlayedTheMedia = true
         } else if (current == 0) {
@@ -1535,6 +1536,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 gestureDetector?.stopDetection()
                 audioProfileOwnership.select(macAddress)
                 retireControlForChangedPeer()
+                if (previousHeadPeer != peer) resetConnectedIsland()
                 SleepTimerManager.restore(this)
                 updateBatteryWidget()
                 updateNoiseControlWidget()
@@ -1663,30 +1665,47 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    var islandOpen = false
-    var islandWindow: IslandWindow? = null
+    private var islandWindow: IslandWindow? = null
+    private var connectedIslandPeer: String? = null
+    private val connectedIslandGeneration = AtomicLong()
+
+    private fun resetConnectedIsland() {
+        // Adapter, ACL and preference callbacks run on Main. Reject shows queued before the reset.
+        connectedIslandGeneration.incrementAndGet()
+        connectedIslandPeer = null
+    }
 
     @SuppressLint("MissingPermission")
-    fun showIsland(
+    private fun showIsland(
         service: Service,
         batteryPercentage: Int,
         type: IslandType = IslandType.CONNECTED,
         reversed: Boolean = false,
-        otherDeviceName: String? = null
+        otherDeviceName: String? = null,
+        sourceSocket: BluetoothSocket? = null,
     ) {
-        Log.d(TAG, "Showing island window")
+        val generation = connectedIslandGeneration.get()
+        val peer = if (type == IslandType.CONNECTED) selectedPeer() ?: return else null
         launchOverlay(service, "show_island_popup") {
+            if (ServiceManager.getService() !== this) return@launchOverlay
+            if (sourceSocket != null && !isCurrentControlSocket(sourceSocket)) return@launchOverlay
+            if (peer != null && (generation != connectedIslandGeneration.get() ||
+                    peer != selectedPeer() || peer == connectedIslandPeer)) return@launchOverlay
             islandWindow?.close()
-            islandWindow = IslandWindow(service.applicationContext)
-            islandWindow!!.show(
+            val window = IslandWindow(service.applicationContext)
+            val opened = window.show(
                 sharedPreferences.getString("name", "AirPods Pro").toString(),
                 batteryPercentage,
                 this@AirPodsService,
                 type,
                 reversed,
                 otherDeviceName,
-                artworkRes = airpodsInstance?.model?.connectionArtworkRes
+                artworkRes = airpodsInstance?.model?.connectionArtworkRes,
             )
+            if (opened) {
+                islandWindow = window
+                if (peer != null) connectedIslandPeer = peer
+            }
         }
     }
 
@@ -2147,6 +2166,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 val enabled = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON
                 updateBleScanning(enabled)
                 if (!enabled) {
+                    resetConnectedIsland()
                     dismissPopup()
                     // Stopping the scanner also stops its eventual presence timeout.
                     expireBlePresence()
@@ -2160,6 +2180,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
             val target = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
             when (action) {
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                    if (target.address.equals(selectedPeer(), ignoreCase = true) &&
+                        intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR) == BluetoothDevice.TRANSPORT_BREDR) {
+                        resetConnectedIsland()
+                    }
+                }
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
                     val profile = if (action == BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED) BluetoothProfile.A2DP else BluetoothProfile.HEADSET
                     val observed = healthProfileState(intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1))

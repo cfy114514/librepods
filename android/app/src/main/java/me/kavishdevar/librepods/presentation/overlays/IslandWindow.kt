@@ -88,7 +88,6 @@ class IslandWindow(private val context: Context) {
         stopVisibilityMotion()
         velocityTracker?.recycle()
         velocityTracker = null
-        ServiceManager.getService()?.islandOpen = false
     }, onRemoved = {
         stopMotion()
         stopVisibilityMotion()
@@ -108,15 +107,13 @@ class IslandWindow(private val context: Context) {
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(name: String, batteryPercentage: Int, context: Context, type: IslandType = IslandType.CONNECTED,
-             reversed: Boolean = false, otherDeviceName: String? = null, artworkRes: Int? = null) {
+             reversed: Boolean = false, otherDeviceName: String? = null, artworkRes: Int? = null): Boolean {
         val service = ServiceManager.getService()
-        if (service?.islandOpen == true) return
         val metrics = Resources.getSystem().displayMetrics
         val params = overlayLayout((metrics.widthPixels * 0.95).toInt(), Gravity.TOP, LayoutParams.FLAG_NOT_TOUCH_MODAL)
         val opened = window.open(this.context, params, watchDisconnect = true, onBattery = {
             if (it.isNotEmpty()) updateBatteryDisplay(it)
         }) {
-            service?.islandOpen = true
             finishing = false
             setMinimumHeight(restingHeight)
             setContentHeight(LayoutParams.WRAP_CONTENT)
@@ -139,6 +136,7 @@ class IslandWindow(private val context: Context) {
             service?.sendBatteryBroadcast()
             animateWindow(0f, 1f)
         }
+        return opened
     }
 
     private fun setConnectionStatus(context: Context, type: IslandType, reversed: Boolean, otherDeviceName: String?) {
