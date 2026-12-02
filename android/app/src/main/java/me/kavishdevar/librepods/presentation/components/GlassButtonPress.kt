@@ -53,7 +53,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
@@ -171,7 +173,7 @@ internal class GlassButtonPress(val scope: CoroutineScope) {
 }
 
 @Composable
-internal fun rememberInnerShadowLayer(): GraphicsLayer {
+internal fun rememberGlassInnerShadow(): GlassInnerShadow {
     val layer = rememberGraphicsLayer()
     val radius = with(LocalDensity.current) { 4.dp.toPx() }
     val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Decal) }
@@ -179,20 +181,30 @@ internal fun rememberInnerShadowLayer(): GraphicsLayer {
         layer.compositingStrategy = CompositingStrategy.Offscreen
         layer.renderEffect = blur
     }
-    return layer
+    return remember(layer) { GlassInnerShadow(layer) }
 }
 
-internal fun DrawScope.drawInnerShadow(layer: GraphicsLayer, outline: Outline, opacity: Float) {
-    if (opacity <= 0f) return
-    val radius = 4.dp.toPx()
-    layer.alpha = opacity
-    layer.record {
-        drawOutline(outline, Color.Black.copy(0.2f))
-        translate(0f, radius) {
-            drawOutline(outline, Color.Transparent, blendMode = BlendMode.Clear)
+internal class GlassInnerShadow(private val layer: GraphicsLayer) {
+    private var recordedOutline: Outline? = null
+    private var recordedRadius = 0f
+
+    fun draw(canvas: DrawScope, outline: Outline, opacity: Float) = with(canvas) {
+        if (opacity <= 0f) return@with
+        val radius = 4.dp.toPx()
+        val layerSize = size.toIntSize()
+        layer.alpha = opacity
+        if (outline != recordedOutline || layerSize != layer.size || radius != recordedRadius) {
+            layer.record(Density(density, fontScale), layoutDirection, layerSize) {
+                drawOutline(outline, Color.Black.copy(0.2f))
+                translate(0f, radius) {
+                    drawOutline(outline, Color.Transparent, blendMode = BlendMode.Clear)
+                }
+            }
+            recordedOutline = outline
+            recordedRadius = radius
         }
+        drawLayer(layer)
     }
-    drawLayer(layer)
 }
 
 internal fun BackdropEffectScope.buttonLens(progress: Float = 1f) {

@@ -91,7 +91,7 @@ fun StyledIconButton(
             val haptics = LocalHapticFeedback.current
             val scope = rememberCoroutineScope()
             val press = rememberGlassButtonPress()
-            val innerShadowLayer = rememberInnerShadowLayer()
+            val pressShadow = rememberGlassInnerShadow()
             val density = LocalDensity.current
 
             val isDarkTheme = isSystemInDarkTheme()
@@ -133,7 +133,7 @@ fun StyledIconButton(
                             val outline = if (progress > 0f || !isDarkTheme) {
                                 shape.createOutline(size, layoutDirection, this)
                             } else null
-                            if (outline != null) drawInnerShadow(innerShadowLayer, outline, progress)
+                            if (outline != null) pressShadow.draw(this, outline, progress)
 
                             if (surfaceColor.isSpecified) {
                                 drawRect(surfaceColor)
