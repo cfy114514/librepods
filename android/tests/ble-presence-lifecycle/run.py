@@ -53,7 +53,9 @@ def collect_sources(here, source, args, build):
         sources.append(args.deadline_source or source / "AudioConnectDeadline.kt")
     replacements = {
         "DEADLINE_FIELD": deadline_marker if "private val audioConnectDeadline" in service else "",
-        "PROFILE_TYPE": between(service, "    private enum class AudioProfileAction", "    private val profileOwnerToken = Any()"),
+        "PROFILE_TYPE": between(service, "    private enum class AudioProfileAction",
+                                "    private val profileOwnerToken = Any()" if "private val profileOwnerToken" in service
+                                else "    private class PendingAudioProfileRecipient("),
         "PROFILE_QUEUE": between(service, "    private val profileRequests = serviceResources.track(", "    private val batteryWidgetUpdates ="),
         "LISTENER": function(service, "    private val bleStatusListener = object : BLEManager.AirPodsStatusListener {"),
         "NOTIFICATION": function(service, "    fun updateNotificationContent("),

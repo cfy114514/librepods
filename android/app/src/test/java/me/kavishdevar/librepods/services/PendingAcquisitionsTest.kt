@@ -32,9 +32,8 @@ class PendingAcquisitionsTest {
         assertNull(acquisitions.take(first.ticket))
         assertNull(acquisitions.rejected(first.ticket))
         val next = acquisitions.finished(first.ticket)!!
-        assertTrue(next.acquire)
-        assertNotEquals(first.ticket, next.ticket)
-        assertEquals("pending-499", acquisitions.take(next.ticket))
+        assertNotEquals(first.ticket, next)
+        assertEquals("pending-499", acquisitions.take(next))
     }
 
     @Test fun rejectionTargetsTheLatestWaitingOwnerAndAllowsANewRequest() {
@@ -66,7 +65,7 @@ class PendingAcquisitionsTest {
         val next = acquisitions.finished(old.ticket)!!
         assertNull(acquisitions.finished(old.ticket))
         assertNull(acquisitions.rejected(old.ticket))
-        assertEquals("new", acquisitions.take(next.ticket))
+        assertEquals("new", acquisitions.take(next))
     }
 
     @Test fun independentProfilesDoNotBlockEachOther() {

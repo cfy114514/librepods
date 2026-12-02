@@ -58,13 +58,11 @@ internal class PendingAcquisitions<K : Any, V : Any>(keys: Set<K>) {
     }
 
     /** Called only after the delivered platform resource has finished closing. */
-    @Synchronized fun finished(ticket: Ticket<K>): Offer<K, V>? {
+    @Synchronized fun finished(ticket: Ticket<K>): Ticket<K>? {
         val slot = slots[ticket.key] ?: return null
         if (slot.ticket != ticket || !slot.active) return null
         slots.remove(ticket.key)
         val desired = slot.desired ?: return null
-        val next = Ticket(ticket.key, ++nextId)
-        slots[ticket.key] = Slot(next, desired)
-        return Offer(next, true)
+        return Ticket(ticket.key, ++nextId).also { slots[ticket.key] = Slot(it, desired) }
     }
 }

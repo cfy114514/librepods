@@ -14,7 +14,8 @@ def collect_sources(here, source, args, build):
     if sum(service.count(prefix) for prefix in request_prefixes) != 1:
         raise ValueError("Expected exactly one AudioProfileRequest declaration")
     request_prefix = next(prefix for prefix in request_prefixes if prefix in service)
-    request = between(service, request_prefix, "    private val profileOwnerToken = Any()")
+    request_end = "    private val profileOwnerToken = Any()" if "private val profileOwnerToken" in service else "    private class PendingAudioProfileRecipient("
+    request = between(service, request_prefix, request_end)
     receiver = between(service, "        connectionReceiver = object : BroadcastReceiver() {", "        showIslandReceiver = object : BroadcastReceiver() {")
     intent_filter = between(service, "        val deviceIntentFilter = IntentFilter().apply {", "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver")
     registration = between(service, "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver", "        // Query connected profiles; discovery alone must not attach control or claim audio.")

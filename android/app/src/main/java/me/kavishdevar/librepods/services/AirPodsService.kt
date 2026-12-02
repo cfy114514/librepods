@@ -275,16 +275,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         private val completed = AtomicBoolean()
         fun complete() { if (completed.compareAndSet(false, true)) onComplete() }
     }
-    private val profileOwnerToken = Any()
     private class PendingAudioProfileRecipient(
-        service: AirPodsService, val ownerToken: Any, val ticket: PendingProfileRequests.Ticket<Int>
+        service: AirPodsService, val ticket: PendingProfileRequests.Ticket<Int>
     ) {
         val owner = java.lang.ref.WeakReference(service)
-        fun isCurrent(): Boolean = owner.get()?.let {
+        fun currentOwner(): AirPodsService? = owner.get()?.takeIf {
             !it.serviceResources.isClosed && ServiceManager.getService() === it && it.profileRequests.contains(ticket)
-        } == true
+        }
         fun reject() { owner.get()?.profileRequests?.rejected(ticket) }
-        fun sameRequest(other: PendingAudioProfileRecipient) = ownerToken === other.ownerToken && ticket == other.ticket
     }
     private val profileRequests = serviceResources.track(PendingProfileRequests<Int, AudioProfileAction, AudioProfileRequest>(
         setOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET), AudioProfileAction.entries.toSet(),
@@ -427,26 +425,21 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         private val pendingAudioProfiles = PendingAcquisitions<Int, PendingAudioProfileRecipient>(
             setOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET))
         private val profileAcquisitionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private fun beginAudioProfileAcquisition(context: Context, adapter: BluetoothAdapter, listener: WeakAudioProfileListener) {
-            val ticket = listener.acquisition ?: return
+        private fun beginAudioProfileAcquisition(context: Context, adapter: BluetoothAdapter, ticket: PendingAcquisitions.Ticket<Int>) {
             profileAcquisitionScope.launch {
-                val admission = pendingAudioProfiles.start(ticket) { it.isCurrent() }
+                val admission = pendingAudioProfiles.start(ticket) { it.currentOwner() != null }
                 if (!admission.ready) { admission.rejected?.reject(); return@launch }
                 try {
-                    if (!adapter.getProfileProxy(context, listener, ticket.key)) {
-                        pendingAudioProfiles.rejected(ticket)?.reject()
-                        Log.w(TAG, "Audio profile acquisition was rejected")
-                    }
+                    if (adapter.getProfileProxy(context, WeakAudioProfileListener(context, adapter, ticket), ticket.key)) return@launch
+                    Log.w(TAG, "Audio profile acquisition was rejected")
                 } catch (error: Exception) {
-                    pendingAudioProfiles.rejected(ticket)?.reject()
                     Log.w(TAG, "Could not obtain audio profile", error)
                 }
+                pendingAudioProfiles.rejected(ticket)?.reject()
             }
         }
         private fun completeAudioProfileAcquisition(context: Context, adapter: BluetoothAdapter, ticket: PendingAcquisitions.Ticket<Int>) {
-            pendingAudioProfiles.finished(ticket)?.let {
-                beginAudioProfileAcquisition(context, adapter, WeakAudioProfileListener(context, adapter, it.ticket.key, it.ticket, true))
-            }
+            pendingAudioProfiles.finished(ticket)?.let { beginAudioProfileAcquisition(context, adapter, it) }
         }
         init {
             System.loadLibrary("bluetooth_socket")
@@ -2667,11 +2660,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             connectedEarbudLevel(),
             IslandType.MOVED_TO_REMOTE
         )
-        withAudioProfile(this, BluetoothProfile.A2DP, AudioProfileAction.PAUSE) { proxy ->
+        pauseConnectedProfile(BluetoothProfile.A2DP)
+    }
+
+    private fun pauseConnectedProfile(profile: Int) {
+        withAudioProfile(this, profile, AudioProfileAction.PAUSE) { proxy ->
             if (proxy.connectedDevices.isNotEmpty() && isCurrentProfileAction()) MediaController.sendPause()
         }
-//        isConnectedLocally = false
-//        CrossDevice.isAvailable = true
     }
 
     fun disconnectAirPods() {
@@ -2691,10 +2686,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         retiredAtt?.let { attManager.detachReader(it) }
         closeRetiredSockets(retiredControl, retiredAtt)
-        if (checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED){
-            withAudioProfile(this, BluetoothProfile.A2DP, AudioProfileAction.PAUSE) { proxy ->
-                if (proxy.connectedDevices.isNotEmpty() && isCurrentProfileAction()) MediaController.sendPause()
-            }
+        if (canSetAudioPolicy(BluetoothProfile.A2DP)) {
+            pauseConnectedProfile(BluetoothProfile.A2DP)
             try {
                 val currentDevice = retiredDevice
                 if (currentDevice != null) {
@@ -2710,11 +2703,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 Log.w(TAG, "device.disconnect() failed, $e")
             }
         }
-        if (checkSelfPermission("android.permission.MODIFY_PHONE_STATE") == PackageManager.PERMISSION_GRANTED){
-            withAudioProfile(this, BluetoothProfile.HEADSET, AudioProfileAction.PAUSE) { proxy ->
-                if (proxy.connectedDevices.isNotEmpty() && isCurrentProfileAction()) MediaController.sendPause()
-            }
-        }
+        if (canSetAudioPolicy(BluetoothProfile.HEADSET)) pauseConnectedProfile(BluetoothProfile.HEADSET)
         Log.d(TAG, "Disconnected AirPods upon user request")
     }
 
@@ -2772,15 +2761,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         context: Context, requestedProfile: Int, purpose: AudioProfileAction,
         onComplete: () -> Unit = {}, canEnqueue: () -> Boolean = { true }, action: (BluetoothProfile) -> Unit
     ) {
-        val offered = prepareAudioProfileRequest(requestedProfile, purpose, takeoverGeneration.get(),
-            onComplete, canEnqueue, action) ?: return
+        val offered = profileRequests.offer(requestedProfile, purpose,
+            AudioProfileRequest(takeoverGeneration.get(), action, onComplete), canEnqueue) ?: return
         if (offered.acquire) acquireAudioProfile(context.applicationContext, offered.ticket)
     }
-
-    private fun prepareAudioProfileRequest(
-        profile: Int, purpose: AudioProfileAction, generation: Long,
-        onComplete: () -> Unit = {}, canEnqueue: () -> Boolean = { true }, action: (BluetoothProfile) -> Unit
-    ) = profileRequests.offer(profile, purpose, AudioProfileRequest(generation, action, onComplete), canEnqueue)
 
     private fun acquireAudioProfile(context: Context, ticket: PendingProfileRequests.Ticket<Int>) {
         serviceScope.launch {
@@ -2791,8 +2775,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
                 val adapter = context.getSystemService(BluetoothManager::class.java).adapter
                 if (adapter == null) { profileRequests.rejected(ticket); return@launch }
-                val listener = createAudioProfileListener(adapter, ticket)
-                if (listener.shouldAcquire) beginAudioProfileAcquisition(context, adapter, listener)
+                val recipient = PendingAudioProfileRecipient(this@AirPodsService, ticket)
+                val offered = pendingAudioProfiles.offer(ticket.profile, recipient) { recipient.currentOwner() != null }
+                if (offered == null) recipient.reject()
+                else {
+                    offered.previous?.takeUnless { it.owner.get() === this@AirPodsService && it.ticket == ticket }?.reject()
+                    if (offered.acquire) beginAudioProfileAcquisition(context, adapter, offered.ticket)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -2809,8 +2798,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     // pending actions or a service Context. Only the service-owned queue holds those actions.
     private class WeakAudioProfileListener(
         private val context: Context, private val adapter: BluetoothAdapter,
-        private val requestedProfile: Int, val acquisition: PendingAcquisitions.Ticket<Int>?,
-        val shouldAcquire: Boolean
+        private val acquisition: PendingAcquisitions.Ticket<Int>
     ) : BluetoothProfile.ServiceListener {
         private var delivered = false
         private var proxy = java.lang.ref.WeakReference<BluetoothProfile>(null)
@@ -2825,11 +2813,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     true
                 }
             }
-            val recipient = if (first && acquisition != null) pendingAudioProfiles.take(acquisition) else null
-            val service = recipient?.owner?.get()
-            if (recipient != null && service != null && recipient.isCurrent()) {
-                service.acceptAudioProfile(adapter, recipient.ticket, profile, value, acquisition!!, context)
-            } else closeOrphan(context, adapter, requestedProfile, value, if (recipient != null) acquisition else null)
+            val recipient = if (first) pendingAudioProfiles.take(acquisition) else null
+            val service = recipient?.currentOwner()
+            if (recipient != null && service != null) {
+                service.acceptAudioProfile(adapter, recipient.ticket, profile, value, acquisition, context)
+            } else closeOrphan(context, adapter, acquisition.key, value, acquisition.takeIf { recipient != null })
         }
         override fun onServiceDisconnected(profile: Int) {}
         companion object {
@@ -2842,14 +2830,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
         }
-    }
-
-    private fun createAudioProfileListener(adapter: BluetoothAdapter, ticket: PendingProfileRequests.Ticket<Int>): WeakAudioProfileListener {
-        val recipient = PendingAudioProfileRecipient(this, profileOwnerToken, ticket)
-        val offered = pendingAudioProfiles.offer(ticket.profile, recipient) { recipient.isCurrent() }
-        offered?.previous?.takeUnless { it.sameRequest(recipient) }?.reject()
-        if (offered == null) recipient.reject()
-        return WeakAudioProfileListener(applicationContext, adapter, ticket.profile, offered?.ticket, offered?.acquire == true)
     }
 
     private fun acceptAudioProfile(

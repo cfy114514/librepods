@@ -30,11 +30,14 @@ class PendingProfileRequestsTest {
         val first = queue.offer(1, Purpose.POLICY, "connect")!!
         assertEquals(listOf("connect"), queue.take(first.ticket))
         assertNull(queue.take(first.ticket))
+        queue.offer(1, Purpose.DISCOVER, "discover")
         repeat(100) { assertFalse(queue.offer(1, Purpose.POLICY, "policy-$it")!!.acquire) }
         val next = queue.finished(first.ticket)!!
         assertNotEquals(first.ticket, next)
         assertFalse(queue.contains(first.ticket))
-        assertEquals(listOf("policy-99"), queue.take(next))
+        queue.rejected(first.ticket)
+        queue.offer(1, Purpose.ATTACH, "attach")
+        assertEquals(listOf("discover", "policy-99", "attach"), queue.take(next))
         assertNull(queue.finished(next))
     }
 

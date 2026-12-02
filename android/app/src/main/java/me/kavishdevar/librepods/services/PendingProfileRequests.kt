@@ -8,9 +8,10 @@ internal class PendingProfileRequests<P : Any, K : Any, V : Any>(
 ) : Closeable {
     data class Ticket<P : Any>(val profile: P, val id: Long)
     data class Offer<P : Any>(val ticket: Ticket<P>, val acquire: Boolean)
-    private class Slot<P : Any, K : Any, V : Any>(val ticket: Ticket<P>) {
+    private class Slot<P : Any, K : Any, V : Any>(
+        val ticket: Ticket<P>, val pending: LinkedHashMap<K, V> = linkedMapOf()
+    ) {
         var working = false
-        val pending = linkedMapOf<K, V>()
     }
     private val profiles = profiles.toSet()
     private val purposes = purposes.toSet()
@@ -52,10 +53,7 @@ internal class PendingProfileRequests<P : Any, K : Any, V : Any>(
         if (isClosed || slot.ticket != ticket || !slot.working) return null
         slots.remove(ticket.profile)
         if (slot.pending.isEmpty()) return null
-        val replacement = Slot<P, K, V>(Ticket(ticket.profile, ++nextId))
-        replacement.pending.putAll(slot.pending)
-        slots[ticket.profile] = replacement
-        return replacement.ticket
+        return Ticket(ticket.profile, ++nextId).also { slots[ticket.profile] = Slot(it, slot.pending) }
     }
 
     /** A rejected acquisition has no proxy to close and must not retry indefinitely. */
