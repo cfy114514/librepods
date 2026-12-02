@@ -37,6 +37,21 @@ class WavePcmReaderTest {
             assertEquals(0, reader.read(output))
         }
     }
+    @Test fun pcm16FullBlockAndShortTailOnlyReplaceTheSamplesRead() {
+        val samples = ShortArray(2053) { (it * 257 - 32768).toShort() }
+        val data = ByteArrayOutputStream().apply { samples.forEach { u16(it.toInt()) } }.toByteArray()
+        WavePcmReader(ByteArrayInputStream(wav(data))).use { reader ->
+            val untouched = 0x552a.toShort()
+            val output = ShortArray(2051) { untouched }
+            assertEquals(2048, reader.read(output))
+            assertArrayEquals(samples.copyOf(2048) + ShortArray(3) { untouched }, output)
+            val previous = output.copyOf()
+            assertEquals(5, reader.read(output))
+            samples.copyInto(previous, startIndex = 2048)
+            assertArrayEquals(previous, output)
+            assertEquals(0, reader.read(output))
+        }
+    }
     @Test fun unsignedPcm8AndFloatSynthesisAreConvertedWithoutOverflow() {
         WavePcmReader(ByteArrayInputStream(wav(byteArrayOf(0, 128.toByte(), 255.toByte()), bits = 8))).use { reader ->
             val output = ShortArray(3); assertEquals(3, reader.read(output))

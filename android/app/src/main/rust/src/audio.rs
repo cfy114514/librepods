@@ -4,7 +4,9 @@ use jni::JNIEnv;
 use jni::errors::{Error, Result};
 use jni::objects::{JByteArray, JObject, JShortArray, JThrowable, JValue};
 use jni::sys::{jint, jlong, jlongArray};
-use std::ptr;
+use std::{ptr, slice};
+
+const PCM_BLOCK_BYTES: usize = 4096;
 
 struct Header<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
@@ -154,11 +156,6 @@ fn convert(bytes: &[i8], dest: &mut [i16], width: usize) {
                 *sample = (i16::from(byte as u8) - 128) << 8;
             }
         }
-        2 => {
-            for (sample, bytes) in dest.iter_mut().zip(bytes.as_chunks::<2>().0) {
-                *sample = i16::from_le_bytes(bytes.map(|byte| byte as u8));
-            }
-        }
         4 => {
             for (sample, bytes) in dest.iter_mut().zip(bytes.as_chunks::<4>().0) {
                 let value = f32::from_le_bytes(bytes.map(|byte| byte as u8));
@@ -186,16 +183,31 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_decode(
     crate::jni_or(env, (), |env| {
         let width = (bits / 8) as usize;
         if !matches!(bits, 8 | 16 | 32)
-            || !(0..=4096).contains(&samples)
-            || samples as usize * width > 4096
+            || !(0..=PCM_BLOCK_BYTES as jint).contains(&samples)
+            || samples as usize * width > PCM_BLOCK_BYTES
         {
             return env.throw_new("java/lang/IllegalArgumentException", "Invalid PCM buffer");
         }
         let len = samples as usize;
-        let mut source = [0_i8; 4096];
-        let mut output = [0_i16; 4096];
-        env.get_byte_array_region(bytes, 0, &mut source[..len * width])?;
-        convert(&source[..len * width], &mut output[..len], width);
-        env.set_short_array_region(dest, 0, &output[..len])
+        if bits == 16 {
+            let mut output = [0_i16; PCM_BLOCK_BYTES / 2];
+            let output = &mut output[..len];
+            // SAFETY: The exclusive sample slice has no padding and every bit pattern is valid.
+            let pcm = unsafe { slice::from_raw_parts_mut(output.as_mut_ptr().cast(), len * width) };
+            env.get_byte_array_region(bytes, 0, pcm)?;
+            #[cfg(target_endian = "big")]
+            for sample in output.iter_mut() {
+                *sample = i16::from_le(*sample);
+            }
+            return env.set_short_array_region(dest, 0, output);
+        }
+
+        let mut source = [0_i8; PCM_BLOCK_BYTES];
+        let mut output = [0_i16; PCM_BLOCK_BYTES];
+        let source = &mut source[..len * width];
+        let output = &mut output[..len];
+        env.get_byte_array_region(bytes, 0, source)?;
+        convert(source, output, width);
+        env.set_short_array_region(dest, 0, output)
     })
 }
