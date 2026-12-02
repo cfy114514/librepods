@@ -819,11 +819,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
 
-            override fun onEarDetectionReceived(earDetection: ByteArray) {
+            override fun onEarDetectionReceived(reading: EarDetectionReading) {
                 val source = receivedControlObservations.get()?.socket ?: return
                 currentPacketPeer() ?: return
-                val reading = NativeAacp.readEarDetection(earDetection)
-                if (!reading.isValid) return
                 broadcastToApp(AirPodsNotifications.EAR_DETECTION_DATA) {
                     putExtra("data", byteArrayOf(reading.left, reading.right))
                 }
@@ -834,9 +832,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 processEarDetectionChange(reading, source)
             }
 
-            override fun onConversationAwarenessReceived(conversationAwareness: ByteArray) {
+            override fun onConversationAwarenessReceived(level: Int) {
                 val peer = currentPacketPeer() ?: return
-                val level = conversationAwarenessNotification.updateFromPacket(conversationAwareness)
                 if (level < 0) return
                 val socket = receivedControlObservations.get()?.socket ?: return
                 synchronized(conversationQueueLock) {
@@ -2812,9 +2809,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     val earDetectionNotification = AirPodsNotifications.EarDetection()
     val ancNotification = AirPodsNotifications.ANC()
     val batteryNotification = AirPodsNotifications.BatteryNotification()
-    val conversationAwarenessNotification =
-        AirPodsNotifications.ConversationalAwarenessNotification()
-
     fun getBattery(): List<Battery> = batteryNotification.getBattery()
     fun getANC(): Int = ancNotification.status
 

@@ -179,15 +179,4 @@ class AirPodsNotifications {
 
         fun getBattery(): List<Battery> = snapshot
     }
-
-    class ConversationalAwarenessNotification {
-        var status: Byte = 0
-            private set
-
-        internal fun updateFromPacket(data: ByteArray): Int {
-            val level = NativeAacp.decodeConversationAwareness(data)
-            if (level >= 0) status = level.toByte()
-            return level
-        }
-    }
 }

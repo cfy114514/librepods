@@ -147,9 +147,11 @@ def main():
         result = compile_and_run(source_bytes, build / "baseline", options.case)
         if result.returncode or not options.negative_controls:
             raise SystemExit(result.returncode)
+        connection_guard = ("expectedConnection" if b"expectedConnection: Connection" in
+                            source_bytes["data/BatterySessionRepository.kt"] else "token")
         mutations = (
             ("retired_battery_connection_accepted", "data/BatterySessionRepository.kt",
-             "if (owner !== expectedOwner || connection !== token) return false",
+             f"if (owner !== expectedOwner || connection !== {connection_guard}) return false",
              "if (owner !== expectedOwner) return false",
              "battery_inflight_callback_is_fenced_by_same_peer_reconnect",
              "Captured old token cannot record after same-address reconnect"),

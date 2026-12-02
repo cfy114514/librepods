@@ -12,7 +12,7 @@ internal object NativeAacp {
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
-    /** Negative framing error, or an opcode with a battery session flag, control command or routing sender above it. */
+    /** Negative framing error, or an opcode in the low byte followed by any decoded event fields. */
     external fun inspectFrame(packet: ByteArray): Long
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray): ByteArray
@@ -29,12 +29,6 @@ internal object NativeAacp {
 
     /** Low byte is the press event, followed by the bud identifier. */
     external fun decodeStemPress(packet: ByteArray): Int
-
-    private external fun decodeEarDetection(packet: ByteArray): Int
-    fun readEarDetection(packet: ByteArray): EarDetectionReading = EarDetectionReading(decodeEarDetection(packet))
-
-    /** Returns the unsigned level or -1 for a packet outside the supported format. */
-    external fun decodeConversationAwareness(packet: ByteArray): Int
 
     /** Writes three unsigned component, level and status triples in wire order, or returns false for a wrong-sized packet. */
     external fun decodeBatteryReadings(packet: ByteArray, readings: IntArray): Boolean

@@ -1,10 +1,23 @@
 package me.kavishdevar.librepods.data
 
+import java.lang.reflect.Proxy
+import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.EarDetectionReading
 import me.kavishdevar.librepods.bluetooth.NativeAacp
 import org.junit.Assert.*
 import org.junit.Test
 
 class PacketNotificationsTest {
+    private fun earReading(packet: ByteArray): EarDetectionReading? {
+        val frame = NativeAacp.inspectFrame(packet)
+        return if (frame >= 0 && frame.toByte() == 6.toByte()) EarDetectionReading((frame ushr 8).toInt()) else null
+    }
+
+    private fun conversationLevel(packet: ByteArray): Int {
+        val frame = NativeAacp.inspectFrame(packet)
+        return if (frame >= 0 && frame.toByte() == 0x4b.toByte()) (frame ushr 8).toInt() - 1 else -1
+    }
+
     @Test fun batterySnapshotRemainsImmutableAcrossDuplicateReportsAndNewReadings() {
         val battery = AirPodsNotifications.BatteryNotification()
         battery.setBatteryDirect(58, true, 65, false, 42, false)
@@ -40,8 +53,8 @@ class PacketNotificationsTest {
     @Test fun packetTypesRequireTheirHeaderAndFullPayload() {
         val packets = listOf<Triple<ByteArray, Int, (ByteArray) -> Boolean>>(
             Triple(byteArrayOf(4, 0, 4, 0, 4, 0, 3) + ByteArray(15), 7) { NativeAacp.inspectFrame(it) == 0x104L },
-            Triple(byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1), 5) { NativeAacp.readEarDetection(it).hasStandardStatus },
-            Triple(byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1), 8) { NativeAacp.decodeConversationAwareness(it) >= 0 }
+            Triple(byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1), 5) { earReading(it)?.hasStandardStatus == true },
+            Triple(byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1), 8) { conversationLevel(it) >= 0 }
         )
         for ((packet, prefixLength, matches) in packets) {
             assertTrue(matches(packet))
@@ -98,44 +111,58 @@ class PacketNotificationsTest {
         anc.updateStatus(-1)
         assertEquals(-1, anc.status)
         val ear = AirPodsNotifications.EarDetection()
-        ear.updateStatus(NativeAacp.readEarDetection(byteArrayOf()))
+        assertNull(earReading(byteArrayOf()))
         assertEquals(listOf<Byte>(1, 1), ear.status)
-        val conversation = AirPodsNotifications.ConversationalAwarenessNotification()
-        conversation.updateFromPacket(byteArrayOf())
-        assertEquals(0.toByte(), conversation.status)
     }
 
     @Test fun extendedEarFramesKeepBroadcastPositionsAndMediaPolicyTail() {
         val notification = AirPodsNotifications.EarDetection()
         val standard = byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1)
-        val standardReading = NativeAacp.readEarDetection(standard)
+        val standardReading = checkNotNull(earReading(standard))
         assertTrue(standardReading.hasStandardStatus)
         assertEquals(1, standardReading.wornCount)
         notification.updateStatus(standardReading)
         assertEquals(listOf<Byte>(0, 1), notification.status)
 
         val extended = standard.copyOf().apply { this[6] = -1; this[7] = -2 } + byteArrayOf(0, 0)
-        val reading = NativeAacp.readEarDetection(extended)
-        assertTrue(reading.isValid)
+        val reading = checkNotNull(earReading(extended))
         assertFalse(reading.hasStandardStatus)
         assertArrayEquals(byteArrayOf(-1, -2), byteArrayOf(reading.left, reading.right))
         assertEquals(2, reading.wornCount)
         notification.updateStatus(reading)
         assertEquals(listOf<Byte>(0, 1), notification.status)
+
+        val overlapping = checkNotNull(earReading(standard + 0))
+        assertFalse(overlapping.hasStandardStatus)
+        assertEquals(0.toByte(), overlapping.left)
+        assertEquals(1.toByte(), overlapping.right)
+        assertEquals(1, overlapping.wornCount)
     }
 
-    @Test fun conversationLevelIsUnsignedAndOnlyValidFramesUpdateState() {
-        val notification = AirPodsNotifications.ConversationalAwarenessNotification()
-        val valid = byteArrayOf(4, 0, 4, 0, 0x4b, 0, 2, 0, -99, -1)
-        assertEquals(255, notification.updateFromPacket(valid))
-        assertEquals((-1).toByte(), notification.status)
-        for (invalid in listOf(valid.copyOf(9), valid.copyOf(11),
-            valid.copyOf().apply { this[6] = 3 })) {
-            assertEquals(-1, notification.updateFromPacket(invalid))
-            assertEquals((-1).toByte(), notification.status)
+    @Test fun conversationDeliversUnsignedLevelsAndMarksMalformedFrames() {
+        val manager = AACPManager()
+        val received = mutableListOf<Int>()
+        val callback = AACPManager.PacketCallback::class.java
+        manager.setPacketCallback(Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, method, args ->
+            if (method.name == "onConversationAwarenessReceived") received += args!![0] as Int
+            null
+        } as AACPManager.PacketCallback)
+        val frame = byteArrayOf(4, 0, 4, 0, 0x4b, 0, 2, 0, -99, 0)
+        for (level in 0..255) {
+            frame[9] = level.toByte()
+            assertEquals(level, conversationLevel(frame))
+            manager.receivePacket(frame)
         }
-        assertEquals(0, notification.updateFromPacket(valid.copyOf().apply { this[9] = 0 }))
-        assertEquals(0.toByte(), notification.status)
+        assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.inspectFrame(frame.copyOf(9)))
+        for (invalid in listOf(frame.copyOf(11), frame.copyOf().apply { this[5] = 1 },
+            frame.copyOf().apply { this[6] = 3 }, frame.copyOf().apply { this[7] = 1 })) {
+            assertEquals(-1, conversationLevel(invalid))
+            val callbacks = received.size
+            manager.receivePacket(invalid)
+            assertEquals(-1, received.removeAt(callbacks))
+        }
+        manager.receivePacket(frame, manager.captureDeviceSession()) { false }
+        assertEquals((0..255).toList(), received)
     }
 
     @Test fun deviceOffReplyOverridesStalePreferenceInEitherDirection() {

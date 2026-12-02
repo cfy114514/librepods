@@ -343,11 +343,11 @@ class AACPManager {
         return command
     }
 
-    interface PacketCallback {
+    internal interface PacketCallback {
         fun onBatteryInfoReceived(batteryInfo: ByteArray) {}
         fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) = onBatteryInfoReceived(batteryInfo)
-        fun onEarDetectionReceived(earDetection: ByteArray)
-        fun onConversationAwarenessReceived(conversationAwareness: ByteArray)
+        fun onEarDetectionReceived(reading: EarDetectionReading)
+        fun onConversationAwarenessReceived(level: Int)
         fun onControlCommandReceived(controlCommand: ControlCommand)
         fun onDeviceInformationReceived(deviceInformation: AirPodsInformation)
         fun onHeadTrackingReceived(motion: HeadTrackingMotion)
@@ -396,7 +396,7 @@ class AACPManager {
 
     private var callback: PacketCallback? = null
 
-    fun setPacketCallback(callback: PacketCallback) {
+    internal fun setPacketCallback(callback: PacketCallback) {
         this.callback = callback
     }
 
@@ -476,9 +476,9 @@ class AACPManager {
                     receiver()?.onControlCommandReceived(controlCommand)
                 }
 
-                Opcodes.EAR_DETECTION -> receiver()?.onEarDetectionReceived(packet)
+                Opcodes.EAR_DETECTION -> receiver()?.onEarDetectionReceived(EarDetectionReading((frame ushr 8).toInt()))
 
-                Opcodes.CONVERSATION_AWARENESS -> receiver()?.onConversationAwarenessReceived(packet)
+                Opcodes.CONVERSATION_AWARENESS -> receiver()?.onConversationAwarenessReceived((frame ushr 8).toInt() - 1)
 
                 Opcodes.HEADTRACKING -> {
                     receiveHeadTracking(packet, packet.size, current)

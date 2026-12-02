@@ -70,6 +70,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Rust Transparency frames, shared BLE admission and embedded settings controls | 27,244 | −20.09% |
 | Shared AACP and ATT ownership, profile state and Hearing Aid confirmation | 27,211 | −20.19% |
 | Bound Rust AACP startup frames and shared device settings rows | 27,128 | −20.43% |
+| Rust ear and conversation dispatch, shared battery ownership and presentation | 27,025 | −20.74% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -214,5 +215,17 @@ The standalone suites passed 324 scenarios. The startup replay exercised all thr
 FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the shared startup JNI entry point on all four ABIs.
 
 This checkpoint removes another 83 nonblank production lines. The source is 6,967 lines below the original count, with 10,081 lines remaining to reach half.
+
+The Rust AACP inspector returns the ear and conversation data as part of its frame classification. Extended ear reports retain their original broadcast positions and use the final pair for the wear policy. Conversation levels stay unsigned and malformed events cannot update the live conversation. Device information scanning walks nonempty fields after the binary prefix and marker, preserving offsets and the existing missing-field behavior.
+
+Separate host JNI builds matched `3bc8616` for 724,001 ear frames, 16,844,065 conversation frames and 52,773 device-information inputs. The comparisons covered long and truncated frames, unknown or malformed fields, all unsigned conversation levels, and the device-information buffer boundaries.
+
+Battery history and sessions use the existing lease and connection objects as ownership keys. The persisted battery history uses the same keys and scheduling. The battery display keeps its two previews, charging animation behavior and JNI method signature. Device pixel comparison remains outstanding.
+
+The standalone suites passed 324 scenarios. The battery session and observation tests rejected all four isolated regressions, and the focused battery history and session suite passed 59 JVM tests. Rust passed 11 tests, and native and preview drawing commands matched for all 4,675 release-note outlines.
+
+FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature and 16 KiB ZIP alignment checks. All four ABIs exported the shared AACP inspector and the battery view JNI entry point.
+
+This checkpoint removes another 103 nonblank production lines. The source is 7,070 lines below the original count, with 9,978 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

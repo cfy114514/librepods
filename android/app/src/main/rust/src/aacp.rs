@@ -47,7 +47,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
 ) -> jlong {
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
-        // The same prefix holds a complete control command or head-tracking header.
+        // Read the fields needed for both admission and short event payloads.
         let mut prefix = [0; 12];
         let available = size.min(prefix.len());
         env.get_byte_array_region(&packet, 0, &mut prefix[..available])?;
@@ -78,6 +78,23 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..7] == [0, 3]),
             CONTROL_COMMAND => {
                 pack_control(prefix[6], [prefix[7], prefix[8], prefix[9], prefix[10]])
+            }
+            EAR_DETECTION => {
+                // Report the original positions, but use the final pair for media policy.
+                let policy = if size <= prefix.len() {
+                    [prefix[size - 2], prefix[size - 1]]
+                } else {
+                    let mut tail = [0; 2];
+                    env.get_byte_array_region(packet, (size - 2) as i32, &mut tail)?;
+                    tail.map(|byte| byte as u8)
+                };
+                let worn = i64::from(policy[0] == 0) + i64::from(policy[1] == 0);
+                let reported = i64::from(u16::from_le_bytes([prefix[6], prefix[7]]));
+                reported | (worn << 16) | (i64::from(size == 8) << 18)
+            }
+            CONVERSATION_AWARENESS if size == 10 && prefix[5..8] == [0, 2, 0] => {
+                // Leave zero for a malformed notification.
+                i64::from(prefix[9]) + 1
             }
             SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
             HEAD_TRACKING => {
@@ -304,53 +321,6 @@ fn has_header(frame: &[i8]) -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeEarDetection(
-    env: JNIEnv,
-    _: JObject,
-    packet: JByteArray,
-) -> jint {
-    crate::jni_or(env, -1, |env| {
-        let length = env.get_array_length(&packet)?;
-        if length < 8 {
-            return Ok(-1);
-        }
-        let mut frame = [0; 8];
-        env.get_byte_array_region(&packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4] as u8 != EAR_DETECTION {
-            return Ok(-1);
-        }
-        let standard = length == 8;
-        let mut policy = [frame[6], frame[7]];
-        // Extended frames broadcast the original positions but use their final pair for media policy.
-        if !standard {
-            env.get_byte_array_region(packet, length - 2, &mut policy)?;
-        }
-        let worn = i32::from(policy[0] == 0) + i32::from(policy[1] == 0);
-        let reported = i32::from(u16::from_le_bytes([frame[6] as u8, frame[7] as u8]));
-        Ok(reported | (worn << 16) | (i32::from(standard) << 18))
-    })
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeConversationAwareness(
-    env: JNIEnv,
-    _: JObject,
-    packet: JByteArray,
-) -> jint {
-    crate::jni_or(env, -1, |env| {
-        if env.get_array_length(&packet)? != 10 {
-            return Ok(-1);
-        }
-        let mut frame = [0; 10];
-        env.get_byte_array_region(packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4..8] != [CONVERSATION_AWARENESS as i8, 0, 2, 0] {
-            return Ok(-1);
-        }
-        Ok(i32::from(frame[9] as u8))
-    })
-}
-
-#[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeBatteryReadings(
     env: JNIEnv,
     _: JObject,
@@ -378,30 +348,16 @@ const INFORMATION_FIELDS: usize = 11;
 const INFORMATION_PAYLOAD_OFFSET: usize = 6;
 
 fn information_ranges(payload: &[i8]) -> Result<[jint; INFORMATION_FIELDS * 2], &'static str> {
-    let mut cursor = payload.iter().take_while(|&&byte| byte != 0).count();
-    let mut next_field = || {
-        cursor += payload[cursor..]
-            .iter()
-            .take_while(|&&byte| byte == 0)
-            .count();
-        let start = cursor;
-        cursor += payload[cursor..]
-            .iter()
-            .take_while(|&&byte| byte != 0)
-            .count();
-        [
-            (INFORMATION_PAYLOAD_OFFSET + start) as jint,
-            (INFORMATION_PAYLOAD_OFFSET + cursor) as jint,
-        ]
-    };
+    let mut fields = payload
+        .split(|&byte| byte == 0)
+        .skip(1)
+        .filter(|field| !field.is_empty());
     // The first field after the binary prefix precedes the device name.
-    let [start, end] = next_field();
-    if start == end {
-        return Err("Information packet has no fields");
-    }
-    let mut ranges = [0; INFORMATION_FIELDS * 2];
-    for range in ranges.chunks_exact_mut(2) {
-        range.copy_from_slice(&next_field());
+    fields.next().ok_or("Information packet has no fields")?;
+    let mut ranges = [(INFORMATION_PAYLOAD_OFFSET + payload.len()) as jint; INFORMATION_FIELDS * 2];
+    for (range, field) in ranges.as_chunks_mut::<2>().0.iter_mut().zip(fields) {
+        let start = field.as_ptr().addr() - payload.as_ptr().addr() + INFORMATION_PAYLOAD_OFFSET;
+        *range = [start as jint, (start + field.len()) as jint];
     }
     Ok(ranges)
 }

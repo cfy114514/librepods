@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.EarDetectionReading
 import me.kavishdevar.librepods.bluetooth.HeadTrackingMotion
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
@@ -55,8 +56,8 @@ internal fun batteryFrame(
 
 /** Only routes real AACP callbacks. No packet parsing or session policy lives here. */
 internal abstract class BatteryCallback : AACPManager.PacketCallback {
-    override fun onEarDetectionReceived(earDetection: ByteArray) = Unit
-    override fun onConversationAwarenessReceived(conversationAwareness: ByteArray) = Unit
+    override fun onEarDetectionReceived(reading: EarDetectionReading) = Unit
+    override fun onConversationAwarenessReceived(level: Int) = Unit
     override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) = Unit
     override fun onDeviceInformationReceived(deviceInformation: AACPManager.Companion.AirPodsInformation) = Unit
     override fun onHeadTrackingReceived(motion: HeadTrackingMotion) = Unit

@@ -55,8 +55,8 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
     private val lock = Any()
     private val state = MutableStateFlow(BatterySessionSnapshot())
     val snapshots: StateFlow<BatterySessionSnapshot> = state.asStateFlow()
-    private var owner: Any? = null
-    private var connection: Any? = null
+    private var owner: Lease? = null
+    private var connection: Connection? = null
     private var address = ""
     private var startedAt = 0L
     private var lastClock: Long? = null
@@ -66,29 +66,29 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
     private fun freshSides(state: BatterySessionPartState = BatterySessionPartState.WAITING) =
         listOf(Side(BatteryComponent.LEFT, state), Side(BatteryComponent.RIGHT, state))
 
-    internal class Lease internal constructor(private val repository: BatterySessionRepository, private val owner: Any) : Closeable {
-        fun connect(address: String): Connection? = repository.connect(owner, address)
-        override fun close() { repository.release(owner) }
+    internal class Lease internal constructor(private val repository: BatterySessionRepository) : Closeable {
+        fun connect(address: String): Connection? = repository.connect(this, address)
+        override fun close() { repository.release(this) }
     }
 
     internal class Connection internal constructor(
-        private val repository: BatterySessionRepository, private val owner: Any, private val token: Any
+        private val repository: BatterySessionRepository, private val owner: Lease
     ) : Closeable {
         /** Call only for fresh raw receive-path readings from this handle's original connection. */
         fun recordReceived(batteries: List<Battery>, receivedAtElapsedMs: Long): Boolean =
-            repository.record(owner, token, batteries, receivedAtElapsedMs)
-        override fun close() { repository.disconnect(owner, token) }
+            repository.record(owner, this, batteries, receivedAtElapsedMs)
+        override fun close() { repository.release(owner, this) }
     }
 
     fun claim(): Lease = synchronized(lock) {
-        val token = Any()
-        owner = token
+        val lease = Lease(this)
+        owner = lease
         clear()
         publish()
-        Lease(this, token)
+        lease
     }
 
-    private fun connect(expectedOwner: Any, peer: String): Connection? = synchronized(lock) {
+    private fun connect(expectedOwner: Lease, peer: String): Connection? = synchronized(lock) {
         if (owner !== expectedOwner) return null
         clear()
         val identity = batteryHistoryIdentity(peer)
@@ -100,14 +100,15 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         address = identity
         startedAt = now
         lastClock = now
-        val token = Any()
-        connection = token
+        val next = Connection(this, expectedOwner)
+        connection = next
         publish()
-        Connection(this, expectedOwner, token)
+        next
     }
 
-    private fun record(expectedOwner: Any, token: Any, batteries: List<Battery>, received: Long): Boolean = synchronized(lock) {
-        if (owner !== expectedOwner || connection !== token) return false
+    private fun record(expectedOwner: Lease, expectedConnection: Connection, batteries: List<Battery>,
+        received: Long): Boolean = synchronized(lock) {
+        if (owner !== expectedOwner || connection !== expectedConnection) return false
         val now = elapsedRealtime()
         val previousClock = lastClock
         if (now < 0 || (previousClock != null && now < previousClock)) {
@@ -133,15 +134,9 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         accepted
     }
 
-    private fun release(expectedOwner: Any): Unit = synchronized(lock) {
-        if (owner !== expectedOwner) return
-        owner = null
-        connection = null
-        publish()
-    }
-
-    private fun disconnect(expectedOwner: Any, token: Any): Unit = synchronized(lock) {
-        if (owner !== expectedOwner || connection !== token) return
+    private fun release(expectedOwner: Lease, expectedConnection: Connection? = null): Unit = synchronized(lock) {
+        if (owner !== expectedOwner || (expectedConnection != null && connection !== expectedConnection)) return
+        if (expectedConnection == null) owner = null
         connection = null
         publish()
     }
