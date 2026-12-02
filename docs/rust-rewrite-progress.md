@@ -648,4 +648,17 @@ alignment checks. The FOSS Release APK and Play Release bundle passed local
 packaging checks. Each ABI retained the previous 92 JNI exports and added three
 entry points. Native and preview drawing commands matched across 4,675 outlines.
 
+## BLE address verification
+
+One Rust call reads a six-octet platform address in Bluetooth byte order and
+checks it against the configured identity key. Kotlin keeps the existing
+address and key cache. The public helper continues to accept its existing
+numeric spellings and uses the platform provider for unsupported key sizes.
+
+Optimized host builds matched `b02f88e` on 230,735 calls, including 105 positive
+results and 199,675 exceptions. The replay checked exact exception classes and
+messages with JNI checking enabled. The common verification path measured a
+median of 266 ns before and 195 ns afterward on the x86 host. This measures the
+direct helper on a cache miss. Android scan timing requires separate measurement.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
