@@ -13,8 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class BatterySessionRepository(private val elapsedRealtime: () -> Long) {
     private class Side(val component: Int, private var state: BatterySessionPartState) {
         private val observations = ArrayDeque<BatterySessionObservation>()
-        private var lastReceivedAt: Long? = null
-        private var level: Int? = null
+        var lastReceivedAt: Long? = null
+            private set
+        var level: Int? = null
+            private set
+        val lastObservation get() = observations.lastOrNull()
 
         fun snapshot() = BatterySessionSeries(component, observations.toList(), state, lastReceivedAt, level)
 
@@ -26,14 +29,8 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
             }
         }
 
-        fun record(batteries: List<Battery>, received: Long): Boolean {
-            val first = batteries.firstOrNull { it.component == component } ?: return false
-            val last = observations.lastOrNull()
-            val decision = NativeBatterySessionReceipt.reduce(
-                lastReceivedAt ?: -1, level ?: -1, last?.receivedAtElapsedMs ?: -1, last?.level ?: -1,
-                received, first.level, first.status, batteries.count { it.component == component } > 1,
-                BATTERY_SESSION_MAX_GAP_MS, BATTERY_SESSION_SAMPLE_INTERVAL_MS
-            )
+        fun applyDecision(first: Battery?, received: Long, decision: Int): Boolean {
+            if (first == null) return false
             state = when (decision and NativeBatterySessionReceipt.STATE_MASK) {
                 NativeBatterySessionReceipt.DISCHARGING -> BatterySessionPartState.DISCHARGING
                 NativeBatterySessionReceipt.CHARGING -> BatterySessionPartState.CHARGING
@@ -122,11 +119,37 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         if (received < startedAt || received > now || now - received > BATTERY_SESSION_MAX_DELIVERY_AGE_MS ||
             lastPacketAt?.let { received < it } == true) return false
 
-        var accepted = false
-        for (side in sides) {
-            if (side.record(batteries, received)) accepted = true
-            side.prune(now)
+        var leftReading: Battery? = null
+        var rightReading: Battery? = null
+        var leftCount = 0
+        var rightCount = 0
+        for (battery in batteries) {
+            when (battery.component) {
+                BatteryComponent.LEFT -> {
+                    if (leftReading == null) leftReading = battery
+                    leftCount = minOf(leftCount + 1, 2)
+                }
+                BatteryComponent.RIGHT -> {
+                    if (rightReading == null) rightReading = battery
+                    rightCount = minOf(rightCount + 1, 2)
+                }
+            }
         }
+        val (left, right) = sides
+        val leftSample = left.lastObservation
+        val rightSample = right.lastObservation
+        val decisions = if (leftCount == 0 && rightCount == 0) 0 else NativeBatterySessionReceipt.reduceBoth(
+            received, BATTERY_SESSION_MAX_GAP_MS, BATTERY_SESSION_SAMPLE_INTERVAL_MS,
+            left.lastReceivedAt ?: -1, left.level ?: -1, leftSample?.receivedAtElapsedMs ?: -1, leftSample?.level ?: -1,
+            leftCount, leftReading?.level ?: -1, leftReading?.status ?: -1,
+            right.lastReceivedAt ?: -1, right.level ?: -1, rightSample?.receivedAtElapsedMs ?: -1, rightSample?.level ?: -1,
+            rightCount, rightReading?.level ?: -1, rightReading?.status ?: -1
+        )
+        val leftAccepted = left.applyDecision(leftReading, received, decisions and NativeBatterySessionReceipt.LEFT_MASK)
+        left.prune(now)
+        val rightAccepted = right.applyDecision(rightReading, received, decisions ushr NativeBatterySessionReceipt.SIDE_BITS)
+        right.prune(now)
+        val accepted = leftAccepted || rightAccepted
         if (accepted) lastPacketAt = received
         publish()
         accepted
@@ -162,10 +185,15 @@ private object NativeBatterySessionReceipt {
     const val UNAVAILABLE = 3
     const val RESET_HISTORY = 1 shl 2
     const val APPEND_SAMPLE = 1 shl 3
+    const val SIDE_BITS = 4
+    const val LEFT_MASK = (1 shl SIDE_BITS) - 1
 
-    /** Low bits are the receipt state, followed by flags to reset and append observations. */
-    external fun reduce(
-        previousReceipt: Long, previousLevel: Int, observationAt: Long, observationLevel: Int,
-        received: Long, level: Int, status: Int, duplicate: Boolean, maxGap: Long, sampleInterval: Long
+    /** Left then right receipt decisions. Each count is capped at two to mark duplicates. */
+    external fun reduceBoth(
+        received: Long, maxGap: Long, sampleInterval: Long,
+        leftReceipt: Long, leftLevel: Int, leftSampleAt: Long, leftSampleLevel: Int,
+        leftCount: Int, leftReceivedLevel: Int, leftReceivedStatus: Int,
+        rightReceipt: Long, rightLevel: Int, rightSampleAt: Long, rightSampleLevel: Int,
+        rightCount: Int, rightReceivedLevel: Int, rightReceivedStatus: Int
     ): Int
 }

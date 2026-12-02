@@ -15,6 +15,7 @@ const READING_CHARGING: jint = 2;
 const READING_UNAVAILABLE: jint = 3;
 const RESET_HISTORY: jint = 1 << 2;
 const APPEND_SAMPLE: jint = 1 << 3;
+const SIDE_DECISION_BITS: u32 = 4;
 
 struct SideHistory {
     received_at: i64,
@@ -54,6 +55,21 @@ impl SideHistory {
         let append_flag = if append { APPEND_SAMPLE } else { 0 };
         READING_DISCHARGING | reset_flag | append_flag
     }
+
+    fn reduce_reported(
+        self,
+        received: jlong,
+        level: jint,
+        status: jint,
+        count: jint,
+        max_gap: jlong,
+        sample_interval: jlong,
+    ) -> jint {
+        if count == 0 {
+            return READING_UNCHANGED;
+        }
+        self.reduce(received, level, status, count > 1, max_gap, sample_interval)
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -85,6 +101,59 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySessionRe
         max_gap,
         sample_interval,
     )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySessionReceipt_reduceBoth(
+    _: JNIEnv,
+    _: JObject,
+    received: jlong,
+    max_gap: jlong,
+    sample_interval: jlong,
+    left_receipt: jlong,
+    left_level: jint,
+    left_sample_at: jlong,
+    left_sample_level: jint,
+    left_count: jint,
+    left_received_level: jint,
+    left_received_status: jint,
+    right_receipt: jlong,
+    right_level: jint,
+    right_sample_at: jlong,
+    right_sample_level: jint,
+    right_count: jint,
+    right_received_level: jint,
+    right_received_status: jint,
+) -> jint {
+    let left = SideHistory {
+        received_at: left_receipt,
+        level: left_level,
+        observation_at: left_sample_at,
+        observation_level: left_sample_level,
+    }
+    .reduce_reported(
+        received,
+        left_received_level,
+        left_received_status,
+        left_count,
+        max_gap,
+        sample_interval,
+    );
+    let right = SideHistory {
+        received_at: right_receipt,
+        level: right_level,
+        observation_at: right_sample_at,
+        observation_level: right_sample_level,
+    }
+    .reduce_reported(
+        received,
+        right_received_level,
+        right_received_status,
+        right_count,
+        max_gap,
+        sample_interval,
+    );
+    left | (right << SIDE_DECISION_BITS)
 }
 
 fn remaining_minutes(
