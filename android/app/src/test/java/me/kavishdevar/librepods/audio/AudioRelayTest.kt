@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.audio
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class AudioRelayTest {
     @Test fun longRunningRelayReusesBufferAndHandlesPartialWritesWithoutLosingSamples() {
@@ -55,6 +56,23 @@ class AudioRelayTest {
         assertEquals(listOf(Short.MAX_VALUE, Short.MIN_VALUE), amplify(2f))
         assertEquals(listOf(25_000.toShort(), (-25_000).toShort()), amplify(Float.NaN))
         assertEquals(listOf(0.toShort(), 0.toShort()), amplify(-1f))
+    }
+
+    @Test fun presetAndCustomGainMatchTheFloatReferenceForEveryPcm16Value() {
+        val input = ShortArray(65536) { (it + Short.MIN_VALUE).toShort() }
+        for (gain in listOf(0.5f, 1.5f, 2f, Math.nextUp(0.5f), Math.nextDown(1.5f), 1.936f)) {
+            val expected = ShortArray(input.size) {
+                (input[it] * gain).roundToInt().coerceIn(-32768, 32767).toShort()
+            }
+            var active = true
+            AudioRelay(read = { input.copyInto(it); input.size }, write = { output, offset, count ->
+                assertEquals(0, offset)
+                assertEquals(input.size, count)
+                assertArrayEquals(expected, output)
+                active = false
+                count
+            }, active = { active }, routeSafe = { true }, gain = { gain }, idle = {}, chunkSamples = input.size).run()
+        }
     }
 
     @Test fun repeatedZeroReadsYieldAndTimeout() {

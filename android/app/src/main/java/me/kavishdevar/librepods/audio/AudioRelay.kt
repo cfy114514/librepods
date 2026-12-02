@@ -39,9 +39,14 @@ internal class AudioRelay(
             lastReadAt = nowMillis()
             val amplification = gain().takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f
             if (amplification != 1f) {
+                val halfSteps = (amplification * 2).toInt()
+                val exactHalfStep = amplification == halfSteps * 0.5f
                 for (i in 0 until count) {
-                    pcm[i] = (pcm[i] * amplification).roundToInt()
-                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                    val sample = pcm[i].toInt()
+                    // Integer half steps preserve roundToInt's ties toward positive infinity.
+                    val scaled = if (exactHalfStep) (sample * halfSteps + 1) shr 1
+                        else (sample * amplification).roundToInt()
+                    pcm[i] = scaled.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
             }
             var offset = 0
