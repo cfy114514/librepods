@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.services
 import android.util.Log
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "DisconnectRegression"
 private const val RECEIVER_EXPORTED = 2
@@ -72,14 +73,17 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
     // filter, sender, popup path, watch guards and profile dispatch loop are actual source.
     private fun updateNotificationContent(connected: Boolean) {
         check(!connected)
+        check(Thread.holdsLock(BluetoothConnectionManager))
         notificationResets++
         takeoverGeneration.incrementAndGet()
         audioProfileOwnership.socketClosed()
         serviceScope.launch(Dispatchers.Main.immediate) { clearStaleA2dpConnectionReceiver() }
     }
 
-    fun sourceDisconnect() {
-        BluetoothConnectionManager.aacpSocket = null
+    fun sourceDisconnect(
+        socket: BluetoothSocket? = BluetoothConnectionManager.aacpSocket,
+        att: BluetoothSocket? = BluetoothConnectionManager.attSocket
+    ) {
         val notifyDisconnect = true
 @@SENDER@@
     }
@@ -134,7 +138,7 @@ fun main() {
     fun scenario(name: String, sdk: Int = 33, body: (AirPodsService) -> Unit) {
         total++
         Build.VERSION.SDK_INT = sdk
-        BluetoothConnectionManager.aacpSocket = null
+        BluetoothConnectionManager.aacpSocket = BluetoothSocket()
         BluetoothConnectionManager.attSocket = null
         PopupWindow.onOpen = null
         try { body(AirPodsService()); println("PASS $name") }
@@ -189,6 +193,26 @@ fun main() {
         service.dispatch(requests)
         check(service.audioProfileOwnership.isCurrent(ticket))
         check(service.profiles.sumOf { it.connections } == 2)
+    }
+    scenario("socket retirement only revokes its own AACP and ATT") { service ->
+        val oldControl = BluetoothConnectionManager.aacpSocket
+        val oldAtt = BluetoothSocket()
+        BluetoothConnectionManager.attSocket = oldAtt
+        service.publishReplacement()
+        val newControl = BluetoothConnectionManager.aacpSocket
+        val newAtt = BluetoothSocket()
+        BluetoothConnectionManager.attSocket = newAtt
+        service.sourceDisconnect(oldControl, oldAtt)
+        check(BluetoothConnectionManager.aacpSocket === newControl)
+        check(BluetoothConnectionManager.attSocket === newAtt)
+        check(service.aacpManager.resets == 0 && service.notificationResets == 0)
+        service.deliverToObservers()
+        check(service.observerNotices == 0)
+
+        service.sourceDisconnect(newControl, newAtt)
+        check(BluetoothConnectionManager.aacpSocket == null && BluetoothConnectionManager.attSocket == null)
+        service.deliverToObservers()
+        check(service.observerNotices == 1)
     }
     scenario("manual request begun after delivery remains valid") { service ->
         service.sourceDisconnect()

@@ -128,23 +128,12 @@ import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.SleepTimerManager
 import me.kavishdevar.librepods.utils.SystemApisUtils
 import me.kavishdevar.librepods.utils.SystemApisUtils.DEVICE_TYPE_UNTETHERED_HEADSET
+import me.kavishdevar.librepods.utils.SystemApisUtils.HeadsetPart
 import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_COMPANION_APP
 import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_DEVICE_TYPE
 import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_MAIN_ICON
 import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_MANUFACTURER_NAME
 import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_MODEL_NAME
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_CASE_BATTERY
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_CASE_CHARGING
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_CASE_ICON
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_CASE_LOW_BATTERY_THRESHOLD
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_LEFT_BATTERY
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_LEFT_CHARGING
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_LEFT_ICON
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_LEFT_LOW_BATTERY_THRESHOLD
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_RIGHT_BATTERY
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_RIGHT_CHARGING
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_RIGHT_ICON
-import me.kavishdevar.librepods.utils.SystemApisUtils.METADATA_UNTETHERED_RIGHT_LOW_BATTERY_THRESHOLD
 import kotlin.coroutines.resume
 import java.io.Closeable
 import java.io.IOException
@@ -340,7 +329,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     @Volatile private var desiredInformationMetadata: MetadataRequest? = null
     @Volatile private var desiredBatteryMetadata: MetadataRequest? = null
     // Only the serial metadata worker reads or mutates this cache.
-    private var metadataWriter: MetadataValueWriter<MetadataScope>? = null
+    private val metadataWriter by lazy(LazyThreadSafetyMode.NONE) {
+        MetadataValueWriter<MetadataScope>(SystemApisUtils.writableMetadataKeys)
+    }
     private val metadataUpdates = serialUpdates(MetadataKind.entries.toSet(), "Metadata update failed", ::publishMetadata)
     private val localMacLookupFinished = CountDownLatch(1)
     private lateinit var inMemoryLogs: PacketLogBuffer
@@ -1667,14 +1658,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val values = linkedMapOf<Int, String>()
         for (battery in snapshot) {
             if (!battery.isAvailableReading()) continue
-            val (levelKey, chargingKey) = when (battery.component) {
-                BatteryComponent.CASE -> target.METADATA_UNTETHERED_CASE_BATTERY to target.METADATA_UNTETHERED_CASE_CHARGING
-                BatteryComponent.LEFT -> target.METADATA_UNTETHERED_LEFT_BATTERY to target.METADATA_UNTETHERED_LEFT_CHARGING
-                BatteryComponent.RIGHT -> target.METADATA_UNTETHERED_RIGHT_BATTERY to target.METADATA_UNTETHERED_RIGHT_CHARGING
+            val part = when (battery.component) {
+                BatteryComponent.CASE -> HeadsetPart.CASE
+                BatteryComponent.LEFT -> HeadsetPart.LEFT
+                BatteryComponent.RIGHT -> HeadsetPart.RIGHT
                 else -> continue
             }
-            values[levelKey] = battery.level.toString()
-            values[chargingKey] = if (battery.status == BatteryStatus.CHARGING ||
+            values[part.level] = battery.level.toString()
+            values[part.charging] = if (battery.status == BatteryStatus.CHARGING ||
                 battery.status == BatteryStatus.OPTIMIZED_CHARGING) "1" else "0"
         }
         requestMetadata(MetadataKind.BATTERY, target, values, batterySnapshot = snapshot)
@@ -2046,17 +2037,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             } == true)
 
     private fun publishMetadata(request: MetadataRequest) {
-        val target = request.target
-        val writer = metadataWriter ?: MetadataValueWriter<MetadataScope>(setOf(
-            target.METADATA_MAIN_ICON, target.METADATA_MODEL_NAME, target.METADATA_DEVICE_TYPE,
-            target.METADATA_UNTETHERED_CASE_ICON, target.METADATA_UNTETHERED_RIGHT_ICON, target.METADATA_UNTETHERED_LEFT_ICON,
-            target.METADATA_MANUFACTURER_NAME, target.METADATA_COMPANION_APP,
-            target.METADATA_UNTETHERED_CASE_LOW_BATTERY_THRESHOLD, target.METADATA_UNTETHERED_LEFT_LOW_BATTERY_THRESHOLD,
-            target.METADATA_UNTETHERED_RIGHT_LOW_BATTERY_THRESHOLD,
-            target.METADATA_UNTETHERED_CASE_BATTERY, target.METADATA_UNTETHERED_CASE_CHARGING,
-            target.METADATA_UNTETHERED_LEFT_BATTERY, target.METADATA_UNTETHERED_LEFT_CHARGING,
-            target.METADATA_UNTETHERED_RIGHT_BATTERY, target.METADATA_UNTETHERED_RIGHT_CHARGING)).also { metadataWriter = it }
-        writer.write(request.scope, request.values,
+        metadataWriter.write(request.scope, request.values,
             current = { metadataRequestCurrent(request) && hasMetadataPermission() },
             onError = { Log.w(TAG, "Metadata field update failed", it) }) { key, value ->
             SystemApisUtils.setMetadata(request.target, key, value.toByteArray(Charsets.UTF_8))
@@ -2072,15 +2053,15 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         } ?: return
         val model = information.instance.model
         val values = linkedMapOf(
-            target.METADATA_MODEL_NAME to model.name,
-            target.METADATA_DEVICE_TYPE to target.DEVICE_TYPE_UNTETHERED_HEADSET,
-            target.METADATA_MANUFACTURER_NAME to model.manufacturer,
-            target.METADATA_COMPANION_APP to packageName,
-            target.METADATA_UNTETHERED_CASE_LOW_BATTERY_THRESHOLD to "20",
-            target.METADATA_UNTETHERED_LEFT_LOW_BATTERY_THRESHOLD to "20",
-            target.METADATA_UNTETHERED_RIGHT_LOW_BATTERY_THRESHOLD to "20")
-        listOf(target.METADATA_MAIN_ICON to model.budCaseRes, target.METADATA_UNTETHERED_CASE_ICON to model.caseRes,
-            target.METADATA_UNTETHERED_RIGHT_ICON to model.rightBudsRes, target.METADATA_UNTETHERED_LEFT_ICON to model.leftBudsRes)
+            METADATA_MODEL_NAME to model.name,
+            METADATA_DEVICE_TYPE to DEVICE_TYPE_UNTETHERED_HEADSET,
+            METADATA_MANUFACTURER_NAME to model.manufacturer,
+            METADATA_COMPANION_APP to packageName,
+            HeadsetPart.CASE.threshold to "20",
+            HeadsetPart.LEFT.threshold to "20",
+            HeadsetPart.RIGHT.threshold to "20")
+        listOf(METADATA_MAIN_ICON to model.budCaseRes, HeadsetPart.CASE.icon to model.caseRes,
+            HeadsetPart.RIGHT.icon to model.rightBudsRes, HeadsetPart.LEFT.icon to model.leftBudsRes)
             .forEach { (key, resource) -> resToUri(resource)?.let { values[key] = it.toString() } }
         requestMetadata(MetadataKind.INFORMATION, target, values, information.instance.actualModelNumber)
     }
@@ -2456,22 +2437,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             // Potentially blocking close stays outside the publication lock.
             attempt.close()
             serviceResources.release(attempt)
-            pendingAttSocket.get()?.let { attManager.stopReader(it) }
+            val att = pendingAttSocket.get()
+            att?.let { attManager.stopReader(it) }
             ownedControlSocket.compareAndSet(socket, null)
-            pendingAttSocket.get()?.let { ownedAttSocket.compareAndSet(it, null) }
-            synchronized(BluetoothConnectionManager) {
-                if (socket != null && BluetoothConnectionManager.aacpSocket === socket) {
-                    BluetoothConnectionManager.aacpSocket = null
-                    if (notifyDisconnect && !serviceResources.isClosed) {
-                        // Check ownership and clear shared state atomically with publication.
-                        // A late old reader must never clear a replacement connection's state.
-                        finishControlDisconnection()
-                    }
-                }
-                if (pendingAttSocket.get() != null && BluetoothConnectionManager.attSocket === pendingAttSocket.get()) {
-                    BluetoothConnectionManager.attSocket = null
-                }
-            }
+            att?.let { ownedAttSocket.compareAndSet(it, null) }
+            synchronized(BluetoothConnectionManager) { unpublishSockets(socket, att, notifyDisconnect) }
         }
 
         fun isCurrentConnection(): Boolean =
@@ -2641,9 +2611,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
                 if (!attManager.startReader(attSocket)) {
                     runCatching { attSocket.close() }
-                    synchronized(BluetoothConnectionManager) {
-                        if (BluetoothConnectionManager.attSocket === attSocket) BluetoothConnectionManager.attSocket = null
-                    }
+                    synchronized(BluetoothConnectionManager) { unpublishSockets(null, attSocket) }
                     return@launch
                 }
                 if (!isCurrentConnection() || BluetoothConnectionManager.attSocket !== attSocket) return@launch
@@ -2680,6 +2648,15 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         sendBroadcast(Intent(AirPodsNotifications.AIRPODS_DISCONNECTED).setPackage(packageName))
     }
 
+    /** Hold the publication lock so a late cleanup cannot retire a replacement socket. */
+    private fun unpublishSockets(control: BluetoothSocket?, att: BluetoothSocket?, notifyDisconnect: Boolean = false) {
+        if (control != null && BluetoothConnectionManager.aacpSocket === control) {
+            BluetoothConnectionManager.aacpSocket = null
+            if (notifyDisconnect && !serviceResources.isClosed) finishControlDisconnection()
+        }
+        if (att != null && BluetoothConnectionManager.attSocket === att) BluetoothConnectionManager.attSocket = null
+    }
+
     fun disconnectForCD() {
         revokeAudioRestore(ownershipLost = true)
         BluetoothConnectionManager.aacpSocket?.close()
@@ -2702,20 +2679,18 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         revokeAudioRestore()
         connectionAttempts.cancel()
         val retiredDevice: BluetoothDevice?
-        val retiredSockets = synchronized(BluetoothConnectionManager) {
-            val aacp = BluetoothConnectionManager.aacpSocket
+        val (retiredControl, retiredAtt) = synchronized(BluetoothConnectionManager) {
+            val control = BluetoothConnectionManager.aacpSocket
             val att = BluetoothConnectionManager.attSocket
-            if (aacp == null && att == null) return
+            if (control == null && att == null) return
             retiredDevice = device
             // Revoke the old reader and writes before close can unblock them.
-            // A new publication after this lock is released must survive cleanup.
-            BluetoothConnectionManager.aacpSocket = null
-            BluetoothConnectionManager.attSocket = null
+            unpublishSockets(control, att)
             finishControlDisconnection()
-            aacp to att
+            control to att
         }
-        retiredSockets.second?.let { attManager.detachReader(it) }
-        closeRetiredSockets(retiredSockets.first, retiredSockets.second)
+        retiredAtt?.let { attManager.detachReader(it) }
+        closeRetiredSockets(retiredControl, retiredAtt)
         if (checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED){
             withAudioProfile(this, BluetoothProfile.A2DP, AudioProfileAction.PAUSE) { proxy ->
                 if (proxy.connectedDevices.isNotEmpty() && isCurrentProfileAction()) MediaController.sendPause()
@@ -2757,23 +2732,22 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     @SuppressLint("MissingPermission")
     private fun retireControlForChangedPeer() {
         if (serviceResources.isClosed) return
-        val retired = synchronized(BluetoothConnectionManager) {
+        val (retiredControl, retiredAtt) = synchronized(BluetoothConnectionManager) {
             val control = BluetoothConnectionManager.aacpSocket ?: return
             val selected = me.kavishdevar.librepods.data.batteryHistoryIdentity(sharedPreferences.getString("mac_address", "") ?: "")
             val peer = if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
                 me.kavishdevar.librepods.data.batteryHistoryIdentity(control.remoteDevice.address) else null
             if (peer != null && peer == selected) return
             val att = BluetoothConnectionManager.attSocket
-            BluetoothConnectionManager.aacpSocket = null
-            BluetoothConnectionManager.attSocket = null
+            unpublishSockets(control, att)
             finishControlDisconnection()
             control to att
         }
         // Both sockets still belong to their tracked connection scope if cancellation
         // happens before this worker starts. Existing Bluetooth audio is left playing.
         serviceScope.launch {
-            retired.second?.let { attManager.stopReader(it) }
-            runCatching { retired.first.close() }
+            retiredAtt?.let { attManager.stopReader(it) }
+            runCatching { retiredControl.close() }
         }
     }
 
@@ -3088,12 +3062,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         serviceResources.close()
         val retiredControl = ownedControlSocket.getAndSet(null)
         val retiredAtt = ownedAttSocket.getAndSet(null)
-        synchronized(BluetoothConnectionManager) {
-            if (retiredControl != null && BluetoothConnectionManager.aacpSocket === retiredControl)
-                BluetoothConnectionManager.aacpSocket = null
-            if (retiredAtt != null && BluetoothConnectionManager.attSocket === retiredAtt)
-                BluetoothConnectionManager.attSocket = null
-        }
+        synchronized(BluetoothConnectionManager) { unpublishSockets(retiredControl, retiredAtt) }
         val retiredReader = attManager.detachReader()
         closeRetiredSockets(retiredControl, retiredAtt)
         if (retiredReader != null && retiredReader !== retiredAtt) closeRetiredSockets(null, retiredReader)

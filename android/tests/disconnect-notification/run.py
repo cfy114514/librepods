@@ -18,7 +18,10 @@ def collect_sources(here, source, args, build):
     receiver = between(service, "        connectionReceiver = object : BroadcastReceiver() {", "        showIslandReceiver = object : BroadcastReceiver() {")
     intent_filter = between(service, "        val deviceIntentFilter = IntentFilter().apply {", "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver")
     registration = between(service, "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver", "        // Query connected profiles; discovery alone must not attach control or claim audio.")
-    sender = between(service, "                    if (notifyDisconnect && !serviceResources.isClosed) {", "\n                }\n                if (pendingAttSocket.get()")
+    attempt_cleanup = between(service, "        fun closeAttempt(", "        fun isCurrentConnection()")
+    sender = between(attempt_cleanup, "            synchronized(BluetoothConnectionManager) {", "\n        }")
+    if "pendingAttSocket.get()" in sender:
+        sender = "        val pendingAttSocket = AtomicReference(att)\n" + sender
     stale_watch = between(service, "    private fun clearStaleA2dpConnectionReceiver()", "    private fun dispatchProfileCleanup(")
     popup = between(service, "    fun showPopup(service: Service, name: String)", "    var islandOpen = false")
     dispatch = between(service, "                for (request in requests) {", "\n            }\n        } catch (_: java.util.concurrent.CancellationException)")
