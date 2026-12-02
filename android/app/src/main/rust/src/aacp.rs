@@ -28,16 +28,16 @@ const HEADPHONE_ACCOMMODATION: u8 = 0x53;
 pub(crate) const CUSTOM_EQ: u8 = 0x63;
 const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
-const INVALID_HEADER: jint = -1;
-const SHORT_HEADER: jint = -2;
-const TRUNCATED_PAYLOAD: jint = -3;
+const INVALID_HEADER: jlong = -1;
+const SHORT_HEADER: jlong = -2;
+const TRUNCATED_PAYLOAD: jlong = -3;
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_receivedOpcode(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspectFrame(
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
-) -> jint {
+) -> jlong {
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
         let mut header = [0; 6];
@@ -65,16 +65,35 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_receiv
         if size < minimum {
             return Ok(TRUNCATED_PAYLOAD);
         }
-        if opcode == HEAD_TRACKING {
-            let mut payload_size = [0; 2];
-            env.get_byte_array_region(packet, 10, &mut payload_size)?;
-            let declared = u16::from_le_bytes(payload_size.map(|byte| byte as u8));
-            if header[5] != 0 || usize::from(declared) != size - minimum {
-                return Ok(TRUNCATED_PAYLOAD);
+        let payload = match opcode {
+            CONTROL_COMMAND => {
+                let mut command = [0; 5];
+                env.get_byte_array_region(packet, 6, &mut command)?;
+                let [identifier, a, b, c, d] = command.map(|byte| byte as u8);
+                pack_control(identifier, [a, b, c, d])
             }
-        }
-        Ok(jint::from(opcode))
+            HEAD_TRACKING => {
+                let mut payload_size = [0; 2];
+                env.get_byte_array_region(packet, 10, &mut payload_size)?;
+                let declared = u16::from_le_bytes(payload_size.map(|byte| byte as u8));
+                if header[5] != 0 || usize::from(declared) != size - minimum {
+                    return Ok(TRUNCATED_PAYLOAD);
+                }
+                0
+            }
+            _ => 0,
+        };
+        Ok((payload << 8) | i64::from(opcode))
     })
+}
+
+fn pack_control(identifier: u8, value: [u8; 4]) -> jlong {
+    let count = value
+        .iter()
+        .rposition(|&byte| byte != 0)
+        .map_or(1, |index| index as u8 + 1);
+    let [a, b, c, d] = value;
+    i64::from_le_bytes([identifier, a, b, c, d, count, 0, 0])
 }
 
 fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
@@ -87,11 +106,7 @@ fn control_command(mut packet: &[u8]) -> Result<i64, &'static str> {
     if opcode != CONTROL_COMMAND {
         return Err("Invalid opcode");
     }
-    let count = [a, b, c, d]
-        .iter()
-        .rposition(|&byte| byte != 0)
-        .map_or(1, |index| index as u8 + 1);
-    Ok(i64::from_le_bytes([identifier, a, b, c, d, count, 0, 0]))
+    Ok(pack_control(identifier, [a, b, c, d]))
 }
 
 #[unsafe(no_mangle)]

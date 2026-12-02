@@ -25,8 +25,11 @@ def collect_sources(here, source, args, build):
     enqueue = replace_once(enqueue, "private fun enqueueHeadTrackingCommand", "fun enqueueHeadTrackingCommand")
     guard = replace_once(guard, "private fun headTrackingRequestCurrent", "fun headTrackingRequestCurrent")
     discovery = replace_once(discovery, "override fun", "fun")
-    native_admission = "        val opcode = NativeAacp.receivedOpcode(packet)"
-    admission_end = native_admission if native_admission in aacp else "        if (!hasExpectedHeader(packet))"
+    admission_end = next(marker for marker in (
+        "        val frame = NativeAacp.inspectFrame(packet)",
+        "        val opcode = NativeAacp.receivedOpcode(packet)",
+        "        if (!hasExpectedHeader(packet))",
+    ) if marker in aacp)
     admission = between(aacp, "        val current = { isCurrentDeviceSession(generation) && canReceive() }\n"
                         "        fun receiver() = if (current()) callback else null",
                         admission_end)

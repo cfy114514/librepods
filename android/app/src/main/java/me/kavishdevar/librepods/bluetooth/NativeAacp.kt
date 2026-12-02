@@ -6,14 +6,14 @@ internal object NativeAacp {
     const val SET_OWNERSHIP_TO_FALSE = 1
     const val REVERSE_BANNER_TAPPED = 2
     const val SHOW_NEARBY_UI = 4
-    const val INVALID_HEADER = -1
-    const val SHORT_HEADER = -2
-    const val TRUNCATED_PAYLOAD = -3
+    const val INVALID_HEADER = -1L
+    const val SHORT_HEADER = -2L
+    const val TRUNCATED_PAYLOAD = -3L
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
-    /** Returns the unsigned opcode or a negative framing error. */
-    external fun receivedOpcode(packet: ByteArray): Int
+    /** Returns a negative framing error, or the opcode byte followed by any packed control command. */
+    external fun inspectFrame(packet: ByteArray): Long
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray
 

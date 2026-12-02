@@ -62,18 +62,20 @@ class AacpStateTest {
             assertArrayEquals(controlCommand.value, manager.getControlCommandStatus(identifier)?.value)
         }
 
-        listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(2), byteArrayOf(0)).forEachIndexed { index, value ->
+        val values = listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(2), byteArrayOf(0),
+            byteArrayOf(-1, 0, -128, 0), byteArrayOf(0, 0, 0, -1))
+        values.forEachIndexed { index, value ->
             val packet = manager.controlPacket(identifier.value, value)
-            val parsed = manager.parseAndStoreControlCommand(packet)
-            assertArrayEquals(value, parsed?.value)
+            val parsed = manager.storeControlPacket(if (index >= 4) packet + ByteArray(20) else packet)
+            assertEquals(AACPManager.ControlCommand.fromByteArray(packet), parsed)
             assertEquals(index + 1, received.size)
             assertEquals(parsed, received.last())
             assertEquals(1, manager.controlCommandStatusList.size)
         }
 
         val unknownPacket = manager.controlPacket(0x7F, byteArrayOf(1))
-        assertNull(manager.parseAndStoreControlCommand(unknownPacket))
-        assertEquals(4, received.size)
+        assertNull(manager.storeControlPacket(unknownPacket))
+        assertEquals(values.size, received.size)
     }
 
     @Test fun aListenerCanUpdateACommandWithoutLeavingDuplicateState() {
@@ -112,7 +114,7 @@ class AacpStateTest {
         val received = mutableListOf<Byte>()
         val observer = manager.observeCommand(identifier) { received.add(it.value[0]) }
         fun receive(value: Byte) {
-            manager.parseAndStoreControlCommand(
+            manager.storeControlPacket(
                 manager.controlPacket(identifier.value, byteArrayOf(value))
             )
         }

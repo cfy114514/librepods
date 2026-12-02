@@ -20,10 +20,10 @@ class AacpSessionTest {
         val old = manager.beginDeviceSession()
         val observed = mutableListOf<Byte>()
         manager.observeCommand(id) { observed.add(it.value[0]) }
-        manager.parseAndStoreControlCommand(packet(1)) { manager.isCurrentDeviceSession(old) }
+        manager.storeControlPacket(packet(1)) { manager.isCurrentDeviceSession(old) }
         val fresh = manager.beginDeviceSession()
-        manager.parseAndStoreControlCommand(packet(2)) { manager.isCurrentDeviceSession(fresh) }
-        assertNull(manager.parseAndStoreControlCommand(packet(4)) { manager.isCurrentDeviceSession(old) })
+        manager.storeControlPacket(packet(2)) { manager.isCurrentDeviceSession(fresh) }
+        assertNull(manager.storeControlPacket(packet(4)) { manager.isCurrentDeviceSession(old) })
         assertArrayEquals(byteArrayOf(2), manager.getControlCommandStatus(id)!!.value)
         assertEquals(listOf<Byte>(1, 2), observed)
     }
@@ -70,7 +70,7 @@ class AacpSessionTest {
             manager.resetDeviceState()
         }
         manager.observeCommand(id) { second++ }
-        manager.parseAndStoreControlCommand(packet(4)) { manager.isCurrentDeviceSession(session) }
+        manager.storeControlPacket(packet(4)) { manager.isCurrentDeviceSession(session) }
         assertEquals(1, first)
         assertEquals(0, second)
         assertNull(manager.getControlCommandStatus(id))
@@ -93,7 +93,9 @@ class AacpSessionTest {
     @Test fun selectedDeviceGuardRejectsStateEvenWhenGenerationIsStillCurrent() {
         val current = manager.beginDeviceSession()
         assertTrue(manager.isCurrentDeviceSession(current))
-        assertNull(manager.parseAndStoreControlCommand(packet(4)) { false })
+        var checks = 0
+        manager.receivePacket(packet(4), current) { ++checks == 1 }
+        assertNull(manager.getControlCommandStatus(id))
         assertFalse(manager.setCustomEqState(CustomEq(2, 70, 50, 50)) { false })
         assertEquals(CustomEq(1, 50, 50, 50), manager.customEq)
     }

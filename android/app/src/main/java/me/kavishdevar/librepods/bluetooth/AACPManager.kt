@@ -303,8 +303,8 @@ class AACPManager {
         return true
     }
 
-    internal fun parseAndStoreControlCommand(packet: ByteArray, canStore: () -> Boolean = { true }): ControlCommand? {
-        val command = ControlCommand.fromByteArray(packet)
+    internal fun storeReceivedControlCommand(frame: Long, canStore: () -> Boolean): ControlCommand? {
+        val command = ControlCommand.fromDecoded(frame ushr 8)
         val identifier = ControlCommandIdentifiers.fromByte(command.identifier) ?: return null
         if (!setControlCommandStatusValue(identifier, command.value, canStore)) return null
         return command
@@ -416,9 +416,9 @@ class AACPManager {
         val current = { isCurrentDeviceSession(generation) && canReceive() }
         fun receiver() = if (current()) callback else null
         if (!current()) return
-        val opcode = NativeAacp.receivedOpcode(packet)
-        if (opcode < 0) {
-            val message = when (opcode) {
+        val frame = NativeAacp.inspectFrame(packet)
+        if (frame < 0) {
+            val message = when (frame) {
                 NativeAacp.INVALID_HEADER ->
                     "Received packet does not start with expected header: ${aacpDiagnosticPayload(packet, packetHex)}"
                 NativeAacp.SHORT_HEADER ->
@@ -431,12 +431,12 @@ class AACPManager {
         }
 
         try {
-            when (val wireOpcode = opcode.toByte()) {
+            when (val wireOpcode = frame.toByte()) {
                 Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet)
 
                 Opcodes.CONTROL_COMMAND -> {
                     val controlCommand = try {
-                        parseAndStoreControlCommand(packet, current) ?: return
+                        storeReceivedControlCommand(frame, current) ?: return
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to parse control command: ${e.message}")
                         receiver()?.onUnknownPacketReceived(packet)
@@ -714,8 +714,9 @@ class AACPManager {
         override fun hashCode() = 31 * identifier.toInt() + value.contentHashCode()
 
         companion object {
-            fun fromByteArray(data: ByteArray): ControlCommand {
-                val decoded = NativeAacp.decodeControlCommand(data)
+            fun fromByteArray(data: ByteArray): ControlCommand = fromDecoded(NativeAacp.decodeControlCommand(data))
+
+            internal fun fromDecoded(decoded: Long): ControlCommand {
                 val value = ByteArray((decoded ushr 40).toInt()) { (decoded ushr (8 * (it + 1))).toByte() }
                 return ControlCommand(decoded.toByte(), value)
             }

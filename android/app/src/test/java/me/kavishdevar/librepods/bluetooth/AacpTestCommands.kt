@@ -11,3 +11,6 @@ internal fun AACPManager.observeCommand(
 
 internal fun AACPManager.controlPacket(id: Byte, data: ByteArray) =
     createDataPacket(createControlCommandPacket(id, data))
+
+internal fun AACPManager.storeControlPacket(packet: ByteArray, canStore: () -> Boolean = { true }) =
+    storeReceivedControlCommand(NativeAacp.inspectFrame(packet), canStore)
