@@ -129,12 +129,7 @@ class AACPManager {
         }
 
         enum class ProximityKeyType(val value: Byte) {
-            IRK(0x01), ENC_KEY(0x04);
-
-            companion object {
-                fun fromByte(byte: Byte): ProximityKeyType = entries.find { it.value == byte }
-                    ?: throw IllegalArgumentException("Unknown ProximityKeyType: $byte")
-            }
+            IRK(0x01), ENC_KEY(0x04)
         }
 
         enum class StemPressType(val value: Byte) {
@@ -379,25 +374,18 @@ class AACPManager {
     internal fun createFramedControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
         NativeAacp.encodeControlCommand(identifier, data, framed = true)
 
-    fun sendDataPacket(data: ByteArray): Boolean = sendPacket(createDataPacket(data))
-
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean =
         sendPacket(createFramedControlCommandPacket(identifier, value))
 
-    fun sendControlCommand(identifier: Byte, value: Byte): Boolean = sendControlCommand(identifier, byteArrayOf(value))
-
-    fun sendControlCommand(identifier: Byte, value: Boolean): Boolean =
-        sendControlCommand(identifier, if (value) 1 else 2)
-
-    fun sendControlCommand(identifier: Byte, value: Int): Boolean = sendControlCommand(identifier, value.toByte())
-
     fun parseProximityKeysResponse(data: ByteArray): Map<ProximityKeyType, ByteArray> {
-        val keyOffsets = NativeAacp.proximityKeyOffsets(data)
+        var offsets = NativeAacp.proximityKeyOffsets(data)
         val keys = mutableMapOf<ProximityKeyType, ByteArray>()
-        for (index in keyOffsets.indices step 2) {
-            val type = ProximityKeyType.fromByte(keyOffsets[index].toByte())
-            val offset = keyOffsets[index + 1]
-            keys[type] = data.copyOfRange(offset, offset + 16)
+        while (offsets != 0L) {
+            val offset = offsets.toInt()
+            val type = if (offset > 0) ProximityKeyType.IRK else ProximityKeyType.ENC_KEY
+            val start = kotlin.math.abs(offset)
+            keys[type] = data.copyOfRange(start, start + 16)
+            offsets = offsets ushr 32
         }
         return keys
     }
@@ -604,17 +592,11 @@ class AACPManager {
 
     fun createHandshakePacket(): ByteArray = NativeAacp.handshakePacket()
 
-    fun sendStartHeadTracking(): Boolean =
-        sendPacket(createFramedHeadTrackingPacket(enabled = true, alternate = false))
-
     fun createStartHeadTrackingPacket(): ByteArray =
         RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = false, framed = false)
 
     fun createAlternateStartHeadTrackingPacket(): ByteArray =
         RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = true, framed = false)
-
-    fun sendStopHeadTracking(): Boolean =
-        sendPacket(createFramedHeadTrackingPacket(enabled = false, alternate = false))
 
     fun createStopHeadTrackingPacket(): ByteArray =
         RtBuddyHeadTracking.legacySettingPacket(enabled = false, alternate = false, framed = false)
@@ -624,10 +606,6 @@ class AACPManager {
 
     internal fun createFramedHeadTrackingPacket(enabled: Boolean, alternate: Boolean): ByteArray =
         RtBuddyHeadTracking.legacySettingPacket(enabled, alternate, framed = true)
-
-    fun sendRename(name: String): Boolean {
-        return sendPacket(createFramedRenamePacket(name))
-    }
 
     fun createRenamePacket(name: String): ByteArray = createRenamePacket(name, framed = false)
 
@@ -670,25 +648,8 @@ class AACPManager {
         targetMacAddress: String
     ): ByteArray = routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress, framed = false)
 
-    fun sendHijackRequest(selfMacAddress: String): Boolean {
-        if (!validRoutingAddresses(selfMacAddress)) return false
-        var success = false
-        for (connectedDevice in connectedDevices) {
-            if (connectedDevice.mac != selfMacAddress) {
-                Log.d(TAG, "Sending Hijack Request packet to ${connectedDevice.mac}")
-                success = sendPacket(routingPacket(RoutingRequest.TAKEOVER, connectedDevice.mac, framed = true)) || success
-            }
-        }
-        return success
-    }
-
     fun createHijackRequestPacket(targetMacAddress: String): ByteArray =
         routingPacket(RoutingRequest.TAKEOVER, targetMacAddress, framed = false)
-
-    fun sendMediaInformataion(selfMacAddress: String, streamingState: Boolean = false): Boolean {
-        val packet = createMediaInformationData(selfMacAddress, streamingState) ?: return false
-        return sendPacket(packet)
-    }
 
     internal fun createMediaInformationData(selfMacAddress: String, streamingState: Boolean): ByteArray? {
         val self = me.kavishdevar.librepods.data.batteryHistoryIdentity(selfMacAddress) ?: return null
@@ -728,31 +689,8 @@ class AACPManager {
         selfMacAddress: String, targetMacAddress: String, streamingState: Boolean = true
     ): ByteArray = routingPacket(mediaRoutingRequest(streamingState), targetMacAddress, selfMacAddress, framed = false)
 
-    fun sendSmartRoutingShowUI(selfMacAddress: String): Boolean {
-        if (!validRoutingAddresses(selfMacAddress)) return false
-
-        val targetMac = connectedDevices.find { it.mac != selfMacAddress }?.mac
-        if (targetMac == null) {
-            Log.w(TAG, "Cannot send Smart Routing Show UI packet: No connected device found")
-            return false
-        }
-        Log.d(TAG, "Sending Smart Routing Show UI packet to $targetMac")
-        return sendPacket(routingPacket(RoutingRequest.SHOW_NEARBY_UI, targetMac, framed = true))
-    }
-
     fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray =
         routingPacket(RoutingRequest.SHOW_NEARBY_UI, targetMacAddress, framed = false)
-
-    fun sendHijackReversed(selfMacAddress: String): Boolean {
-        var success = false
-        for (connectedDevice in connectedDevices) {
-            if (connectedDevice.mac != selfMacAddress) {
-                Log.d(TAG, "Sending Hijack Reversed packet to ${connectedDevice.mac}")
-                success = sendPacket(routingPacket(RoutingRequest.REVERSE_TAKEOVER, connectedDevice.mac, framed = true)) || success
-            }
-        }
-        return success
-    }
 
     fun createHijackReversedPacket(targetMacAddress: String): ByteArray =
         routingPacket(RoutingRequest.REVERSE_TAKEOVER, targetMacAddress, framed = false)
@@ -791,21 +729,6 @@ class AACPManager {
         (if (doublePressCustomized) 0x02 else 0) or
         (if (triplePressCustomized) 0x04 else 0) or
         (if (longPressCustomized) 0x08 else 0)).toByte()
-
-    @OptIn(ExperimentalStdlibApi::class)
-    fun sendStemConfigPacket(
-        singlePressCustomized: Boolean = false,
-        doublePressCustomized: Boolean = false,
-        triplePressCustomized: Boolean = false,
-        longPressCustomized: Boolean = false
-    ): Boolean {
-        val value = createStemConfigValue(singlePressCustomized, doublePressCustomized,
-            triplePressCustomized, longPressCustomized)
-        Log.d(TAG, "Sending Stem Config Packet with value: ${value.toHexString()}")
-        return sendControlCommand(
-            ControlCommandIdentifiers.STEM_CONFIG.value, value
-        )
-    }
 
     @OptIn(ExperimentalStdlibApi::class)
     fun sendPacket(packet: ByteArray): Boolean {
@@ -930,10 +853,6 @@ class AACPManager {
             rightSerialNumber = nextField(),
             version3 = nextField(),
         )
-    }
-
-    fun sendCustomEqPacket(customEq: CustomEq): Boolean {
-        return sendPacket(customEq.toFramedPacket())
     }
 
     fun parseCustomEqPacket(packet: ByteArray): CustomEq {

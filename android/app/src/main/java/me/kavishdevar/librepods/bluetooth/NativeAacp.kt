@@ -47,8 +47,8 @@ internal object NativeAacp {
     /** Validates the declared record count against the length of the packet. */
     external fun connectedDeviceCount(packet: ByteArray): Int
 
-    /** Validates the reply and returns pairs of known key types and offsets. */
-    external fun proximityKeyOffsets(packet: ByteArray): IntArray
+    /** Low word first, with positive offsets for IRK, negative for ENC_KEY and zero for an absent key. */
+    external fun proximityKeyOffsets(packet: ByteArray): Long
 
     fun senderMetadata(sender: Long): Byte = (sender ushr 48).toByte()
 

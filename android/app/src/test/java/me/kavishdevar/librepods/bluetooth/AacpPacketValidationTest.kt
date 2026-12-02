@@ -69,11 +69,33 @@ class AacpPacketValidationTest {
         val first = byteArrayOf(1, 0, 16, 0) + irk
         val second = byteArrayOf(4, 0, 16, 0) + enc
         val keys = manager.parseProximityKeysResponse(header + first + second)
+        assertEquals(listOf(AACPManager.Companion.ProximityKeyType.IRK,
+            AACPManager.Companion.ProximityKeyType.ENC_KEY), keys.keys.toList())
         assertArrayEquals(irk, keys[AACPManager.Companion.ProximityKeyType.IRK])
         assertArrayEquals(enc, keys[AACPManager.Companion.ProximityKeyType.ENC_KEY])
         val firmwareReply = manager.parseProximityKeysResponse(header + first)
         assertEquals(1, firmwareReply.size)
         assertArrayEquals(irk, firmwareReply[AACPManager.Companion.ProximityKeyType.IRK])
+    }
+
+    @Test fun proximityKeysSupportEmptyRepliesAndAnEncryptionOffsetAbove65535() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x31, 0, 0)
+        assertTrue(manager.parseProximityKeysResponse(header).isEmpty())
+        header[6] = 1
+        assertTrue(manager.parseProximityKeysResponse(header + byteArrayOf(2, 0, 0, 0)).isEmpty())
+
+        // 254 unknown records of 4 + 255 bytes place the only key past a 16-bit offset.
+        val unknownRecords = ByteArray(254 * 259).apply {
+            for (offset in indices step 259) {
+                this[offset] = 2
+                this[offset + 2] = -1
+            }
+        }
+        header[6] = -1
+        val value = ByteArray(16) { (it + 42).toByte() }
+        val keys = manager.parseProximityKeysResponse(header + unknownRecords + byteArrayOf(4, 0, 16, 0) + value)
+        assertEquals(setOf(AACPManager.Companion.ProximityKeyType.ENC_KEY), keys.keys)
+        assertArrayEquals(value, keys[AACPManager.Companion.ProximityKeyType.ENC_KEY])
     }
 
     @Test fun truncatedKeyFieldsDoNotPublishPartialOrInvalidKeyMaterial() {

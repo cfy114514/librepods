@@ -445,8 +445,8 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
-) -> jintArray {
-    crate::jni_or(env, ptr::null_mut(), |env| {
+) -> jlong {
+    crate::jni_or(env, 0, |env| {
         let size = env.get_array_length(&packet)? as usize;
         let mut frame = [0; 7];
         if size < frame.len() {
@@ -457,13 +457,12 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
             return invalid_packet(env, "Invalid proximity keys header");
         }
 
-        let mut keys = [[0; 2]; 2];
-        let mut known = 0;
+        let mut keys = [0i32; 2];
         let mut offset = frame.len();
         let mut entry = [0; 4];
         for _ in 0..frame[6] as u8 {
             // Firmware 9A348 may overstate the count but ends at a complete key.
-            if offset == size && known > 0 {
+            if offset == size && keys[0] != 0 {
                 break;
             }
             if size - offset < entry.len() {
@@ -471,7 +470,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
             }
             // Read metadata only. The key bytes stay in the caller's array.
             env.get_byte_array_region(&packet, offset as jint, &mut entry)?;
-            let key_type = jint::from(entry[0]);
+            let key_type = entry[0];
             let length = usize::from(entry[2] as u8);
             offset += entry.len();
             if length > size - offset {
@@ -481,18 +480,14 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
                 if length != 16 {
                     return invalid_packet(env, "Invalid proximity key length");
                 }
-                if let Some(key) = keys[..known].iter_mut().find(|key| key[0] == key_type) {
-                    key[1] = offset as jint;
-                } else {
-                    keys[known] = [key_type, offset as jint];
-                    known += 1;
-                }
+                // The sign identifies the key type. A replacement keeps its first slot.
+                let start = offset as i32;
+                let key = if key_type == 1 { start } else { -start };
+                let slot = usize::from(keys[0] != 0 && keys[0].signum() != key.signum());
+                keys[slot] = key;
             }
             offset += length;
         }
-        let pairs = keys[..known].as_flattened();
-        let output = env.new_int_array(pairs.len() as jint)?;
-        env.set_int_array_region(&output, 0, pairs)?;
-        Ok(output.into_raw())
+        Ok(i64::from(keys[0] as u32) | (i64::from(keys[1]) << 32))
     })
 }
