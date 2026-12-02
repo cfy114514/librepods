@@ -23,7 +23,22 @@ internal fun availableListeningModes(capabilities: Set<Capability>?, allowOff: B
 internal fun nextListeningMode(current: Int, available: List<Int>): Int? =
     if (available.isEmpty()) null else available[(available.indexOf(current) + 1) % available.size]
 
+/** Settings send the low byte and persist the full signed value. */
+internal fun toggleListeningModeMask(mask: Int, modeBit: Int): Int =
+    NativeListeningModes.toggleMask(mask, modeBit)
+
+/** Cycle the saved wire mask used by the legacy mode-change broadcast. */
+internal fun nextListeningMode(currentMode: Int, configByte: Int, offModeEnabled: Boolean): Int =
+    NativeListeningModes.nextMode(currentMode, configByte, offModeEnabled)
+
 /** A cached model cannot authorize controls for a different selected device. */
 internal fun ownedListeningCapabilities(model: String, owner: String, selected: String): Set<Capability>? {
     return ownedAirPodsModel(model, owner, selected)?.capabilities
+}
+
+private object NativeListeningModes {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun toggleMask(mask: Int, modeBit: Int): Int
+    external fun nextMode(currentMode: Int, configByte: Int, offModeEnabled: Boolean): Int
 }

@@ -90,4 +90,36 @@ class TakeoverPacketsTest {
             assertArrayEquals(owns(manager), packets.single())
         }
     }
+
+    @Test fun unicodeTrimAndCaseKeepCanonicalSourceAndFirstHostOrder() {
+        val manager = manager(
+            "\u001C${self.lowercase()}\u001F", "\u0085$third", "\u00A0${other.lowercase()}\u2007",
+            "$other\t", "$third\u202F", "$third\uD800"
+        )
+        val packets = manager.createTakeoverPackets("\u001E${self.lowercase()}\u2007", false)!!
+        assertEquals(5, packets.size)
+        assertArrayEquals(owns(manager), packets[0])
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self), packets[1])
+        assertArrayEquals(RoutingFixture.NEARBY_UI.packet(other), packets[2])
+        assertArrayEquals(RoutingFixture.TAKEOVER.packet(other), packets[3])
+        assertArrayEquals(RoutingFixture.TAKEOVER.packet(third), packets[4])
+        assertNull(manager.createTakeoverPackets("\u0085$self", false))
+    }
+
+    @Test fun largeHostSnapshotsStayOrderedAndReturnedListRejectsMutation() {
+        val hosts = List(530) { index ->
+            val high = (index ushr 8).toString(16).padStart(2, '0')
+            val low = (index and 0xff).toString(16).padStart(2, '0')
+            "01:02:03:04:$high:$low"
+        }
+        val manager = manager(*(hosts + hosts.take(20).map { it.uppercase() }).toTypedArray())
+        val frames = manager.createTakeoverPackets(self, true)!!
+        assertEquals(hosts.size + 2, frames.size)
+        for ((index, host) in hosts.withIndex()) {
+            assertArrayEquals(RoutingFixture.REVERSE.packet(host), frames[index + 2])
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (frames as MutableList<ByteArray>)[0] = byteArrayOf()
+        }
+    }
 }

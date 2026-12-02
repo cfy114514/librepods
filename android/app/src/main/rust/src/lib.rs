@@ -16,6 +16,7 @@ mod gesture;
 mod head_tracking;
 mod head_tracking_startup;
 mod hearing;
+mod listening_modes;
 mod orientation;
 mod receiver;
 mod recognition;

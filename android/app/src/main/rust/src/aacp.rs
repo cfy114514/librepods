@@ -167,13 +167,18 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
         let mut data = [0; 4];
         let size = data.len().min(env.get_array_length(&value)? as usize);
         env.get_byte_array_region(value, 0, &mut data[..size])?;
-        let mut packet = [0; 11];
-        packet[..4].copy_from_slice(&HEADER);
-        packet[4] = CONTROL_COMMAND;
-        packet[6] = identifier as u8;
-        packet[7..].copy_from_slice(&data.map(|byte| byte as u8));
+        let packet = framed_control_command(identifier as u8, data.map(|byte| byte as u8));
         Ok(env.byte_array_from_slice(&packet)?.into_raw())
     })
+}
+
+fn framed_control_command(identifier: u8, data: [u8; 4]) -> [u8; 11] {
+    let mut packet = [0; 11];
+    packet[..4].copy_from_slice(&HEADER);
+    packet[4] = CONTROL_COMMAND;
+    packet[6] = identifier;
+    packet[7..].copy_from_slice(&data);
+    packet
 }
 
 #[unsafe(no_mangle)]

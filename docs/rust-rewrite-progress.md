@@ -366,4 +366,18 @@ Rust resolves temporary Premium expiry, the 28-day Play migration, and preferenc
 
 FOSS and Play Debug each built and passed 788 JVM tests and Android Lint. Rust passed 23 unit tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. Offline recognition on Android and Liquid Glass pixels still require device verification.
 
+## Listening-mode masks and TiPi takeover packets
+
+Rust applies the press-and-hold listening-mode mask and selects the next mode for the legacy ANC broadcast. The cycle preserves Off, Transparency, Adaptive and Noise Cancellation order, along with the separate Off setting and the existing fallback for an empty mask. Android keeps the full signed preference and sends only the low byte. A host comparison against `7b55bfa` matched 76,380 toggle and cycle inputs, including signed values and unknown modes.
+
+The host replay of the settings and broadcast entry points matched 183,887 scenarios from the same revision. It compared command identifiers and bytes, signed preference writes, dispatch and save order, diagnostics, and explicit mode requests.
+
+Rust builds the TiPi takeover batch from one host snapshot. It keeps the first occurrence of each address, skips invalid and local addresses, and encodes the ownership, media-stopped, nearby and normal or reverse takeover frames in their existing order. Kotlin preserves address trimming and local address normalization. The sender checks the bound socket and device generation for each write and stops at the first failure.
+
+The batch replay matched `7b55bfa` byte for byte across 145,314 requests and 316,752 frames. It covered every UTF-16 code unit, malformed source addresses, ownership-only results and snapshots with up to 4,096 unique addresses. Both revisions passed 26 focused AACP and takeover tests.
+
+The sender replay matched all 424 scenarios. It compared socket writes, flushes, return values, ownership cache state and observer calls. Failure at each packet boundary and replacement of the socket or device generation preserved the original partial-send behavior.
+
+FOSS and Play Debug each built and passed 795 JVM tests and Android Lint. Rust passed 25 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks, and all four ABIs exported the new JNI entry points. Mode cycling and TiPi takeover on paired AirPods, plus Liquid Glass pixels, still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

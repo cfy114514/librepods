@@ -1,8 +1,10 @@
-use super::{HEADER, invalid_packet};
+use super::{HEADER, framed_control_command, invalid_packet};
 use jni::JNIEnv;
-use jni::objects::{JObject, JString};
-use jni::sys::{jbyteArray, jint, jobjectArray};
+use jni::errors::Result as JniResult;
+use jni::objects::{JObject, JObjectArray, JString};
+use jni::sys::{JNI_FALSE, jboolean, jbyteArray, jint, jobjectArray};
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::ptr;
 
 const SMART_ROUTING: u8 = 0x10;
@@ -15,6 +17,7 @@ const TAKEOVER: jint = 3;
 const SHOW_NEARBY_UI: jint = 4;
 const REVERSE_TAKEOVER: jint = 5;
 const ADD_DEVICE: jint = 6;
+const OWNS_CONNECTION: u8 = 0x06;
 
 fn target_address(target: &str) -> Option<[u8; 6]> {
     let mut octets = target.rsplit(':');
@@ -170,5 +173,88 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
             env.set_object_array_element(&frames, index as jint, frame)?;
         }
         Ok(frames.into_raw())
+    })
+}
+
+fn put_frame(env: &mut JNIEnv, output: &JObjectArray, index: jint, packet: &[u8]) -> JniResult<()> {
+    let array = env.byte_array_from_slice(packet)?;
+    let array = env.auto_local(array);
+    env.set_object_array_element(output, index, &*array)
+}
+
+fn put_routing_frame(
+    env: &mut JNIEnv,
+    output: &JObjectArray,
+    index: jint,
+    request: jint,
+    target: [u8; 6],
+    source: &[u8],
+) -> JniResult<()> {
+    let (packet, end) =
+        encode(request, target, source).or_else(|message| invalid_packet(env, message))?;
+    put_frame(env, output, index, &packet[..end])
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeTakeoverBatch(
+    env: JNIEnv,
+    _: JObject,
+    source: JString,
+    hosts: JObjectArray,
+    reverse: jboolean,
+) -> jobjectArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let source_java = env.get_string(&source)?;
+        let source: Cow<'_, str> = (&source_java).into();
+        let Some(own_address) = target_address(&source) else {
+            return Ok(ptr::null_mut());
+        };
+        let mut seen = HashSet::from([own_address]);
+        let mut targets = Vec::new();
+        let host_count = env.get_array_length(&hosts)?;
+        for index in 0..host_count {
+            let host = JString::from(env.get_object_array_element(&hosts, index)?);
+            let host = env.auto_local(host);
+            let host_java = env.get_string(&host)?;
+            let host: Cow<'_, str> = (&host_java).into();
+            if let Some(address) = target_address(&host)
+                && seen.insert(address)
+            {
+                targets.push(address);
+            }
+        }
+
+        let reverse = reverse != JNI_FALSE;
+        let setup_count = if targets.is_empty() {
+            1
+        } else if reverse {
+            2
+        } else {
+            3
+        };
+        let Some(frame_count) = (targets.len() as jint).checked_add(setup_count) else {
+            return invalid_packet(env, "Too many TiPi takeover frames");
+        };
+        let output = env.new_object_array(frame_count, "[B", JObject::null())?;
+        let ownership = framed_control_command(OWNS_CONNECTION, [1, 0, 0, 0]);
+        put_frame(env, &output, 0, &ownership)?;
+        if let Some(&first) = targets.first() {
+            put_routing_frame(env, &output, 1, MEDIA_STOPPED, first, source.as_bytes())?;
+            if !reverse {
+                put_routing_frame(env, &output, 2, SHOW_NEARBY_UI, first, b"")?;
+            }
+            let request = if reverse { REVERSE_TAKEOVER } else { TAKEOVER };
+            for (offset, target) in targets.into_iter().enumerate() {
+                put_routing_frame(
+                    env,
+                    &output,
+                    setup_count + offset as jint,
+                    request,
+                    target,
+                    b"",
+                )?;
+            }
+        }
+        Ok(output.into_raw())
     })
 }

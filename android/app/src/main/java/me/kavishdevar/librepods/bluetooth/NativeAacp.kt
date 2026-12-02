@@ -31,6 +31,9 @@ internal object NativeAacp {
     external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray
     external fun encodeNewRoutingDevice(source: String, target: String): Array<ByteArray>?
 
+    /** The source is normalized to uppercase, and host strings are trimmed by the caller. */
+    external fun encodeTakeoverBatch(source: String, hosts: Array<String>, reverse: Boolean): Array<ByteArray>?
+
     /** Returns the sender address in the low six bytes and event metadata above it. */
     external fun decodeAudioSource(packet: ByteArray): Long
 

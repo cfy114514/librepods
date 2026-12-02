@@ -77,6 +77,7 @@ import me.kavishdevar.librepods.data.SceneSetting
 import me.kavishdevar.librepods.data.batteryHistoryIdentity
 import me.kavishdevar.librepods.data.scenePresetPlans
 import me.kavishdevar.librepods.data.sceneSettingSupported
+import me.kavishdevar.librepods.data.toggleListeningModeMask
 import me.kavishdevar.librepods.services.AirPodsService
 import me.kavishdevar.librepods.services.CloseableResourceScope
 import me.kavishdevar.librepods.services.HeadTrackingStatus
@@ -976,12 +977,7 @@ class AirPodsViewModel : ViewModel() {
 
     fun toggleListeningMode(modeBit: Int) {
         val currentByte = uiState.value.controlStates[ControlCommandIdentifiers.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
-        val newValue = if ((currentByte and modeBit) != 0) {
-            val temp = currentByte and modeBit.inv()
-            if ((temp and 0x0F).countOneBits() >= 2) temp else currentByte
-        } else {
-            currentByte or modeBit
-        }
+        val newValue = toggleListeningModeMask(currentByte, modeBit)
         setControlCommandByte(ControlCommandIdentifiers.LISTENING_MODE_CONFIGS, newValue.toByte())
         sharedPreferences.edit { putInt("long_press_byte", newValue) }
     }

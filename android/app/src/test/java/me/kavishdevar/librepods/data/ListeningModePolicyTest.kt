@@ -41,4 +41,48 @@ class ListeningModePolicyTest {
             }
         }
     }
+
+    @Test fun togglingRequiresTwoLowModeBitsOnlyWhenRemoving() {
+        assertEquals(0xa3, toggleListeningModeMask(0xa7, 0x04))
+        assertEquals(0xa3, toggleListeningModeMask(0xa3, 0x01))
+        assertEquals(0xa8, toggleListeningModeMask(0xa0, 0x08))
+        assertEquals(0xa3, toggleListeningModeMask(0xa3, 0))
+    }
+
+    @Test fun togglingPreservesTheFullSignedMaskAndRemovesOverlappingBitsTogether() {
+        assertEquals(-13, toggleListeningModeMask(0xf7.toByte().toInt(), 0x04))
+        assertEquals(Int.MIN_VALUE or 0x03, toggleListeningModeMask(0x03, Int.MIN_VALUE))
+        assertEquals(0x03, toggleListeningModeMask(Int.MIN_VALUE or 0x03, Int.MIN_VALUE))
+        assertEquals(0x43, toggleListeningModeMask(0x47, 0x0c))
+        assertEquals(0x47, toggleListeningModeMask(0x47, 0x05))
+    }
+
+    @Test fun wireCycleUsesOffTransparencyAdaptiveThenNoiseCancellation() {
+        val all = 0x0f
+        assertEquals(3, nextListeningMode(1, all, true))
+        assertEquals(4, nextListeningMode(3, all, true))
+        assertEquals(2, nextListeningMode(4, all, true))
+        assertEquals(1, nextListeningMode(2, all, true))
+        assertEquals(1, nextListeningMode(99, all, true))
+    }
+
+    @Test fun wireCycleSkipsDisallowedOffAndStartsAtTheFirstEnabledMode() {
+        val allWithFlags = 0xef.toByte().toInt()
+        assertEquals(3, nextListeningMode(1, allWithFlags, false))
+        assertEquals(4, nextListeningMode(3, allWithFlags, false))
+        assertEquals(2, nextListeningMode(4, allWithFlags, false))
+        assertEquals(3, nextListeningMode(2, allWithFlags, false))
+        assertEquals(4, nextListeningMode(Int.MAX_VALUE, 0x0b, false))
+        assertEquals(2, nextListeningMode(4, 0x0b, false))
+    }
+
+    @Test fun emptyWireCycleKeepsTheCurrentModeAndSingleModeAlwaysWins() {
+        for (offEnabled in listOf(false, true)) {
+            assertEquals(Int.MIN_VALUE, nextListeningMode(Int.MIN_VALUE, 0xf0, offEnabled))
+            assertEquals(3, nextListeningMode(2, 0x84, offEnabled))
+            assertEquals(3, nextListeningMode(3, 0x84, offEnabled))
+        }
+        assertEquals(4, nextListeningMode(4, 0x01, false))
+        assertEquals(1, nextListeningMode(4, 0x01, true))
+    }
 }

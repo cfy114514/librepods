@@ -614,7 +614,7 @@ class AACPManager {
     }
 
     private enum class RoutingRequest(val code: Int) {
-        MEDIA_STOPPED(1), MEDIA_PLAYING(2), TAKEOVER(3), SHOW_NEARBY_UI(4), REVERSE_TAKEOVER(5)
+        MEDIA_STOPPED(1), MEDIA_PLAYING(2)
     }
 
     private fun routingPacket(request: RoutingRequest, target: String, source: String? = null): ByteArray =
@@ -648,17 +648,10 @@ class AACPManager {
     /** Capture one host list and preserve the established routing packet order. */
     internal fun createTakeoverPackets(selfMacAddress: String, reverse: Boolean): List<ByteArray>? {
         val self = me.kavishdevar.librepods.data.batteryHistoryIdentity(selfMacAddress) ?: return null
-        val targets = connectedDevices.mapNotNull { me.kavishdevar.librepods.data.batteryHistoryIdentity(it.mac) }
-            .filter { it != self }.distinct()
-        return buildList {
-            add(createFramedControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1)))
-            targets.firstOrNull()?.let { target ->
-                add(routingPacket(RoutingRequest.MEDIA_STOPPED, target, self))
-                if (!reverse) add(routingPacket(RoutingRequest.SHOW_NEARBY_UI, target))
-            }
-            val request = if (reverse) RoutingRequest.REVERSE_TAKEOVER else RoutingRequest.TAKEOVER
-            for (target in targets) add(routingPacket(request, target))
-        }
+        val hosts = connectedDevices
+        val addresses = hosts.map { it.mac.trim() }.toTypedArray()
+        val frames = NativeAacp.encodeTakeoverBatch(self, addresses, reverse) ?: return null
+        return buildList(frames.size) { addAll(frames) }
     }
 
     internal fun sendTakeoverPackets(

@@ -107,6 +107,7 @@ import me.kavishdevar.librepods.data.canRecordBleBattery
 import me.kavishdevar.librepods.data.isAvailableReading
 import me.kavishdevar.librepods.data.systemHeadsetBatteryLevel
 import me.kavishdevar.librepods.data.appleHeadsetBatteryIndicator
+import me.kavishdevar.librepods.data.nextListeningMode
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.StemAction
@@ -3290,18 +3291,6 @@ private fun Int.dpToPx(): Int {
 }
 
 fun getNextMode(currentMode: Int, configByte: Int, offmodeEnabled: Boolean): Int {
-    val enabledModes = buildList {
-        if ((configByte and 0x01) != 0 && offmodeEnabled) add(1)
-        if ((configByte and 0x04) != 0) add(3)
-        if ((configByte and 0x08) != 0) add(4)
-        if ((configByte and 0x02) != 0) add(2)
-    }
     Log.d(TAG, "currentMode: $currentMode, config: ${configByte.toString(2)}")
-
-    if (enabledModes.isEmpty()) return currentMode
-
-    val currentIndex = enabledModes.indexOf(currentMode)
-    val nextIndex = if (currentIndex == -1) 0 else (currentIndex + 1) % enabledModes.size
-
-    return enabledModes[nextIndex]
+    return nextListeningMode(currentMode, configByte, offmodeEnabled)
 }
