@@ -39,7 +39,6 @@ internal fun SharedPreferences.editSettings(changes: Map<AppSetting, Any?>): Sha
             is Boolean -> putBoolean(name, value)
             is Int -> putInt(name, value)
             is Long -> putLong(name, value)
-            is String -> putString(name, value)
         }
     }
 }

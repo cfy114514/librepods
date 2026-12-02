@@ -20,7 +20,6 @@ internal enum class AppSetting(val nameInPreferences: String, val default: Any) 
     TAKEOVER_MEDIA("takeover_when_media_start", false),
     ALTERNATE_HEAD("use_alternate_head_tracking_packets", true),
     VOLUME("conversational_awareness_volume", 43),
-    CAMERA_PACKAGE("custom_camera_package", ""),
     CONNECTION("connection_successful", false),
     BOTTOM_POPUP("show_bottom_sheet_popup", true),
     ISLAND_POPUP("show_island_popup", true),

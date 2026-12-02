@@ -117,9 +117,9 @@ class AppSettingsPreferencesTest {
     }
     @Test fun acceptedEditsPersistAfterTheLastSubscriberCloses() {
         val sub = start()
-        store.set(AppSetting.CAMERA_PACKAGE, "com.example.camera"); sub.close()
+        store.set(AppSetting.VOLUME, 70); sub.close()
         assertEquals(0, removes); dispatcher.drain()
-        assertEquals("com.example.camera", values[AppSetting.CAMERA_PACKAGE]); assertEquals(1, removes); stop()
+        assertEquals(70, values[AppSetting.VOLUME]); assertEquals(1, removes); stop()
     }
     @Test fun retiringAnOldSubscriberCannotUnregisterTheReplacement() {
         val old = start(); val fresh = store.subscribe()
