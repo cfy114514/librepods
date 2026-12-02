@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.presentation.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -189,8 +190,9 @@ fun StyledScaffold(
                         )
                     }
 
-                    AnimatedVisibility(
-                        visible = visible,
+                    val headerTransition = updateTransition(visible, label = "AnimatedVisibility")
+                    headerTransition.AnimatedVisibility(
+                        visible = { it },
                         enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(2f)
@@ -246,7 +248,10 @@ fun StyledScaffold(
                         }
                     }
 
-                    contentBox(modifier.hazeSource(hazeState).fillMaxSize())
+                    val captureBackdrop = headerTransition.targetState || headerTransition.currentState ||
+                        headerTransition.isRunning
+                    val bodyModifier = if (captureBackdrop) modifier.hazeSource(hazeState) else modifier
+                    contentBox(bodyModifier.fillMaxSize())
                 }
             }
         }
