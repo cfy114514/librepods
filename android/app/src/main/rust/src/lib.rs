@@ -23,6 +23,7 @@ mod orientation;
 mod receiver;
 mod recognition;
 mod scene_feedback;
+mod scene_presets;
 mod sleep_timer;
 mod stem_shortcut;
 mod temporary_premium;

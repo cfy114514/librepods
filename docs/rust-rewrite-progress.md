@@ -406,4 +406,12 @@ The timer replay matched `7126ce7` across 56,235 operations and 1,097,471 ordere
 
 FOSS and Play Debug each built and passed 802 JVM tests and Android Lint. Rust passed 29 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. Alarm delivery on Android hardware and Liquid Glass pixels still require device verification.
 
+## Scene preset composition
+
+Rust composes the existing scene groups, ordered wire values and omission reasons. Kotlin supplies the available listening modes and model and entitlement facts. The ViewModel still verifies capability, entitlement and current connection before sending each command. The dialog uses the same preset, setting and omission order.
+
+The host replay matched `a20192a` across 35,010 records. It covered all 32,768 capability and entitlement combinations, the real ViewModel command and connection checks, and the dialog's group, label and button decisions. The replay compared actual AACP command identifiers and values and controller state. Both revisions also passed the six focused unit tests and 53 scene integration cases.
+
+FOSS and Play Debug each built and passed 803 JVM tests and Android Lint. Rust passed 30 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the scene composer. Preset application on paired hardware and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

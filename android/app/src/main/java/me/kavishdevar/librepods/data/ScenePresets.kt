@@ -28,24 +28,34 @@ internal fun sceneSettingSupported(value: SceneValue, capabilities: Set<Capabili
     }
 
 internal fun scenePresetPlans(capabilities: Set<Capability>, premium: Boolean): List<ScenePresetPlan> {
-    if (Capability.LISTENING_MODE !in capabilities) return emptyList()
-    fun preset(id: ScenePresetId, group: SceneGroup, mode: Int, conversation: Int, volume: Int): ScenePresetPlan? {
-        val modeValue = SceneValue(SceneSetting.LISTENING_MODE, mode)
-        if (!sceneSettingSupported(modeValue, capabilities, premium)) return null
-        val requested = listOf(modeValue,
-            SceneValue(SceneSetting.CONVERSATION_AWARENESS, conversation),
-            SceneValue(SceneSetting.PERSONALIZED_VOLUME, volume))
-        val (included, omitted) = requested.partition { sceneSettingSupported(it, capabilities, premium) }
-        return ScenePresetPlan(id, group, included, omitted.associate { target ->
-            target.setting to if (target.setting.capability in capabilities)
-                SceneOmission.PREMIUM_REQUIRED else SceneOmission.MODEL_UNSUPPORTED
-        })
-    }
-    return listOfNotNull(
-        preset(ScenePresetId.DEEP_FOCUS, SceneGroup.FOCUS, 2, 2, 2),
-        preset(ScenePresetId.BALANCED_FOCUS, SceneGroup.FOCUS, 4, 2, 2),
-        preset(ScenePresetId.QUIET_JOURNEY, SceneGroup.TRAVEL, 2, 2, 1),
-        preset(ScenePresetId.AWARE_JOURNEY, SceneGroup.TRAVEL, 3, 1, 1),
-        preset(ScenePresetId.TALK_NEARBY, SceneGroup.CONVERSATION, 3, 1, 2)
+    val modes = availableListeningModes(capabilities, allowOff = false)
+    if (modes.isEmpty()) return emptyList()
+    val modeMask = modes.fold(0) { mask, mode -> mask or (1 shl mode) }
+    val rows = NativeScenePresets.compose(
+        modeMask, Capability.CONVERSATION_AWARENESS in capabilities, Capability.ADAPTIVE_VOLUME in capabilities, premium
     )
+    val width = 2 + SceneSetting.entries.size
+    return List(rows.size / width) { row ->
+        val start = row * width
+        val settings = ArrayList<SceneValue>(SceneSetting.entries.size)
+        val omitted = linkedMapOf<SceneSetting, SceneOmission>()
+        for (setting in SceneSetting.entries) {
+            when (val field = rows[start + 2 + setting.ordinal]) {
+                NativeScenePresets.MODEL_UNSUPPORTED -> omitted[setting] = SceneOmission.MODEL_UNSUPPORTED
+                NativeScenePresets.PREMIUM_REQUIRED -> omitted[setting] = SceneOmission.PREMIUM_REQUIRED
+                else -> settings.add(SceneValue(setting, field))
+            }
+        }
+        ScenePresetPlan(ScenePresetId.entries[rows[start]], SceneGroup.entries[rows[start + 1]], settings, omitted)
+    }
+}
+
+private object NativeScenePresets {
+    init { System.loadLibrary("librepods_core") }
+
+    const val MODEL_UNSUPPORTED = -1
+    const val PREMIUM_REQUIRED = -2
+
+    /** Each row starts with the preset and group ordinals, then one value or omission per setting. */
+    external fun compose(modeMask: Int, conversationSupported: Boolean, volumeSupported: Boolean, premium: Boolean): IntArray
 }
