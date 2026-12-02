@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -126,6 +127,37 @@ private fun invalidAndRetiredPacketsCannotPublishReports() {
         expect(reports.last().sequence > first.sequence, "Receive sequence must remain monotonic across reset")
         expect(reports.last().deviceSession != first.deviceSession, "New session must be identified distinctly")
     }
+}
+
+private fun socketRoutingReplyUpdatesDeviceBeforeCallbacksAndIgnoresUnusedBytes() {
+    val aacp = manager()
+    val session = aacp.captureDeviceSession()
+    val address = "01:02:03:04:05:FF"
+    val sender = byteArrayOf(-1, 5, 4, 3, 2, 1)
+    aacp.receivePacket(byteArrayOf(4, 0, 4, 0, 0x2e, 0, 0, 0, 1) + sender.reversedArray() + byteArrayOf(0, 0))
+    val events = mutableListOf<List<Any?>>()
+    val callback = AACPManager.PacketCallback::class.java
+    aacp.setPacketCallback(Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, method, args ->
+        if (method.name == "onOwnershipToFalseRequest" || method.name == "onShowNearbyUI") {
+            events.add(listOf(method.name, *args!!, aacp.connectedDevices.single().type))
+        }
+        null
+    } as AACPManager.PacketCallback)
+    val reply = byteArrayOf(4, 0, 4, 0, 0x11, 0) + sender +
+        "Mac\u0000SetOwnershipToFalse\u0000ReverseBannerTapped".encodeToByteArray()
+    val withNearby = reply + "ShowNearbyUI".encodeToByteArray()
+    val buffer = withNearby.copyOf(1024)
+    val ownershipEvent = listOf("onOwnershipToFalseRequest", address, true, "Mac")
+    val nearbyEvent = listOf("onShowNearbyUI", address, "Mac")
+
+    val diagnostic = aacp.receiveSocketPacket(buffer, reply.size, session) { true }
+    expectBytes(reply, requireNotNull(diagnostic), "Diagnostic uses exactly the bytes read from the socket")
+    expect(events == listOf(ownershipEvent), "Device type precedes ownership callback and unread tag is ignored: $events")
+    events.clear()
+    aacp.receiveSocketPacket(buffer, withNearby.size, session) { false }
+    expect(events.isEmpty(), "Retired socket must not dispatch the routing reply: $events")
+    aacp.receiveSocketPacket(buffer, withNearby.size, session) { true }
+    expect(events == listOf(ownershipEvent, nearbyEvent), "Ownership precedes nearby UI with the updated device type: $events")
 }
 
 private fun reportStampPrecedesOrdinaryListenerReentrantSend() {
@@ -260,6 +292,8 @@ private fun aacpIntegrationCases(): List<IntegrationCase> = listOf(
     "outgoing_cache_and_listeners_never_become_reports" to ::outgoingCacheAndListenersNeverBecomeReports,
     "observer_values_and_registrations_are_independent" to ::observerValuesAndRegistrationsAreIndependent,
     "invalid_and_retired_packets_cannot_publish_reports" to ::invalidAndRetiredPacketsCannotPublishReports,
+    "socket_routing_reply_updates_device_before_callbacks_and_ignores_unused_bytes" to
+        ::socketRoutingReplyUpdatesDeviceBeforeCallbacksAndIgnoresUnusedBytes,
     "report_stamp_precedes_reentrant_send" to ::reportStampPrecedesOrdinaryListenerReentrantSend,
     "receive_watermark_does_not_acquire_manager_monitor" to ::receiveWatermarkDoesNotAcquireManagerMonitor,
     "stream_lock_wait_precedes_dispatch_baseline" to ::streamLockWaitPrecedesDispatchBaseline,

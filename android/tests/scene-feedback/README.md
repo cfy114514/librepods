@@ -28,13 +28,15 @@ identify the tested source when a development worktree has uncommitted changes.
 All compilation output and mutated copies are removed on exit. Use
 `--case case_name` to run one named case.
 
-The 40 integration cases check these contracts:
+The 41 integration cases check these contracts:
 
 - Outgoing writes and ordinary optimistic cache/listener notifications cannot
   produce incoming device reports or advance the receive watermark.
 - Incoming payloads are independently owned, malformed and retired reports are
   rejected, observers survive device sessions, and sequence numbers stay
   monotonic across a reset.
+- TiPi routing reads only the bytes delivered by the socket, publishes the
+  device type before callbacks, and suppresses callbacks for a retired source.
 - Receive stamps precede ordinary callbacks. A callback that synchronously
   dispatches another command cannot make an earlier report look fresh.
 - Dispatch occurs inside the actual output stream monitor after waiting and the

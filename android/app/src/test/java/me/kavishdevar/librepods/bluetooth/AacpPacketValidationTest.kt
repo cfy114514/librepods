@@ -212,7 +212,9 @@ class AacpPacketValidationTest {
     @Test fun binaryRoutingReplyPreservesDeviceTypePriorityAndIndependentTags() {
         val header = byteArrayOf(4, 0, 4, 0, 0x11, 0, 0xff.toByte(), 5, 4, 3, 2, 1)
         fun flags(tags: String): Int {
-            val reply = NativeAacp.decodeRoutingReply(header + tags.encodeToByteArray())
+            val frame = NativeAacp.inspectFrame(header + tags.encodeToByteArray())
+            assertEquals(0x11.toByte(), frame.toByte())
+            val reply = frame ushr 8
             assertEquals("01:02:03:04:05:FF", NativeAacp.senderAddress(reply))
             return NativeAacp.senderMetadata(reply).toInt()
         }
@@ -239,19 +241,19 @@ class AacpPacketValidationTest {
         // The parser scans all bytes, including the address, and accepts exact ASCII tags in binary data.
         val header = byteArrayOf(4, 0, 4, 0, 0x11, 0) + "Linux!".encodeToByteArray()
         val tags = "Android\u0000iPhone\u0000Mac\u0000ShowNearbyUI\u0000ReverseBannerTapped".encodeToByteArray()
-        val prefixOnly = NativeAacp.decodeRoutingReply(header)
+        val prefixOnly = NativeAacp.inspectFrame(header) ushr 8
         assertEquals("21:78:75:6E:69:4C", NativeAacp.senderAddress(prefixOnly))
         assertEquals("Linux", NativeAacp.routingDeviceType(NativeAacp.senderMetadata(prefixOnly).toInt()))
-        assertThrows(IllegalArgumentException::class.java) { NativeAacp.decodeRoutingReply(header.copyOf(11)) }
+        assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.inspectFrame(header.copyOf(11)))
 
         for (size in listOf(255, 256, 257, 1024)) {
             val packet = header + ByteArray(size - header.size - tags.size) { -1 } + tags
-            val reply = NativeAacp.decodeRoutingReply(packet)
+            val reply = NativeAacp.inspectFrame(packet) ushr 8
             val flags = NativeAacp.senderMetadata(reply).toInt()
             assertEquals("21:78:75:6E:69:4C", NativeAacp.senderAddress(reply))
             assertEquals("Mac", NativeAacp.routingDeviceType(flags))
             assertEquals(NativeAacp.SHOW_NEARBY_UI or NativeAacp.REVERSE_BANNER_TAPPED, flags and 7)
-            val truncatedTag = NativeAacp.decodeRoutingReply(packet.copyOf(size - 1))
+            val truncatedTag = NativeAacp.inspectFrame(packet.copyOf(size - 1)) ushr 8
             assertEquals(NativeAacp.SHOW_NEARBY_UI, NativeAacp.senderMetadata(truncatedTag).toInt() and 7)
         }
     }

@@ -523,7 +523,7 @@ class AACPManager {
                 }
 
                 Opcodes.SMART_ROUTING_RESP -> {
-                    val reply = NativeAacp.decodeRoutingReply(packet)
+                    val reply = frame ushr 8
                     val flags = NativeAacp.senderMetadata(reply).toInt()
                     val sender = NativeAacp.senderAddress(reply)
                     val reportedType = NativeAacp.routingDeviceType(flags)

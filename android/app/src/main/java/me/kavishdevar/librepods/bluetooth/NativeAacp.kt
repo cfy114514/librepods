@@ -12,7 +12,7 @@ internal object NativeAacp {
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
-    /** Returns a negative framing error, or the opcode byte followed by any packed control command. */
+    /** Negative framing error, or the opcode byte followed by a packed control command or routing sender. */
     external fun inspectFrame(packet: ByteArray): Long
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray
@@ -25,8 +25,7 @@ internal object NativeAacp {
     external fun encodeRename(name: String, framed: Boolean): ByteArray
     external fun encodeRoutingRequest(request: Int, target: String, source: String?, framed: Boolean): ByteArray
 
-    /** Each returns the sender address in the low six bytes and event metadata above it. */
-    external fun decodeRoutingReply(packet: ByteArray): Long
+    /** Returns the sender address in the low six bytes and event metadata above it. */
     external fun decodeAudioSource(packet: ByteArray): Long
 
     /** Low byte is the press event, followed by the bud identifier. */

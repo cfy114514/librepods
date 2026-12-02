@@ -78,6 +78,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
                 let [identifier, a, b, c, d] = command.map(|byte| byte as u8);
                 pack_control(identifier, [a, b, c, d])
             }
+            SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
             HEAD_TRACKING => {
                 let mut payload_size = [0; 2];
                 env.get_byte_array_region(packet, 10, &mut payload_size)?;
@@ -257,31 +258,20 @@ fn routing_flags(packet: &[u8]) -> u8 {
     (device_type << 3) | events
 }
 
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeRoutingReply(
-    env: JNIEnv,
-    _: JObject,
-    packet: JByteArray,
-) -> jlong {
-    crate::jni_or(env, 0, |env| {
-        let size = env.get_array_length(&packet)? as usize;
-        if size < 12 {
-            return invalid_packet(env, "Truncated smart routing response");
-        }
-        let mut stack = [0u8; 256];
-        let oversized;
-        let packet = if let Some(data) = stack.get_mut(..size) {
-            // SAFETY: i8 and u8 have the same size and alignment, and all bit patterns are valid.
-            let bytes = unsafe { std::slice::from_raw_parts_mut(data.as_mut_ptr().cast(), size) };
-            env.get_byte_array_region(packet, 0, bytes)?;
-            &*data
-        } else {
-            oversized = env.convert_byte_array(packet)?;
-            &oversized[..]
-        };
-        let address = packet[6..].first_chunk().expect("checked reply length");
-        Ok(pack_sender(*address, routing_flags(packet)))
-    })
+fn routing_reply(env: &JNIEnv, packet: JByteArray, size: usize) -> JniResult<jlong> {
+    let mut stack = [0u8; 256];
+    let oversized;
+    let packet = if let Some(data) = stack.get_mut(..size) {
+        // SAFETY: i8 and u8 have the same size and alignment, and all bit patterns are valid.
+        let bytes = unsafe { std::slice::from_raw_parts_mut(data.as_mut_ptr().cast(), size) };
+        env.get_byte_array_region(packet, 0, bytes)?;
+        &*data
+    } else {
+        oversized = env.convert_byte_array(packet)?;
+        &oversized[..]
+    };
+    let address = packet[6..].first_chunk().expect("checked reply length");
+    Ok(pack_sender(*address, routing_flags(packet)))
 }
 
 #[unsafe(no_mangle)]
