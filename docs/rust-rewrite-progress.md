@@ -601,4 +601,24 @@ and 397,953 ordered stream operations matched. All 1,084 injected stream excepti
 retained their original object identity. Both revisions passed eight focused JVM
 tests and exported the same JNI symbols.
 
+## AACP proximity key publication
+
+The service prepares the key and owner fields after Rust decodes the reply. It
+rechecks the original socket, device session and selected peer under the connection
+publication lock, then applies the preference update in one operation. An earlier
+reply cannot overwrite the replacement connection's keys for BLE discovery.
+
+The old receiver failed a replay in which a replacement peer wrote its keys before
+the older callback resumed. The fixed receiver passed that replay and the equivalent
+case with a reused socket and a new session. The reused-socket case failed when the
+exact receipt check was removed. The two cases run through the production AACP
+receive path and native parser with JNI checking.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. Rust
+passed 50 tests, the standalone suites passed 355 scenarios, and the SDP hook
+fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
+checks and had the same 92 JNI exports on all four ABIs. The unsigned FOSS Release
+passed its packaging checks. Native and preview drawing commands matched across
+4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
