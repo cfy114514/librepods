@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.bluetooth
 
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AudioSourceType
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.Opcodes
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
@@ -9,6 +10,27 @@ import org.junit.Test
 
 class AacpPacketValidationTest {
     private val manager = AACPManager()
+
+    @Test fun interactiveControlAdmissionMatchesTheWireIdentifiersAndByteRanges() {
+        val values = linkedMapOf(
+            ControlCommandIdentifiers.LISTENING_MODE.value to 1..4,
+            ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value to 1..2,
+            ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG.value to 1..2,
+            ControlCommandIdentifiers.STEM_CONFIG.value to 0..15
+        )
+        assertArrayEquals(values.keys.toByteArray(), NativeAacp.interactiveControlIdentifiers())
+        for (identifier in Byte.MIN_VALUE..Byte.MAX_VALUE) for (value in Byte.MIN_VALUE..Byte.MAX_VALUE) {
+            val wireId = identifier.toByte()
+            val accepted = NativeAacp.isInteractiveControlValue(wireId, value.toByte())
+            assertEquals("identifier=$identifier value=$value", values[wireId]?.contains(value) == true, accepted)
+            if (accepted) {
+                val packet = manager.createFramedControlCommandPacket(wireId, byteArrayOf(value.toByte()))
+                val decoded = AACPManager.ControlCommand.fromByteArray(packet)
+                assertEquals(wireId, decoded.identifier)
+                assertArrayEquals(byteArrayOf(value.toByte()), decoded.value)
+            }
+        }
+    }
 
     @Test fun outboundStartupKeepsHandshakeAndFramedRequestsDistinct() {
         val header = byteArrayOf(4, 0, 4, 0)

@@ -265,13 +265,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val metadataSelection = AtomicLong()
     private data class InteractiveCommand(val packet: ByteArray, val socket: BluetoothSocket, val deviceSession: Long,
         val onDispatch: (() -> Unit)? = null, val onWritten: ((Boolean) -> Unit)? = null)
-    private val interactiveValues = mapOf(
-        ControlCommandIdentifiers.LISTENING_MODE.value to 1..4,
-        ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value to 1..2,
-        ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG.value to 1..2,
-        ControlCommandIdentifiers.STEM_CONFIG.value to 0..15)
     private val interactiveCommands = serviceResources.track(InteractiveCommandQueue<Byte, InteractiveCommand>(
-        interactiveValues.keys, Dispatchers.IO, onError = { Log.w(TAG, "Interactive command failed", it) }
+        NativeAacp.interactiveControlIdentifiers().toSet(), Dispatchers.IO, onError = { Log.w(TAG, "Interactive command failed", it) }
     ) { request, current ->
         val written = aacpManager.sendPacketObserved(request.packet, request.socket, request.onDispatch) {
             current() && aacpManager.isCurrentDeviceSession(request.deviceSession) && isCurrentControlSocket(request.socket)
@@ -2230,7 +2225,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         valid: () -> Boolean = { true }, onComplete: (() -> Unit)? = null,
         onDispatch: (() -> Unit)? = null, onWritten: ((Boolean) -> Unit)? = null): Boolean {
         val socket = BluetoothConnectionManager.aacpSocket
-        val legalValue = value.size == 1 && interactiveValues[identifier]?.contains(value[0].toInt()) == true
+        val legalValue = value.size == 1 && NativeAacp.isInteractiveControlValue(identifier, value[0])
         if (!legalValue || socket == null || !isCurrentControlSocket(socket) || !valid()) {
             runCatching { onComplete?.invoke() }.onFailure { Log.w(TAG, "Command completion failed", it) }
             return false

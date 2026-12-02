@@ -20,6 +20,9 @@ internal object NativeAacp {
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray): ByteArray
 
+    external fun interactiveControlIdentifiers(): ByteArray
+    external fun isInteractiveControlValue(identifier: Byte, value: Byte): Boolean
+
     /** Low byte is the identifier, followed by four value bytes and one length byte. */
     external fun decodeControlCommand(packet: ByteArray): Long
 

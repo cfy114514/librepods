@@ -446,4 +446,24 @@ Rust admits FOSS reads and unlock results against the current ticket and compute
 
 FOSS and Play Debug each built and passed 811 JVM tests and Android Lint. The Rust suite passed 35 tests, the standalone suites passed 346 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched across 4,675 release-note outlines. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the three new JNI entries.
 
+## Interactive AACP control admission
+
+Rust validates the single-byte values for listening mode, Conversation Awareness,
+Personalized Volume and stem configuration. Kotlin checks the payload length before
+calling Rust, then checks the current socket and the caller's guard before it captures
+the device session or encodes the frame. The native list of command identifiers also
+initializes the Android queue, in its existing order.
+
+The host replay matched `a74146e` in all 67,688 cases. It checked every byte pair,
+1,792 payload-length cases and 360 callback or failure cases through the production
+service, AACP manager, queue and writer with simulated Bluetooth I/O. It compared
+complete wire bytes, callback order and connection replacement. The associated JVM
+test checks the native table against the Kotlin protocol identifiers and frame parser.
+
+FOSS and Play Debug each built and passed 812 JVM tests and Android Lint, including
+18 focused AACP tests per variant. Rust passed 35 tests, the standalone suites passed
+349 scenarios, and the SDP hook fixture passed. Both APKs passed signature, ZIP and
+16 KiB ZIP and ELF alignment checks. All four ABIs exported both new JNI methods.
+Native and preview drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

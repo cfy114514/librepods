@@ -197,6 +197,38 @@ fn framed_control_command(identifier: u8, data: [u8; 4]) -> [u8; 11] {
     packet
 }
 
+const INTERACTIVE_CONTROL_VALUES: [(u8, std::ops::RangeInclusive<u8>); 4] = [
+    (0x0d, 1..=4),  // Listening mode
+    (0x28, 1..=2),  // Conversation Awareness
+    (0x26, 1..=2),  // Personalized Volume
+    (0x39, 0..=15), // Stem configuration
+];
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_interactiveControlIdentifiers(
+    env: JNIEnv,
+    _: JObject,
+) -> jbyteArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let identifiers = INTERACTIVE_CONTROL_VALUES.map(|(identifier, _)| identifier);
+        Ok(env.byte_array_from_slice(&identifiers)?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_isInteractiveControlValue(
+    _: JNIEnv,
+    _: JObject,
+    identifier: jbyte,
+    value: jbyte,
+) -> jboolean {
+    jboolean::from(
+        INTERACTIVE_CONTROL_VALUES
+            .iter()
+            .any(|(id, range)| *id == identifier as u8 && range.contains(&(value as u8))),
+    )
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeStartupRequest(
     env: JNIEnv,
