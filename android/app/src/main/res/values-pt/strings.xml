@@ -51,9 +51,6 @@
     <string name="head_tracking">Rastreamento de Cabeça</string>
     <string name="head_gestures_details">Acene para atender chamadas e balance a cabeça para recusar.</string>
     <string name="general_settings_header">Geral</string>
-    <string name="qs_click_behavior_title">Ação do Bloco de Configurações Rápidas</string>
-    <string name="qs_click_behavior_dialog_desc">Mostrar diálogo de controle de ruído ao tocar.</string>
-    <string name="qs_click_behavior_cycle_desc">Alternar entre modos ao tocar.</string>
     <string name="developer_options_header">Desenvolvedor</string>
     <string name="more_settings_title">Abrir Configurações dos AirPods</string>
     <string name="more_settings_subtitle">Gerencie recursos e preferências dos AirPods</string>

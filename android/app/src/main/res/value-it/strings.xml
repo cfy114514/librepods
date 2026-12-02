@@ -51,9 +51,6 @@
         <string name="head_tracking">Tracciamento della Testa</string>
         <string name="head_gestures_details">Annuisci per rispondere alle chiamate e scuoti la testa per rifiutarle.</string>
         <string name="general_settings_header">Generale</string>
-        <string name="qs_click_behavior_title">Azione del Tile Impostazioni Rapide</string>
-        <string name="qs_click_behavior_dialog_desc">Mostra la finestra di dialogo per il controllo del rumore al tocco.</string>
-        <string name="qs_click_behavior_cycle_desc">Alterna tra le modalità al tocco.</string>
         <string name="developer_options_header">Sviluppatore</string>
         <string name="more_settings_title">Apri le Impostazioni degli AirPods</string>
         <string name="more_settings_subtitle">Gestisci le funzionalità e le preferenze degli AirPods</string>

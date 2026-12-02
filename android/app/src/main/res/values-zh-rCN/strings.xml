@@ -56,9 +56,6 @@
     <string name="head_tracking">头部追踪</string>
     <string name="head_gestures_details">点头接听电话，摇头拒接。</string>
     <string name="general_settings_header">通用</string>
-    <string name="qs_click_behavior_title">快捷设置磁贴操作</string>
-    <string name="qs_click_behavior_dialog_desc">点击时显示听音模式控制对话框。</string>
-    <string name="qs_click_behavior_cycle_desc">点击时循环切换模式。</string>
     <string name="developer_options_header">开发者</string>
     <string name="more_settings_title">打开 AirPods 设置</string>
     <string name="more_settings_subtitle">管理 AirPods 功能与偏好</string>
@@ -304,8 +301,6 @@
     <string name="startup_settings_loading">正在读取设置…</string>
     <string name="startup_settings_error">无法读取设置。</string>
     <string name="startup_settings_retry">重试</string>
-    <string name="music_volume_loading">正在读取音量…</string>
-    <string name="music_volume_error">暂时无法控制音量，请重试。</string>
     <string name="local_settings_loading">正在加载设置…</string>
     <string name="local_settings_error">无法读取或保存设置，请重试以保存你的更改。</string>
     <string name="head_tracking_starting">正在等待耳机的头部运动数据…</string>

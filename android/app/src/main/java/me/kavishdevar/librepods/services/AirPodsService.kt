@@ -203,7 +203,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         var headGestures: Boolean = true,
         var disconnectWhenNotWearing: Boolean = false,
         var conversationalAwarenessVolume: Int = 43,
-        var qsClickBehavior: String = "cycle",
         @Volatile var bleOnlyMode: Boolean = false,
 
         // AirPods state-based takeover
@@ -587,7 +586,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 if (!contains("adaptive_strength")) putInt("adaptive_strength", 51)
                 if (!contains("tone_volume")) putInt("tone_volume", 75)
                 if (!contains("conversational_awareness_volume")) putInt("conversational_awareness_volume", 43)
-                if (!contains("qs_click_behavior")) putString("qs_click_behavior", "cycle")
                 if (!contains("name")) putString("name", "AirPods")
                 for ((key, setting) in stemPreferences) if (!contains(key)) putString(key, setting.second.name)
             }
@@ -1422,7 +1420,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         put("conversational_awareness_volume") { config, prefs, _ ->
             config.conversationalAwarenessVolume = prefs.getInt("conversational_awareness_volume", 43)
         }
-        text("qs_click_behavior", ServiceConfig::qsClickBehavior, "cycle")
         for ((key, setting) in stemPreferences) {
             val (field, default) = setting
             put(key) { config, prefs, _ ->

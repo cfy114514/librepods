@@ -106,15 +106,6 @@
             </intent-filter> -->
         </activity>
 
-        <activity
-            android:name=".QuickSettingsDialogActivity"
-            android:exported="false"
-            android:theme="@style/Theme.TransparentDialog"
-            android:launchMode="singleTask"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-             />
-
         <service
             android:name=".services.AirPodsService"
             android:enabled="true"
