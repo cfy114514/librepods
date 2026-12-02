@@ -27,26 +27,24 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         }
 
         fun record(batteries: List<Battery>, received: Long): Boolean {
-            val previousTime = lastReceivedAt
-            if (previousTime != null && received <= previousTime) return false
-            // Omission leaves the side alone. Duplicates invalidate it, even if one looks valid.
             val first = batteries.firstOrNull { it.component == component } ?: return false
-            val battery = first.takeIf { it.isAvailableReading() && batteries.count { it.component == component } == 1 }
-            val previousLevel = level
-            lastReceivedAt = received
-            level = battery?.level
-            if (battery == null || battery.status != BatteryStatus.NOT_CHARGING) {
-                observations.clear()
-                state = if (battery == null) BatterySessionPartState.UNAVAILABLE else BatterySessionPartState.CHARGING
-                return true
-            }
-            if (previousTime != null && received - previousTime > BATTERY_SESSION_MAX_GAP_MS ||
-                previousLevel != null && battery.level !in (previousLevel - 10)..previousLevel) observations.clear()
-            state = BatterySessionPartState.DISCHARGING
             val last = observations.lastOrNull()
-            if (last == null || last.level != battery.level ||
-                received - last.receivedAtElapsedMs >= BATTERY_SESSION_SAMPLE_INTERVAL_MS) {
-                observations.addLast(BatterySessionObservation(received, battery.level))
+            val decision = NativeBatterySessionReceipt.reduce(
+                lastReceivedAt ?: -1, level ?: -1, last?.receivedAtElapsedMs ?: -1, last?.level ?: -1,
+                received, first.level, first.status, batteries.count { it.component == component } > 1,
+                BATTERY_SESSION_MAX_GAP_MS, BATTERY_SESSION_SAMPLE_INTERVAL_MS
+            )
+            state = when (decision and NativeBatterySessionReceipt.STATE_MASK) {
+                NativeBatterySessionReceipt.DISCHARGING -> BatterySessionPartState.DISCHARGING
+                NativeBatterySessionReceipt.CHARGING -> BatterySessionPartState.CHARGING
+                NativeBatterySessionReceipt.UNAVAILABLE -> BatterySessionPartState.UNAVAILABLE
+                else -> return false
+            }
+            lastReceivedAt = received
+            level = first.level.takeUnless { state == BatterySessionPartState.UNAVAILABLE }
+            if (decision and NativeBatterySessionReceipt.RESET_HISTORY != 0) observations.clear()
+            if (decision and NativeBatterySessionReceipt.APPEND_SAMPLE != 0) {
+                observations.addLast(BatterySessionObservation(received, first.level))
             }
             return true
         }
@@ -153,4 +151,21 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         val (left, right) = sides
         state.value = BatterySessionSnapshot(address, connection != null, left.snapshot(), right.snapshot())
     }
+}
+
+private object NativeBatterySessionReceipt {
+    init { System.loadLibrary("librepods_core") }
+
+    const val STATE_MASK = 3
+    const val DISCHARGING = 1
+    const val CHARGING = 2
+    const val UNAVAILABLE = 3
+    const val RESET_HISTORY = 1 shl 2
+    const val APPEND_SAMPLE = 1 shl 3
+
+    /** Low bits are the receipt state, followed by flags to reset and append observations. */
+    external fun reduce(
+        previousReceipt: Long, previousLevel: Int, observationAt: Long, observationLevel: Int,
+        received: Long, level: Int, status: Int, duplicate: Boolean, maxGap: Long, sampleInterval: Long
+    ): Int
 }

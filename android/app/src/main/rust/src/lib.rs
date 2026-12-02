@@ -4,6 +4,7 @@ mod att;
 mod audio;
 mod battery_session;
 mod battery_view;
+mod ble_proximity;
 mod ble_rpa;
 mod ble_status;
 mod card_shape;

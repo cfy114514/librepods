@@ -14,6 +14,8 @@ import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 import me.kavishdevar.librepods.utils.BluetoothCryptography
 
@@ -78,6 +80,91 @@ private fun result(address: String = ADDRESS, seen: Long, state: Int = 5, percen
     data[5] = 0x20; data[6] = ((percent / 10) * 17).toByte(); data[7] = 8
     data[8] = if (lidOpen) 0 else 8; data[9] = color.toByte(); data[10] = state.toByte()
     return ScanResult(BluetoothDevice(address), ScanRecord(data), nanos)
+}
+
+private fun encryptProximityTail(key: ByteArray, primary: Int, secondary: Int, case: Int): ByteArray {
+    val clear = ByteArray(16) { (0xa0 + it).toByte() }
+    clear[1] = primary.toByte()
+    clear[2] = secondary.toByte()
+    clear[3] = case.toByte()
+    val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+    return cipher.doFinal(clear)
+}
+
+private fun encryptedResult(address: String, seen: Long, tail: ByteArray): ScanResult {
+    val header = byteArrayOf(7, 25, 1, 0x36, 0x20, 0x48, 0x74, 0x55, 8, 0x0c, 5)
+    return ScanResult(BluetoothDevice(address), ScanRecord(header + tail), seen * 1_000_000)
+}
+
+private val coarseProximityStatus = BLEManager.AirPodsStatus(
+    address = ADDRESS, ownerAddress = OWNER, lastSeen = 0, paired = true, model = "AirPods 5",
+    leftBattery = 70, rightBattery = 40, caseBattery = 50,
+    isLeftInEar = true, isRightCharging = true, isCaseCharging = true,
+    color = "Yellow", connectionState = "Music",
+)
+
+private val exactProximityStatus = coarseProximityStatus.copy(
+    leftBattery = 27, rightBattery = 63, caseBattery = 95,
+    isLeftCharging = true, isRightCharging = false, isCaseCharging = false,
+)
+
+private fun Fixture.expectProximity(tail: ByteArray, expected: BLEManager.AirPodsStatus) {
+    val observations = battery.size
+    SystemClock.now = expected.lastSeen + 250
+    checkNotNull(scanner.callback).onScanResult(1, encryptedResult(expected.address, expected.lastSeen, tail))
+    check(battery.size == observations + 1) { "Expected one observation for $expected" }
+    check(battery.last() == expected && manager.getMostRecentStatus() == expected) {
+        "Expected $expected, got ${battery.last()}"
+    }
+}
+
+private fun encryptedBatteryFollowsKeyOwnershipAndKeepsIndependentFields() = Fixture().use { f ->
+    val key = ByteArray(16) { it.toByte() }
+    val tail = encryptProximityTail(key, primary = 63, secondary = 0x80 or 27, case = 95)
+    val nextAddress = rotatingAddress()
+    f.values["ENC_KEY"] = Base64.getEncoder().encodeToString(key)
+    f.values["ENC_KEY_owner"] = OWNER.lowercase()
+    f.expectProximity(tail, exactProximityStatus.copy(lastSeen = 1_000))
+
+    f.values["ENC_KEY_owner"] = "AA:BB:CC:DD:EE:01"
+    f.expectProximity(tail, coarseProximityStatus.copy(address = nextAddress, lastSeen = 2_000))
+
+    f.values.remove("ENC_KEY_owner")
+    f.expectProximity(tail, exactProximityStatus.copy(lastSeen = 3_000))
+
+    f.values.remove("IRK_owner")
+    f.values["ENC_KEY_owner"] = "AA:BB:CC:DD:EE:01"
+    f.expectProximity(tail, exactProximityStatus.copy(address = nextAddress, ownerAddress = null, lastSeen = 4_000))
+
+    f.values.remove("ENC_KEY")
+    f.expectProximity(tail, coarseProximityStatus.copy(ownerAddress = null, lastSeen = 5_000))
+}
+
+private fun encryptedScanAuthenticatesBeforeDecryptingAndHandlesKeyRotation() = Fixture().use { f ->
+    val key = ByteArray(16) { it.toByte() }
+    val tail = encryptProximityTail(key, primary = 63, secondary = 0x80 or 27, case = 95)
+    f.values["ENC_KEY"] = Base64.getEncoder().encodeToString(key)
+    f.values["ENC_KEY_owner"] = OWNER
+    val callback = checkNotNull(f.scanner.callback)
+    SystemClock.now = 2_000
+    callback.onScanResult(1, encryptedResult("70:81:94:0D:FB:AB", 1_600, tail))
+    f.values["IRK_owner"] = "AA:BB:CC:DD:EE:01"
+    callback.onScanResult(1, encryptedResult(ADDRESS, 1_500, tail))
+    check(f.encryptionKeyLookups == 0 && f.battery.isEmpty()) { "A rejected scan reached the proximity decryptor" }
+
+    f.values["IRK_owner"] = OWNER
+    f.expectProximity(tail, exactProximityStatus.copy(lastSeen = 1_000))
+    f.values["ENC_KEY"] = "!not-base64!"
+    f.expectProximity(tail, coarseProximityStatus.copy(lastSeen = 2_000))
+
+    val nextKey = ByteArray(32) { (it + 0x50).toByte() }
+    f.values["ENC_KEY"] = Base64.getEncoder().encodeToString(nextKey)
+    val nextTail = encryptProximityTail(nextKey, primary = 0x80 or 101, secondary = 100, case = 0xff)
+    // The encrypted record stays at the end when the manufacturer payload has extra bytes.
+    f.expectProximity(byteArrayOf(0x5a, 0x27, 0x10) + nextTail, coarseProximityStatus.copy(
+        address = rotatingAddress(), lastSeen = 3_000, leftBattery = 100, rightBattery = null, caseBattery = null,
+    ))
 }
 
 private fun olderSameAddressCannotChangeStatus() = Fixture().use { f ->
@@ -541,6 +628,8 @@ fun main() {
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,
         "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond,
         "scan metadata retains known and unknown labels" to ::scanMetadataKeepsKnownAndUnknownLabels,
+        "encrypted battery follows key ownership and keeps independent scan fields" to ::encryptedBatteryFollowsKeyOwnershipAndKeepsIndependentFields,
+        "encrypted scan authenticates before decrypting and handles key rotation" to ::encryptedScanAuthenticatesBeforeDecryptingAndHandlesKeyRotation,
         "obsolete observations skip encryption key lookup" to ::obsoleteObservationsSkipEncryptionKeyLookup,
         "final admission uses time after decoding" to ::finalAdmissionUsesTimeAfterDecoding
     )

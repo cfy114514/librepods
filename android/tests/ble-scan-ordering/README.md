@@ -13,6 +13,11 @@ observation and delivery times. Both rotating addresses pass the production RPA
 verifier with the configured IRK; the harness does not replace authentication or
 copy scan-processing logic.
 
+Synthetic manufacturer data encrypted by JCA exercises exact battery readings
+with matching and legacy missing key owners, coarse readings with conflicting
+owners or unavailable keys, and a rotated encryption key. Both paths check
+paired, model, color, connection, lid, in-ear and observation fields.
+
 Coverage includes older and equal observations, rotating addresses within one
 batch, the existing 15-second presence boundary, future/negative timestamps,
 invalid advertisements, failed RPA verification, scan restart, timeout cleanup,

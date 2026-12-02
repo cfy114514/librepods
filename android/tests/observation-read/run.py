@@ -75,6 +75,7 @@ def main():
     battery_types = between(production.pop("data/Packets.kt").decode(), "object BatteryComponent {", "enum class NoiseControlMode")
     production["data/BatteryTypes.kt"] = ("package me.kavishdevar.librepods.data\nimport android.os.Parcelable\nimport kotlinx.parcelize.Parcelize\n" + battery_types).encode()
     template = (here / "ObservationReadRegression.kt.in").read_text()
+    native_options = []
 
     def compile_and_run(methods, build, case=None, capture=False):
         content = template
@@ -99,7 +100,7 @@ def main():
         subprocess.run([java, "-cp", str(compiler_lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                         "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", classpath,
                         "-d", str(classes), *map(str, sources)], check=True)
-        command = [java, "-cp", os.pathsep.join([str(classes), classpath]),
+        command = [java, *native_options, "-cp", os.pathsep.join([str(classes), classpath]),
                    "me.kavishdevar.librepods.services.ObservationReadRegressionKt"]
         if case:
             command.append(case)
@@ -109,6 +110,11 @@ def main():
     methods = replacements["OBSERVATION_METHODS"]
     with tempfile.TemporaryDirectory(prefix="librepods-observation-read-jvm-") as temporary:
         build = Path(temporary)
+        if b"NativeBatterySessionReceipt.reduce(" in production["data/BatterySessionRepository.kt"]:
+            target = build / "cargo-target"
+            subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(target)],
+                           cwd=root / "app/src/main/rust", env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
+            native_options.append(f"-Djava.library.path={target / 'debug'}")
         result = compile_and_run(methods, build / "baseline", args.case)
         if result.returncode or not args.negative_controls:
             raise SystemExit(result.returncode)

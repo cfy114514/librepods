@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.bluetooth
 
+import java.security.InvalidKeyException
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
@@ -7,6 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CachedProximityDecryptorTest {
@@ -30,6 +32,37 @@ class CachedProximityDecryptorTest {
         repeat(10_000) { assertArrayEquals(plaintext, decryptor.decryptLastBlock(advertisement, encodedKey)) }
         assertEquals(1, initializations)
         assertArrayEquals(original, advertisement)
+    }
+
+    @Test fun defaultDecryptorKeepsTheLastBlockAndAesWidthsAcrossKeyRotation() {
+        val aes192 = "dda97ca4864cdfe06eaf70a0ec0d7191".hexToByteArray()
+        val aes256 = "8ea2b7ca516745bfeafc49904b496089".hexToByteArray()
+        val decryptor = CachedProximityDecryptor()
+        for ((width, block) in listOf(16 to ciphertext, 24 to aes192, 32 to aes256, 16 to ciphertext)) {
+            val encoded = Base64.getEncoder().encodeToString(ByteArray(width) { it.toByte() })
+            val packet = byteArrayOf(0x07, 0x19, 0x01) + block
+            val original = packet.copyOf()
+            val returned = checkNotNull(decryptor.decryptLastBlock(packet, encoded))
+            assertArrayEquals(plaintext, returned)
+            returned[0] = -1
+            assertArrayEquals(plaintext, decryptor.decryptLastBlock(packet, encoded))
+            assertArrayEquals(original, packet)
+        }
+    }
+
+    @Test fun defaultDecryptorReportsKeyErrorsOnlyAfterACompletePacketAndOnlyOncePerKey() {
+        val errors = mutableListOf<Exception>()
+        val decryptor = CachedProximityDecryptor(onError = { errors += it })
+        val invalid = listOf("!not-base64!", "", Base64.getEncoder().encodeToString(ByteArray(15)),
+            Base64.getEncoder().encodeToString(ByteArray(33)))
+        for (encoded in invalid) assertNull(decryptor.decryptLastBlock(ByteArray(15), encoded))
+        assertTrue(errors.isEmpty())
+
+        for (encoded in invalid) repeat(3) { assertNull(decryptor.decryptLastBlock(ciphertext, encoded)) }
+        assertEquals(4, errors.size)
+        assertTrue(errors[0] is IllegalArgumentException && errors[1] is IllegalArgumentException)
+        assertTrue(errors[2] is InvalidKeyException && errors[3] is InvalidKeyException)
+        assertArrayEquals(plaintext, decryptor.decryptLastBlock(ciphertext, encodedKey))
     }
 
     @Test fun keyRotationAndRemovalDoNotReuseThePreviousCipher() {

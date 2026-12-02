@@ -80,6 +80,20 @@ class BatterySessionRepositoryTest {
         assertEquals(listOf(88), snapshot().left.observations.map { it.level })
     }
 
+    @Test fun bootTimestampAndTenPointDischargeBoundaryKeepTheFirstSegment() {
+        now = 0
+        val bootConnection = requireNotNull(lease.connect(peer))
+        assertTrue(bootConnection.recordReceived(listOf(left(100)), now))
+        assertFalse(bootConnection.recordReceived(listOf(left(0)), now))
+        assertEquals(listOf(BatterySessionObservation(0, 100)), snapshot().left.observations)
+        now++
+        assertTrue(bootConnection.recordReceived(listOf(left(90)), now))
+        assertEquals(listOf(100, 90), snapshot().left.observations.map { it.level })
+        now++
+        assertTrue(bootConnection.recordReceived(listOf(left(79)), now))
+        assertEquals(listOf(BatterySessionObservation(now, 79)), snapshot().left.observations)
+    }
+
     @Test fun futurePreconnectionOldAndOutOfOrderCallbacksAreIgnoredWithoutRefreshing() {
         record(left(90))
         val initial = snapshot()

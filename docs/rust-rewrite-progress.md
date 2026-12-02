@@ -310,4 +310,16 @@ Rust tracks the two raw head-gesture axes and applies the dominant-axis rule, ve
 
 FOSS and Play Debug each built and passed 761 JVM tests and Android Lint. Rust passed 13 tests and the standalone suites passed 335 scenarios, including 33 BLE scan-ordering cases and 56 BLE presence scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. The RPA and gesture JNI entry points were present on all four ABIs. Live BLE admission, gesture feedback on a paired device and Liquid Glass pixels still require device verification.
 
+## Proximity tail decoding and battery report ingestion
+
+Rust decodes the final AES block of an admitted BLE proximity advertisement. Each decoder retains one native key schedule for its configured key. The synchronized cache releases it when it observes key rotation or removal, and the Android cleaner releases an abandoned cache entry. The Kotlin scan path determines whether the configured key belongs to the selected device and falls back to the public battery fields whenever it has no plaintext.
+
+The default and forced-software AES builds matched `ba47d07` across 35,729 decryption calls, including 31,918 complete plaintext blocks and 12,288 concurrent calls. The comparison included full blocks, null results and error callback messages for all three supported AES key sizes, rotation, malformed keys and short packets. A separate host JNI stress test completed 48,000 live decryptions and observed handle cleanup for 756 explicit retirements and 3,000 abandoned decoder entries.
+
+Rust classifies incoming battery observations, detects a new discharge segment and decides when an accepted report adds a sample. Kotlin owns connection and receipt guards, the observation deque and state publication. The host replay matched `ba47d07` for 90,733 receipt attempts, comparing complete repository snapshots, acceptance and clock reads.
+
+The scan replay passed all 35 cases on both revisions. The new encrypted-tail cases cover matching, conflicting and missing owners, exact and coarse battery output, and key rotation. The observation-read runner now builds and loads the host JNI library when the tested repository uses native battery ingestion. Old and new revisions passed all 10 cases, and both isolated negative controls failed their intended ownership assertions.
+
+FOSS and Play Debug each built and passed 764 JVM tests and Android Lint. Rust passed 14 tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new proximity and battery receipt JNI functions. Live BLE reception and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

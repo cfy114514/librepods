@@ -1,13 +1,91 @@
 use jni::{
     JNIEnv,
     objects::{JLongArray, JObject},
-    sys::{jint, jlong},
+    sys::{JNI_FALSE, jboolean, jint, jlong},
 };
 
 const MAX_REMAINING_MINUTES: i32 = 12 * 60;
 const MS_PER_MINUTE: f64 = 60_000.0;
 const COLLECTING: i32 = -1;
 const INSUFFICIENT_DRAIN: i32 = -2;
+
+const READING_UNCHANGED: jint = 0;
+const READING_DISCHARGING: jint = 1;
+const READING_CHARGING: jint = 2;
+const READING_UNAVAILABLE: jint = 3;
+const RESET_HISTORY: jint = 1 << 2;
+const APPEND_SAMPLE: jint = 1 << 3;
+
+struct SideHistory {
+    received_at: i64,
+    level: i32,
+    observation_at: i64,
+    observation_level: i32,
+}
+
+impl SideHistory {
+    fn reduce(
+        self,
+        received: i64,
+        level: i32,
+        status: i32,
+        duplicate: bool,
+        max_gap: i64,
+        sample_interval: i64,
+    ) -> jint {
+        if self.received_at >= 0 && received <= self.received_at {
+            return READING_UNCHANGED;
+        }
+        if duplicate || !(0..=100).contains(&level) {
+            return READING_UNAVAILABLE | RESET_HISTORY;
+        }
+        match status {
+            1 | 5 => return READING_CHARGING | RESET_HISTORY, // Charging or optimized charging.
+            2 => {}
+            _ => return READING_UNAVAILABLE | RESET_HISTORY,
+        }
+        let reset = self.received_at >= 0 && received.wrapping_sub(self.received_at) > max_gap
+            || self.level >= 0 && !(self.level - 10..=self.level).contains(&level);
+        let append = reset
+            || self.observation_at < 0
+            || self.observation_level != level
+            || received.wrapping_sub(self.observation_at) >= sample_interval;
+        let reset_flag = if reset { RESET_HISTORY } else { 0 };
+        let append_flag = if append { APPEND_SAMPLE } else { 0 };
+        READING_DISCHARGING | reset_flag | append_flag
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySessionReceipt_reduce(
+    _: JNIEnv,
+    _: JObject,
+    last_received: jlong,
+    previous_level: jint,
+    observation_at: jlong,
+    observation_level: jint,
+    received: jlong,
+    level: jint,
+    status: jint,
+    duplicate: jboolean,
+    max_gap: jlong,
+    sample_interval: jlong,
+) -> jint {
+    SideHistory {
+        received_at: last_received,
+        level: previous_level,
+        observation_at,
+        observation_level,
+    }
+    .reduce(
+        received,
+        level,
+        status,
+        duplicate != JNI_FALSE,
+        max_gap,
+        sample_interval,
+    )
+}
 
 fn remaining_minutes(
     points: &[[i64; 2]],

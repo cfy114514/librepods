@@ -7,8 +7,10 @@ python3 android/tests/observation-read/run.py --negative-controls
 ```
 
 The runner uses a cached Kotlin compiler directly, without Gradle, downloads,
-Bluetooth access or an Android device. Compiler discovery checks
-`GRADLE_USER_HOME` and `/workspace/gradle-cache`; `--compiler-lib` overrides it.
+Bluetooth access or an Android device. For checkouts with Rust battery ingestion,
+it uses Cargo and its local crate cache to build the host JNI library offline.
+Compiler discovery checks `GRADLE_USER_HOME` and `/workspace/gradle-cache`.
+Use `--compiler-lib` to override it.
 Use `--android-root /path/to/android` for another checkout, `--service-source`
 for an immutable old service snapshot, or `--case` for one named case.
 
