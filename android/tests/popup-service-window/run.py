@@ -35,7 +35,8 @@ def collect_sources(here, source, args, build):
     generated.write_text(render((here / "PopupServiceWindowRegression.kt.in").read_text(encoding="utf-8"),
                                 substitutions), encoding="utf-8")
     production = [source / "presentation/overlays/PopupWindow.kt", source / "data/AirPods.kt",
-                  source / "bluetooth/BleLidState.kt", *overlay_dependencies(source)]
+                  source / "bluetooth/BleLidState.kt", source / "bluetooth/NativeBleStatus.kt",
+                  *overlay_dependencies(source)]
     print_sources(service_path, ble_path, activity_path, *production)
     sources = [*production, *platform_sources(window_tests), generated]
     return [*sources, resource_source(build, sources)]

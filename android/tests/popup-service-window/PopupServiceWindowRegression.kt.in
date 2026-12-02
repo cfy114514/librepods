@@ -14,6 +14,7 @@ import android.widget.VideoView
 import java.util.concurrent.atomic.AtomicLong
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.BleLidState
+import me.kavishdevar.librepods.bluetooth.BleStatusFields
 import me.kavishdevar.librepods.bluetooth.ProcessBleLidHistory
 import me.kavishdevar.librepods.data.AirPods4
 import me.kavishdevar.librepods.data.AirPodsBase
@@ -75,12 +76,16 @@ private class LidSource(private val airPodsStatusListener: LidListener) : AutoCl
     private val popupLidHistory = ProcessBleLidHistory.claim(Any())
     private val lidState = BleLidState()
     private var timestamp = 0L
+    private var lidOpenCounter = 0
     private var status: LidStatus? = null
 
     fun getMostRecentStatus() = status
 
     fun advertisement(open: Boolean) {
-        val parsedStatus = LidStatus(open)
+        if (open && status?.lidOpen != true) lidOpenCounter = (lidOpenCounter + 1) and 7
+        val lidOpenBit = if (open) 1L shl 27 else 0L
+        val fields = BleStatusFields((lidOpenCounter.toLong() shl 28) or lidOpenBit)
+        val parsedStatus = LidStatus(fields.lidOpen)
         status = parsedStatus
         val selectedPeer: String? = PEER
         val irkBase64 = sharedPreferences.getString("IRK", null)
