@@ -484,4 +484,22 @@ fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
 Each of the four ABIs exported the same JNI entry points as the previous checkpoint.
 Native and preview drawing commands matched across 4,675 release-note outlines.
 
+## Persisted battery readings
+
+Rust validates the three stored level and timestamp pairs. Kotlin reads the existing
+preference fields and types, normalizes the selected address, and publishes the accepted
+readings in left, right and case order. The file admits positive future timestamps.
+The display separately applies its existing clock and age checks.
+
+The host replay matched `21c7ec1` across all 8,905 trace records with the production
+store and repository. It covered malformed and mixed preference values, signed time
+boundaries, failed loads and writes, retry ordering, and selection changes before
+load and during save. Both revisions passed the 39 battery history JVM tests.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. The Rust
+suite passed 36 tests, the standalone suites passed 352 scenarios, and the SDP hook
+fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks.
+All four ABIs exported the saved-reading validation entry and the existing JNI interfaces.
+Native and preview drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

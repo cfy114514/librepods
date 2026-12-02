@@ -49,12 +49,19 @@ private object BatteryHistoryRepositories {
     private fun decode(values: Map<String, *>): BatteryHistorySnapshot {
         if (values["version"] != 1) return BatteryHistorySnapshot()
         val address = batteryHistoryIdentity(values["address"] as? String ?: "") ?: return BatteryHistorySnapshot()
+        val levels = IntArray(batteryComponents.size)
+        val times = LongArray(batteryComponents.size)
+        for ((index, component) in batteryComponents.withIndex()) {
+            levels[index] = values["level_$component"] as? Int ?: -1
+            times[index] = values["seen_$component"] as? Long ?: 0L
+        }
+        val accepted = NativeBatteryHistory.persistedReadingMask(
+            levels[0], times[0], levels[1], times[1], levels[2], times[2]
+        )
         return BatteryHistorySnapshot(address, buildMap(batteryComponents.size) {
-            for (component in batteryComponents) {
-                val level = values["level_$component"] as? Int
-                val observedAt = values["seen_$component"] as? Long
-                if (level != null && level in 0..100 && observedAt != null && observedAt > 0)
-                    put(component, BatteryHistoryReading(level, observedAt))
+            for ((index, component) in batteryComponents.withIndex()) {
+                if (accepted and (1 shl index) != 0)
+                    put(component, BatteryHistoryReading(levels[index], times[index]))
             }
         })
     }

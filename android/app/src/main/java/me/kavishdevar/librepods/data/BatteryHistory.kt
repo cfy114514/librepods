@@ -93,8 +93,13 @@ internal fun selectDisplayBatteries(
     return DisplayBatterySelection(candidates, oldestIndex)
 }
 
-private object NativeBatteryHistory {
+internal object NativeBatteryHistory {
     init { System.loadLibrary("librepods_core") }
+
+    /** Bits for valid saved readings in left, right, case order. */
+    external fun persistedReadingMask(
+        leftLevel: Int, leftAt: Long, rightLevel: Int, rightAt: Long, caseLevel: Int, caseAt: Long
+    ): Int
 
     /** Three eligibility bits followed by the 1-based oldest slot, or zero for no oldest slot. */
     external fun select(

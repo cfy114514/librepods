@@ -1,9 +1,23 @@
-//! Display eligibility and oldest observation for left, right and case history.
+//! Persisted and display eligibility for left, right and case history.
 use jni::JNIEnv;
 use jni::objects::JObject;
 use jni::sys::{jint, jlong};
 
 const SLOTS: usize = 3;
+
+fn valid_reading(level: jint, seen: jlong) -> bool {
+    (0..=100).contains(&level) && seen > 0
+}
+
+fn persisted_reading_mask(readings: [(jint, jlong); SLOTS]) -> jint {
+    let mut eligible = 0;
+    for (index, (level, seen)) in readings.into_iter().enumerate() {
+        if valid_reading(level, seen) {
+            eligible |= 1 << index;
+        }
+    }
+    eligible
+}
 
 fn selection(now: jlong, max_age: jlong, readings: [(jint, jlong); SLOTS]) -> jint {
     if max_age <= 0 {
@@ -12,7 +26,7 @@ fn selection(now: jlong, max_age: jlong, readings: [(jint, jlong); SLOTS]) -> ji
     let mut eligible = 0;
     let mut oldest = None;
     for (index, (level, seen)) in readings.into_iter().enumerate() {
-        if !(0..=100).contains(&level) || !(1..=now).contains(&seen) || now - seen > max_age {
+        if !valid_reading(level, seen) || seen > now || now - seen > max_age {
             continue;
         }
         eligible |= 1 << index;
@@ -21,6 +35,24 @@ fn selection(now: jlong, max_age: jlong, readings: [(jint, jlong); SLOTS]) -> ji
         }
     }
     eligible | oldest.map_or(0, |(index, _)| ((index + 1) as jint) << SLOTS)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatteryHistory_persistedReadingMask(
+    _: JNIEnv,
+    _: JObject,
+    left_level: jint,
+    left_at: jlong,
+    right_level: jint,
+    right_at: jlong,
+    case_level: jint,
+    case_at: jlong,
+) -> jint {
+    persisted_reading_mask([
+        (left_level, left_at),
+        (right_level, right_at),
+        (case_level, case_at),
+    ])
 }
 
 #[unsafe(no_mangle)]
@@ -50,6 +82,17 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatteryHistory_s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_readings_accept_valid_future_timestamps() {
+        let readings = [(0, 1), (100, jlong::MAX), (101, 42)];
+        assert_eq!(persisted_reading_mask(readings), 0b011);
+        assert_eq!(selection(42, 42, readings), 0b01_001);
+        assert_eq!(
+            persisted_reading_mask([(-1, 1), (50, 0), (100, jlong::MIN)]),
+            0
+        );
+    }
 
     #[test]
     fn expiry_is_inclusive_and_only_eligible_history_can_be_oldest() {
