@@ -107,6 +107,13 @@ internal class GlassButtonPress(val scope: CoroutineScope) {
         val scale = lerp(1f, 1f + maxScale, pressure.value)
         val drag = offset.value
         val limit = size.minDimension
+        if (drag == Offset.Zero && limit > 0f) {
+            translationX = 0f
+            translationY = 0f
+            scaleX = scale
+            scaleY = scale
+            return@with
+        }
         translationX = limit * tanh(0.05f * drag.x / limit)
         translationY = limit * tanh(0.05f * drag.y / limit)
         val angle = atan2(drag.y, drag.x)
