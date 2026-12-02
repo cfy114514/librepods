@@ -91,7 +91,6 @@ fun StyledScaffold(
 ) {
     val isDarkTheme = isSystemInDarkTheme()
     val apple = appleColors(isDarkTheme)
-    val hazeState = rememberHazeState(blurEnabled = true)
     val material = LocalDesignSystem.current == DesignSystem.Material
     val containerColor = MaterialTheme.colorScheme.surfaceContainer
     val contentBox: @Composable (Modifier) -> Unit = { bodyModifier ->
@@ -159,9 +158,9 @@ fun StyledScaffold(
                     modifier
                         .then(if (visible) Modifier.padding(paddingValues) else Modifier)
                         .fillMaxSize()
-                        .hazeSource(hazeState)
                 )
             } else {
+                val hazeState = rememberHazeState(blurEnabled = true)
                 val topPadding = paddingValues.calculateTopPadding()
                 val startPadding = paddingValues.calculateLeftPadding(LocalLayoutDirection.current)
                 val endPadding = paddingValues.calculateRightPadding(LocalLayoutDirection.current)
