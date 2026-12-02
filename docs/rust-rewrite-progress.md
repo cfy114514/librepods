@@ -44,9 +44,9 @@ Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if J
 
 The overnight work window ended on 2026-12-02 at 08:00 Asia/Shanghai.
 
-## Source reduction and Liquid Glass
+## Historical source counts and Liquid Glass
 
-Count nonblank lines in tracked first-party Android production Kotlin, Java, Rust, C and C++ sources and headers under `android/app/src/main`. Exclude the vendored XZ decoder, tests, resources and generated files. The baseline is `801b5ad`, the parent of the first Android Rust commit.
+The current Rust migration is evaluated by feature completeness, protocol behavior and Liquid Glass parity. The source counts here record earlier checkpoints. They counted nonblank lines in tracked first-party Android production Kotlin, Java, Rust, C and C++ sources and headers under `android/app/src/main`, excluding the vendored XZ decoder, tests, resources and generated files. The baseline was `801b5ad`, the parent of the first Android Rust commit.
 
 | Checkpoint | Lines | Change from baseline |
 | --- | ---: | ---: |
@@ -72,7 +72,6 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Bound Rust AACP startup frames and shared device settings rows | 27,128 | −20.43% |
 | Rust ear and conversation dispatch, shared battery ownership and presentation | 27,025 | −20.74% |
 | Lease-bound ATT warm-up reads and shared connection health evidence | 26,993 | −20.83% |
-| Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
 - The unused Radare offset finder and Bluetooth metadata declarations were removed. The rebuilt FOSS and Play APKs retain the Xposed Java and native entry lists and the native hook in all four ABIs.
@@ -238,5 +237,15 @@ The standalone suites passed 328 scenarios, including all 12 ATT lifecycle cases
 FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both debug APKs passed signature, 16 KiB ZIP alignment and four-ABI checks.
 
 This checkpoint removes another 32 nonblank production lines. The source is 7,102 lines below the original count, with 9,946 lines remaining to reach half.
+
+## TiPi response migration
+
+Rust validates one address snapshot for both new-device responses and encodes them in one JNI call. The encoder preserves the source address's original case, the wire format and the Media Information then Add Device order. An invalid address rejects the entire pair. Android sends the pair and ownership-release replies through the AACP socket and device session that received the initiating packet. An ordinary failure on the first new-device write still allows the second write to be attempted on that session.
+
+Separately compiled JNI builds matched `303cca8` for 20,240 paired inputs and 32,256 individual routing requests. The inputs covered valid mixed-case addresses, malformed addresses, consistently rejected requests and existing individual packet bytes and exceptions.
+
+The hosted routing replay preserved the golden packet order and reproduced two stale-writer failures against `303cca8`. In the updated implementation both tests pass, including socket replacement and a new device session on the same socket. All 50 scene cases and 11 Rust tests passed.
+
+FOSS and Play Debug each built and passed 738 JVM tests and Android Lint. The standalone suites passed 332 scenarios, and native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the paired encoder on all four ABIs. Liquid Glass pixel parity remains unverified on a device.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

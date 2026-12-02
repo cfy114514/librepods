@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
+import me.kavishdevar.librepods.bluetooth.tipi.tipiIntegrationCases
 
 internal typealias Identifier = ControlCommandIdentifiers
 internal typealias IntegrationCase = Pair<String, () -> Unit>
@@ -316,7 +317,7 @@ private fun aacpIntegrationCases(): List<IntegrationCase> = listOf(
 )
 
 fun main(args: Array<String>) {
-    val all = aacpIntegrationCases() + sceneIntegrationCases() + startupIntegrationCases()
+    val all = aacpIntegrationCases() + sceneIntegrationCases() + startupIntegrationCases() + tipiIntegrationCases()
     val selected = if (args.isEmpty()) all else all.filter { it.first == args.single() }
     expect(selected.isNotEmpty(), "Unknown integration case: ${args.toList()}")
     var failed = 0

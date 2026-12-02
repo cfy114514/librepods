@@ -1,7 +1,7 @@
 use super::{HEADER, invalid_packet};
 use jni::JNIEnv;
 use jni::objects::{JObject, JString};
-use jni::sys::{jbyteArray, jint};
+use jni::sys::{jbyteArray, jint, jobjectArray};
 use std::borrow::Cow;
 use std::ptr;
 
@@ -31,10 +31,9 @@ fn target_address(target: &str) -> Option<[u8; 6]> {
 
 fn encode(
     request: jint,
-    target: &str,
+    address: [u8; 6],
     source: &[u8],
 ) -> Result<([u8; MAX_PACKET_SIZE], usize), &'static str> {
-    let address = target_address(target).ok_or("Invalid TiPi target address")?;
     let (size, dictionary, parts): (usize, u8, &[&[u8]]) = match request {
         NEW_DEVICE_MEDIA => (
             116,
@@ -135,8 +134,41 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
             .then(|| env.get_string(&source))
             .transpose()?;
         let source: Cow<'_, str> = source_java.as_ref().map_or(Cow::Borrowed(""), Cow::from);
-        let (packet, end) = encode(request, &target, source.as_bytes())
+        let Some(address) = target_address(&target) else {
+            return invalid_packet(env, "Invalid TiPi target address");
+        };
+        let (packet, end) = encode(request, address, source.as_bytes())
             .or_else(|message| invalid_packet(env, message))?;
         Ok(env.byte_array_from_slice(&packet[..end])?.into_raw())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeNewRoutingDevice(
+    env: JNIEnv,
+    _: JObject,
+    source: JString,
+    target: JString,
+) -> jobjectArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let source_java = env.get_string(&source)?;
+        let source: Cow<'_, str> = (&source_java).into();
+        let target_java = env.get_string(&target)?;
+        let target: Cow<'_, str> = (&target_java).into();
+        let Some(address) = target_address(&target) else {
+            return Ok(ptr::null_mut());
+        };
+        if target_address(&source).is_none() {
+            return Ok(ptr::null_mut());
+        }
+
+        let frames = env.new_object_array(2, "[B", JObject::null())?;
+        for (index, request) in [NEW_DEVICE_MEDIA, ADD_DEVICE].into_iter().enumerate() {
+            let (packet, end) = encode(request, address, source.as_bytes())
+                .or_else(|message| invalid_packet(env, message))?;
+            let frame = env.byte_array_from_slice(&packet[..end])?;
+            env.set_object_array_element(&frames, index as jint, frame)?;
+        }
+        Ok(frames.into_raw())
     })
 }

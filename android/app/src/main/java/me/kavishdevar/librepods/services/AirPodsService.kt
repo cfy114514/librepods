@@ -888,14 +888,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             override fun onOwnershipToFalseRequest(sender: String, reasonReverseTapped: Boolean) {
-                currentPacketPeer() ?: return
+                val receipt = currentRoutingReceipt() ?: return
                 revokeAudioRestore(ownershipLost = true)
                 val senderName = deviceName(sender)
                 Log.d(
                     TAG,
                     "other device has hijacked the connection, reasonReverseTapped: $reasonReverseTapped"
                 )
-                releaseConnectionOwnership()
+                releaseConnectionOwnership(receipt)
                 disconnectAudio(
                     this@AirPodsService, device
                 )
@@ -917,8 +917,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 showMovedToDevice(deviceName(sender), reversed = false)
             }
 
-            private fun releaseConnectionOwnership() {
-                aacpManager.sendControlCommand(AACPManager.Companion.ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(0))
+            private fun releaseConnectionOwnership(receipt: ControlObservations) {
+                val packet = aacpManager.createFramedControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(0))
+                aacpManager.sendPacket(packet, receipt.socket) { canReplyTo(receipt) }
             }
 
             private fun deviceName(address: String) =
@@ -1010,7 +1011,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             override fun onAudioSourceReceived(audioSource: ByteArray) {
-                currentPacketPeer() ?: return
+                val receipt = currentRoutingReceipt() ?: return
                 Log.d(
                     "AirPodsParser",
                     "Audio source changed mac: ${aacpManager.audioSource?.mac}, type: ${aacpManager.audioSource?.type?.name}"
@@ -1020,13 +1021,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                         "AirPodsParser",
                         "Audio source is another device, better to give up aacp control"
                     )
-                    releaseConnectionOwnership()
+                    releaseConnectionOwnership(receipt)
                     revokeAudioRestore(ownershipLost = true)
                 }
             }
 
             override fun onConnectedDevicesReceived(connectedDevices: List<AACPManager.Companion.ConnectedDevice>) {
-                currentPacketPeer() ?: return
+                val receipt = currentRoutingReceipt() ?: return
                 fun logDevice(event: String, device: AACPManager.Companion.ConnectedDevice) {
                     Log.d("AirPodsParser", "$event device: ${device.mac}, info1: ${device.info1}, info2: ${device.info2})")
                 }
@@ -1039,8 +1040,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 for (device in newDevices) {
                     logDevice("New connected", device)
                     Log.d(TAG, "Sending new Tipi packet for device ${device.mac}, and sending media info to the device")
-                    aacpManager.sendMediaInformationNewDevice(localMac, device.mac)
-                    aacpManager.sendAddTiPiDevice(localMac, device.mac)
+                    aacpManager.sendNewRoutingDevice(localMac, device.mac, receipt.socket) { canReplyTo(receipt) }
                 }
             }
 
@@ -1073,6 +1073,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return null
         return socket.remoteDevice.address.takeIf { it.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true) }
     }
+
+    private fun canReplyTo(receipt: ControlObservations): Boolean =
+        aacpManager.isCurrentDeviceSession(receipt.deviceSession) && isCurrentControlSocket(receipt.socket)
+
+    private fun currentRoutingReceipt(): ControlObservations? = receivedControlObservations.get()?.takeIf(::canReplyTo)
 
     private fun currentPacketPeer(): String? = receivedControlObservations.get()?.socket?.let { socket ->
         currentSocketPeer(socket) { BluetoothConnectionManager.aacpSocket }

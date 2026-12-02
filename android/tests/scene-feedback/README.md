@@ -37,6 +37,12 @@ The integration cases check these contracts:
   monotonic across a reset.
 - TiPi routing reads only the bytes delivered by the socket, publishes the
   device type before callbacks, and suppresses callbacks for a retired source.
+- The service's TiPi new-device callback sends checked-in golden media and
+  add-device frames in order, preserving the local address casing. A still-current
+  callback attempts the second frame after a first-write failure. Replacing
+  the socket or resetting its device session between the writes prevents the
+  second frame. Both incoming ownership-release paths use the same captured
+  socket and session and stop if it retires before the write.
 - Receive stamps precede ordinary callbacks. A callback that synchronously
   dispatches another command cannot make an earlier report look fresh.
 - Dispatch occurs inside the actual output stream monitor after waiting and the

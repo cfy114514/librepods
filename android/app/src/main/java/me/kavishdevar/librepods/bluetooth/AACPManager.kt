@@ -403,9 +403,6 @@ class AACPManager {
     internal fun createFramedControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
         NativeAacp.encodeControlCommand(identifier, data)
 
-    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean =
-        sendPacket(createFramedControlCommandPacket(identifier, value))
-
     fun parseProximityKeysResponse(data: ByteArray): Map<ProximityKeyType, ByteArray> {
         var offsets = NativeAacp.proximityKeyOffsets(data)
         val keys = mutableMapOf<ProximityKeyType, ByteArray>()
@@ -613,18 +610,8 @@ class AACPManager {
         return NativeAacp.encodeRename(name)
     }
 
-    private val routingAddress = Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
-
-    private fun validRoutingAddresses(self: String, target: String? = null): Boolean {
-        if (routingAddress.matches(self) && (target == null || routingAddress.matches(target))) return true
-        val targetInfo = target?.let { ", targetMacAddress=$it" }.orEmpty()
-        Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$self$targetInfo")
-        return false
-    }
-
     private enum class RoutingRequest(val code: Int) {
-        NEW_DEVICE_MEDIA(0), MEDIA_STOPPED(1), MEDIA_PLAYING(2), TAKEOVER(3),
-        SHOW_NEARBY_UI(4), REVERSE_TAKEOVER(5), ADD_DEVICE(6)
+        MEDIA_STOPPED(1), MEDIA_PLAYING(2), TAKEOVER(3), SHOW_NEARBY_UI(4), REVERSE_TAKEOVER(5)
     }
 
     private fun routingPacket(request: RoutingRequest, target: String, source: String? = null): ByteArray =
@@ -633,11 +620,18 @@ class AACPManager {
     private fun mediaRoutingRequest(streamingState: Boolean): RoutingRequest =
         if (streamingState) RoutingRequest.MEDIA_PLAYING else RoutingRequest.MEDIA_STOPPED
 
-    fun sendMediaInformationNewDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
-        Log.d(TAG, "SELFMAC: ${selfMacAddress}, TARGETMAC: $targetMacAddress")
+    internal fun sendNewRoutingDevice(
+        selfMacAddress: String, targetMacAddress: String, socket: BluetoothSocket, canSend: () -> Boolean
+    ) {
+        val (media, addDevice) = NativeAacp.encodeNewRoutingDevice(selfMacAddress, targetMacAddress) ?: run {
+            Log.w(TAG, "Invalid MAC address format, got: selfMacAddress=$selfMacAddress, targetMacAddress=$targetMacAddress")
+            return
+        }
+        Log.d(TAG, "SELFMAC: $selfMacAddress, TARGETMAC: $targetMacAddress")
         Log.d(TAG, "Sending Media Information packet to $targetMacAddress")
-        return sendPacket(routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress))
+        sendPacket(media, socket, canSend)
+        Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
+        sendPacket(addDevice, socket, canSend)
     }
 
     internal fun createMediaInformationData(selfMacAddress: String, streamingState: Boolean): ByteArray? {
@@ -672,12 +666,6 @@ class AACPManager {
         val packets = createTakeoverPackets(selfMacAddress, reverse) ?: return false
         for (packet in packets) if (!sendPacket(packet, socket, current)) return false
         return current()
-    }
-
-    fun sendAddTiPiDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
-        if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
-        Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
-        return sendPacket(routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress))
     }
 
     data class ControlCommand(

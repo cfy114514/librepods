@@ -1,0 +1,193 @@
+@file:OptIn(ExperimentalStdlibApi::class)
+
+package me.kavishdevar.librepods.bluetooth.tipi
+
+import android.bluetooth.BluetoothSocket
+import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.lang.reflect.Proxy
+import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
+import me.kavishdevar.librepods.bluetooth.BluetoothConnectionManager
+import me.kavishdevar.librepods.bluetooth.IntegrationCase
+import me.kavishdevar.librepods.bluetooth.WireSocket
+import me.kavishdevar.librepods.bluetooth.expect
+import me.kavishdevar.librepods.bluetooth.expectBytes
+
+private const val sourceMac = "a0:B1:c2:D3:e4:F5"
+private val header = byteArrayOf(4, 0, 4, 0)
+private val wireAddress = byteArrayOf(1, 0x23, 0x45, 0x67, -119, -85)
+private val connectedDevice = header + byteArrayOf(0x2e, 0, 0, 0, 1) + wireAddress + byteArrayOf(0, 0)
+private val audioSource = header + byteArrayOf(0x0e, 0) + wireAddress.reversedArray() + 2
+private val ownershipToFalse = header + byteArrayOf(0x11, 0) + wireAddress.reversedArray() +
+    "Mac\u0000SetOwnershipToFalse".encodeToByteArray()
+private val release = header + byteArrayOf(9, 0, 6, 0, 0, 0, 0)
+
+private object MediaController {
+    fun sendPause() = Unit
+}
+
+private class RecordingWire : OutputStream() {
+    var failFirstWrite = false
+    var afterWrite: () -> Unit = {}
+    val attempts = mutableListOf<ByteArray>()
+    val written = mutableListOf<ByteArray>()
+
+    override fun write(value: Int) = error("The service must send a complete packet")
+
+    override fun write(packet: ByteArray) {
+        attempts += packet.copyOf()
+        if (failFirstWrite && attempts.size == 1) throw IOException("Controlled first TiPi send failure")
+        written += packet.copyOf()
+        afterWrite()
+    }
+}
+
+/** The callbacks and device-generation gates are production excerpts. Android policy is stubbed. */
+private class AirPodsService : AutoCloseable {
+    private class ControlObservations(val socket: BluetoothSocket, val deviceSession: Long)
+    private val TAG = "TiPiFixture"
+    val wire = RecordingWire()
+    private val socket = WireSocket(wire)
+    val aacpManager = AACPManager()
+    private val receivedControlObservations = ThreadLocal<ControlObservations>()
+    private val device = Any()
+    private var disconnectedBecauseReversed = false
+    var fixtureLocalMac = sourceMac
+    var onLocalAddress: () -> Unit = {}
+    var onRevoke: () -> Unit = {}
+    private val localMac: String get() {
+        onLocalAddress()
+        return fixtureLocalMac
+    }
+
+    init {
+        BluetoothConnectionManager.aacpSocket = socket
+        aacpManager.beginDeviceSession()
+        val callback = AACPManager.PacketCallback::class.java
+        val noOp = Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, _, _ -> null } as AACPManager.PacketCallback
+        aacpManager.setPacketCallback(object : AACPManager.PacketCallback by noOp {
+@@OWNERSHIP_CALLBACK@@
+@@OTHER_CALLBACKS@@
+        })
+    }
+
+    private fun isCurrentControlSocket(socket: BluetoothSocket) =
+        socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
+    private fun currentPacketPeer() = receivedControlObservations.get()?.socket?.takeIf(::isCurrentControlSocket)?.let { sourceMac }
+    private fun revokeAudioRestore(ownershipLost: Boolean) {
+        expect(ownershipLost, "Unexpected non-ownership revoke")
+        onRevoke()
+    }
+    private fun disconnectAudio(service: AirPodsService, device: Any) = Unit
+    private fun sendBatteryNotification() = Unit
+    private fun showMovedToDevice(name: String, reversed: Boolean) = Unit
+    private fun deviceName(address: String) = "Other device"
+
+@@REPLY_HELPERS@@
+@@RELEASE@@
+
+    fun receive(packet: ByteArray) {
+        val generation = aacpManager.captureDeviceSession()
+        receivedControlObservations.set(ControlObservations(socket, generation))
+        try {
+            aacpManager.receiveSocketPacket(packet.copyOf(1024), packet.size, generation) { isCurrentControlSocket(socket) }
+        } finally {
+            receivedControlObservations.remove()
+        }
+    }
+
+    override fun close() {
+        BluetoothConnectionManager.aacpSocket = null
+    }
+}
+
+private val advertisedFrames by lazy {
+    val fixtures = requireNotNull(AirPodsService::class.java.getResourceAsStream("/tipi-routing-packets.txt"))
+        .bufferedReader().useLines { lines ->
+            lines.filterNot { it.isBlank() || it.startsWith("#") }.associate { line ->
+                val (name, bytes) = line.split(' ')
+                name to (header + bytes.hexToByteArray())
+            }
+        }
+    listOf(fixtures.getValue("media_new"), fixtures.getValue("add_peer"))
+}
+
+private fun checkFrames(expected: List<ByteArray>, actual: List<ByteArray>) {
+    expect(expected.size == actual.size, "Expected ${expected.size} frames, got ${actual.size}")
+    expected.zip(actual).forEachIndexed { index, (wanted, got) -> expectBytes(wanted, got, "Frame $index") }
+}
+
+private fun newDeviceFramePairKeepsWireOrderAndIndependentFailure() {
+    for (failFirst in listOf(false, true)) {
+        AirPodsService().use { fixture ->
+            fixture.wire.failFirstWrite = failFirst
+            fixture.receive(connectedDevice)
+            checkFrames(advertisedFrames, fixture.wire.attempts)
+            checkFrames(if (failFirst) advertisedFrames.drop(1) else advertisedFrames, fixture.wire.written)
+
+            fixture.receive(connectedDevice)
+            checkFrames(advertisedFrames, fixture.wire.attempts)
+        }
+    }
+    AirPodsService().use { fixture ->
+        fixture.fixtureLocalMac = " $sourceMac"
+        fixture.receive(connectedDevice)
+        expect(fixture.wire.attempts.isEmpty(), "Malformed source was accepted")
+    }
+}
+
+private fun newDeviceFramePairCannotRetarget() {
+    for (sameSocket in listOf(false, true)) {
+        AirPodsService().use { fixture ->
+            val replacement = WireSocket()
+            fixture.wire.afterWrite = {
+                if (sameSocket) fixture.aacpManager.beginDeviceSession()
+                else BluetoothConnectionManager.aacpSocket = replacement
+            }
+            fixture.receive(connectedDevice)
+            expect((replacement.wire as ByteArrayOutputStream).size() == 0, "New-device reply reached replacement socket")
+            checkFrames(advertisedFrames.take(1), fixture.wire.attempts)
+        }
+    }
+}
+
+private fun activeRoutingCallbacksReleaseOwnership() {
+    for (event in listOf(ownershipToFalse, audioSource)) {
+        AirPodsService().use { fixture ->
+            fixture.receive(event)
+            checkFrames(listOf(release), fixture.wire.written)
+        }
+    }
+}
+
+private fun staleRoutingCallbacksDoNotReleaseReplacementOwnership() {
+    for (event in listOf(ownershipToFalse, audioSource)) for (sameSocket in listOf(false, true)) {
+        AirPodsService().use { fixture ->
+            val replacement = WireSocket()
+            var retired = false
+            val retire = {
+                if (!retired) {
+                    retired = true
+                    if (sameSocket) fixture.aacpManager.beginDeviceSession()
+                    else BluetoothConnectionManager.aacpSocket = replacement
+                }
+            }
+            if (event === ownershipToFalse) fixture.onRevoke = retire
+            else fixture.onLocalAddress = retire
+            fixture.receive(event)
+            expect(retired, "Replacement was not triggered inside the actual callback")
+            expect(fixture.wire.attempts.isEmpty(), "Stale ownership reply used the old output under its new session")
+            expect((replacement.wire as ByteArrayOutputStream).size() == 0, "Stale ownership reply targeted replacement socket")
+        }
+    }
+}
+
+internal fun tipiIntegrationCases(): List<IntegrationCase> = listOf(
+    "tipi_new_device_wire_order_and_first_write_failure" to ::newDeviceFramePairKeepsWireOrderAndIndependentFailure,
+    "tipi_new_device_pair_keeps_captured_socket_and_session" to ::newDeviceFramePairCannotRetarget,
+    "tipi_active_routing_callbacks_release_ownership" to ::activeRoutingCallbacksReleaseOwnership,
+    "tipi_retired_routing_callbacks_cannot_release_replacement" to ::staleRoutingCallbacksDoNotReleaseReplacementOwnership,
+)

@@ -105,6 +105,22 @@ def extracted_startup(snapshot, template):
     return template.replace("@@IMMEDIATE@@", immediate).replace("@@DELAYED@@", delayed).encode()
 
 
+def extracted_tipi(snapshot, template):
+    text = snapshot[SERVICE_SOURCE].decode().replace("\r\n", "\n")
+    ownership = between(text, "            override fun onOwnershipToFalseRequest(",
+                        "            override fun onShowNearbyUI(")
+    callbacks = between(text, "            override fun onAudioSourceReceived(",
+                        "            override fun onHeadphoneAccommodationReceived(")
+    release = between(text, "            private fun releaseConnectionOwnership(",
+                      "            private fun deviceName(")
+    first_reply_helper = "    private fun canReplyTo("
+    helpers = between(text, first_reply_helper, "    private fun currentPacketPeer(") if first_reply_helper in text else ""
+    return (template.replace("@@OWNERSHIP_CALLBACK@@", ownership)
+            .replace("@@OTHER_CALLBACKS@@", callbacks)
+            .replace("@@REPLY_HELPERS@@", helpers)
+            .replace("@@RELEASE@@", release)).encode()
+
+
 def main():
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
@@ -142,6 +158,8 @@ def main():
             harness_bytes[Path(name)] = (test_sources / name).read_bytes()
     service_template = (here / "InteractiveService.kt.in").read_text()
     startup_template = (here / "StartupIntegration.kt.in").read_text()
+    tipi_template = (here / "TiPiIntegration.kt.in").read_text()
+    tipi_fixtures = (here.parents[1] / "app/src/test/resources/tipi-routing-packets.txt").read_bytes()
     revision = subprocess.run(["git", "-C", str(android_root), "rev-parse", "HEAD"],
                               text=True, capture_output=True)
     dirty = subprocess.run(["git", "-C", str(android_root), "status", "--porcelain", "--", "."],
@@ -154,6 +172,7 @@ def main():
         _, excerpts = extracted_manual_scene_adapter(source_bytes)
         extracted_interactive_service(source_bytes, service_template)
         extracted_startup(source_bytes, startup_template)
+        extracted_tipi(source_bytes, tipi_template)
     except ValueError as error:
         parser.error(str(error))
     print(f"Extracted SHA256 {hashlib.sha256(excerpts).hexdigest()} ViewModel manual prefix, mapper and synchronizer", flush=True)
@@ -181,6 +200,9 @@ def main():
         startup_source = build / "StartupIntegration.kt"
         startup_source.write_bytes(extracted_startup(snapshot, startup_template))
         sources.append(startup_source)
+        tipi_source = build / "TiPiIntegration.kt"
+        tipi_source.write_bytes(extracted_tipi(snapshot, tipi_template))
+        sources.append(tipi_source)
         resources = re.findall(r"R\.(drawable|string)\.(\w+)",
                                (snapshot["data/AirPods.kt"] + snapshot["data/Packets.kt"]).decode())
         resource_stub = build / "R.kt"
@@ -199,6 +221,7 @@ def main():
         subprocess.run([java, "-cp", str(compiler_lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                         "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", classpath,
                         "-d", str(classes), *map(str, sources)], check=True)
+        (classes / "tipi-routing-packets.txt").write_bytes(tipi_fixtures)
         command = [java, f"-Djava.library.path={native_target / 'debug'}",
                    "-cp", os.pathsep.join([str(classes), classpath]),
                    "me.kavishdevar.librepods.bluetooth.AacpFeedbackIntegrationKt"]

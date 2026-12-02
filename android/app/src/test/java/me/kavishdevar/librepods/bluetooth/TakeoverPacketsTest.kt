@@ -24,10 +24,22 @@ class TakeoverPacketsTest {
             }
         }
         assertEquals(expected.keys, RoutingFixture.entries.map { it.resourceName }.toSet())
+        val header = byteArrayOf(4, 0, 4, 0)
         for (request in RoutingFixture.entries) {
             val sender = source.takeIf { request.hasSource }
-            assertArrayEquals(request.resourceName, byteArrayOf(4, 0, 4, 0) + expected.getValue(request.resourceName),
+            assertArrayEquals(request.resourceName, header + expected.getValue(request.resourceName),
                 request.packet(target, sender))
+        }
+        val frames = checkNotNull(NativeAacp.encodeNewRoutingDevice(source, target))
+        assertEquals(2, frames.size)
+        assertArrayEquals(header + expected.getValue("media_new"), frames[0])
+        assertArrayEquals(header + expected.getValue("add_peer"), frames[1])
+    }
+
+    @Test fun newRoutingDeviceRejectsMalformedSourceAndTargetAddresses() {
+        for (bad in listOf("", " $self", "$self\n", "GG:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE", "AA:BB:CC:DD:EE:FFF")) {
+            assertNull(NativeAacp.encodeNewRoutingDevice(bad, other))
+            assertNull(NativeAacp.encodeNewRoutingDevice(self, bad))
         }
     }
 

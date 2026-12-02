@@ -23,6 +23,7 @@ internal object NativeAacp {
     external fun encodeStartupRequest(opcode: Byte, keyMask: Byte): ByteArray
     external fun encodeRename(name: String): ByteArray
     external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray
+    external fun encodeNewRoutingDevice(source: String, target: String): Array<ByteArray>?
 
     /** Returns the sender address in the low six bytes and event metadata above it. */
     external fun decodeAudioSource(packet: ByteArray): Long
