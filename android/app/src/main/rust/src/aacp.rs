@@ -4,7 +4,6 @@ use jni::objects::{JByteArray, JIntArray, JObject, JString};
 use jni::sys::{
     JNI_FALSE, JNI_TRUE, jboolean, jbyte, jbyteArray, jint, jintArray, jlong, jlongArray,
 };
-use std::borrow::Cow;
 use std::ptr;
 
 mod routing;
@@ -19,6 +18,7 @@ const SMART_ROUTING_RESPONSE: u8 = 0x11;
 const HEAD_TRACKING: u8 = 0x17;
 const STEM_PRESS: u8 = 0x19;
 const RENAME: u8 = 0x1a;
+const MAX_RENAME_BYTES: usize = u8::MAX as usize;
 const INFORMATION: u8 = 0x1d;
 const ENABLE_HEADPHONE_EQ: u8 = 0x29;
 const CONNECTED_DEVICES: u8 = 0x2e;
@@ -205,6 +205,76 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     })
 }
 
+#[repr(i32)]
+enum RenameError {
+    TooLong = 1,
+    Invalid = 2,
+}
+
+fn rename_name_bytes(
+    env: &JNIEnv,
+    name: &JString,
+    mut bytes: Option<&mut [u8]>,
+) -> JniResult<Result<u8, RenameError>> {
+    if name.is_null() {
+        return Err(Error::NullPtr("rename name"));
+    }
+
+    let raw = env.get_native_interface();
+    // SAFETY: The current JNI invocation provides a valid interface and a non-null String.
+    // The region copy writes exactly `length` code units into a buffer of at least that size.
+    let mut units = [0; MAX_RENAME_BYTES];
+    let length = unsafe {
+        let interface = &**raw;
+        let get_length = interface
+            .GetStringLength
+            .ok_or(Error::JNIEnvMethodNotFound("GetStringLength"))?;
+        let length = get_length(raw, name.as_raw());
+        if length as usize > units.len() {
+            return Ok(Err(RenameError::TooLong));
+        }
+        let get_region = interface
+            .GetStringRegion
+            .ok_or(Error::JNIEnvMethodNotFound("GetStringRegion"))?;
+        get_region(raw, name.as_raw(), 0, length, units.as_mut_ptr());
+        length as usize
+    };
+    if env.exception_check()? {
+        return Err(Error::JavaException);
+    }
+
+    let mut byte_count = 0;
+    for character in char::decode_utf16(units[..length].iter().copied()) {
+        let Ok(character) = character else {
+            return Ok(Err(RenameError::Invalid));
+        };
+        if character == '\0' {
+            return Ok(Err(RenameError::Invalid));
+        }
+        let end = byte_count + character.len_utf8();
+        // Check every code unit before reporting byte overflow so malformed names keep priority.
+        if let Some(output) = bytes
+            .as_deref_mut()
+            .and_then(|bytes| bytes.get_mut(byte_count..end))
+        {
+            character.encode_utf8(output);
+        }
+        byte_count = end;
+    }
+    Ok(u8::try_from(byte_count).map_err(|_| RenameError::TooLong))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_validateRename(
+    env: JNIEnv,
+    _: JObject,
+    name: JString,
+) -> jint {
+    crate::jni_or(env, RenameError::Invalid as jint, |env| {
+        Ok(rename_name_bytes(env, &name, None)?.map_or_else(|error| error as jint, |_| 0))
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encodeRename(
     env: JNIEnv,
@@ -212,19 +282,15 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     name: JString,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        let java_name = env.get_string(&name)?;
-        let utf8: Cow<'_, str> = (&java_name).into();
-        let bytes = utf8.as_bytes();
-        let Ok(byte_count) = u8::try_from(bytes.len()) else {
-            return invalid_packet(env, "Invalid AirPods name");
-        };
         let command_start = HEADER.len();
         let name_start = command_start + 5;
-        let end = name_start + bytes.len();
-        let mut packet = [0; HEADER.len() + 5 + u8::MAX as usize];
+        let mut packet = [0; HEADER.len() + 5 + MAX_RENAME_BYTES];
+        let Ok(byte_count) = rename_name_bytes(env, &name, Some(&mut packet[name_start..]))? else {
+            return invalid_packet(env, "Invalid AirPods name");
+        };
         packet[..command_start].copy_from_slice(&HEADER);
         packet[command_start..name_start].copy_from_slice(&[RENAME, 0, 1, byte_count, 0]);
-        packet[name_start..end].copy_from_slice(bytes);
+        let end = name_start + usize::from(byte_count);
         Ok(env.byte_array_from_slice(&packet[..end])?.into_raw())
     })
 }

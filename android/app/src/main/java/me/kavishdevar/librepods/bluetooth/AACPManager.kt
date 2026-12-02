@@ -609,7 +609,7 @@ class AACPManager {
         RtBuddyHeadTracking.legacySettingPacket(enabled, alternate)
 
     internal fun createFramedRenamePacket(name: String): ByteArray {
-        require(me.kavishdevar.librepods.data.airPodsNameProblem(name) == null) { "Invalid AirPods name" }
+        require(name.isNotBlank()) { "Invalid AirPods name" }
         return NativeAacp.encodeRename(name)
     }
 

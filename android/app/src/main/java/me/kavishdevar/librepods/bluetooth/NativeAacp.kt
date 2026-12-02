@@ -10,6 +10,8 @@ internal object NativeAacp {
     const val SHORT_HEADER = -2L
     const val TRUNCATED_PAYLOAD = -3L
     const val INVALID_STEM_PRESS_SIZE = 0x10000
+    const val VALID_RENAME = 0
+    const val RENAME_TOO_LONG = 1
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
@@ -22,6 +24,9 @@ internal object NativeAacp {
     external fun decodeControlCommand(packet: ByteArray): Long
 
     external fun encodeStartupRequest(opcode: Byte, keyMask: Byte): ByteArray
+
+    /** Validates the wire name after the caller has checked whether it is blank. */
+    external fun validateRename(name: String): Int
     external fun encodeRename(name: String): ByteArray
     external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray
     external fun encodeNewRoutingDevice(source: String, target: String): Array<ByteArray>?

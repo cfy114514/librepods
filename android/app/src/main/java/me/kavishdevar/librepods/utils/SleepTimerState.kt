@@ -13,24 +13,33 @@ internal data class SleepTimerRecord(
     fun valid(): Boolean = token.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
         batteryHistoryIdentity(address) == address && mode in 1..4 && endWall > 0 && endElapsed >= 0
     fun matches(selected: String): Boolean = batteryHistoryIdentity(selected) == address
-    fun remaining(clock: TimerClock): Long =
-        ((if (boot >= 0 && boot == clock.boot) endElapsed - clock.elapsed else endWall - clock.wall)).coerceAtLeast(0)
-    fun deliveryRemaining(clock: TimerClock): Long {
-        if (!delivering || (boot >= 0 && clock.boot >= 0 && boot != clock.boot)) return 0
-        return ((if (boot >= 0 && boot == clock.boot) deliveryElapsed - clock.elapsed else deliveryWall - clock.wall)).coerceAtLeast(0)
-    }
+    fun remaining(clock: TimerClock): Long = remainingAt(endWall, endElapsed, clock)
+    fun deliveryRemaining(clock: TimerClock): Long = remainingAt(deliveryWall, deliveryElapsed, clock, delivery = true)
     fun staleAfterReboot(clock: TimerClock, confirmedReboot: Boolean = false): Boolean =
-        (confirmedReboot || (boot >= 0 && clock.boot >= 0 && boot != clock.boot)) &&
-            (delivering || endWall <= clock.wall)
+        NativeSleepTimer.staleAfterReboot(endWall, boot, clock.wall, clock.boot, delivering, confirmedReboot)
     fun rebase(clock: TimerClock, confirmedReboot: Boolean = false): SleepTimerRecord =
-        if (delivering) this else (if (confirmedReboot) (endWall - clock.wall).coerceAtLeast(0) else remaining(clock)).let {
-        copy(endWall = clock.wall + it, endElapsed = clock.elapsed + it, boot = clock.boot)
-    }
+        if (delivering) this else remainingAt(endWall, endElapsed, clock, forceWall = confirmedReboot).let {
+            copy(endWall = clock.wall + it, endElapsed = clock.elapsed + it, boot = clock.boot)
+        }
     fun beginDelivery(clock: TimerClock, graceMillis: Long): SleepTimerRecord {
         require(graceMillis > 0)
         return copy(boot = clock.boot, deliveryWall = clock.wall + graceMillis,
             deliveryElapsed = clock.elapsed + graceMillis)
     }
+
+    private fun remainingAt(deadlineWall: Long, deadlineElapsed: Long, clock: TimerClock,
+        forceWall: Boolean = false, delivery: Boolean = false): Long =
+        NativeSleepTimer.remaining(deadlineWall, deadlineElapsed, boot, clock.wall, clock.elapsed, clock.boot,
+            forceWall, delivery)
+}
+
+private object NativeSleepTimer {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun remaining(deadlineWall: Long, deadlineElapsed: Long, boot: Int, wall: Long, elapsed: Long,
+        currentBoot: Int, forceWall: Boolean, delivery: Boolean): Long
+    external fun staleAfterReboot(deadlineWall: Long, boot: Int, wall: Long, currentBoot: Int,
+        delivering: Boolean, confirmedReboot: Boolean): Boolean
 }
 
 /** The UI displays whole remaining minutes; wake at their boundary instead of every second. */

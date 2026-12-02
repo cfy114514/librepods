@@ -262,4 +262,16 @@ The scene replay passed all 53 cases on both source revisions. An isolated negat
 
 FOSS and Play Debug each built and passed 739 JVM tests and Android Lint. The standalone suites passed 335 scenarios, and native and preview commands matched for all 4,675 release-note outlines. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the AACP, gain and estimator JNI entries on all four ABIs. Device pixel comparison remains outstanding.
 
+## Rename packets and sleep timer deadlines
+
+Rust validates the original UTF-16 code units and uses the same conversion to write the AACP rename frame. Android applies its blank-name rule before calling Rust and maps the result to the screen messages. The one-byte length and original error precedence govern validation. Valid names retain their exact whitespace and Unicode code points on the wire. The service queues the rename and checks its device session.
+
+Rust selects the sleep timer clock, checks the delivery window and decides whether a reboot expires a timer. Kotlin owns the persisted record and Android alarm scheduling. The deadline calculation falls back to the wall clock when a boot counter is unavailable and uses the signed arithmetic of existing records.
+
+Host JNI replay matched `b93d837` for 1,250,804 rename inputs and 86,000 timer inputs. The rename comparison covered every BMP code unit, every supplementary Unicode scalar and mixed input at the payload boundary. The timer comparison covered persisted deadlines, reboot confirmation, clock changes and pending delivery. The focused suites passed 12 rename tests and 13 timer tests on each revision. Rust passed 12 tests.
+
+FOSS and Play Debug each built and passed 744 JVM tests and Android Lint. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. The rename and sleep timer JNI entry points were present on all four ABIs.
+
+The standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. On-device rename, Android alarm delivery and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

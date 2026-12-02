@@ -44,6 +44,22 @@ class SleepTimerStateTest {
         val fallback = record.copy(boot = -1)
         assertEquals(40_000L, fallback.remaining(TimerClock(clock.wall + 20_000, 1, -1)))
     }
+    @Test fun deliveryFallsBackToWallTimeOnlyWhenBootChangeIsUnknown() {
+        val pending = record.beginDelivery(clock, 30_000)
+        val unknownBoot = TimerClock(clock.wall + 1_000, clock.elapsed + 31_000, -1)
+        assertEquals(29_000L, pending.deliveryRemaining(unknownBoot))
+        assertFalse(pending.staleAfterReboot(unknownBoot))
+        val nextBoot = unknownBoot.copy(boot = clock.boot + 1)
+        assertEquals(0L, pending.deliveryRemaining(nextBoot))
+        assertTrue(pending.staleAfterReboot(nextBoot))
+    }
+    @Test fun deadlineDifferencesWrapBeforeClampingToZero() {
+        val oversized = record.copy(endWall = Long.MAX_VALUE, endElapsed = Long.MAX_VALUE)
+        assertEquals(0L, oversized.remaining(clock.copy(elapsed = -1)))
+        assertEquals(0L, oversized.remaining(clock.copy(wall = -1, boot = -1)))
+        val pending = oversized.copy(deliveryWall = Long.MAX_VALUE)
+        assertEquals(0L, pending.deliveryRemaining(clock.copy(wall = -1, boot = -1)))
+    }
     @Test fun confirmedRebootDiscardsOverdueTimersWhenEitherBootCounterIsUnavailable() {
         for (savedBoot in listOf(-1, 4)) for (currentBoot in listOf(-1, 4)) {
             val overdue = record.copy(boot = savedBoot)

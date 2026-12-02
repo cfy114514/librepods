@@ -22,7 +22,14 @@ class RenamePacketsTest {
         assertEquals(255, packet[7].toInt() and 255)
         assertEquals(264, packet.size)
         assertEquals(0, packet[8].toInt())
+        assertArrayEquals(name.toByteArray(Charsets.UTF_8), packet.copyOfRange(9, packet.size))
         assertThrows(IllegalArgumentException::class.java) { manager.createFramedRenamePacket(name + "a") }
+    }
+    @OptIn(ExperimentalStdlibApi::class)
+    @Test fun wireNamePreservesWhitespaceAndUnicodeWithoutNormalization() {
+        val name = "\u00A0\u0085e\u0301\uD800\uDC00\uDBFF\uDFFF\u202F"
+        val framed = "040004001a00011200c2a0c28565cc81f0908080f48fbfbfe280af".hexToByteArray()
+        assertArrayEquals(framed, manager.createFramedRenamePacket(name))
     }
     @Test fun invalidNamesAreRejectedBeforePacketConstruction() {
         for (name in listOf("", "a".repeat(256), "名".repeat(86), "bad\uD800"))
