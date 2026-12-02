@@ -50,71 +50,83 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
 ) -> jlong {
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
-        // Read the fields needed for both admission and short event payloads.
-        let mut prefix = [0; 13];
-        let available = size.min(prefix.len());
-        env.get_byte_array_region(&packet, 0, &mut prefix[..available])?;
-        if !has_header(&prefix[..available]) {
-            return Ok(INVALID_HEADER);
-        }
-        if size < 6 {
-            return Ok(SHORT_HEADER);
-        }
-        let prefix = prefix.map(|byte| byte as u8);
-        let opcode = prefix[4];
-        let minimum = match opcode {
-            BATTERY_INFO => BATTERY_INFO_SIZE,
-            CONTROL_COMMAND => 11,
-            EAR_DETECTION | STEM_PRESS => 8,
-            CONVERSATION_AWARENESS => 10,
-            INFORMATION | PROXIMITY_KEYS_RESPONSE => 7,
-            AUDIO_SOURCE | CUSTOM_EQ => 13,
-            CONNECTED_DEVICES => CONNECTED_DEVICES_HEADER_SIZE,
-            SMART_ROUTING_RESPONSE | HEAD_TRACKING => 12,
-            HEADPHONE_ACCOMMODATION => HEADPHONE_FRAME_SIZE,
-            _ => 6,
-        };
-        if size < minimum {
-            return Ok(TRUNCATED_PAYLOAD);
-        }
-        let payload = match opcode {
-            BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..7] == [0, 3]),
-            CONTROL_COMMAND => {
-                pack_control(prefix[6], [prefix[7], prefix[8], prefix[9], prefix[10]])
-            }
-            EAR_DETECTION => {
-                // Report the original positions, but use the final pair for media policy.
-                let policy = if size <= prefix.len() {
-                    [prefix[size - 2], prefix[size - 1]]
-                } else {
-                    let mut tail = [0; 2];
-                    env.get_byte_array_region(packet, (size - 2) as i32, &mut tail)?;
-                    tail.map(|byte| byte as u8)
-                };
-                let worn = i64::from(policy[0] == 0) + i64::from(policy[1] == 0);
-                let reported = i64::from(u16::from_le_bytes([prefix[6], prefix[7]]));
-                reported | (worn << 16) | (i64::from(size == 8) << 18) | ear_playback_plans(worn)
-            }
-            CONVERSATION_AWARENESS if size == 10 && prefix[5..8] == [0, 2, 0] => {
-                // Leave zero for a malformed notification.
-                i64::from(prefix[9]) + 1
-            }
-            STEM_PRESS if size == 8 => i64::from(u16::from_le_bytes([prefix[6], prefix[7]])),
-            STEM_PRESS => INVALID_STEM_PRESS_SIZE,
-            AUDIO_SOURCE => pack_audio_source(&prefix[6..]),
-            SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
-            HEADPHONE_ACCOMMODATION => headphone_frame_admission(size, prefix[6]) as jlong,
-            HEAD_TRACKING => {
-                let declared = u16::from_le_bytes([prefix[10], prefix[11]]);
-                if prefix[5] != 0 || usize::from(declared) != size - minimum {
-                    return Ok(TRUNCATED_PAYLOAD);
-                }
-                0
-            }
-            _ => 0,
-        };
-        Ok((payload << 8) | i64::from(opcode))
+        inspect_frame(
+            size,
+            |offset, bytes| env.get_byte_array_region(&packet, offset as jint, bytes),
+            || env.convert_byte_array(&packet),
+        )
     })
+}
+
+// Keep the generic byte reader in the same optimized path as the JNI adapter.
+#[inline(always)]
+fn inspect_frame<E>(
+    size: usize,
+    mut read_region: impl FnMut(usize, &mut [i8]) -> Result<(), E>,
+    read_all: impl FnOnce() -> Result<Vec<u8>, E>,
+) -> Result<i64, E> {
+    // Read the fields needed for both admission and short event payloads.
+    let mut prefix = [0; 13];
+    let available = size.min(prefix.len());
+    read_region(0, &mut prefix[..available])?;
+    if !has_header(&prefix[..available]) {
+        return Ok(INVALID_HEADER);
+    }
+    if size < 6 {
+        return Ok(SHORT_HEADER);
+    }
+    let prefix = prefix.map(|byte| byte as u8);
+    let opcode = prefix[4];
+    let minimum = match opcode {
+        BATTERY_INFO => BATTERY_INFO_SIZE,
+        CONTROL_COMMAND => 11,
+        EAR_DETECTION | STEM_PRESS => 8,
+        CONVERSATION_AWARENESS => 10,
+        INFORMATION | PROXIMITY_KEYS_RESPONSE => 7,
+        AUDIO_SOURCE | CUSTOM_EQ => 13,
+        CONNECTED_DEVICES => CONNECTED_DEVICES_HEADER_SIZE,
+        SMART_ROUTING_RESPONSE | HEAD_TRACKING => 12,
+        HEADPHONE_ACCOMMODATION => HEADPHONE_FRAME_SIZE,
+        _ => 6,
+    };
+    if size < minimum {
+        return Ok(TRUNCATED_PAYLOAD);
+    }
+    let payload = match opcode {
+        BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..7] == [0, 3]),
+        CONTROL_COMMAND => pack_control(prefix[6], [prefix[7], prefix[8], prefix[9], prefix[10]]),
+        EAR_DETECTION => {
+            // Report the original positions, but use the final pair for media policy.
+            let policy = if size <= prefix.len() {
+                [prefix[size - 2], prefix[size - 1]]
+            } else {
+                let mut tail = [0; 2];
+                read_region(size - 2, &mut tail)?;
+                tail.map(|byte| byte as u8)
+            };
+            let worn = i64::from(policy[0] == 0) + i64::from(policy[1] == 0);
+            let reported = i64::from(u16::from_le_bytes([prefix[6], prefix[7]]));
+            reported | (worn << 16) | (i64::from(size == 8) << 18) | ear_playback_plans(worn)
+        }
+        CONVERSATION_AWARENESS if size == 10 && prefix[5..8] == [0, 2, 0] => {
+            // Leave zero for a malformed notification.
+            i64::from(prefix[9]) + 1
+        }
+        STEM_PRESS if size == 8 => i64::from(u16::from_le_bytes([prefix[6], prefix[7]])),
+        STEM_PRESS => INVALID_STEM_PRESS_SIZE,
+        AUDIO_SOURCE => pack_audio_source(&prefix[6..]),
+        SMART_ROUTING_RESPONSE => routing_reply(size, read_region, read_all)?,
+        HEADPHONE_ACCOMMODATION => headphone_frame_admission(size, prefix[6]) as jlong,
+        HEAD_TRACKING => {
+            let declared = u16::from_le_bytes([prefix[10], prefix[11]]);
+            if prefix[5] != 0 || usize::from(declared) != size - minimum {
+                return Ok(TRUNCATED_PAYLOAD);
+            }
+            0
+        }
+        _ => 0,
+    };
+    Ok((payload << 8) | i64::from(opcode))
 }
 
 /// The caller selects four effect flags using its preceding standard wear count (0, 1, or 2).
@@ -391,16 +403,20 @@ fn routing_flags(packet: &[u8]) -> u8 {
     (device_type << 3) | events
 }
 
-fn routing_reply(env: &JNIEnv, packet: JByteArray, size: usize) -> JniResult<jlong> {
+fn routing_reply<E>(
+    size: usize,
+    read_region: impl FnOnce(usize, &mut [i8]) -> Result<(), E>,
+    read_all: impl FnOnce() -> Result<Vec<u8>, E>,
+) -> Result<i64, E> {
     let mut stack = [0u8; 256];
     let oversized;
     let packet = if let Some(data) = stack.get_mut(..size) {
         // SAFETY: i8 and u8 have the same size and alignment, and all bit patterns are valid.
         let bytes = unsafe { std::slice::from_raw_parts_mut(data.as_mut_ptr().cast(), size) };
-        env.get_byte_array_region(packet, 0, bytes)?;
+        read_region(0, bytes)?;
         &*data
     } else {
-        oversized = env.convert_byte_array(packet)?;
+        oversized = read_all()?;
         &oversized[..]
     };
     let address = packet[6..].first_chunk().expect("checked reply length");
@@ -654,6 +670,151 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum FrameRead {
+        Region(usize, usize),
+        All,
+    }
+
+    fn inspect_fixture(
+        frame: &[u8],
+        fail_at: Option<usize>,
+    ) -> (Result<i64, FrameRead>, Vec<FrameRead>) {
+        let reads = RefCell::new(Vec::new());
+        let record = |read| {
+            let mut reads = reads.borrow_mut();
+            reads.push(read);
+            if fail_at == Some(reads.len()) {
+                Err(read)
+            } else {
+                Ok(())
+            }
+        };
+        let result = inspect_frame(
+            frame.len(),
+            |offset, bytes| {
+                record(FrameRead::Region(offset, bytes.len()))?;
+                let source = &frame[offset..][..bytes.len()];
+                for (dest, &source) in bytes.iter_mut().zip(source) {
+                    *dest = source as i8;
+                }
+                Ok(())
+            },
+            || {
+                record(FrameRead::All)?;
+                Ok(frame.to_vec())
+            },
+        );
+        (result, reads.into_inner())
+    }
+
+    #[test]
+    fn rejects_frames_without_reading_past_the_prefix() {
+        for (frame, result) in [
+            ([].as_slice(), INVALID_HEADER),
+            (&[4, 0, 4], INVALID_HEADER),
+            (&[4, 0, 4, 0], SHORT_HEADER),
+            (&[4, 0, 4, 0, SMART_ROUTING_RESPONSE], SHORT_HEADER),
+            (&[4, 0, 4, 0, SMART_ROUTING_RESPONSE, 0], TRUNCATED_PAYLOAD),
+            (&[4, 0, 4, 0, EAR_DETECTION, 0, 0], TRUNCATED_PAYLOAD),
+            (&[0; 257], INVALID_HEADER),
+        ] {
+            assert_eq!(
+                inspect_fixture(frame, None),
+                (Ok(result), vec![FrameRead::Region(0, frame.len().min(13))])
+            );
+        }
+
+        let packet = [4, 0, 4, 0, CONTROL_COMMAND, 0, 0x31, 0x80, 0, 0, 0];
+        assert_eq!(
+            inspect_fixture(&packet, None),
+            (
+                Ok(i64::from_le_bytes([9, 0x31, 0x80, 0, 0, 0, 1, 0])),
+                vec![FrameRead::Region(0, 11)]
+            )
+        );
+    }
+
+    #[test]
+    fn ear_reports_read_only_the_extended_policy_pair() {
+        let mut packet = [4, 0, 4, 0, EAR_DETECTION, 0, 0x11, 0x22, 1, 1, 1, 0, 0, 0];
+        assert_eq!(
+            inspect_fixture(&packet[..8], None).1,
+            [FrameRead::Region(0, 8)]
+        );
+        assert_eq!(
+            inspect_fixture(&packet[..13], None).1,
+            [FrameRead::Region(0, 13)]
+        );
+        packet[13] = 0xff;
+        let payload = 0x2211 | (1 << 16) | (5 << 19) | (8 << 27);
+        let expected = (payload << 8) | i64::from(EAR_DETECTION);
+        let reads = [FrameRead::Region(0, 13), FrameRead::Region(12, 2)];
+        assert_eq!(
+            inspect_fixture(&packet, None),
+            (Ok(expected), reads.to_vec())
+        );
+        assert_eq!(
+            inspect_fixture(&packet, Some(2)),
+            (Err(reads[1]), reads.to_vec())
+        );
+
+        // Large Java arrays still read only two bytes beyond the prefix.
+        let size = jint::MAX as usize;
+        let mut reads = Vec::new();
+        let result = inspect_frame(
+            size,
+            |offset, bytes| {
+                reads.push(FrameRead::Region(offset, bytes.len()));
+                if offset == 0 {
+                    for (byte, &source) in bytes.iter_mut().zip(&packet) {
+                        *byte = source as i8;
+                    }
+                } else {
+                    assert_eq!(offset, size - 2);
+                    bytes.copy_from_slice(&[0, -1]);
+                }
+                Ok::<_, ()>(())
+            },
+            || panic!("ear frames cannot request a full read"),
+        );
+        assert_eq!(result, Ok(expected));
+        assert_eq!(
+            reads,
+            [FrameRead::Region(0, 13), FrameRead::Region(size - 2, 2)]
+        );
+    }
+
+    #[test]
+    fn routing_reply_reads_only_after_its_prefix_is_admitted() {
+        let address = [0x81, 2, 3, 4, 5, 6];
+        let tags = b"MacAndroidSetOwnershipToFalseReverseBannerTappedShowNearbyUIiPad";
+        for (size, body_read) in [(256, FrameRead::Region(0, 256)), (257, FrameRead::All)] {
+            let mut packet = vec![0; size];
+            packet[..6].copy_from_slice(&[4, 0, 4, 0, SMART_ROUTING_RESPONSE, 0]);
+            packet[6..12].copy_from_slice(&address);
+            packet[size - tags.len()..].copy_from_slice(tags);
+            let packed = i64::from_le_bytes([SMART_ROUTING_RESPONSE, 0x81, 2, 3, 4, 5, 6, 15]);
+            let prefix_read = FrameRead::Region(0, 13);
+            let reads = [prefix_read, body_read];
+            assert_eq!(inspect_fixture(&packet, None), (Ok(packed), reads.to_vec()));
+            assert_eq!(
+                inspect_fixture(&packet, Some(2)),
+                (Err(body_read), reads.to_vec())
+            );
+            assert_eq!(
+                inspect_fixture(&packet, Some(1)),
+                (Err(prefix_read), vec![prefix_read])
+            );
+            packet[0] = 0;
+            assert_eq!(
+                inspect_fixture(&packet, None),
+                (Ok(INVALID_HEADER), vec![prefix_read])
+            );
+        }
+    }
 
     #[test]
     fn connected_devices_preserve_wire_order_and_reject_partial_records() {

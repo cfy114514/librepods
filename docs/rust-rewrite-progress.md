@@ -520,4 +520,24 @@ fixture passed. The APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment 
 and exported the admitted-record JNI entry on all four ABIs. Native and preview
 drawing commands matched across 4,675 release-note outlines.
 
+## AACP frame inspection
+
+The JNI entry delegates frame classification to a Rust function that can also read
+directly from a host test fixture. It reads up to 13 prefix bytes, requests the two-byte
+tail for longer ear-detection reports, and reads the complete TiPi routing reply
+only after the prefix passes validation. Rust tests check read boundaries, failure
+precedence and packed frame results.
+
+Separate host libraries matched `b8aec08` across 1,009,750 JNI packets and 42,848
+production receiver traces. The comparison covered malformed frames, diagnostics,
+EQ value bits, and callback ordering. All JNI symbols matched. Mixed ordinary frames,
+extended ear-detection frames, and short TiPi replies were within one percent in the
+optimized x86 host benchmark. Android device timings require separate measurement.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. The Rust
+suite passed 40 tests, the standalone suites passed 352 scenarios and the SDP hook
+fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
+checks. The 92 JNI symbols matched the previous build on all four ABIs. Native and
+preview drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
