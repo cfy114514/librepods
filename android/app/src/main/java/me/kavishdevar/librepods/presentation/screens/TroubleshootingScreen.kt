@@ -74,8 +74,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,7 +113,9 @@ private enum class LogStep(val instruction: String) {
     DISCONNECT("Please put your AirPods in the case and close it, so they disconnect completely."),
     PREPARING("Preparing to collect logs... Please wait."),
     COLLECTING("Now, open the AirPods case and connect your AirPods. Logs are being collected. Connection will be detected automatically, or you can manually stop logging when you're done."),
-    FINISHED("Log collection complete! You can now save or share the logs.")
+    FINISHED("Log collection complete! You can now save or share the logs.");
+
+    val collecting: Boolean get() = this == PREPARING || this == COLLECTING
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,16 +128,15 @@ fun TroubleshootingScreen() {
     val logCollector = remember { LogCollector(context) }
     val savedLogs = remember { mutableStateListOf<File>() }
 
-    var isCollectingLogs by remember { mutableStateOf(false) }
     var collectionAttempt by remember { mutableIntStateOf(0) }
     var showTroubleshootingSteps by remember { mutableStateOf(false) }
     var step by remember { mutableStateOf(LogStep.CHECK_MODULE) }
-    var logPreview by remember { mutableStateOf<LogPreview?>(null) }
-    var selectedLogFile by remember { mutableStateOf<File?>(null) }
-    var deletion by remember { mutableStateOf<LogDeletion?>(null) }
+    var collectedLog by remember { mutableStateOf<File?>(null) }
+    var previewLog by remember { mutableStateOf<File?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<File>?>(null) }
+    var exportPath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    var showBottomSheet by remember { mutableStateOf(false) }
 
     val isDarkTheme = isSystemInDarkTheme()
     val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
@@ -159,12 +162,13 @@ fun TroubleshootingScreen() {
     }
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val export = exportPath
+        exportPath = null
         if (uri == null) return@rememberLauncherForActivityResult
-        val file = selectedLogFile
         coroutineScope.launch {
             val message = withContext(Dispatchers.IO) {
                 try {
-                    val source = file ?: throw IOException("No log file selected")
+                    val source = File(export ?: throw IOException("No log file selected"))
                     val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot open destination")
                     output.use { target -> source.inputStream().use { it.copyTo(target) } }
                     "Log saved successfully"
@@ -176,44 +180,35 @@ fun TroubleshootingScreen() {
         }
     }
 
-    fun openLogBottomSheet(file: File) {
-        selectedLogFile = file
-        logPreview = null
-        showBottomSheet = true
-    }
-
-    fun share() { selectedLogFile?.let { shareLog(context, it) } }
-    fun save() { selectedLogFile?.let { saveLauncher.launch(it.absolutePath) } }
-
-    fun completeCollection() {
-        step = LogStep.FINISHED
-        isCollectingLogs = false
+    fun save(file: File?) {
+        if (file == null) return
+        exportPath = file.absolutePath
+        saveLauncher.launch(file.absolutePath)
     }
 
     fun startCollection() {
         step = LogStep.PREPARING
-        isCollectingLogs = true
         val attempt = ++collectionAttempt
         coroutineScope.launch {
             var connectionStopJob: Job? = null
             try {
                 logCollector.prepareCollection()
                 delay(500)
-                if (!isCollectingLogs || collectionAttempt != attempt) return@launch
+                if (!step.collecting || collectionAttempt != attempt) return@launch
                 step = LogStep.COLLECTING
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val file = logCollector.startLogCollection("airpods_log_$timestamp.txt") {
                     connectionStopJob = launch {
                         delay(5000)
-                        if (isCollectingLogs && collectionAttempt == attempt) {
+                        if (step.collecting && collectionAttempt == attempt) {
                             logCollector.stopLogCollection()
-                            completeCollection()
+                            step = LogStep.FINISHED
                         }
                     }
                 }
                 savedLogs.add(0, file)
                 if (collectionAttempt == attempt) {
-                    selectedLogFile = file
+                    collectedLog = file
                     toast("Log saved: ${file.name}")
                 }
             } catch (e: CancellationException) {
@@ -221,7 +216,6 @@ fun TroubleshootingScreen() {
             } catch (e: Exception) {
                 if (collectionAttempt == attempt) {
                     toast("Error collecting logs: ${e.message}")
-                    isCollectingLogs = false
                     step = LogStep.CHECK_MODULE
                 }
             } finally {
@@ -239,7 +233,7 @@ fun TroubleshootingScreen() {
             logCollector.stopLogCollection()
             delay(500)
             if (collectionAttempt == attempt) {
-                completeCollection()
+                step = LogStep.FINISHED
                 toast("Log collection stopped")
             }
         }
@@ -258,13 +252,9 @@ fun TroubleshootingScreen() {
             bottomPadding = bottomPadding
         ) {
             LogHeading(R.string.saved_logs, textColor, FontWeight.Bold, bottom = 4.dp)
-            SavedLogList(savedLogs, card, textColor, onOpen = ::openLogBottomSheet,
-                onDeleteAll = { deletion = LogDeletion.ALL },
-                onDelete = { file ->
-                    selectedLogFile = file
-                    deletion = LogDeletion.ONE
-                }
-            )
+            SavedLogList(savedLogs, card, textColor, onOpen = { previewLog = it },
+                onDeleteAll = { pendingDelete = savedLogs.toList() },
+                onDelete = { pendingDelete = listOf(it) })
             Spacer(Modifier.height(16.dp))
 
             AnimatedVisibility(
@@ -272,7 +262,7 @@ fun TroubleshootingScreen() {
                 enter = fadeIn(animationSpec = tween(300)),
                 exit = fadeOut(animationSpec = tween(300))
             ) {
-                LogButton(stringResource(R.string.collect_logs), buttonColors, enabled = !isCollectingLogs) {
+                LogButton(stringResource(R.string.collect_logs), buttonColors, enabled = !step.collecting) {
                     showTroubleshootingSteps = true
                 }
             }
@@ -313,7 +303,7 @@ fun TroubleshootingScreen() {
                             }
 
                             LogStep.FINISHED -> {
-                                LogActions(buttonColors, ::share, ::save)
+                                LogActions(buttonColors, { collectedLog?.let { shareLog(context, it) } }, { save(collectedLog) })
                                 Spacer(Modifier.height(16.dp))
                                 LogButton("Done", buttonColors) {
                                     step = LogStep.CHECK_MODULE
@@ -325,46 +315,37 @@ fun TroubleshootingScreen() {
                 }
             }
 
-            deletion?.let { target ->
-                ConfirmLogDeletion(target, savedLogs.size, dismiss = { deletion = null }) {
-                    if (target == LogDeletion.ONE) {
-                        selectedLogFile?.let { file ->
-                            if (file.delete()) {
-                                savedLogs.remove(file)
-                                toast("Log file deleted")
-                            } else toast("Failed to delete log file")
-                        }
-                    } else {
-                        coroutineScope.launch {
-                            val deletedCount = withContext(Dispatchers.IO) { savedLogs.count(File::delete) }
-                            if (deletedCount > 0) {
-                                savedLogs.clear()
-                                toast("Deleted $deletedCount log files")
-                            } else toast("Failed to delete log files")
-                        }
+            pendingDelete?.let { files ->
+                ConfirmLogDeletion(files.size, dismiss = { pendingDelete = null }) {
+                    coroutineScope.launch {
+                        val deleted = withContext(Dispatchers.IO) { files.filter(File::delete) }
+                        savedLogs.removeAll(deleted.toSet())
+                        toast(when {
+                            files.size == 1 -> if (deleted.isEmpty()) "Failed to delete log file" else "Log file deleted"
+                            deleted.isEmpty() -> "Failed to delete log files"
+                            else -> "Deleted ${deleted.size} log files"
+                        })
                     }
                 }
             }
         }
 
-        if (showBottomSheet) {
+        previewLog?.let { file ->
             ModalBottomSheet(
-                onDismissRequest = { showBottomSheet = false },
+                onDismissRequest = { previewLog = null },
                 sheetState = sheetState,
                 containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 tonalElevation = 8.dp
             ) {
-                LaunchedEffect(selectedLogFile) {
-                    if (logPreview == null) {
-                        delay(300)
-                        val file = selectedLogFile
-                        logPreview = withContext(Dispatchers.IO) {
-                            try {
-                                file?.let(::readLogPreview) ?: LogPreview()
-                            } catch (e: IOException) {
-                                LogPreview(listOf("Error loading log content: ${e.message}"))
-                            }
+                val logPreview by produceState<LogPreview?>(null, file) {
+                    value = null
+                    delay(300)
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            readLogPreview(file)
+                        } catch (e: IOException) {
+                            LogPreview(listOf("Error loading log content: ${e.message}"))
                         }
                     }
                 }
@@ -375,9 +356,9 @@ fun TroubleshootingScreen() {
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .padding(bottom = 32.dp)
                 ) {
-                    LogFileDetails(selectedLogFile, textColor, Modifier.fillMaxWidth().padding(bottom = 12.dp), header = true)
+                    LogFileDetails(file, textColor, Modifier.fillMaxWidth().padding(bottom = 12.dp), header = true)
                     LogPreviewContent(logPreview, accentColor, textColor)
-                    LogActions(buttonColors, ::share, ::save, inSheet = true)
+                    LogActions(buttonColors, { shareLog(context, file) }, { save(file) }, inSheet = true)
                 }
             }
         }
@@ -431,18 +412,18 @@ private fun SavedLogList(
 }
 
 @Composable
-private fun LogFileDetails(file: File?, textColor: Color, modifier: Modifier, header: Boolean = false) {
+private fun LogFileDetails(file: File, textColor: Color, modifier: Modifier, header: Boolean = false) {
     Column(modifier) {
         if (header) {
             Text(
-                file?.name ?: "Log Content", color = textColor,
+                file.name, color = textColor,
                 style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = sfProFamily)
             )
         } else {
-            Text(file?.name.orEmpty(), fontSize = 16.sp, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(file.name, fontSize = 16.sp, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            formatLogDate(file?.lastModified() ?: 0), fontSize = 14.sp,
+            formatLogDate(file.lastModified()), fontSize = 14.sp,
             color = textColor.copy(alpha = if (header) 0.7f else 0.6f),
             fontFamily = if (header) sfProFamily else null
         )
@@ -514,25 +495,21 @@ private fun LogExportButton(onClick: () -> Unit, colors: ButtonColors, modifier:
     }
 }
 
-private enum class LogDeletion(val title: String, val action: String) {
-    ONE("Delete Log File", "Delete"),
-    ALL("Delete All Logs", "Delete All")
-}
-
 @Composable
-private fun ConfirmLogDeletion(target: LogDeletion, count: Int, dismiss: () -> Unit, delete: () -> Unit) {
+private fun ConfirmLogDeletion(count: Int, dismiss: () -> Unit, delete: () -> Unit) {
+    val single = count == 1
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(target.title) },
+        title = { Text(if (single) "Delete Log File" else "Delete All Logs") },
         text = {
-            Text(if (target == LogDeletion.ONE) "Are you sure you want to delete this log file? This action cannot be undone."
+            Text(if (single) "Are you sure you want to delete this log file? This action cannot be undone."
                 else "Are you sure you want to delete all log files? This action cannot be undone and will remove $count log files.")
         },
         confirmButton = {
             TextButton(onClick = {
                 delete()
                 dismiss()
-            }) { Text(target.action, color = MaterialTheme.colorScheme.error) }
+            }) { Text(if (single) "Delete" else "Delete All", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } }
     )
