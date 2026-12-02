@@ -1,9 +1,9 @@
-//! Streaming RIFF reader for speech synthesis. The Java caller owns the stream
-//! and its reusable buffers. Native code never retains them between calls.
+//! Streaming RIFF decoding and PCM gain. The Java caller owns the stream and
+//! reusable buffers. Native code never retains them between calls.
 use jni::JNIEnv;
 use jni::errors::{Error, Result};
 use jni::objects::{JByteArray, JObject, JShortArray, JThrowable, JValue};
-use jni::sys::{jint, jlong};
+use jni::sys::{jfloat, jint, jlong};
 use std::slice;
 
 const PCM_BLOCK_BYTES: usize = 4096;
@@ -158,8 +158,7 @@ fn convert(bytes: &[i8], dest: &mut [i16], width: usize) {
             for (sample, bytes) in dest.iter_mut().zip(bytes.as_chunks::<4>().0) {
                 let value = f32::from_le_bytes(bytes.map(|byte| byte as u8));
                 *sample = if value.is_finite() {
-                    // Kotlin roundToInt rounds ties toward +infinity, including negative ties.
-                    (f64::from(value.clamp(-1., 1.) * 32768.) + 0.5).floor() as i16
+                    round_pcm16(value.clamp(-1., 1.) * 32768.)
                 } else {
                     0
                 };
@@ -167,6 +166,11 @@ fn convert(bytes: &[i8], dest: &mut [i16], width: usize) {
         }
         _ => unreachable!("validated sample width"),
     }
+}
+
+fn round_pcm16(value: f32) -> i16 {
+    // Kotlin roundToInt rounds ties toward +infinity. Widen before adding the bias.
+    (f64::from(value) + 0.5).floor() as i16
 }
 
 #[unsafe(no_mangle)]
@@ -207,5 +211,55 @@ pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativeWave_decode(
         env.get_byte_array_region(bytes, 0, source)?;
         convert(source, output, width);
         env.set_short_array_region(dest, 0, output)
+    })
+}
+
+fn scale_pcm16(samples: &mut [i16], gain: f32) {
+    let half_steps = (gain * 2.) as i32;
+    if gain == half_steps as f32 * 0.5 {
+        for sample in samples {
+            let scaled = (i32::from(*sample) * half_steps + 1) >> 1;
+            *sample = scaled.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+        }
+    } else {
+        for sample in samples {
+            let value = f32::from(*sample) * gain;
+            let integral = value as i32;
+            let fraction = value - integral as f32;
+            // Testing the remainder preserves ties and cannot round an adjacent f32
+            // to a tie before the integer conversion.
+            let rounded = integral + i32::from(fraction >= 0.5) - i32::from(fraction < -0.5);
+            *sample = rounded.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_audio_NativePcmGain_apply(
+    env: JNIEnv,
+    _: JObject,
+    pcm: JShortArray,
+    samples: jint,
+    gain: jfloat,
+) {
+    crate::jni_or(env, (), |env| {
+        if !(0. ..=2.).contains(&gain) || !(0..=env.get_array_length(&pcm)?).contains(&samples) {
+            return env.throw_new(
+                "java/lang/IllegalArgumentException",
+                "Invalid PCM gain parameters",
+            );
+        }
+        // Process the relay's reusable array in fixed-size blocks without a heap buffer.
+        let mut scratch = [0_i16; 512];
+        let mut offset = 0;
+        while offset < samples {
+            let len = ((samples - offset) as usize).min(scratch.len());
+            let block = &mut scratch[..len];
+            env.get_short_array_region(&pcm, offset, block)?;
+            scale_pcm16(block, gain);
+            env.set_short_array_region(&pcm, offset, block)?;
+            offset += len as jint;
+        }
+        Ok(())
     })
 }

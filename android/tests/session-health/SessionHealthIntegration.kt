@@ -63,7 +63,7 @@ internal abstract class BatteryCallback : AACPManager.PacketCallback {
     override fun onHeadTrackingReceived(motion: HeadTrackingMotion) = Unit
     override fun onUnknownPacketReceived(packet: ByteArray) = Unit
     override fun onProximityKeysReceived(proximityKeys: ByteArray) = Unit
-    override fun onStemPressReceived(stemPress: ByteArray) = Unit
+    override fun onStemPressReceived(event: Int) = Unit
     override fun onAudioSourceReceived(audioSource: ByteArray) = Unit
     override fun onOwnershipChangeReceived(owns: Boolean) = Unit
     override fun onConnectedDevicesReceived(connectedDevices: List<AACPManager.Companion.ConnectedDevice>) = Unit

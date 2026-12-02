@@ -38,6 +38,7 @@ const MAX_CONNECTED_DEVICES_FRAME_SIZE: usize =
 const INVALID_HEADER: jlong = -1;
 const SHORT_HEADER: jlong = -2;
 const TRUNCATED_PAYLOAD: jlong = -3;
+const INVALID_STEM_PRESS_SIZE: jlong = 1 << 16;
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspectFrame(
@@ -48,7 +49,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
         // Read the fields needed for both admission and short event payloads.
-        let mut prefix = [0; 12];
+        let mut prefix = [0; 13];
         let available = size.min(prefix.len());
         env.get_byte_array_region(&packet, 0, &mut prefix[..available])?;
         if !has_header(&prefix[..available]) {
@@ -96,6 +97,9 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
                 // Leave zero for a malformed notification.
                 i64::from(prefix[9]) + 1
             }
+            STEM_PRESS if size == 8 => i64::from(u16::from_le_bytes([prefix[6], prefix[7]])),
+            STEM_PRESS => INVALID_STEM_PRESS_SIZE,
+            AUDIO_SOURCE => pack_audio_source(&prefix[6..]),
             SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
             HEAD_TRACKING => {
                 let declared = u16::from_le_bytes([prefix[10], prefix[11]]);
@@ -230,6 +234,11 @@ fn pack_sender(address_le: [u8; 6], metadata: u8) -> jlong {
     i64::from_le_bytes([a, b, c, d, e, f, metadata, 0])
 }
 
+fn pack_audio_source(fields: &[u8]) -> jlong {
+    let &[a, b, c, d, e, f, kind] = fields.first_chunk().expect("checked audio source length");
+    pack_sender([a, b, c, d, e, f], kind)
+}
+
 fn routing_flags(packet: &[u8]) -> u8 {
     const NO_DEVICE_TYPE: u8 = 6;
     let mut device_type = NO_DEVICE_TYPE;
@@ -288,11 +297,11 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
         }
         let mut payload = [0; 9];
         env.get_byte_array_region(packet, 4, &mut payload)?;
-        let [opcode, _, a, b, c, d, e, f, kind] = payload.map(|byte| byte as u8);
-        if opcode != AUDIO_SOURCE {
+        let payload = payload.map(|byte| byte as u8);
+        if payload[0] != AUDIO_SOURCE {
             return invalid_packet(env, "Data array does not start with AUDIO_SOURCE opcode");
         }
-        Ok(pack_sender([a, b, c, d, e, f], kind))
+        Ok(pack_audio_source(&payload[2..]))
     })
 }
 

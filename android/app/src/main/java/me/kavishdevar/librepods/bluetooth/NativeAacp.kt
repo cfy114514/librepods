@@ -9,10 +9,11 @@ internal object NativeAacp {
     const val INVALID_HEADER = -1L
     const val SHORT_HEADER = -2L
     const val TRUNCATED_PAYLOAD = -3L
+    const val INVALID_STEM_PRESS_SIZE = 0x10000
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
-    /** Negative framing error, or an opcode in the low byte followed by any decoded event fields. */
+    /** A framing error constant, or an opcode with packed fields. Signed audio metadata may set the high bit. */
     external fun inspectFrame(packet: ByteArray): Long
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray): ByteArray

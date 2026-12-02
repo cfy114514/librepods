@@ -109,7 +109,7 @@ def extracted_tipi(snapshot, template):
     text = snapshot[SERVICE_SOURCE].decode().replace("\r\n", "\n")
     ownership = between(text, "            override fun onOwnershipToFalseRequest(",
                         "            override fun onShowNearbyUI(")
-    callbacks = between(text, "            override fun onAudioSourceReceived(",
+    callbacks = between(text, "            override fun onStemPressReceived(",
                         "            override fun onHeadphoneAccommodationReceived(")
     release = between(text, "            private fun releaseConnectionOwnership(",
                       "            private fun deviceName(")

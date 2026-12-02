@@ -9,7 +9,11 @@ import java.io.IOException
 import java.io.OutputStream
 import java.lang.reflect.Proxy
 import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AudioSource
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.AudioSourceType
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressBudType
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
 import me.kavishdevar.librepods.bluetooth.BluetoothConnectionManager
 import me.kavishdevar.librepods.bluetooth.IntegrationCase
 import me.kavishdevar.librepods.bluetooth.WireSocket
@@ -58,6 +62,12 @@ private class AirPodsService : AutoCloseable {
     var fixtureLocalMac = sourceMac
     var onLocalAddress: () -> Unit = {}
     var onRevoke: () -> Unit = {}
+    var packetPeerAvailable = true
+    var cameraActive = false
+    var cameraAction = StemPressType.DOUBLE_PRESS
+    var cameraCaptures = 0
+        private set
+    val stemActions = mutableListOf<Pair<StemPressType, StemPressBudType>>()
     private val localMac: String get() {
         onLocalAddress()
         return fixtureLocalMac
@@ -76,7 +86,8 @@ private class AirPodsService : AutoCloseable {
 
     private fun isCurrentControlSocket(socket: BluetoothSocket) =
         socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
-    private fun currentPacketPeer() = receivedControlObservations.get()?.socket?.takeIf(::isCurrentControlSocket)?.let { sourceMac }
+    private fun currentPacketPeer() = receivedControlObservations.get()?.socket
+        ?.takeIf { packetPeerAvailable && isCurrentControlSocket(it) }?.let { sourceMac }
     private fun revokeAudioRestore(ownershipLost: Boolean) {
         expect(ownershipLost, "Unexpected non-ownership revoke")
         onRevoke()
@@ -85,15 +96,22 @@ private class AirPodsService : AutoCloseable {
     private fun sendBatteryNotification() = Unit
     private fun showMovedToDevice(name: String, reversed: Boolean) = Unit
     private fun deviceName(address: String) = "Other device"
+    private fun captureCamera() { cameraCaptures++ }
+    private fun getActionFor(bud: StemPressBudType, press: StemPressType) = press to bud
+    private fun executeStemAction(
+        action: Pair<StemPressType, StemPressBudType>, bud: StemPressBudType, press: StemPressType
+    ) {
+        expect(action == (press to bud), "Stem action arguments changed after lookup")
+        stemActions += action
+    }
 
 @@REPLY_HELPERS@@
 @@RELEASE@@
 
-    fun receive(packet: ByteArray) {
-        val generation = aacpManager.captureDeviceSession()
+    fun receive(packet: ByteArray, size: Int = packet.size, generation: Long = aacpManager.captureDeviceSession()) {
         receivedControlObservations.set(ControlObservations(socket, generation))
         try {
-            aacpManager.receiveSocketPacket(packet.copyOf(1024), packet.size, generation) { isCurrentControlSocket(socket) }
+            aacpManager.receiveSocketPacket(packet.copyOf(1024), size, generation) { isCurrentControlSocket(socket) }
         } finally {
             receivedControlObservations.remove()
         }
@@ -185,9 +203,106 @@ private fun staleRoutingCallbacksDoNotReleaseReplacementOwnership() {
     }
 }
 
+private fun stemPressFrame(press: Byte = 5, bud: Byte = 1): ByteArray = header + byteArrayOf(0x19, 0x7f, press, bud)
+
+private fun stemSocketReportsPreserveActionAndCameraDispatch() {
+    AirPodsService().use { fixture ->
+        val expected = mutableListOf<Pair<StemPressType, StemPressBudType>>()
+        for (press in StemPressType.entries) for (bud in StemPressBudType.entries) {
+            // Only the bytes actually read count, even when the backing buffer contains more.
+            fixture.receive(stemPressFrame(press.value, bud.value) + byteArrayOf(-1), size = 8)
+            expected += press to bud
+        }
+        expect(fixture.stemActions == expected, "Stem action dispatch changed press or bud: ${fixture.stemActions}")
+        expect(fixture.cameraCaptures == 0, "Inactive camera captured a stem report")
+
+        fixture.cameraActive = true
+        fixture.receive(stemPressFrame(fixture.cameraAction.value, StemPressBudType.RIGHT.value))
+        expect(fixture.cameraCaptures == 1, "Active camera missed its configured press")
+        expect(fixture.stemActions == expected, "Camera press also ran a shortcut")
+    }
+}
+
+private fun malformedOrRetiredStemReportsKeepTheirDiagnostics() {
+    AirPodsService().use { fixture ->
+        val diagnostics = Log.recordDiagnostics {
+            fixture.receive(stemPressFrame(), size = 7)
+            fixture.receive(stemPressFrame() + byteArrayOf(0))
+            fixture.receive(stemPressFrame(press = -1, bud = -128))
+            fixture.receive(stemPressFrame(bud = -128))
+
+            fixture.packetPeerAvailable = false
+            fixture.receive(stemPressFrame())
+            fixture.receive(stemPressFrame(press = -1))
+            fixture.packetPeerAvailable = true
+
+            val retired = fixture.aacpManager.captureDeviceSession()
+            fixture.aacpManager.beginDeviceSession()
+            fixture.receive(stemPressFrame(), generation = retired)
+            fixture.receive(stemPressFrame(press = -1), generation = retired)
+        }
+        expect(diagnostics == listOf(
+            "Truncated opcode 25: 7 bytes",
+            "Invalid AACP packet for opcode 25: Expected an 8-byte Stem Press Response",
+            "Invalid AACP packet for opcode 25: Unknown Stem Press Type: -1",
+            "Invalid AACP packet for opcode 25: Unknown Stem Press Bud Type: -128",
+        ), "Stem diagnostics changed: $diagnostics")
+        expect(fixture.stemActions.isEmpty() && fixture.cameraCaptures == 0, "Malformed or retired stem report dispatched")
+    }
+}
+
+private fun malformedAudioKindRetainsSourceAndRunsServicePolicy() {
+    AirPodsService().use { fixture ->
+        fun report(kind: Byte, vararg tail: Byte) = audioSource.copyOf().apply {
+            this[5] = 0x7f
+            this[12] = kind
+        } + tail
+
+        val diagnostics = Log.recordDiagnostics {
+            fixture.receive(report(-1), size = 12)
+            expect(fixture.aacpManager.audioSource == null, "Truncated audio report created source state")
+            checkFrames(emptyList(), fixture.wire.written)
+
+            fixture.receive(report(-1))
+            expect(fixture.aacpManager.audioSource == null, "Malformed audio report created source state")
+            checkFrames(listOf(release), fixture.wire.written)
+
+            fixture.receive(report(0))
+            val none = AudioSource("01:23:45:67:89:AB", AudioSourceType.NONE)
+            expect(fixture.aacpManager.audioSource == none, "Audio NONE report was not stored")
+            fixture.receive(report(-128))
+            expect(fixture.aacpManager.audioSource == none, "Malformed audio report replaced NONE")
+            checkFrames(listOf(release), fixture.wire.written)
+
+            fixture.receive(report(2, -1, 0))
+            val media = AudioSource("01:23:45:67:89:AB", AudioSourceType.MEDIA)
+            expect(fixture.aacpManager.audioSource == media, "Audio MEDIA lost address, kind or suffix tolerance")
+            fixture.receive(report(-1))
+            expect(fixture.aacpManager.audioSource == media, "Malformed audio report replaced MEDIA")
+            checkFrames(listOf(release, release, release), fixture.wire.written)
+
+            val retired = fixture.aacpManager.captureDeviceSession()
+            fixture.aacpManager.beginDeviceSession()
+            fixture.receive(report(1), generation = retired)
+            fixture.receive(report(-1), generation = retired)
+            expect(fixture.aacpManager.audioSource == null, "Retired audio report updated the new session")
+            checkFrames(listOf(release, release, release), fixture.wire.written)
+        }
+        expect(diagnostics == listOf(
+            "Truncated opcode 14: 12 bytes",
+            "Error parsing audio source response: Unknown Audio Source Type: -1",
+            "Error parsing audio source response: Unknown Audio Source Type: -128",
+            "Error parsing audio source response: Unknown Audio Source Type: -1",
+        ), "Audio diagnostics changed: $diagnostics")
+    }
+}
+
 internal fun tipiIntegrationCases(): List<IntegrationCase> = listOf(
     "tipi_new_device_wire_order_and_first_write_failure" to ::newDeviceFramePairKeepsWireOrderAndIndependentFailure,
     "tipi_new_device_pair_keeps_captured_socket_and_session" to ::newDeviceFramePairCannotRetarget,
     "tipi_active_routing_callbacks_release_ownership" to ::activeRoutingCallbacksReleaseOwnership,
     "tipi_retired_routing_callbacks_cannot_release_replacement" to ::staleRoutingCallbacksDoNotReleaseReplacementOwnership,
+    "stem_socket_reports_preserve_action_and_camera_dispatch" to ::stemSocketReportsPreserveActionAndCameraDispatch,
+    "stem_malformed_and_retired_reports_keep_diagnostics" to ::malformedOrRetiredStemReportsKeepTheirDiagnostics,
+    "audio_malformed_kind_retains_state_and_runs_service_policy" to ::malformedAudioKindRetainsSourceAndRunsServicePolicy,
 )

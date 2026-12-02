@@ -1,8 +1,5 @@
 package me.kavishdevar.librepods.data
 
-import kotlin.math.max
-import kotlin.math.min
-
 internal enum class BatterySessionEstimateState {
     DISCONNECTED, WAITING, CHARGING, UNAVAILABLE, STALE, CLOCK_CHANGED,
     COLLECTING, INSUFFICIENT_DRAIN, ROUGH_ESTIMATE
@@ -61,24 +58,23 @@ private fun presentBatterySessionSide(
         level, points, (duration / 60_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
     if (points.size < 4 || duration < BATTERY_SESSION_MIN_SPAN_MS) return base
 
-    // Integer percentage reports have quantization error. Use the fastest sufficiently observed
-    // suffix, allowing two extra percentage points of drain. This is a cautious extrapolation,
-    // not a confidence interval or a measure of active listening, capacity, health or cycles.
-    var fastestPercentPerMs = 0.0
-    var drops = 0
-    for (index in points.lastIndex - 1 downTo 0) {
-        if (points[index].level > points[index + 1].level) drops++
-        val span = lastReceived - points[index].receivedAtElapsedMs
-        val decline = points[index].level - level
-        if (points.size - index >= 4 && span >= BATTERY_SESSION_MIN_SPAN_MS && decline >= 3 && drops >= 3) {
-            fastestPercentPerMs = max(fastestPercentPerMs, (decline + 2).toDouble() / span.toDouble())
-        }
+    val observations = LongArray(points.size * 2)
+    points.forEachIndexed { index, point ->
+        observations[2 * index] = point.receivedAtElapsedMs
+        observations[2 * index + 1] = point.level.toLong()
     }
-    if (fastestPercentPerMs <= 0.0) return base.copy(state = BatterySessionEstimateState.INSUFFICIENT_DRAIN)
-    val remainingMs = max(0.0, max(0, level - 1).toDouble() / fastestPercentPerMs - (now - lastReceived).toDouble())
-    // Very low observed drain is not enough evidence for a long runtime claim.
-    if (!remainingMs.isFinite() || remainingMs > 12.0 * 60 * 60 * 1000)
-        return base.copy(state = BatterySessionEstimateState.INSUFFICIENT_DRAIN)
-    val minutes = min(720, (remainingMs / 60_000).toInt()) / 5 * 5
-    return base.copy(state = BatterySessionEstimateState.ROUGH_ESTIMATE, roughRemainingMinutes = minutes)
+    val minutes = NativeBatterySession.remainingMinutes(
+        observations, lastReceived, now - lastReceived, level, BATTERY_SESSION_MIN_SPAN_MS
+    )
+    return if (minutes < 0) base.copy(state = BatterySessionEstimateState.INSUFFICIENT_DRAIN)
+    else base.copy(state = BatterySessionEstimateState.ROUGH_ESTIMATE, roughRemainingMinutes = minutes)
+}
+
+private object NativeBatterySession {
+    init { System.loadLibrary("librepods_core") }
+
+    /** Observations are chronological timestamp/level pairs. A negative result means insufficient drain. */
+    external fun remainingMinutes(
+        observations: LongArray, lastReceived: Long, age: Long, level: Int, minSpan: Long
+    ): Int
 }

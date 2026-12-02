@@ -266,6 +266,15 @@ class AacpPacketValidationTest {
         for (type in AudioSourceType.entries) {
             assertEquals(address to type, manager.parseAudioSourceResponse(prefix + type.value + 0x44.toByte()))
         }
+        for (kind in 0..255) {
+            val packet = prefix + kind.toByte()
+            val inspected = NativeAacp.inspectFrame(packet)
+            assertEquals(0x0e.toByte(), inspected.toByte())
+            assertEquals(NativeAacp.decodeAudioSource(packet), inspected ushr 8)
+        }
+        val alternatePrefix = (prefix + AudioSourceType.NONE.value).apply { this[0] = 0 }
+        assertEquals(address to AudioSourceType.NONE, manager.parseAudioSourceResponse(alternatePrefix))
+        assertEquals(NativeAacp.INVALID_HEADER, NativeAacp.inspectFrame(alternatePrefix))
         assertThrows(IllegalArgumentException::class.java) {
             manager.parseAudioSourceResponse(prefix + 0xff.toByte())
         }
@@ -278,10 +287,21 @@ class AacpPacketValidationTest {
         val prefix = byteArrayOf(4, 0, 4, 0, 0x19, 0x7f)
         for (press in StemPressType.entries) {
             for (bud in StemPressBudType.entries) {
-                assertEquals(press to bud, manager.parseStemPressResponse(prefix + press.value + bud.value))
+                val packet = prefix + press.value + bud.value
+                val inspected = NativeAacp.inspectFrame(packet)
+                assertEquals(0x19.toByte(), inspected.toByte())
+                assertEquals(press to bud, manager.parseStemPressEvent((inspected ushr 8).toInt()))
+                assertEquals(press to bud, manager.parseStemPressResponse(packet))
             }
         }
         val singleLeft = prefix + 5.toByte() + 1.toByte()
+        val alternatePrefix = singleLeft.copyOf().apply { this[0] = 0 }
+        assertEquals(manager.parseStemPressResponse(singleLeft), manager.parseStemPressResponse(alternatePrefix))
+        assertEquals(NativeAacp.INVALID_HEADER, NativeAacp.inspectFrame(alternatePrefix))
+        assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.inspectFrame(singleLeft.copyOf(7)))
+        val extended = NativeAacp.inspectFrame(singleLeft.copyOf(9))
+        assertEquals(0x19.toByte(), extended.toByte())
+        assertEquals(NativeAacp.INVALID_STEM_PRESS_SIZE, (extended ushr 8).toInt())
         for (bad in listOf(singleLeft.copyOf(7), singleLeft.copyOf(9),
             singleLeft.copyOf().apply { this[4] = 0x0e },
             singleLeft.copyOf().apply { this[6] = 4 },

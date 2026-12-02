@@ -248,4 +248,18 @@ The hosted routing replay preserved the golden packet order and reproduced two s
 
 FOSS and Play Debug each built and passed 738 JVM tests and Android Lint. The standalone suites passed 332 scenarios, and native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the paired encoder on all four ABIs. Liquid Glass pixel parity remains unverified on a device.
 
+## AACP event decoding and runtime calculations
+
+The Rust AACP inspector extracts stem events and audio sources from the prefix it already reads. A stem frame that is too long still reaches the existing malformed-event path after the peer guard. Unknown audio-source values keep their signed diagnostic, leave the cached source intact and still invoke the existing callback. The direct parsers retain their legacy framing rules.
+
+Separate host JNI builds matched `81748ef` for 69,632 stem packets, 266,240 audio-source packets and 65,536 extended ear packets at the new prefix boundary. The comparison covered every stem byte pair, every audio-source type byte, malformed headers, short and overlong frames, and the direct-parser results.
+
+The battery session estimator computes its conservative drain rate, elapsed-time adjustment and five-minute rounding in Rust. The original readiness, expiry and retained observations still feed the same display. A host comparison matched the complete presentation for 30,504 snapshots and 61,008 side results, including estimates from zero to 720 minutes.
+
+Live Listen PCM gain and clipping run in Rust. Kotlin retains the gain normalization and unity bypass and continues to own audio routing, partial writes and timeouts. Before and after output matched for all 65,536 PCM16 values at 84 gains. Tests also covered the captured prefix of a larger buffer and partial writes. An alternating x86 host JNI replay lowered the median time for the tested non-unity gains on 480-sample chunks. Android timing remains unverified.
+
+The scene replay passed all 53 cases on both source revisions. An isolated negative control restored rejection of all negative inspector results and reproduced a lost callback for high-bit audio metadata. The session-health and stem-dispatch suites passed 32 and 21 cases respectively. Rust passed 12 unit tests.
+
+FOSS and Play Debug each built and passed 739 JVM tests and Android Lint. The standalone suites passed 335 scenarios, and native and preview commands matched for all 4,675 release-note outlines. Both APKs passed signature and 16 KiB ZIP alignment checks and contained the AACP, gain and estimator JNI entries on all four ABIs. Device pixel comparison remains outstanding.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

@@ -43,6 +43,10 @@ The integration cases check these contracts:
   the socket or resetting its device session between the writes prevents the
   second frame. Both incoming ownership-release paths use the same captured
   socket and session and stop if it retires before the write.
+- The production service still routes each valid stem press and bud to the
+  configured action or camera. Malformed stem reports retain their diagnostics
+  after the peer check. Unknown audio kinds log the signed wire byte, preserve
+  the prior source and let the service apply ownership policy for that source.
 - Receive stamps precede ordinary callbacks. A callback that synchronously
   dispatches another command cannot make an earlier report look fresh.
 - Dispatch occurs inside the actual output stream monitor after waiting and the

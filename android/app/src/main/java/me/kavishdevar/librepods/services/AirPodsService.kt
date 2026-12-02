@@ -992,9 +992,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
 
-            override fun onStemPressReceived(stemPress: ByteArray) {
+            override fun onStemPressReceived(event: Int) {
                 currentPacketPeer() ?: return
-                val (stemPressType, bud) = aacpManager.parseStemPressResponse(stemPress)
+                val (stemPressType, bud) = aacpManager.parseStemPressEvent(event)
 
                 val cameraPress = cameraAction
                 Log.d(

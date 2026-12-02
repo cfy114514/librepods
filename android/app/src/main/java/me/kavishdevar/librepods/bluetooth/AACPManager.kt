@@ -354,7 +354,7 @@ class AACPManager {
         fun onHeadTrackingServiceDiscovered() {}
         fun onUnknownPacketReceived(packet: ByteArray)
         fun onProximityKeysReceived(proximityKeys: ByteArray)
-        fun onStemPressReceived(stemPress: ByteArray)
+        fun onStemPressReceived(event: Int)
         fun onAudioSourceReceived(audioSource: ByteArray)
         fun onOwnershipChangeReceived(owns: Boolean)
         fun onConnectedDevicesReceived(connectedDevices: List<ConnectedDevice>)
@@ -365,8 +365,11 @@ class AACPManager {
         fun onCapabilitiesReceived(capabilities: List<Capability>)
     }
 
-    fun parseStemPressResponse(data: ByteArray): Pair<StemPressType, StemPressBudType> {
-        val event = NativeAacp.decodeStemPress(data)
+    fun parseStemPressResponse(data: ByteArray): Pair<StemPressType, StemPressBudType> =
+        parseStemPressEvent(NativeAacp.decodeStemPress(data))
+
+    internal fun parseStemPressEvent(event: Int): Pair<StemPressType, StemPressBudType> {
+        require(event != NativeAacp.INVALID_STEM_PRESS_SIZE) { "Expected an 8-byte Stem Press Response" }
         val press = event.toByte()
         val side = (event ushr 8).toByte()
         val type = StemPressType.fromByte(press)
@@ -435,7 +438,7 @@ class AACPManager {
         fun receiver() = if (current()) callback else null
         if (!current()) return
         val frame = NativeAacp.inspectFrame(packet)
-        if (frame < 0) {
+        if (frame in NativeAacp.TRUNCATED_PAYLOAD..NativeAacp.INVALID_HEADER) {
             val message = when (frame) {
                 NativeAacp.INVALID_HEADER ->
                     "Received packet does not start with expected header: ${aacpDiagnosticPayload(packet, packetHex)}"
@@ -485,13 +488,13 @@ class AACPManager {
 
                 Opcodes.STEM_PRESS -> {
                     if (BuildConfig.DEBUG) Log.d(TAG, "Parsing Stem Press Response: ${packet.toHexString(packetHex)}")
-                    receiver()?.onStemPressReceived(packet)
+                    receiver()?.onStemPressReceived((frame ushr 8).toInt())
                 }
 
                 Opcodes.AUDIO_SOURCE -> {
                     try {
-                        val (mac, type) = parseAudioSourceResponse(packet)
-                        if (!updateDeviceState(current) { audioSource = AudioSource(mac, type) }) return
+                        val source = audioSourceFrom(frame ushr 8)
+                        if (!updateDeviceState(current) { audioSource = source }) return
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing audio source response: ${e.message}")
                     }
@@ -747,12 +750,14 @@ class AACPManager {
         }
     }
 
-    fun parseAudioSourceResponse(data: ByteArray): Pair<String, AudioSourceType> {
-        val source = NativeAacp.decodeAudioSource(data)
+    fun parseAudioSourceResponse(data: ByteArray): Pair<String, AudioSourceType> =
+        audioSourceFrom(NativeAacp.decodeAudioSource(data)).let { it.mac to it.type }
+
+    private fun audioSourceFrom(source: Long): AudioSource {
         val typeByte = NativeAacp.senderMetadata(source)
         val type = AudioSourceType.fromByte(typeByte)
             ?: throw IllegalArgumentException("Unknown Audio Source Type: $typeByte")
-        return Pair(NativeAacp.senderAddress(source), type)
+        return AudioSource(NativeAacp.senderAddress(source), type)
     }
 
     fun parseConnectedDevicesResponse(data: ByteArray): List<ConnectedDevice> {
