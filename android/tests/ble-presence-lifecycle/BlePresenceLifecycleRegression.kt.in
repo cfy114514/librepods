@@ -101,6 +101,7 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
     private fun showPopup(service: AirPodsService, name: String) = Unit
     // Popup window lifecycle is covered by tests/popup-trigger.
     private fun dismissPopup() { popupShown = false }
+    private fun resetPopupLid() = dismissPopup()
     private fun getSharedPreferences(name: String, mode: Int) = sharedPreferences
     private fun sendBroadcast(intent: Intent) = Unit
     private fun enqueueSocketConnection(adapter: BluetoothAdapter, device: BluetoothDevice, manual: Boolean,

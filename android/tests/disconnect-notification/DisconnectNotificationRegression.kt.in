@@ -24,7 +24,11 @@ private fun Preferences.getString(key: String, fallback: Nothing?): String? = wh
 }
 private object ServiceManager { var current: AirPodsService? = null; fun getService() = current }
 private object Manifest { object permission { const val BLUETOOTH_CONNECT = "bluetooth" } }
-private class BLEManager { class Status(val lidOpen: Boolean = true); fun getMostRecentStatus() = Status() }
+private class BLEManager {
+    class Status(val lidOpen: Boolean = true)
+    fun getMostRecentStatus() = Status()
+    fun resetLidObservation() = Unit
+}
 private class ControlObservations(val socket: BluetoothSocket) {
     var att: BluetoothSocket? = null
     var closes = 0
@@ -70,12 +74,13 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
     private val broadcasts = ArrayDeque<Intent>()
     var observerNotices = 0
     var notificationResets = 0
-    val bleManager = BLEManager()
+    lateinit var bleManager: BLEManager
     val bleScanningRequested = true
     val batteryNotification = Any()
     val airpodsInstance: Instance? = null
 
     init {
+        bleManager = BLEManager()
         ServiceManager.current = this
 @@RECEIVER@@
 @@FILTER@@

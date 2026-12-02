@@ -9,12 +9,14 @@ control channel does not rearm it. A Classic link disconnection, turning
 Bluetooth off or changing the selected AirPods allows a new connection to show
 it again. Takeover and transfer statuses can still replace the top island.
 
-Closing a bottom popup releases that window's display state. Closing and reopening
-the lid can therefore show another popup while the control connection stays alive.
-Repeated advertisements for one lid state remain deduplicated. A late dismissal
-from an older window cannot clear the replacement window's state. Queued work is
-rechecked against the current service, selected peer, identity key, lid state,
-setting and permission before attaching a view.
+Closing a bottom popup releases that window's display state. The last authenticated
+lid state survives BLE advertising gaps and scanner restarts. A gap can dismiss the
+current card, and another open report alone does not reopen it. An authenticated close
+followed by an open can show the card again. A selected device or identity change,
+Bluetooth turning off, or an explicitly reported Classic disconnection resets the lid
+observation for the next connection. A late dismissal from an older window cannot clear
+the replacement window's state. Queued work is rechecked against the current service,
+selected peer, identity key, lid state, setting and permission before attaching a view.
 
 Window attachment reports success explicitly. A failed attachment or setup step
 cleans up the receiver, timer, animation and video resources and does not mark the

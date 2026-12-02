@@ -13,6 +13,8 @@ import me.kavishdevar.librepods.bluetooth.BleLidState
 private const val TAG = "PopupTriggerRegression"
 private const val MODE_PRIVATE = 0
 private const val PEER = "AA:BB:CC:DD:EE:FF"
+private const val OTHER_PEER = "11:22:33:44:55:66"
+private const val LID_CLOSE_TIMEOUT_MS = @@LID_TIMEOUT_MS@@L
 private class ControlledDispatcher : CoroutineDispatcher() {
     private val pending = ArrayDeque<Runnable>()
     override fun dispatch(context: CoroutineContext, block: Runnable) { pending.addLast(block) }
@@ -43,9 +45,14 @@ private typealias SharedPreferences = Preferences
 private object Settings { var allowed = true; fun canDrawOverlays(service: Service) = allowed }
 private object ServiceManager { var current: AirPodsService? = null; fun getService() = current }
 private class Status(val lidOpen: Boolean)
+private class LidCallbacks(val onLidStateChanged: (Boolean) -> Unit, val onLidAdvertisementsExpired: () -> Unit)
 // Platform collaborator only. Real BLEManager scan ownership and stale source admission
 // are exercised by ble-scan-ordering; this fake records service requests and predicates.
-private class BLEManager {
+private class BLEManager(private val airPodsStatusListener: LidCallbacks?) {
+    private val scanStateLock = Any()
+    private val lidState = BleLidState()
+    private var timestamp = 0L
+    private val SystemClock = object { fun elapsedRealtime() = timestamp }
     var status: Status? = null
     var adapterEnabled = true
     var starts = 0
@@ -57,13 +64,37 @@ private class BLEManager {
         if (!canStart() || active || !adapterEnabled) return
         starts++; active = true; owner = canStart
     }
-    fun stopScanning() { stops++; active = false; status = null }
+    fun stopScanning() {
+        stops++; active = false; status = null
+        @@BLE_SCAN_RETIREMENT@@
+    }
+    fun advertisement(open: Boolean) {
+        status = Status(open)
+        if (lidState.observe(open, ++timestamp)) airPodsStatusListener?.onLidStateChanged(open)
+    }
+    fun advanceWithoutAdvertisements(elapsed: Long) {
+        timestamp += elapsed
+        checkLidStateTimeout()
+    }
+@@BLE_EXPIRY@@
+@@BLE_RESET@@
 }
 private object BluetoothAdapter {
     const val ACTION_STATE_CHANGED = "state"; const val EXTRA_STATE = "state"; const val ERROR = -1
     const val STATE_ON = 12; const val STATE_OFF = 10
 }
-private class Intent(val state: Int) { fun getIntExtra(key: String, fallback: Int) = state }
+private class BluetoothDevice(val address: String) {
+    companion object {
+        const val ACTION_ACL_DISCONNECTED = "acl-disconnected"
+        const val EXTRA_TRANSPORT = "transport"
+        const val TRANSPORT_BREDR = 1
+        const val TRANSPORT_LE = 2
+    }
+}
+private class Intent(val state: Int?) {
+    fun getIntExtra(key: String, fallback: Int) = state ?: fallback
+    fun hasExtra(key: String) = state != null
+}
 private class Model(val connectionArtworkRes: Int? = null)
 private class Instance(val model: Model)
 private class PopupWindow(context: Any, private val onClose: () -> Unit = {}) {
@@ -91,12 +122,10 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     val batteryNotification = Any()
     val airpodsInstance: Instance? = null
     lateinit var bleManager: BLEManager
-    private val lidState = BleLidState()
-    private var timestamp = 0L
     var observationInvalidations = 0
 @@SCAN@@
     init {
-        bleManager = BLEManager().apply { adapterEnabled = enabled }
+        bleManager = BLEManager(LidCallbacks(::onLidStateChanged, @@EXPIRY_CALLBACK@@)).apply { adapterEnabled = enabled }
         ServiceManager.current = this
         serviceResources.track(Closeable { bleManager.stopScanning() })
         @@START@@
@@ -104,6 +133,7 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     private fun getSharedPreferences(name: String, mode: Int) = sharedPreferences
     private fun invalidateConnectionObservations() { observationInvalidations++ }
     private fun resetConnectedIsland() = Unit
+    private fun selectedPeer() = sharedPreferences.getString("mac_address", null)
     // Actual BLE presence retirement is verified by tests/ble-presence-lifecycle.
     private fun expireBlePresence() = Unit
     fun adapter(enabled: Boolean) {
@@ -112,9 +142,19 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
         val intent = Intent(if (enabled) BluetoothAdapter.STATE_ON else BluetoothAdapter.STATE_OFF)
 @@ADAPTER@@
     }
-    fun advertisement(open: Boolean) {
-        bleManager.status = Status(open)
-        if (lidState.observe(open, ++timestamp)) onLidStateChanged(open)
+    fun advertisement(open: Boolean) = bleManager.advertisement(open)
+    fun advanceWithoutAdvertisements(elapsed: Long) = bleManager.advanceWithoutAdvertisements(elapsed)
+    fun restartScan() {
+        val owner = checkNotNull(bleManager.owner)
+        bleManager.stopScanning()
+        bleManager.startScanning(owner)
+    }
+    fun disconnect(address: String = PEER, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) {
+        val target = BluetoothDevice(address)
+        val intent = Intent(transport)
+        when (BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+@@ACL@@
+        }
     }
     fun changePreference(key: String, value: String) {
         sharedPreferences.strings[key] = value
@@ -158,6 +198,56 @@ fun main() {
         service.advertisement(true); last().finishClose()
         repeat(4) { service.advertisement(true) }
         check(PopupWindow.opens == 1)
+    }
+    scenario("advertisement timeout dismisses without rearming the authenticated open lid") { service ->
+        service.advertisement(true)
+        val first = last()
+        service.advanceWithoutAdvertisements(LID_CLOSE_TIMEOUT_MS)
+        check(service.popupShown && first.closeRequests == 0)
+        service.advanceWithoutAdvertisements(1)
+        check(!service.popupShown && first.closeRequests == 1)
+        first.finishClose()
+        repeat(3) {
+            service.advertisement(true)
+            service.advanceWithoutAdvertisements(LID_CLOSE_TIMEOUT_MS + 1)
+        }
+        check(PopupWindow.opens == 1) { "Timeout rearmed the unchanged open lid" }
+        service.advertisement(false)
+        service.advertisement(true)
+        check(PopupWindow.opens == 2 && service.popupShown) { "A real close and reopening must rearm the sheet" }
+    }
+    scenario("timeout cancels a queued show without allowing the same open lid to replay") { service ->
+        service.serviceScope.onIo {
+            service.advertisement(true)
+            service.advanceWithoutAdvertisements(LID_CLOSE_TIMEOUT_MS + 1)
+        }
+        service.serviceScope.drain()
+        check(PopupWindow.opens == 0)
+        service.advertisement(true)
+        check(PopupWindow.opens == 0) { "The repeated open advertisement replayed an expired show" }
+        service.advertisement(false)
+        service.advertisement(true)
+        check(PopupWindow.opens == 1)
+    }
+    scenario("scan restart preserves the authenticated open lid") { service ->
+        service.advertisement(true); last().finishClose()
+        service.restartScan()
+        service.advertisement(true)
+        check(PopupWindow.opens == 1) { "Scan restart rearmed the unchanged open lid" }
+        service.advertisement(false)
+        service.advertisement(true)
+        check(PopupWindow.opens == 2)
+    }
+    scenario("only a selected peer explicit Classic disconnect rearms the lid") { service ->
+        service.advertisement(true); last().finishClose()
+        service.disconnect(OTHER_PEER)
+        service.disconnect(transport = BluetoothDevice.TRANSPORT_LE)
+        service.disconnect(transport = null)
+        service.advertisement(true)
+        check(PopupWindow.opens == 1) { "Unrelated or ambiguous disconnect rearmed the lid" }
+        service.disconnect(PEER.lowercase())
+        service.advertisement(true)
+        check(PopupWindow.opens == 2 && service.popupShown) { "Explicit Classic disconnect did not rearm the lid" }
     }
     scenario("lid close retires current window and rearms next opening") { service ->
         service.advertisement(true); val old = last()
@@ -277,6 +367,15 @@ fun main() {
             service.adapter(false); service.serviceScope.drain()
             check(PopupWindow.opens == 0)
             Dispatchers.IO.drain(); check(!service.bleManager.active)
+        }
+        scenario("adapter off and on rearm the lid after an explicit disconnect") { service ->
+            service.advertisement(true)
+            val first = last()
+            service.adapter(false)
+            check(first.closeRequests == 1 && !service.popupShown)
+            service.adapter(true); Dispatchers.IO.drain()
+            service.advertisement(true)
+            check(PopupWindow.opens == 2 && service.popupShown)
         }
         scenario("queued ON cancelled by OFF before dispatch", enabled = false) { service ->
             service.adapter(true); service.adapter(false); Dispatchers.IO.drain()

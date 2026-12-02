@@ -11,15 +11,23 @@ class BleLidStateTest {
     private fun observe(lidOpen: Boolean, timestampNanos: Long): Boolean =
         order.accept(timestampNanos, timestampNanos) && state.observe(lidOpen, timestampNanos / 1_000_000)
 
-    private fun closeIfTimedOut(now: Long) = state.closeIfTimedOut(now, timeoutMillis = 2_500)
+    private fun expireIfTimedOut(now: Long) = state.expireIfTimedOut(now, timeoutMillis = 2_500)
 
-    @Test fun unchangedOpenAdvertisementReopensAfterTimeout() {
+    @Test fun unchangedOpenAdvertisementDoesNotReopenAfterTimeout() {
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
-        assertTrue(closeIfTimedOut(now = 10_000))
+        assertTrue(expireIfTimedOut(now = 10_000))
 
         // The address remains cached for 15 seconds, with its previous lid value still true.
-        assertTrue(observe(lidOpen = true, timestampNanos = 11_000_000_000))
+        assertFalse(observe(lidOpen = true, timestampNanos = 11_000_000_000))
         assertFalse(observe(lidOpen = true, timestampNanos = 12_000_000_000))
+        assertFalse(expireIfTimedOut(now = 20_000))
+    }
+
+    @Test fun authenticatedCloseAfterExpiryStillRearmsTheNextOpen() {
+        assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
+        assertTrue(expireIfTimedOut(now = 10_000))
+        assertTrue(observe(lidOpen = false, timestampNanos = 11_000_000_000))
+        assertTrue(observe(lidOpen = true, timestampNanos = 12_000_000_000))
     }
 
     @Test fun cachedAddressCanCloseTheLidAfterAnotherAddressOpenedIt() {
@@ -34,36 +42,44 @@ class BleLidStateTest {
     @Test fun aNewAddressDoesNotRepeatTheSameGlobalLidState() {
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
         assertFalse(observe(lidOpen = true, timestampNanos = 2_000_000_000))
-        assertTrue(closeIfTimedOut(now = 10_000))
-        assertTrue(observe(lidOpen = true, timestampNanos = 11_000_000_000))
+        assertTrue(expireIfTimedOut(now = 10_000))
+        assertFalse(observe(lidOpen = true, timestampNanos = 11_000_000_000))
     }
 
-    @Test fun timeoutIsStrictlyAfterTheExistingThresholdAndClosesOnlyOnce() {
+    @Test fun timeoutIsStrictlyAfterTheExistingThresholdAndExpiresOnlyOnce() {
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
-        assertFalse(closeIfTimedOut(now = 3_500))
-        assertTrue(closeIfTimedOut(now = 3_501))
-        assertFalse(closeIfTimedOut(now = 10_000))
+        assertFalse(expireIfTimedOut(now = 3_500))
+        assertTrue(expireIfTimedOut(now = 3_501))
+        assertFalse(expireIfTimedOut(now = 10_000))
     }
 
     @Test fun freshBroadcastPreventsTimeoutWithoutRepeatingTheOpenEvent() {
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
         assertFalse(observe(lidOpen = true, timestampNanos = 9_000_000_000))
-        assertFalse(closeIfTimedOut(now = 10_000))
-        assertTrue(closeIfTimedOut(now = 11_501))
+        assertFalse(expireIfTimedOut(now = 10_000))
+        assertTrue(expireIfTimedOut(now = 11_501))
     }
 
-    @Test fun unknownAndClosedStatesDoNotEmitTimeoutClosures() {
-        assertFalse(closeIfTimedOut(now = 10_000))
+    @Test fun unknownAndClosedStatesDoNotEmitTimeout() {
+        assertFalse(expireIfTimedOut(now = 10_000))
         assertTrue(observe(lidOpen = false, timestampNanos = 11_000_000_000))
         assertFalse(observe(lidOpen = false, timestampNanos = 12_000_000_000))
-        assertFalse(closeIfTimedOut(now = 20_000))
+        assertFalse(expireIfTimedOut(now = 20_000))
+    }
+
+    @Test fun pausingClearsOnlyExpiryAndRetainsTheLastAuthenticatedLidState() {
+        assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
+        state.pause()
+        assertFalse(expireIfTimedOut(now = 10_000))
+        assertFalse(observe(lidOpen = true, timestampNanos = 11_000_000_000))
+        assertTrue(observe(lidOpen = false, timestampNanos = 12_000_000_000))
     }
 
     @Test fun resetForgetsThePreviousOwnerLidStateAndTimestamp() {
         assertTrue(observe(lidOpen = true, timestampNanos = 10_000_000_000))
         state.reset()
         order.reset()
-        assertFalse(closeIfTimedOut(now = 10_000))
+        assertFalse(expireIfTimedOut(now = 10_000))
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
     }
 
@@ -79,16 +95,16 @@ class BleLidStateTest {
     @Test fun equalTimestampCannotChangeTheLidOrReopenItAfterTimeout() {
         assertTrue(observe(lidOpen = true, timestampNanos = 1_000_000_000))
         assertFalse(observe(lidOpen = false, timestampNanos = 1_000_000_000))
-        assertTrue(closeIfTimedOut(now = 10_000))
+        assertTrue(expireIfTimedOut(now = 10_000))
         assertFalse(observe(lidOpen = true, timestampNanos = 1_000_000_000))
-        assertTrue(observe(lidOpen = true, timestampNanos = 11_000_000_000))
+        assertFalse(observe(lidOpen = true, timestampNanos = 11_000_000_000))
     }
 
     @Test fun anOlderOpenAdvertisementCannotReopenAfterTimeout() {
         assertTrue(observe(lidOpen = true, timestampNanos = 2_000_000_000))
-        assertTrue(closeIfTimedOut(now = 10_000))
+        assertTrue(expireIfTimedOut(now = 10_000))
         assertFalse(observe(lidOpen = true, timestampNanos = 1_000_000_000))
-        assertTrue(observe(lidOpen = true, timestampNanos = 11_000_000_000))
+        assertFalse(observe(lidOpen = true, timestampNanos = 11_000_000_000))
     }
 
     @Test fun unchangedNewerAdvertisementStillAdvancesTheObservationTime() {

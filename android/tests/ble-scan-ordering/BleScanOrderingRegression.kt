@@ -37,6 +37,7 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
     val previousStates = mutableListOf<BLEManager.AirPodsStatus?>()
     val newAddresses = mutableListOf<String>()
     val lids = mutableListOf<Boolean>()
+    var lidExpiryCount = 0
     var disappearances = 0
     var encryptionKeyLookups = 0
         private set
@@ -61,6 +62,7 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
             }
             override fun onBroadcastFromNewAddress(device: BLEManager.AirPodsStatus) { newAddresses.add(device.address) }
             override fun onLidStateChanged(lidOpen: Boolean) { lids.add(lidOpen) }
+            override fun onLidAdvertisementsExpired() { lidExpiryCount++ }
             override fun onDeviceDisappeared() { disappearances++ }
         })
         startScanning()
@@ -321,7 +323,7 @@ private fun disabledStartupCanStartAfterAdapterEnabled() = Fixture(enabled = fal
     check(f.lids == listOf(true)) { "First enabled scan did not emit lid-open" }
 }
 
-private fun stoppedScanClearsPresenceAndRearmsLid() = Fixture().use { f ->
+private fun stoppedScanClearsPresenceWithoutRearmingLid() = Fixture().use { f ->
     SystemClock.now = 2_000; f.single(seen = 2_000)
     val callback = checkNotNull(f.scanner.callback)
     f.manager.stopScanning()
@@ -332,8 +334,14 @@ private fun stoppedScanClearsPresenceAndRearmsLid() = Fixture().use { f ->
     f.manager.startScanning()
     check(f.manager.getMostRecentStatus() == null) { "Restart republished the previous scan's cached status" }
     SystemClock.now = 4_000; f.single(seen = 4_000)
-    check(f.lids == listOf(true, true)) { "New scan kept the previous scan's open-lid latch" }
+    check(f.lids == listOf(true)) { "Restart invented a second opening without a closed advertisement" }
     check(f.changed.isEmpty()) { "New scan compared against retired status" }
+
+    f.manager.resetLidObservation()
+    SystemClock.now = 5_000; f.single(seen = 4_000)
+    check(f.lids == listOf(true)) { "Explicit reset also cleared the accepted observation watermark" }
+    f.single(seen = 5_000)
+    check(f.lids == listOf(true, true)) { "Explicit reset suppressed the next admitted opening" }
 }
 
 private fun unavailableScannerDoesNotLatchAnActiveStart() = Fixture(enabled = false).use { f ->
@@ -522,6 +530,21 @@ private fun timeoutCleanupDoesNotRestoreDelayedPresence() = Fixture().use { f ->
     check(f.manager.getMostRecentStatus()?.lastSeen == 20_500L)
 }
 
+private fun silenceDismissesWithoutRearmingTheLid() = Fixture().use { f ->
+    SystemClock.now = 2_000; f.single(seen = 2_000)
+    SystemClock.now = 10_000; Handler.runPending()
+    SystemClock.now = 10_500; Handler.runPending()
+    SystemClock.now = 11_000; f.single(seen = 11_000)
+    check(f.manager.getMostRecentStatus()?.lastSeen == 11_000L)
+    SystemClock.now = 14_000; Handler.runPending()
+    check(f.lids == listOf(true)) { "Advertised open lid reopened after a silence gap: ${f.lids}" }
+    check(f.lidExpiryCount == 1) { "Silence must be reported once, separately from a real close" }
+
+    SystemClock.now = 15_000; f.single(seen = 15_000, lidOpen = false)
+    SystemClock.now = 16_000; f.single(seen = 16_000)
+    check(f.lids == listOf(true, false, true)) { "Real closed advertisement did not rearm the next opening" }
+}
+
 private fun changingIrkResetsOrderingForTheNewIdentity() = Fixture().use { f ->
     SystemClock.now = 10_000; f.single(seen = 10_000)
     val nextKey = ByteArray(16)
@@ -531,6 +554,7 @@ private fun changingIrkResetsOrderingForTheNewIdentity() = Fixture().use { f ->
     SystemClock.now = 11_000; f.single(address = rotatingAddress(nextKey), seen = 9_000, percent = 70)
     val status = checkNotNull(f.manager.getMostRecentStatus())
     check(status.ownerAddress == "AA:BB:CC:DD:EE:01" && status.leftBattery == 70 && status.lastSeen == 9_000L)
+    check(f.lids == listOf(true, true)) { "New identity kept the previous identity's lid state" }
 }
 
 private fun newerUnchangedStateRefreshesOnlyObservationTime() = Fixture().use { f ->
@@ -612,7 +636,7 @@ fun main() {
         "restart preserves ordering and rejects old callback" to ::restartPreservesOrderingAndRejectsOldCallback,
         "repeated start keeps one scan and one lid event" to ::repeatedStartKeepsOneScanAndOneLidEvent,
         "disabled startup starts after adapter enabled" to ::disabledStartupCanStartAfterAdapterEnabled,
-        "stopped scan clears presence and rearms lid" to ::stoppedScanClearsPresenceAndRearmsLid,
+        "stopped scan clears presence without rearming lid" to ::stoppedScanClearsPresenceWithoutRearmingLid,
         "unavailable scanner does not latch active start" to ::unavailableScannerDoesNotLatchAnActiveStart,
         "denied start does not register scan" to ::deniedStartDoesNotRegisterScan,
         "invalidation during start retires registration" to ::invalidationDuringStartRetiresRegistration,
@@ -624,6 +648,7 @@ fun main() {
         "retired failure does not wait for blocked stop" to ::retiredFailureDoesNotWaitForBlockedStop,
         "retired failure cannot stop replacement scan" to ::retiredFailureCannotStopReplacementScan,
         "timeout cleanup does not revive delayed presence" to ::timeoutCleanupDoesNotRestoreDelayedPresence,
+        "silence dismisses without rearming lid" to ::silenceDismissesWithoutRearmingTheLid,
         "new IRK resets ordering" to ::changingIrkResetsOrderingForTheNewIdentity,
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,
         "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond,

@@ -44,6 +44,7 @@ private class BluetoothDevice(val address: String) {
 private class BluetoothSocket
 private class LinkIntent(private val transport: Int?) {
     fun getIntExtra(key: String, fallback: Int) = transport ?: fallback
+    fun hasExtra(key: String) = key == BluetoothDevice.EXTRA_TRANSPORT && transport != null
 }
 private object Dispatchers { object Main { val immediate = Unit } }
 private object Settings { fun canDrawOverlays(service: Service) = service.permitted }
@@ -71,6 +72,7 @@ private class AirPodsService(val applicationContext: Context) : Context() {
     var socket = BluetoothSocket()
     private fun selectedPeer() = peer
     private fun isCurrentControlSocket(candidate: BluetoothSocket) = candidate === socket
+    private fun resetPopupLid() = Unit
 
     fun checkConnected(source: BluetoothSocket? = null) = showIsland(this, 80, sourceSocket = source)
     fun showRouting(type: IslandType) = showIsland(this, 80, type)

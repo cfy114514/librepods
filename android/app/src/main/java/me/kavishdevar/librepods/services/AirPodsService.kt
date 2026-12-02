@@ -508,6 +508,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
 
+        override fun onLidAdvertisementsExpired() {
+            dismissPopup()
+        }
+
         override fun onDeviceDisappeared() {
             Log.d(TAG, "All disappeared")
             expireBlePresence()
@@ -1499,7 +1503,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 gestureDetector?.stopDetection()
                 audioProfileOwnership.select(macAddress)
                 retireControlForChangedPeer()
-                if (previousHeadPeer != peer) resetConnectedIsland()
+                if (previousHeadPeer != peer) {
+                    resetConnectedIsland()
+                    resetPopupLid()
+                }
                 SleepTimerManager.restore(this)
                 updateBatteryWidget()
                 updateNoiseControlWidget()
@@ -1565,6 +1572,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private fun updatePopupPreference(preferences: SharedPreferences, key: String) {
         if (key == "mac_address" || key == "IRK" || key == "IRK_owner" ||
             (key == "show_bottom_sheet_popup" && !preferences.getBoolean(key, true))) dismissPopup()
+    }
+
+    private fun resetPopupLid() {
+        if (::bleManager.isInitialized) bleManager.resetLidObservation()
+        dismissPopup()
     }
 
     private fun dismissPopup() {
@@ -2117,7 +2129,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 updateBleScanning(enabled)
                 if (!enabled) {
                     resetConnectedIsland()
-                    dismissPopup()
+                    resetPopupLid()
                     // Stopping the scanner also stops its eventual presence timeout.
                     expireBlePresence()
                     invalidateConnectionObservations()
@@ -2134,6 +2146,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     if (target.address.equals(selectedPeer(), ignoreCase = true) &&
                         intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR) == BluetoothDevice.TRANSPORT_BREDR) {
                         resetConnectedIsland()
+                        if (intent.hasExtra(BluetoothDevice.EXTRA_TRANSPORT)) resetPopupLid()
                     }
                 }
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {

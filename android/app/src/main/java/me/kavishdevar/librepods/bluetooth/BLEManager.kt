@@ -86,6 +86,7 @@ class BLEManager(private val context: Context) {
         fun onDeviceStatusChanged(device: AirPodsStatus, previousStatus: AirPodsStatus?)
         fun onBroadcastFromNewAddress(device: AirPodsStatus)
         fun onLidStateChanged(lidOpen: Boolean)
+        fun onLidAdvertisementsExpired() {}
         fun onDeviceDisappeared()
     }
 
@@ -242,8 +243,9 @@ class BLEManager(private val context: Context) {
             mScanCallback = null
             mBluetoothLeScanner = null
             clearVisibleStatus()
-            // Retain the observation watermark: previously accepted timestamps
-            // stay retired, but a newer observation can reopen the lid.
+            // A scanner restart retires pending UI work, but preserves the latest
+            // authenticated lid state and observation watermark for this identity.
+            synchronized(lidState) { lidState.pause() }
             retired
         }
         try {
@@ -261,6 +263,9 @@ class BLEManager(private val context: Context) {
     private fun clearVisibleStatus() {
         deviceStatusMap.clear()
         mostRecentAddress = null
+    }
+
+    internal fun resetLidObservation() = synchronized(scanStateLock) {
         synchronized(lidState) { lidState.reset() }
     }
 
@@ -284,6 +289,7 @@ class BLEManager(private val context: Context) {
                 if (!isCurrent() || irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
                 if (statusIrk != irkBase64) {
                     clearVisibleStatus()
+                    synchronized(lidState) { lidState.reset() }
                     observationOrder.reset()
                     statusIrk = irkBase64
                 }
@@ -374,12 +380,12 @@ class BLEManager(private val context: Context) {
 
     private fun checkLidStateTimeout() {
         val currentTime = SystemClock.elapsedRealtime()
-        val closed = synchronized(lidState) {
-            lidState.closeIfTimedOut(currentTime, LID_CLOSE_TIMEOUT_MS)
+        val expired = synchronized(lidState) {
+            lidState.expireIfTimedOut(currentTime, LID_CLOSE_TIMEOUT_MS)
         }
-        if (closed) {
-            Log.d(TAG, "No broadcasts for ${LID_CLOSE_TIMEOUT_MS}ms, forcing lid state to closed")
-            airPodsStatusListener?.onLidStateChanged(false)
+        if (expired) {
+            Log.d(TAG, "Open-lid advertisements expired after ${LID_CLOSE_TIMEOUT_MS}ms")
+            airPodsStatusListener?.onLidAdvertisementsExpired()
         }
     }
 
