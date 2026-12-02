@@ -56,9 +56,7 @@ data class ConnectionHealthReport(
 internal const val HEALTH_EVIDENCE_MAX_AGE_MS = 120_000L
 internal const val HEALTH_SAMPLE_MAX_AGE_MS = 15_000L
 
-internal fun connectionHealthIdentity(address: String?): String? = address?.trim()
-    ?.takeIf { it.matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) }
-    ?.uppercase(java.util.Locale.ROOT)
+internal fun connectionHealthIdentity(address: String?): String? = batteryHistoryIdentity(address)
 
 internal fun healthEvidenceFresh(observedAt: Long, now: Long, maxAge: Long): Boolean =
     observedAt >= 0 && now >= observedAt && now - observedAt <= maxAge
@@ -74,6 +72,8 @@ internal fun connectionHealthReport(
     val currentPlatform = platform?.takeIf { healthEvidenceFresh(it.observedAt, now, HEALTH_SAMPLE_MAX_AGE_MS) }
     val serviceSampleFresh = snapshot?.let { healthEvidenceFresh(it.observedAt, now, HEALTH_SAMPLE_MAX_AGE_MS) } == true
     val owned = snapshot?.takeIf { peer != null && connectionHealthIdentity(it.peer) == peer }
+    fun ownedEvidenceFresh(observedAt: Long) = owned != null && serviceSampleFresh &&
+        owned.service != HealthServiceState.STOPPED && healthEvidenceFresh(observedAt, now, HEALTH_EVIDENCE_MAX_AGE_MS)
     val prerequisite = when {
         peer == null -> HealthStatus.NO_DEVICE
         currentPlatform?.bluetoothPermission == false -> HealthStatus.PERMISSION_REQUIRED
@@ -84,11 +84,7 @@ internal fun connectionHealthReport(
     fun profileRow(profile: HealthAudioProfile, kind: HealthRowKind): ConnectionHealthRow {
         prerequisite?.let { return ConnectionHealthRow(kind, it) }
         val evidence = owned?.profiles?.get(profile) ?: return ConnectionHealthRow(kind, HealthStatus.UNKNOWN)
-        if (!serviceSampleFresh || owned.service == HealthServiceState.STOPPED ||
-            !healthEvidenceFresh(evidence.observedAt, now, HEALTH_EVIDENCE_MAX_AGE_MS)) {
-            return ConnectionHealthRow(kind, HealthStatus.STALE, evidence.observedAt, evidence.state)
-        }
-        val status = when (evidence.state) {
+        val status = if (!ownedEvidenceFresh(evidence.observedAt)) HealthStatus.STALE else when (evidence.state) {
             HealthProfileState.CONNECTED -> HealthStatus.CONNECTED
             HealthProfileState.CONNECTING -> HealthStatus.CONNECTING
             HealthProfileState.DISCONNECTED -> HealthStatus.DISCONNECTED
@@ -97,15 +93,13 @@ internal fun connectionHealthReport(
         return ConnectionHealthRow(kind, status, evidence.observedAt, evidence.state)
     }
     val control = owned?.control
+    val lastPacketAt = control?.takeIf { it.connected }?.lastPacketAt
     val controlStatus = prerequisite ?: when {
         control == null -> HealthStatus.UNKNOWN
-        !serviceSampleFresh || owned.service == HealthServiceState.STOPPED -> HealthStatus.STALE
-        !control.connected -> if (healthEvidenceFresh(control.changedAt, now, HEALTH_EVIDENCE_MAX_AGE_MS))
-            HealthStatus.DISCONNECTED else HealthStatus.STALE
-        control.lastPacketAt != null -> if (healthEvidenceFresh(control.lastPacketAt, now, HEALTH_EVIDENCE_MAX_AGE_MS))
-            HealthStatus.RECEIVING_DATA else HealthStatus.STALE
-        healthEvidenceFresh(control.changedAt, now, HEALTH_EVIDENCE_MAX_AGE_MS) -> HealthStatus.WAITING_FOR_DATA
-        else -> HealthStatus.STALE
+        !ownedEvidenceFresh(lastPacketAt ?: control.changedAt) -> HealthStatus.STALE
+        !control.connected -> HealthStatus.DISCONNECTED
+        lastPacketAt != null -> HealthStatus.RECEIVING_DATA
+        else -> HealthStatus.WAITING_FOR_DATA
     }
     val serviceStatus = when {
         snapshot == null -> HealthStatus.UNKNOWN

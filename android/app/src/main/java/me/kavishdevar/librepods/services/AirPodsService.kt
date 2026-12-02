@@ -57,7 +57,6 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
@@ -102,7 +101,6 @@ import me.kavishdevar.librepods.data.BatterySessionStore
 import me.kavishdevar.librepods.data.ConnectionHealthSnapshot
 import me.kavishdevar.librepods.data.HealthAudioProfile
 import me.kavishdevar.librepods.data.HealthProfileState
-import me.kavishdevar.librepods.data.recordBatterySessionPacket
 import me.kavishdevar.librepods.data.canRecordBleBattery
 import me.kavishdevar.librepods.data.isAvailableReading
 import me.kavishdevar.librepods.data.systemHeadsetBatteryLevel
@@ -562,13 +560,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
-    private fun registerExported(receiver: BroadcastReceiver?, filter: IntentFilter) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(receiver, filter, RECEIVER_EXPORTED)
-        else registerReceiver(receiver, filter)
-    }
-
-    @SuppressLint("MissingPermission", "UnspecifiedRegisterReceiverFlag", "HardwareIds")
+    @SuppressLint("MissingPermission", "HardwareIds")
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "lib exempt worked: ${isBluetoothSocketExempted()}")
@@ -637,7 +629,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
 
-        registerExported(externalBroadcastReceiver, externalBroadcastFilter)
+        registerReceiver(externalBroadcastReceiver, externalBroadcastFilter, RECEIVER_EXPORTED)
         val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         MediaController.initialize(audioManager, sharedPreferences, owner = this)
 
@@ -701,21 +693,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
 
-        registerExported(showIslandReceiver, IntentFilter("me.kavishdevar.librepods.cross_device_island"))
+        registerReceiver(showIslandReceiver, IntentFilter("me.kavishdevar.librepods.cross_device_island"), RECEIVER_EXPORTED)
 
         val deviceIntentFilter = IntentFilter().apply {
             addAction(AirPodsNotifications.AIRPODS_CONNECTION_DETECTED)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(connectionReceiver, deviceIntentFilter, RECEIVER_EXPORTED)
-            registerReceiver(bluetoothReceiver, serviceIntentFilter, RECEIVER_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(
-                connectionReceiver, deviceIntentFilter
-            )
-            registerReceiver(bluetoothReceiver, serviceIntentFilter)
-        }
+        registerReceiver(connectionReceiver, deviceIntentFilter, RECEIVER_EXPORTED)
+        registerReceiver(bluetoothReceiver, serviceIntentFilter, RECEIVER_EXPORTED)
 
         // Query connected profiles; discovery alone must not attach control or claim audio.
         for (profile in listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)) {
@@ -828,12 +813,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private fun initializeAACPManagerCallback() {
         aacpManager.setPacketCallback(object : AACPManager.PacketCallback {
             @SuppressLint("MissingPermission")
-            override fun onBatteryInfoReceived(batteryInfo: ByteArray) {
+            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) {
                 val owner = currentPacketPeer() ?: return
                 val readings = batteryNotification.updateFromPacket(batteryInfo)
                 if (readings.isNotEmpty()) {
-                    receivedControlObservations.get()?.let { received ->
-                        recordBatterySessionPacket(received.battery, batteryInfo, readings, received.receivedAt)
+                    if (sessionFrame) receivedControlObservations.get()?.let { received ->
+                        received.battery?.recordReceived(readings, received.receivedAt)
                     }
                     batteryHistory.record(owner, readings)
                 }
@@ -1971,7 +1956,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     private fun processHeadTrackingData(motion: HeadTrackingMotion) {
         try {
             gestureDetector?.processHeadOrientation(motion.horizontal, motion.vertical)
@@ -2045,15 +2029,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         if (vendorIndicator != null) {
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    sendBroadcastAsUser(
-                        intent,
-                        UserHandle.getUserHandleForUid(-1),
-                        Manifest.permission.BLUETOOTH_CONNECT
-                    )
-                } else {
-                    sendBroadcastAsUser(intent, UserHandle.getUserHandleForUid(-1))
-                }
+                sendBroadcastAsUser(intent, UserHandle.getUserHandleForUid(-1), Manifest.permission.BLUETOOTH_CONNECT)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to send vendor-specific event: ${e.message}")
             }
@@ -2066,11 +2042,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                sendBroadcast(batteryIntent, Manifest.permission.BLUETOOTH_CONNECT)
-            } else {
-                sendBroadcastAsUser(batteryIntent, UserHandle.getUserHandleForUid(-1))
-            }
+            sendBroadcast(batteryIntent, Manifest.permission.BLUETOOTH_CONNECT)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send battery level broadcast: ${e.message}")
         }
@@ -2274,7 +2246,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         return interactiveCommands.offer(identifier, InteractiveCommand(packet, socket, session, onDispatch, onWritten), valid) { onComplete?.invoke() }
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     fun takeOver(
         takingOverFor: String, manualTakeOverAfterReversed: Boolean = false,
         startHeadTrackingAgain: Boolean = false

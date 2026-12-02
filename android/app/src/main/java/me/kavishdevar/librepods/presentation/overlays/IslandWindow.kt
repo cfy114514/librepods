@@ -28,7 +28,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -144,7 +143,7 @@ class IslandWindow(private val context: Context) {
         views.islandActionButton.isVisible = offerUndo
         if (offerUndo) {
             views.islandActionButton.setOnClickListener {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceManager.getService()?.takeOver("reverse")
+                ServiceManager.getService()?.takeOver("reverse")
                 close()
             }
         }

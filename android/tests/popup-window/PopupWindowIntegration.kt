@@ -173,8 +173,8 @@ private val cases = linkedMapOf<String, () -> Unit>(
         check(image.visibility == View.VISIBLE); check(image.imageResource == 1234)
         f.popup.close(); ViewPropertyAnimator.finishAll(); f.assertReleased()
     },
-    "battery_updates_stop_after_dismissal_on_both_api_paths" to {
-        for (sdk in listOf(32, 35)) {
+    "battery_updates_stop_after_dismissal_on_both_flavor_minimums" to {
+        for (sdk in listOf(33, 36)) {
             Build.VERSION.SDK_INT = sdk
             val f = Fixture()
             check(f.open() == true)

@@ -54,8 +54,7 @@ internal fun batteryFrame(
 }
 
 /** Only routes real AACP callbacks. No packet parsing or session policy lives here. */
-internal class BatteryCallback(private val battery: (ByteArray) -> Unit) : AACPManager.PacketCallback {
-    override fun onBatteryInfoReceived(batteryInfo: ByteArray) = battery(batteryInfo)
+internal abstract class BatteryCallback : AACPManager.PacketCallback {
     override fun onEarDetectionReceived(earDetection: ByteArray) = Unit
     override fun onConversationAwarenessReceived(conversationAwareness: ByteArray) = Unit
     override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) = Unit

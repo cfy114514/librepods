@@ -28,6 +28,7 @@ const CONVERSATION_AWARENESS: u8 = 0x4b;
 const SET_FEATURE_FLAGS: u8 = 0x4d;
 const HEADPHONE_ACCOMMODATION: u8 = 0x53;
 pub(crate) const CUSTOM_EQ: u8 = 0x63;
+const BATTERY_INFO_SIZE: usize = 22;
 const CONNECTED_DEVICES_HEADER_SIZE: usize = 9;
 const CONNECTED_DEVICE_SIZE: usize = 8;
 const MAX_CONNECTED_DEVICES: usize = u8::MAX as usize;
@@ -46,18 +47,18 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
 ) -> jlong {
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
-        let mut header = [0; 6];
-        let available = size.min(header.len());
-        env.get_byte_array_region(&packet, 0, &mut header[..available])?;
-        if !has_header(&header[..available]) {
+        let mut prefix = [0; 7];
+        let available = size.min(prefix.len());
+        env.get_byte_array_region(&packet, 0, &mut prefix[..available])?;
+        if !has_header(&prefix[..available]) {
             return Ok(INVALID_HEADER);
         }
-        if size < header.len() {
+        if size < 6 {
             return Ok(SHORT_HEADER);
         }
-        let opcode = header[4] as u8;
+        let opcode = prefix[4] as u8;
         let minimum = match opcode {
-            BATTERY_INFO => 22,
+            BATTERY_INFO => BATTERY_INFO_SIZE,
             CONTROL_COMMAND => 11,
             EAR_DETECTION | STEM_PRESS => 8,
             CONVERSATION_AWARENESS => 10,
@@ -72,6 +73,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             return Ok(TRUNCATED_PAYLOAD);
         }
         let payload = match opcode {
+            BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..] == [0, 3]),
             CONTROL_COMMAND => {
                 let mut command = [0; 5];
                 env.get_byte_array_region(packet, 6, &mut command)?;
@@ -83,7 +85,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
                 let mut payload_size = [0; 2];
                 env.get_byte_array_region(packet, 10, &mut payload_size)?;
                 let declared = u16::from_le_bytes(payload_size.map(|byte| byte as u8));
-                if header[5] != 0 || usize::from(declared) != size - minimum {
+                if prefix[5] != 0 || usize::from(declared) != size - minimum {
                     return Ok(TRUNCATED_PAYLOAD);
                 }
                 0
@@ -373,7 +375,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
     output: JIntArray,
 ) -> jboolean {
     crate::jni_or(env, JNI_FALSE, |env| {
-        if env.get_array_length(&packet)? != 22 {
+        if env.get_array_length(&packet)? as usize != BATTERY_INFO_SIZE {
             return Ok(JNI_FALSE);
         }
         let mut payload = [0; 15];

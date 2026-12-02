@@ -12,7 +12,7 @@ internal object NativeAacp {
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val routingDeviceTypes = arrayOf("iPad", "Mac", "iPhone", "Linux", "Android")
 
-    /** Negative framing error, or the opcode byte followed by a packed control command or routing sender. */
+    /** Negative framing error, or an opcode with a battery session flag, control command or routing sender above it. */
     external fun inspectFrame(packet: ByteArray): Long
 
     external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray

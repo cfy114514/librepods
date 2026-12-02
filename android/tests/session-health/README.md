@@ -27,7 +27,7 @@ temporary copies of the exact bytes that were hashed. Compilation output and
 mutations are deleted on exit.
 
 The 32 cases execute actual production implementations of `AACPManager`,
-`BatterySessionPacketRecorder`, `BatterySessionRepository`, battery presentation,
+`BatterySessionRepository`, battery presentation,
 `BatterySessionObserver`, `ConnectionHealthMonitor`, `ConnectionHealthObserver`, the public Android platform
 reader and manual action functions. The battery path uses the real connection
 manager, socket-read dispatch, JNI frame validation and battery decoding, and the

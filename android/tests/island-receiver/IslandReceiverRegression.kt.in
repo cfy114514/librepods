@@ -160,7 +160,7 @@ fun main() {
             ServiceManager.current = null
         }
     }
-    for (sdk in listOf(32, 33)) {
+    for (sdk in listOf(33, 36)) {
         scenario(sdk, "normal close releases receiver before its animation finishes") {
             show()
             check(window.batteryUpdates == 2)
@@ -180,7 +180,7 @@ fun main() {
                 ?: error("Receiver is not registered with constructor Application context")
             check(service.receivers.isEmpty())
             check(registration.filter.registeredActions == setOf(AirPodsNotifications.BATTERY_DATA, AirPodsNotifications.DISCONNECT_RECEIVERS))
-            check(registration.flags == if (sdk >= 33) Context.RECEIVER_EXPORTED else null)
+            check(registration.flags == Context.RECEIVER_EXPORTED)
             check(service.sendBatteryBroadcast() == 1)
             check(window.batteryUpdates == 3)
         }
@@ -256,7 +256,7 @@ fun main() {
             service.disconnect(transport = BluetoothDevice.TRANSPORT_LE)
             service.checkConnected()
             check(application.windowManager.addCalls == 1)
-            service.disconnect(transport = if (sdk == 32) null else BluetoothDevice.TRANSPORT_BREDR)
+            service.disconnect(transport = if (sdk == 33) null else BluetoothDevice.TRANSPORT_BREDR)
             service.socket = BluetoothSocket()
             service.checkConnected(service.socket)
             ViewPropertyAnimator.finishAll()

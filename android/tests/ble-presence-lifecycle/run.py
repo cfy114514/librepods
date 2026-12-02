@@ -71,7 +71,7 @@ def collect_sources(here, source, args, build):
         "SELECTED_PEER": between(service, "    private fun selectedPeer()", "    fun startHeadTracking()") if "    private fun selectedPeer()" in service else "",
         "ADAPTER": adapter,
         "TAKEOVER_TYPE": between(service, "    private enum class TakeoverAction", "    private val takeoverGeneration = AtomicLong()"),
-        "TAKEOVER": between(service, "    @RequiresApi(Build.VERSION_CODES.R)\n    fun takeOver(", "    @SuppressLint(\"MissingPermission\")\n    private fun performTakeover("),
+        "TAKEOVER": between(service, "    fun takeOver(", "    @SuppressLint(\"MissingPermission\")\n    private fun performTakeover("),
         "CONNECT_TAKEOVER": function(service, "    private fun connectAudioForTakeover("),
         "SAVED_RECONNECT": function(service, "    fun reconnectFromSavedMac()"),
         "CONNECT": between(service, "    fun connectAudio(context: Context, device: BluetoothDevice?)", "    fun setName(name: String)"),

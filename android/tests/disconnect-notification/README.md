@@ -1,7 +1,7 @@
 # Disconnect notification regression
 
 `run.py` uses the shared `regression_jvm` runner. It compiles the service receiver,
-filter, SDK registration branches, socket unpublication and EOF notification,
+filter, receiver registration, socket unpublication and EOF notification,
 popup ownership, A2DP watch guards, user revocation and profile dispatch. It uses
 the production `AudioProfileOwnership.kt` and `PendingProfileRequests.kt`.
 
@@ -15,7 +15,7 @@ python3 run.py --android-root /path/to/librepods/android
 The script prints input hashes and fails if a production extraction boundary changes.
 Only the revocation method's visibility is changed for test access; extracted method
 bodies are unchanged. The actual registration calls bind the receiver to the tested
-filter; cases run both API 32 and API 33 registration paths.
+filter. Cases cover both flavor minimums, API 33 and API 36.
 The request class is extracted from either its current class declaration or an older
 data-class declaration. This harness uses its default completion callback; explicit
 audio completion and deadlines are covered by `../ble-presence-lifecycle`.

@@ -29,10 +29,9 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         fun record(batteries: List<Battery>, received: Long): Boolean {
             val previousTime = lastReceivedAt
             if (previousTime != null && received <= previousTime) return false
-            val reports = batteries.filter { it.component == component }
-            if (reports.isEmpty()) return false
             // Omission leaves the side alone. Duplicates invalidate it, even if one looks valid.
-            val battery = reports.singleOrNull()?.takeIf { it.isAvailableReading() }
+            val first = batteries.firstOrNull { it.component == component } ?: return false
+            val battery = first.takeIf { it.isAvailableReading() && batteries.count { it.component == component } == 1 }
             val previousLevel = level
             lastReceivedAt = received
             level = battery?.level

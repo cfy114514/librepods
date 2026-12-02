@@ -1,10 +1,8 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.PixelFormat
 import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -48,11 +46,6 @@ private fun attempt(action: () -> Unit): Boolean = try {
     false
 }
 
-@Suppress("DEPRECATION")
-private fun Intent.batteries(): ArrayList<Battery>? =
-    if (Build.VERSION.SDK_INT >= 33) getParcelableArrayListExtra("data", Battery::class.java)
-    else getParcelableArrayListExtra("data")
-
 internal class OverlayWindow(
     private val view: View,
     private val video: VideoView,
@@ -84,10 +77,10 @@ internal class OverlayWindow(
                 add(AirPodsNotifications.BATTERY_DATA)
                 if (watchDisconnect) add(AirPodsNotifications.DISCONNECT_RECEIVERS)
             }
-            val flags = if (Build.VERSION.SDK_INT >= 33) Context.RECEIVER_EXPORTED else null
-            updates = BroadcastUpdates(owner, actions, flags, active = { layout === params && !closing && updates != null }) { intent ->
+            updates = BroadcastUpdates(owner, actions, Context.RECEIVER_EXPORTED,
+                active = { layout === params && !closing && updates != null }) { intent ->
                 if (intent.action == AirPodsNotifications.DISCONNECT_RECEIVERS) stopUpdates()
-                else intent.batteries()?.let(onBattery)
+                else intent.getParcelableArrayListExtra("data", Battery::class.java)?.let(onBattery)
             }
             updates?.register()
             check(restartTimer()) { "Unable to schedule overlay timeout" }

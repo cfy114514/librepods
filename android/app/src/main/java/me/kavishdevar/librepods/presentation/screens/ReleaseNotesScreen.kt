@@ -10,17 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -86,55 +82,37 @@ fun ReleaseNotesScreen(
     val state = rememberCarouselState { updates.size + 1 }
     val demoDesign = LocalDesignSystem.current
 
-    LibrePodsTheme(m3eEnabled = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
-            Text(
-                text = stringResource(R.string.what_s_new),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
+    MaterialCarouselPage {
+        CenteredText(stringResource(R.string.what_s_new), MaterialTheme.typography.displayMedium)
 
-            val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
-            val url = "https://github.com/cfy114514/librepods/releases/tag/v$versionName"
-            val link = LinkAnnotation.Url(url, TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)))
-            val versionLabel = "${stringResource(R.string.version)} $versionName"
-            Text(
-                text = buildAnnotatedString { withLink(link) { append(versionLabel) } },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.tertiary,
-                textDecoration = TextDecoration.Underline
-            )
+        val versionName = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
+        val url = "https://github.com/cfy114514/librepods/releases/tag/v$versionName"
+        val link = LinkAnnotation.Url(url, TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)))
+        val versionLabel = "${stringResource(R.string.version)} $versionName"
+        Text(
+            text = buildAnnotatedString { withLink(link) { append(versionLabel) } },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.tertiary,
+            textDecoration = TextDecoration.Underline
+        )
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalUncontainedCarousel(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                state = state,
-                itemSpacing = 16.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                itemWidth = LocalWindowInfo.current.containerDpSize.width - 64.dp,
-                flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state)
-            ) { index ->
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = rememberMaskShape(RoundedCornerShape(48.dp)),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (index == updates.size) ReleaseNotesContinue(releaseNotesShown)
-                    else ReleaseNoteCard(updates[index], demoDesign)
-                }
+        Spacer(modifier = Modifier.height(16.dp))
+        HorizontalUncontainedCarousel(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            state = state,
+            itemSpacing = 16.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            itemWidth = LocalWindowInfo.current.containerDpSize.width - 64.dp,
+            flingBehavior = CarouselDefaults.singleAdvanceFlingBehavior(state)
+        ) { index ->
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = rememberMaskShape(RoundedCornerShape(48.dp)),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (index == updates.size) ReleaseNotesContinue(releaseNotesShown)
+                else ReleaseNoteCard(updates[index], demoDesign)
             }
-            Spacer(modifier = Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
         }
     }
 }

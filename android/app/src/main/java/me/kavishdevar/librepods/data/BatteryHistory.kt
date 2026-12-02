@@ -21,15 +21,15 @@ internal data class BatteryHistorySnapshot(
     }
 }
 
-internal fun batteryHistoryIdentity(address: String): String? =
-    address.trim().takeIf { it.matches(batteryAddressPattern) }?.uppercase(java.util.Locale.ROOT)
+internal fun batteryHistoryIdentity(address: String?): String? =
+    address?.trim()?.takeIf(batteryAddressPattern::matches)?.uppercase(java.util.Locale.ROOT)
 
 private val batteryAddressPattern = Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")
 
 internal fun canRecordBleBattery(address: String, irkOwner: String?, hasEncryptionKey: Boolean, encryptionOwner: String?): Boolean {
     val identity = batteryHistoryIdentity(address) ?: return false
-    return batteryHistoryIdentity(irkOwner ?: "") == identity &&
-        (!hasEncryptionKey || batteryHistoryIdentity(encryptionOwner ?: "") == identity)
+    return batteryHistoryIdentity(irkOwner) == identity &&
+        (!hasEncryptionKey || batteryHistoryIdentity(encryptionOwner) == identity)
 }
 
 internal fun Battery.isAvailableReading(): Boolean = level in 0..100 &&

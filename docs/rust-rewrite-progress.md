@@ -64,6 +64,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Scene presets, stem shortcuts, battery sessions and connection health merged into the Rust branch | 27,834 | −18.36% |
 | Single-call routing replies, shared observation sampling and simplified settings | 27,682 | −18.81% |
 | Connection island fix, Rust ATT routing and settings rendering | 27,674 | −18.83% |
+| Rust battery session framing, shared carousel layout and Android receiver cleanup | 27,592 | −19.07% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -153,6 +154,12 @@ The discharge estimator retains the current discharge segment for each bud. A 25
 
 Apple settings record the page backdrop while a sheet needs it. On Android 36, the Connection Health, Scene Presets and stem picker captures matched the earlier Apple light content outside the system bars. The health refresh and picker save also passed in Material dark. The Apple light purchase and license screens matched before and after the unused page backdrop was removed. Equalizer drag and reset worked in the Apple light demo.
 
-This checkpoint is 6,421 nonblank lines below the original source. A further 10,627 lines must be removed to reach half.
+The Rust AACP dispatcher identifies exact three-slot battery session notifications during frame inspection. The existing battery decoder still accepts the same frames for live and history updates, and session recording keeps the original socket and receipt time. Connection health and battery history share Bluetooth address normalization.
+
+Onboarding and Release Notes share the Material carousel frame and their centered headings. The carousel settings, insets and card masks retain the same values. Service and overlay receiver registrations use the API 33 forms supported by both APK flavors.
+
+FOSS and Play Debug each built and passed 736 JVM tests and Android Lint. Rust passed eleven unit tests, and the standalone lifecycle suites passed 315 cases. The release-note geometry harness matched native and preview drawing commands for 4,675 outlines.
+
+This checkpoint removes 82 more production lines. The source is 6,503 nonblank lines below the original count, with 10,545 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

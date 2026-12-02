@@ -343,7 +343,8 @@ class AACPManager {
     }
 
     interface PacketCallback {
-        fun onBatteryInfoReceived(batteryInfo: ByteArray)
+        fun onBatteryInfoReceived(batteryInfo: ByteArray) {}
+        fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) = onBatteryInfoReceived(batteryInfo)
         fun onEarDetectionReceived(earDetection: ByteArray)
         fun onConversationAwarenessReceived(conversationAwareness: ByteArray)
         fun onControlCommandReceived(controlCommand: ControlCommand)
@@ -464,7 +465,7 @@ class AACPManager {
 
         try {
             when (val wireOpcode = frame.toByte()) {
-                Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet)
+                Opcodes.BATTERY_INFO -> receiver()?.onBatteryInfoReceived(packet, frame ushr 8 != 0L)
 
                 Opcodes.CONTROL_COMMAND -> {
                     val controlCommand = try {

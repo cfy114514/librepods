@@ -21,10 +21,9 @@ import me.kavishdevar.librepods.data.BatterySessionPresentation
 import me.kavishdevar.librepods.data.BatterySessionEstimateState
 import me.kavishdevar.librepods.data.BATTERY_SESSION_AVAILABILITY_MAX_AGE_MS
 import me.kavishdevar.librepods.data.batterySessionPresentation
-import me.kavishdevar.librepods.data.recordBatterySessionPacket
 
 /**
- * Owns only test transport/clock inputs. The parser, packet adapter, repository,
+ * Owns only test transport/clock inputs. The parser, repository,
  * battery cache and published state are production implementations.
  */
 private class BatteryFixture : Closeable {
@@ -38,24 +37,26 @@ private class BatteryFixture : Closeable {
     val callbacks = AtomicInteger()
     val recorded = AtomicInteger()
     @Volatile var beforeRecord: (ByteArray) -> Unit = {}
-    private data class Read(val connection: BatterySessionRepository.Connection, val at: Long)
+    private data class Read(val connection: BatterySessionRepository.Connection?, val at: Long)
     private val incoming = ThreadLocal<Read>()
 
     init {
         BluetoothConnectionManager.aacpSocket = socket
         aacp.beginDeviceSession()
-        aacp.setPacketCallback(BatteryCallback { packet ->
-            callbacks.incrementAndGet()
-            val read = requireNotNull(incoming.get())
-            beforeRecord(packet)
-            val readings = cache.updateFromPacket(packet)
-            if (recordBatterySessionPacket(read.connection, packet, readings, read.at)) recorded.incrementAndGet()
+        aacp.setPacketCallback(object : BatteryCallback() {
+            override fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) {
+                callbacks.incrementAndGet()
+                val read = requireNotNull(incoming.get())
+                beforeRecord(batteryInfo)
+                val readings = cache.updateFromPacket(batteryInfo)
+                if (sessionFrame && read.connection?.recordReceived(readings, read.at) == true) recorded.incrementAndGet()
+            }
         })
     }
 
     fun receive(
         packet: ByteArray = batteryFrame(), at: Long = clock.now,
-        token: BatterySessionRepository.Connection = connection,
+        token: BatterySessionRepository.Connection? = connection,
         generation: Long = aacp.captureDeviceSession()
     ) {
         incoming.set(Read(token, at))
@@ -67,8 +68,11 @@ private class BatteryFixture : Closeable {
         } finally { incoming.remove() }
     }
 
-    fun record(packet: ByteArray, token: BatterySessionRepository.Connection? = connection, at: Long = clock.now) =
-        recordBatterySessionPacket(token, packet, cache.updateFromPacket(packet), at)
+    fun record(packet: ByteArray, token: BatterySessionRepository.Connection? = connection, at: Long = clock.now): Boolean {
+        val before = recorded.get()
+        receive(packet, at, token)
+        return recorded.get() != before
+    }
 
     fun reconnect(address: String = PEER_A) {
         connection.close()
@@ -108,7 +112,7 @@ private fun cachesWritesAndCollectorRestartsDoNotCreateObservations() = runBlock
         expectEquals(0, f.callbacks.get(), "Outgoing packet never invokes incoming battery callback")
         f.receive()
         expectEquals(1, f.callbacks.get(), "Actual incoming frame invokes callback")
-        expectEquals(1, f.recorded.get(), "Actual incoming frame is accepted by production recorder")
+        expectEquals(1, f.recorded.get(), "Actual incoming three-slot frame is accepted")
         expect(f.snapshot() != empty, "Only the real received frame changes battery session")
         val observed = f.snapshot()
         repeat(100) { f.clock.advance(1_000); f.cache.getBattery() }
@@ -122,18 +126,23 @@ private fun malformedFramesAndAbsentConnectionCannotRecord() {
         for (size in 0 until 22) f.receive(batteryFrame().copyOf(size))
         f.receive(batteryFrame().apply { this[0] = 3 })
         expectEquals(0, f.callbacks.get(), "Truncated and wrong-header frames are rejected by actual AACP parser")
-        val readings = f.cache.updateFromPacket(batteryFrame())
-        expectEquals(3, readings.size, "Use valid decoded readings to isolate the recorder's wire checks")
-        expect(!recordBatterySessionPacket(null, batteryFrame(), readings, f.clock.now), "No connection cannot record")
-        for (packet in listOf(
-            batteryFrame().copyOf(21), batteryFrame().copyOf(23),
-            batteryFrame().apply { this[0] = 3 }, batteryFrame().apply { this[4] = 9 },
-            batteryFrame().apply { this[5] = 1 }, batteryFrame().apply { this[6] = 2 }
-        )) {
-            expect(!recordBatterySessionPacket(f.connection, packet, readings, f.clock.now),
-                "Recorder independently rejects malformed battery frame")
-        }
+        expect(!f.record(batteryFrame(), token = null), "No connection cannot record")
+        expect(!f.record(batteryFrame().copyOf(23)), "Oversized frame cannot record")
+        expect(!f.record(batteryFrame().apply { this[4] = 9 }), "Non-battery opcode cannot record")
+        expect(!f.record(batteryFrame(left = 75).apply { this[5] = 1 }), "Nonstandard subopcode cannot record")
+        expect(!f.record(batteryFrame(left = 74).apply { this[6] = 2 }), "Nonstandard component count cannot record")
+        expectEquals(74, f.cache.getBattery().first().level, "Nonstandard battery frames retain legacy live readings")
         expectEquals(baseline, f.snapshot(), "Malformed input cannot alter live time series")
+
+        val delivered = mutableListOf<ByteArray>()
+        f.aacp.setPacketCallback(object : BatteryCallback() {
+            override fun onBatteryInfoReceived(batteryInfo: ByteArray) {
+                delivered += batteryInfo
+            }
+        })
+        val nonstandard = batteryFrame().apply { this[6] = 2 }
+        f.receive(nonstandard)
+        expect(delivered.singleOrNull()?.contentEquals(nonstandard) == true, "One-argument callback keeps the raw frame")
     }
 }
 

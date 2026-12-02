@@ -85,8 +85,10 @@ internal class ExtractedManualSceneAdapter(
 def extracted_interactive_service(snapshot, template):
     text = snapshot[SERVICE_SOURCE].decode().replace("\r\n", "\n")
     worker = between(text, "    private data class InteractiveCommand(", "    private val metadataBindingLock")
+    takeover = "    fun takeOver("
+    legacy_takeover = "    @RequiresApi(Build.VERSION_CODES.R)\n" + takeover
     enqueue = between(text, "    internal fun enqueueInteractiveCommand(",
-                      "    @RequiresApi(Build.VERSION_CODES.R)\n    fun takeOver(")
+                      legacy_takeover if legacy_takeover in text else takeover)
     return (template.replace("@@INTERACTIVE_WORKER@@", worker)
             .replace("@@INTERACTIVE_ENQUEUE@@", enqueue)).encode()
 

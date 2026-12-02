@@ -77,7 +77,7 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
 
     fun verifyRegistration() {
         check(connectionRegistrations == 1)
-        check(connectionFlags == if (Build.VERSION.SDK_INT >= 33) RECEIVER_EXPORTED else null)
+        check(connectionFlags == RECEIVER_EXPORTED)
         check(installedFilter.accepts(Intent(AirPodsNotifications.AIRPODS_CONNECTION_DETECTED)))
     }
 
@@ -165,7 +165,7 @@ fun main() {
     scenario("actual API 33 receiver registration keeps the detected-device subscription", sdk = 33) {
         it.verifyRegistration()
     }
-    scenario("actual API 32 receiver registration keeps the detected-device subscription", sdk = 32) {
+    scenario("actual API 36 receiver registration keeps the detected-device subscription", sdk = 36) {
         it.verifyRegistration()
     }
     scenario("retirement revokes old audio work and closes its stale watcher") { service ->

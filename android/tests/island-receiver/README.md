@@ -27,7 +27,7 @@ define this contract. A different Context cannot unregister a registration, and
 the double throws instead of silently removing it. The fixture reproduces the
 current service call site: constructor Application context, `show` Service context.
 
-Both API 32 and API 33 branches cover normal and forced close, the disconnect
+Both flavor minimums, API 33 and API 36, cover normal and forced close, the disconnect
 receiver callback, repeated show/close calls, replacement islands, and close calls
 posted from a background thread. Tests assert no retained receiver or battery
 delivery after close, and preserve filter actions and exported flags. They do not

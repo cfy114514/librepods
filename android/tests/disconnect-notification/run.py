@@ -17,8 +17,12 @@ def collect_sources(here, source, args, build):
     request_end = "    private val profileOwnerToken = Any()" if "private val profileOwnerToken" in service else "    private class PendingAudioProfileRecipient("
     request = between(service, request_prefix, request_end)
     receiver = between(service, "        connectionReceiver = object : BroadcastReceiver() {", "        showIslandReceiver = object : BroadcastReceiver() {")
-    intent_filter = between(service, "        val deviceIntentFilter = IntentFilter().apply {", "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver")
-    registration = between(service, "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver", "        // Query connected profiles; discovery alone must not attach control or claim audio.")
+    legacy_registration = "        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {\n            registerReceiver(connectionReceiver"
+    registration_start = legacy_registration if legacy_registration in service else (
+        "        registerReceiver(connectionReceiver, deviceIntentFilter, RECEIVER_EXPORTED)"
+    )
+    intent_filter = between(service, "        val deviceIntentFilter = IntentFilter().apply {", registration_start)
+    registration = between(service, registration_start, "        // Query connected profiles; discovery alone must not attach control or claim audio.")
     attempt_cleanup = between(service, "        fun closeAttempt(", "        fun isCurrentConnection()")
     sender = between(attempt_cleanup, "            synchronized(BluetoothConnectionManager) {", "\n        }")
     if "pendingAttSocket.get()" in sender:

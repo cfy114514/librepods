@@ -27,7 +27,6 @@ BASE_SOURCES = (
     "data/Packets.kt",
     "data/CachedAirPodsInformation.kt",
     "data/ListeningModePolicy.kt",
-    "data/BatterySessionPacketRecorder.kt",
 )
 BATTERY_SOURCES = (
     "utils/ObservationSampler.kt",
