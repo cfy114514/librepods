@@ -22,10 +22,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import me.kavishdevar.librepods.presentation.theme.DesignSystem
+import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +59,8 @@ fun StyledBottomSheet(
 
     val animatedCorner = lerp(48.dp, 42.dp, progress)
     val surfaceColor = MaterialTheme.colorScheme.surface
+    val useOpaqueMaterialSurface = opaque && surfaceColor.alpha == 1f &&
+        LocalDesignSystem.current == DesignSystem.Material
     val scrimColor = if (opaque) {
         MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f)
     } else {
@@ -73,14 +78,25 @@ fun StyledBottomSheet(
         containerColor = if (opaque) surfaceColor else Color.Transparent,
         dragHandle = {}, shape = shape, scrimColor = scrimColor, modifier = Modifier.padding(4.dp)
     ) {
+        val surface = if (useOpaqueMaterialSurface) {
+            Modifier.opaqueModalSurface(shape, fill)
+        } else {
+            Modifier.modalGlass(backdrop, exportedBackdrop = null, shape = shape, fill = fill)
+        }
         Box(
-            Modifier.fillMaxWidth().modalGlass(backdrop, exportedBackdrop = null, shape = shape, fill = fill)
-                .padding(top = 24.dp).padding(horizontal = 16.dp)
+            Modifier.fillMaxWidth().then(surface).padding(top = 24.dp).padding(horizontal = 16.dp)
         ) {
             content()
         }
     }
 }
+
+private fun Modifier.opaqueModalSurface(shape: Shape, fill: Color): Modifier =
+    // Keep the default highlight and shadow without sampling or filtering the background.
+    clip(shape).drawBackdrop(
+        backdrop = emptyBackdrop(), shape = { shape }, effects = {},
+        onDrawSurface = { drawRect(fill) }
+    )
 
 internal fun Modifier.modalGlass(backdrop: LayerBackdrop, exportedBackdrop: LayerBackdrop?, shape: Shape, fill: Color): Modifier =
     clip(shape).drawBackdrop(
