@@ -136,9 +136,16 @@ private fun AppleListeningSelector(options: List<NoiseControlMode>, selectedInde
                     .background(selection, RoundedCornerShape(26.dp)))
                 Row(Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, option ->
-                        NoiseControlButton(ImageBitmap.imageResource(option.iconRes),
-                            onClick = { if (index != selectedIndex) onSelect(option.wireValue) },
-                            textColor = foreground, modifier = Modifier.weight(1f), usePadding = false)
+                        val icon = ImageBitmap.imageResource(option.iconRes)
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().quietClick {
+                                if (index != selectedIndex) onSelect(option.wireValue)
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(40.dp))
+                        }
                         if (index < options.lastIndex) VerticalDivider(
                             Modifier.padding(vertical = 10.dp).alpha(if (selectedIndex == index || selectedIndex == index + 1) 0f else 1f),
                             thickness = 1.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))

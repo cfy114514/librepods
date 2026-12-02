@@ -32,7 +32,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.collections.iterator
 
 /**
  * Manager for Bluetooth Low Energy scanning operations specifically for AirPods
@@ -65,10 +64,7 @@ class BLEManager(private val context: Context) {
                 isLeftCharging == other.isLeftCharging && isRightCharging == other.isRightCharging &&
                 isCaseCharging == other.isCaseCharging
 
-        /** Observation time keeps the device alive, but is not a device state change. */
-        internal fun hasSameStateAs(other: AirPodsStatus): Boolean =
-            address == other.address && hasSameIdentityStateAs(other)
-
+        /** Transport addresses and observation times can change without a device state transition. */
         internal fun hasSameIdentityStateAs(other: AirPodsStatus): Boolean =
             hasSameBatteryAs(other) && paired == other.paired && model == other.model &&
                 isLeftInEar == other.isLeftInEar && isRightInEar == other.isRightInEar &&
@@ -90,8 +86,6 @@ class BLEManager(private val context: Context) {
         fun onDeviceStatusChanged(device: AirPodsStatus, previousStatus: AirPodsStatus?)
         fun onBroadcastFromNewAddress(device: AirPodsStatus)
         fun onLidStateChanged(lidOpen: Boolean)
-        fun onEarStateChanged(device: AirPodsStatus, leftInEar: Boolean, rightInEar: Boolean)
-        fun onBatteryChanged(device: AirPodsStatus)
         fun onDeviceDisappeared()
     }
 
@@ -111,7 +105,6 @@ class BLEManager(private val context: Context) {
     })
     private val lidState = BleLidState()
     private val observationOrder = BleObservationOrder(STALE_DEVICE_TIMEOUT_MS)
-    private var lastBroadcastTime: Long = 0
     private val advertisementDeduplicator = BleAdvertisementDeduplicator()
 
     val colorNames = mapOf(
@@ -248,12 +241,7 @@ class BLEManager(private val context: Context) {
             // Invalidate even if stopScan fails after permission/adapter changes.
             mScanCallback = null
             mBluetoothLeScanner = null
-            deviceStatusMap.clear()
-            mostRecentAddress = null
-            synchronized(lidState) {
-                lidState.reset()
-                lastBroadcastTime = 0
-            }
+            clearVisibleStatus()
             // Retain the observation watermark: previously accepted timestamps
             // stay retired, but a newer observation can reopen the lid.
             retired
@@ -267,6 +255,13 @@ class BLEManager(private val context: Context) {
         } catch (t: Throwable) {
             Log.e(TAG, "Error stopping BLE scanner", t)
         }
+    }
+
+    // Caller holds scanStateLock. The ordering watermark has its own reset policy.
+    private fun clearVisibleStatus() {
+        deviceStatusMap.clear()
+        mostRecentAddress = null
+        synchronized(lidState) { lidState.reset() }
     }
 
     private fun processScanResult(result: ScanResult, isCurrent: () -> Boolean) {
@@ -288,9 +283,7 @@ class BLEManager(private val context: Context) {
             synchronized(scanStateLock) {
                 if (!isCurrent() || irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
                 if (statusIrk != irkBase64) {
-                    deviceStatusMap.clear()
-                    mostRecentAddress = null
-                    synchronized(lidState) { lidState.reset() }
+                    clearVisibleStatus()
                     observationOrder.reset()
                     statusIrk = irkBase64
                 }
@@ -324,8 +317,7 @@ class BLEManager(private val context: Context) {
                 mostRecentAddress = address
                 synchronized(lidState) {
                     // Retain the lid's grace period after an accepted delivery.
-                    lastBroadcastTime = SystemClock.elapsedRealtime()
-                    lidChanged = lidState.observe(parsedStatus.lidOpen, observedAt)
+                    lidChanged = lidState.observe(parsedStatus.lidOpen, SystemClock.elapsedRealtime())
                 }
             }
 
@@ -350,16 +342,10 @@ class BLEManager(private val context: Context) {
                 if (previousStatus != null) {
                     if (parsedStatus.isLeftInEar != previousStatus.isLeftInEar ||
                         parsedStatus.isRightInEar != previousStatus.isRightInEar) {
-                        listener.onEarStateChanged(
-                            parsedStatus,
-                            parsedStatus.isLeftInEar,
-                            parsedStatus.isRightInEar
-                        )
                         Log.d(TAG, "Ear state changed - Left: ${parsedStatus.isLeftInEar}, Right: ${parsedStatus.isRightInEar}")
                     }
 
                     if (!parsedStatus.hasSameLevelsAs(previousStatus)) {
-                        listener.onBatteryChanged(parsedStatus)
                         Log.d(TAG, "Battery changed - Left: ${parsedStatus.leftBattery}, Right: ${parsedStatus.rightBattery}, Case: ${parsedStatus.caseBattery}")
                     }
                 }
@@ -389,7 +375,7 @@ class BLEManager(private val context: Context) {
     private fun checkLidStateTimeout() {
         val currentTime = SystemClock.elapsedRealtime()
         val closed = synchronized(lidState) {
-            lidState.closeIfTimedOut(currentTime, lastBroadcastTime, LID_CLOSE_TIMEOUT_MS)
+            lidState.closeIfTimedOut(currentTime, LID_CLOSE_TIMEOUT_MS)
         }
         if (closed) {
             Log.d(TAG, "No broadcasts for ${LID_CLOSE_TIMEOUT_MS}ms, forcing lid state to closed")

@@ -1,7 +1,7 @@
 use jni::JNIEnv;
 use jni::errors::{Error, Result as JniResult};
 use jni::objects::{JByteArray, JFloatArray, JObject, JThrowable};
-use jni::sys::{jboolean, jfloatArray};
+use jni::sys::{jboolean, jbyteArray, jfloatArray};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
@@ -60,7 +60,7 @@ fn write(
     right: &[f32],
     controls: &[f32; 8],
     voice: Option<f32>,
-) -> Result<(), FrameError> {
+) -> Result<usize, FrameError> {
     let required = if hearing_aid || voice.is_some() {
         FULL_BYTES
     } else {
@@ -84,7 +84,7 @@ fn write(
     for (word, value) in words.iter_mut().zip(values) {
         *word = value.to_le_bytes();
     }
-    Ok(())
+    Ok(required)
 }
 
 impl FrameError {
@@ -150,11 +150,10 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_decode(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_writeFrame(
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_encodeFrame(
     mut env: JNIEnv,
     _object: JObject,
     frame: JByteArray,
-    hearing_aid: jboolean,
     enabled: jboolean,
     left: JFloatArray,
     right: JFloatArray,
@@ -168,9 +167,9 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_writeFra
     right_noise: f32,
     has_voice: jboolean,
     voice: f32,
-) {
-    jni_call(&mut env, (), |env| {
-        let hearing_aid = hearing_aid != 0;
+) -> jbyteArray {
+    jni_call(&mut env, ptr::null_mut(), |env| {
+        let hearing_aid = !frame.is_null();
         let (left_len, right_len) = band_counts(
             hearing_aid,
             env.get_array_length(&left)? as usize,
@@ -182,8 +181,12 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_writeFra
         env.get_float_array_region(&left, 0, &mut left_values[..left_len])?;
         env.get_float_array_region(&right, 0, &mut right_values[..right_len])?;
 
-        let (mut bytes, length) = read_frame(env, &frame)?;
-        write(
+        let (mut bytes, length) = if hearing_aid {
+            read_frame(env, &frame)?
+        } else {
+            ([0; FULL_BYTES], FULL_BYTES)
+        };
+        let encoded = write(
             &mut bytes[..length],
             hearing_aid,
             enabled != 0,
@@ -202,7 +205,11 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_writeFra
             (has_voice != 0).then_some(voice),
         )
         .map_err(|e| e.throw(env))?;
-        env.set_byte_array_region(&frame, 0, &bytes.map(|b| b as i8)[..length])
+        if !hearing_aid {
+            return Ok(env.byte_array_from_slice(&bytes[..encoded])?.into_raw());
+        }
+        env.set_byte_array_region(&frame, 0, &bytes.map(|b| b as i8)[..encoded])
+            .map(|()| frame.into_raw())
     })
 }
 

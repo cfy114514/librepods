@@ -1,8 +1,14 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
+
 enum class SceneGroup { FOCUS, TRAVEL, CONVERSATION }
 enum class ScenePresetId { DEEP_FOCUS, BALANCED_FOCUS, QUIET_JOURNEY, AWARE_JOURNEY, TALK_NEARBY }
-enum class SceneSetting { LISTENING_MODE, CONVERSATION_AWARENESS, PERSONALIZED_VOLUME }
+enum class SceneSetting(internal val identifier: ControlCommandIdentifiers, internal val capability: Capability) {
+    LISTENING_MODE(ControlCommandIdentifiers.LISTENING_MODE, Capability.LISTENING_MODE),
+    CONVERSATION_AWARENESS(ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG, Capability.CONVERSATION_AWARENESS),
+    PERSONALIZED_VOLUME(ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG, Capability.ADAPTIVE_VOLUME)
+}
 data class SceneValue(val setting: SceneSetting, val value: Int)
 enum class SceneOmission { MODEL_UNSUPPORTED, PREMIUM_REQUIRED }
 
@@ -17,8 +23,8 @@ data class ScenePresetPlan(
 internal fun sceneSettingSupported(value: SceneValue, capabilities: Set<Capability>, premium: Boolean): Boolean =
     when (value.setting) {
         SceneSetting.LISTENING_MODE -> value.value in availableListeningModes(capabilities, allowOff = false)
-        SceneSetting.CONVERSATION_AWARENESS -> premium && Capability.CONVERSATION_AWARENESS in capabilities && value.value in 1..2
-        SceneSetting.PERSONALIZED_VOLUME -> premium && Capability.ADAPTIVE_VOLUME in capabilities && value.value in 1..2
+        SceneSetting.CONVERSATION_AWARENESS, SceneSetting.PERSONALIZED_VOLUME ->
+            premium && value.setting.capability in capabilities && value.value in 1..2
     }
 
 internal fun scenePresetPlans(capabilities: Set<Capability>, premium: Boolean): List<ScenePresetPlan> {
@@ -31,12 +37,8 @@ internal fun scenePresetPlans(capabilities: Set<Capability>, premium: Boolean): 
             SceneValue(SceneSetting.PERSONALIZED_VOLUME, volume))
         val (included, omitted) = requested.partition { sceneSettingSupported(it, capabilities, premium) }
         return ScenePresetPlan(id, group, included, omitted.associate { target ->
-            val capability = when (target.setting) {
-                SceneSetting.CONVERSATION_AWARENESS -> Capability.CONVERSATION_AWARENESS
-                SceneSetting.PERSONALIZED_VOLUME -> Capability.ADAPTIVE_VOLUME
-                SceneSetting.LISTENING_MODE -> Capability.LISTENING_MODE
-            }
-            target.setting to if (capability in capabilities) SceneOmission.PREMIUM_REQUIRED else SceneOmission.MODEL_UNSUPPORTED
+            target.setting to if (target.setting.capability in capabilities)
+                SceneOmission.PREMIUM_REQUIRED else SceneOmission.MODEL_UNSUPPORTED
         })
     }
     return listOfNotNull(

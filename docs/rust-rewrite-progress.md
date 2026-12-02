@@ -67,6 +67,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Rust battery session framing, shared carousel layout and Android receiver cleanup | 27,592 | −19.07% |
 | Complete AACP send frames, shared capture sessions and settings choices | 27,481 | −19.40% |
 | Shared Rust receive classification, atomic service flags and settings input | 27,404 | −19.62% |
+| Rust Transparency frames, shared BLE admission and embedded settings controls | 27,244 | −20.09% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -181,5 +182,15 @@ FOSS and Play Debug each passed 737 JVM tests and Android Lint. All 315 standalo
 The warmed Android 36 software emulator rendered the Apple-light reference home from `59484e9`. Recurring Quickstep and Android system ANR dialogs covered the reference, so the pixel comparison for the connection-health sheet remains unverified.
 
 This checkpoint removes another 77 nonblank production lines. The source is 6,691 lines below the original count, with 10,357 lines remaining to reach half.
+
+Rust now creates fresh Transparency frames without reading a newly zeroed Java array. Hearing Aid edits keep their original packet headers and trailing bytes. BLE admission applies one observation watermark, and the lid timeout continues to measure from delivery of the newest accepted broadcast. Scene settings share a command and capability mapping, and the result status determines whether a setting still awaits confirmation.
+
+The settings switch and noise-control selector use their existing production drawing and gesture logic in the settings components. The source comparison matched the Apple switch and noise-control rendering inputs, gesture settings and row semantics. This checkpoint has no new device pixel comparison.
+
+A host comparison against `8b3a67e` matched all 21,196 hearing encode outputs or expected exceptions. It covered both Transparency lengths, invalid inputs, raw float bits and Hearing Aid headers and tails. Both debug APKs contain the new hearing JNI entry point in all four Android ABIs and passed signature and 16 KiB ZIP alignment checks.
+
+FOSS and Play Debug each passed 737 JVM tests and Android Lint. Rust passed 11 tests, and the standalone suites passed 315 scenarios. All four scene negative controls failed the intended assertions. Native and preview drawing commands matched for all 4,675 release-note outlines.
+
+This checkpoint removes another 160 nonblank production lines. The source is 6,851 lines below the original count, with 10,197 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

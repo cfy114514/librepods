@@ -9,14 +9,13 @@ class AirPodsStatusTest {
 
     @Test fun repeatedAdvertisementsRefreshLivenessWithoutReportingAStateChange() {
         repeat(10_000) { index ->
-            assertTrue(status.hasSameStateAs(status.copy(lastSeen = index.toLong() + 2)))
+            assertTrue(status.hasSameIdentityStateAs(status.copy(lastSeen = index.toLong() + 2)))
         }
     }
 
-    @Test fun everyObservableStateChangeIsReported() {
+    @Test fun everyIdentityStateChangeIsReported() {
         val changes = listOf(
             status.copy(ownerAddress = "AA:BB:CC:DD:EE:01"),
-            status.copy(address = "11:22:33:44:55:66"),
             status.copy(paired = true),
             status.copy(model = "AirPods Pro"),
             status.copy(leftBattery = 50),
@@ -32,12 +31,8 @@ class AirPodsStatusTest {
             status.copy(connectionState = "Music")
         )
         changes.forEach { changed ->
-            assertFalse("State change was ignored: $changed", status.hasSameStateAs(changed))
-            assertFalse(changed.hasSameStateAs(status))
-            if (changed.address == status.address) {
-                assertFalse("Identity state change was ignored: $changed", status.hasSameIdentityStateAs(changed))
-                assertFalse(changed.hasSameIdentityStateAs(status))
-            }
+            assertFalse("Identity state change was ignored: $changed", status.hasSameIdentityStateAs(changed))
+            assertFalse(changed.hasSameIdentityStateAs(status))
         }
     }
 
@@ -45,7 +40,6 @@ class AirPodsStatusTest {
         val rotated = status.copy(address = "11:22:33:44:55:66", lastSeen = 2L)
         assertTrue(status.hasSameIdentityStateAs(rotated))
         assertTrue(rotated.hasSameIdentityStateAs(status))
-        assertFalse(status.hasSameStateAs(rotated))
     }
 
     @Test fun timestampsAddressRotationAndLidMotionDoNotRepeatBatteryIpc() {

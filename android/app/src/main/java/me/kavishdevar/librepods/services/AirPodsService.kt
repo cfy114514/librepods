@@ -507,16 +507,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
 
-        override fun onEarStateChanged(
-            device: BLEManager.AirPodsStatus, leftInEar: Boolean, rightInEar: Boolean
-        ) {
-            Log.d(TAG, "Ear state changed - Left: $leftInEar, Right: $rightInEar")
-        }
-
-        override fun onBatteryChanged(device: BLEManager.AirPodsStatus) {
-            Log.d(TAG, "Battery changed")
-        }
-
         override fun onDeviceDisappeared() {
             Log.d(TAG, "All disappeared")
             expireBlePresence()

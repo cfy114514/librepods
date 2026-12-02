@@ -1,27 +1,25 @@
 package me.kavishdevar.librepods.bluetooth
 
-/** Tracks the global lid state using the newest scan observation across addresses. */
+/** Tracks lid changes and arrival time after scan admission. */
 internal class BleLidState {
     private var current: Boolean? = null
-    private var newestTimestampNanos: Long? = null
+    private var lastDeliveryMillis = 0L
 
-    fun observe(lidOpen: Boolean, timestampNanos: Long): Boolean {
-        val newest = newestTimestampNanos
-        if (newest != null && timestampNanos <= newest) return false
-        newestTimestampNanos = timestampNanos
+    fun observe(lidOpen: Boolean, deliveredAtMillis: Long): Boolean {
+        lastDeliveryMillis = deliveredAtMillis
         if (current == lidOpen) return false
         current = lidOpen
         return true
     }
 
-    fun closeIfTimedOut(now: Long, lastBroadcastTime: Long, timeoutMillis: Long): Boolean {
-        if (now - lastBroadcastTime <= timeoutMillis || current != true) return false
+    fun closeIfTimedOut(now: Long, timeoutMillis: Long): Boolean {
+        if (current != true || now - lastDeliveryMillis <= timeoutMillis) return false
         current = false
         return true
     }
 
     fun reset() {
         current = null
-        newestTimestampNanos = null
+        lastDeliveryMillis = 0
     }
 }

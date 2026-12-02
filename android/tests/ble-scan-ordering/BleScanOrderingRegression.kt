@@ -59,8 +59,6 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
             }
             override fun onBroadcastFromNewAddress(device: BLEManager.AirPodsStatus) { newAddresses.add(device.address) }
             override fun onLidStateChanged(lidOpen: Boolean) { lids.add(lidOpen) }
-            override fun onEarStateChanged(device: BLEManager.AirPodsStatus, leftInEar: Boolean, rightInEar: Boolean) {}
-            override fun onBatteryChanged(device: BLEManager.AirPodsStatus) {}
             override fun onDeviceDisappeared() { disappearances++ }
         })
         startScanning()

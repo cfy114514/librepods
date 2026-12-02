@@ -11,11 +11,13 @@ def collect_sources(here, source, args, build):
     service_path = args.service_source or source / 'services/AirPodsService.kt'
     service = service_path.read_text(encoding="utf-8")
     current = 'private val bleScanUpdates' in service
+    old_lid_end = '        override fun onEarStateChanged('
+    lid_end = old_lid_end if old_lid_end in service else '        override fun onDeviceDisappeared('
     replacements = {
         'POPUP': between(service, '    var popupShown = false',
                          '    var islandOpen = false' if '    var islandOpen = false' in service else '    private var islandWindow:'),
         'LID': between(service, '        override fun onLidStateChanged(',
-                       '        override fun onEarStateChanged(').replace('override fun', 'fun', 1),
+                       lid_end).replace('override fun', 'fun', 1),
         'SCAN': between(service, '    @Volatile private var bleScanningRequested = false', '    companion object {\n        private val pendingAudioProfiles') if current else '',
         'START': 'updateBleScanning(true)' if current else 'bleManager.startScanning()',
         'PREF': 'updatePopupPreference(sharedPreferences, key)' if 'private fun updatePopupPreference(' in service else '',

@@ -518,18 +518,8 @@ class AirPodsViewModel : ViewModel() {
     fun setControlCommandByte(identifier: ControlCommandIdentifiers, value: Byte) =
         setControlCommandValue(identifier, byteArrayOf(value))
 
-    private fun sceneSetting(identifier: ControlCommandIdentifiers): SceneSetting? = when (identifier) {
-        ControlCommandIdentifiers.LISTENING_MODE -> SceneSetting.LISTENING_MODE
-        ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG -> SceneSetting.CONVERSATION_AWARENESS
-        ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG -> SceneSetting.PERSONALIZED_VOLUME
-        else -> null
-    }
-
-    private fun sceneIdentifier(setting: SceneSetting): ControlCommandIdentifiers = when (setting) {
-        SceneSetting.LISTENING_MODE -> ControlCommandIdentifiers.LISTENING_MODE
-        SceneSetting.CONVERSATION_AWARENESS -> ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG
-        SceneSetting.PERSONALIZED_VOLUME -> ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG
-    }
+    private fun sceneSetting(identifier: ControlCommandIdentifiers): SceneSetting? =
+        SceneSetting.entries.firstOrNull { it.identifier == identifier }
 
     private fun currentSceneContext(): SceneContext? {
         if (!isReady || isDemoMode || !::service.isInitialized || ServiceManager.getService() !== service) return null
@@ -578,7 +568,7 @@ class AirPodsViewModel : ViewModel() {
         sceneTimeoutJob?.cancel()
         commands.forEach { command ->
             val accepted = owner.enqueueInteractiveCommand(
-                sceneIdentifier(command.target.setting).value, byteArrayOf(command.target.value.toByte()),
+                command.target.setting.identifier.value, byteArrayOf(command.target.value.toByte()),
                 valid = { isSceneCommandCurrent(owner, command) },
                 onComplete = {
                     sceneController.dispatchCompleted(command)

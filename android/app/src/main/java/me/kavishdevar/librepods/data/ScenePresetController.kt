@@ -31,13 +31,13 @@ internal data class SceneCommand(val attempt: Long, val context: SceneContext, v
  */
 internal class ScenePresetController {
     private class Entry(val command: SceneCommand) {
-        var active = true
         var boundary: Long? = null
-        var written: Boolean? = null
+        var written = false
         var latestSequence = Long.MIN_VALUE
         var reported: Int? = null
         var ambiguous = false
         var result = SceneSettingResult(command.target, SceneSettingStatus.WAITING, SceneResultDetail.QUEUED)
+        val active: Boolean get() = result.status == SceneSettingStatus.WAITING
     }
     private var context: SceneContext? = null
     private data class TransportOwner(val peer: String, val binding: Long, val deviceSession: Long)
@@ -52,7 +52,7 @@ internal class ScenePresetController {
 
     @Synchronized fun setContext(next: SceneContext?) {
         if (context == next) return
-        entries.values.filter { it.active }.forEach { finishUncertain(it, SceneResultDetail.CONNECTION_CHANGED) }
+        entries.values.forEach { if (it.active) finishUncertain(it, SceneResultDetail.CONNECTION_CHANGED) }
         if (entries.isNotEmpty()) connectionChanged = true
         context = next
         // A temporarily unavailable selection/permission is not proof of a new connection.
@@ -116,10 +116,8 @@ internal class ScenePresetController {
         val entry = activeEntry(command) ?: return
         entry.written = success
         if (!success) {
-            entry.active = false
             // A write/flush error after dispatch may have reached the device partially or fully.
-            entry.result = entry.result.copy(status = if (entry.boundary == null) SceneSettingStatus.FAILED else SceneSettingStatus.UNCONFIRMED,
-                detail = SceneResultDetail.WRITE_FAILED)
+            finishUncertain(entry, SceneResultDetail.WRITE_FAILED)
         } else if (entry.boundary == null) {
             // An observer failure must not turn a completed write into a confirmation.
             unresolved.add(command.target.setting)
@@ -130,7 +128,7 @@ internal class ScenePresetController {
 
     @Synchronized fun dispatchCompleted(command: SceneCommand) {
         val entry = activeEntry(command) ?: return
-        if (entry.written == null) {
+        if (!entry.written) {
             finishUncertain(entry, if (entry.boundary == null) SceneResultDetail.NOT_SENT else SceneResultDetail.NO_DEVICE_REPORT)
             publish()
         }
@@ -138,7 +136,6 @@ internal class ScenePresetController {
 
     @Synchronized fun rejected(command: SceneCommand) {
         val entry = activeEntry(command) ?: return
-        entry.active = false
         entry.result = entry.result.copy(status = SceneSettingStatus.FAILED, detail = SceneResultDetail.NOT_SENT)
         publish()
     }
@@ -165,8 +162,8 @@ internal class ScenePresetController {
     }
 
     @Synchronized fun retainSupported(supported: Set<SceneSetting>) {
-        entries.filterKeys { it !in supported }.values.filter { it.active }.forEach {
-            finishUncertain(it, SceneResultDetail.SUPPORT_CHANGED)
+        entries.values.forEach {
+            if (it.active && it.command.target.setting !in supported) finishUncertain(it, SceneResultDetail.SUPPORT_CHANGED)
         }
         publish()
     }
@@ -190,19 +187,17 @@ internal class ScenePresetController {
     }
     private fun activeEntry(command: SceneCommand): Entry? = entry(command)?.takeIf { it.active }
     private fun confirmIfPossible(entry: Entry) {
-        if (entry.written != true || entry.reported != entry.command.target.value) return
+        if (!entry.written || entry.reported != entry.command.target.value) return
         if (entry.ambiguous) {
             finishUncertain(entry, SceneResultDetail.EARLIER_REQUEST_UNRESOLVED)
         } else {
-            entry.active = false
             unresolved.remove(entry.command.target.setting)
             entry.result = entry.result.copy(status = SceneSettingStatus.APPLIED, detail = SceneResultDetail.DEVICE_REPORTED)
         }
     }
     private fun finishUncertain(entry: Entry, detail: SceneResultDetail) {
-        entry.active = false
         entry.result = entry.result.copy(
-            status = if (entry.boundary == null && entry.written != true) SceneSettingStatus.FAILED else SceneSettingStatus.UNCONFIRMED,
+            status = if (entry.boundary == null && !entry.written) SceneSettingStatus.FAILED else SceneSettingStatus.UNCONFIRMED,
             detail = detail
         )
     }

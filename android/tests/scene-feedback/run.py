@@ -56,8 +56,8 @@ def extracted_manual_scene_adapter(snapshot):
     if manual_method.count(prefix_end) != 1:
         raise ValueError("ViewModel manual prefix boundary changed; review the harness adapter")
     prefix = manual_method[:manual_method.index(prefix_end)]
-    mapper = between(text, "    private fun sceneSetting(identifier: ControlCommandIdentifiers): SceneSetting? = when (identifier) {\n",
-                     "    private fun sceneIdentifier(setting: SceneSetting): ControlCommandIdentifiers = when (setting) {\n")
+    mapper = between(text, "    private fun sceneSetting(identifier: ControlCommandIdentifiers): SceneSetting?",
+                     "    private fun currentSceneContext(): SceneContext? {\n")
     synchronize = between(text, "    private fun synchronizeSceneContext() {\n", "    private fun observeSceneReports() {\n")
     excerpts = prefix + "    }\n\n" + mapper + synchronize
     wrapper = """package me.kavishdevar.librepods.bluetooth
@@ -195,6 +195,8 @@ def main():
         result = compile_and_run(source_bytes, build / "baseline", options.case)
         if result.returncode or not options.negative_controls:
             raise SystemExit(result.returncode)
+        written_guard = ("!entry.written" if b"var written = false" in source_bytes["data/ScenePresetController.kt"]
+                         else "entry.written != true")
         mutations = (
             ("optimistic_write_published_as_receive", "bluetooth/AACPManager.kt",
              "setControlCommandStatusValue(ControlCommandIdentifiers.fromByte(controlCommand.identifier)!!, controlCommand.value, current)",
@@ -202,7 +204,7 @@ def main():
              "                storeReceivedControlCommand(NativeAacp.inspectFrame(packet), current)",
              "outgoing_cache_and_listeners_never_become_reports", None),
             ("confirmation_before_write_success", "data/ScenePresetController.kt",
-             "if (entry.written != true || entry.reported != entry.command.target.value) return",
+             f"if ({written_guard} || entry.reported != entry.command.target.value) return",
              "if (entry.reported != entry.command.target.value) return",
              "matching_reply_during_failed_flush_cannot_apply", None),
             ("manual_edit_rewrites_previous_context", "data/ScenePresetController.kt",
