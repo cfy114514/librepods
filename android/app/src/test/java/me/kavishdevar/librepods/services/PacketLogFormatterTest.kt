@@ -77,6 +77,8 @@ class PacketLogFormatterTest {
 
     @Test fun restoredRedactionUsesFixedUtf16PositionsEvenInMalformedText() {
         val prefix = "AirPods: 🎧\uD800" + "x".repeat(9)
+        assertEquals("AirPods: Proximity key response (5 bytes, payload hidden)",
+            PacketLogFormatter.redactStoredEntry(prefix + "31"))
         val atOpcode = prefix + "31 Z\uDC00"
         assertEquals("AirPods: Proximity key response (6 bytes, payload hidden)",
             PacketLogFormatter.redactStoredEntry(atOpcode))
