@@ -58,6 +58,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Widget publication, Material backdrop and retired Quick Settings dialog | 25,440 | −25.38% |
 | Connected settings, camera form retirement and PCM16 fast path | 25,243 | −25.96% |
 | Live battery snapshots, TiPi routing scan and diagnostic collector | 25,196 | −26.10% |
+| Direct AACP settings state, live audio command handling and sleep timer rendering | 25,136 | −26.28% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -103,4 +104,12 @@ Liquid Glass icon buttons reuse the recorded inner-shadow layer when the outline
 
 The diagnostic collector shares subprocess setup and cleanup for one-shot commands and log capture. Standalone process tests verified stop, cancellation, timeout and replacement while an old capture retires. The emulator opened the troubleshooting guide, previewed a saved log, exposed Save and Share, and deleted the test entry. FOSS and Play Debug both built and passed 631 JVM tests.
 
-Reaching half requires a further reduction of 8,149 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
+The settings ViewModel observes the existing AACP manager directly. It keeps the same 26 controls in order and drops three unused UI fields. The call, long-press and microphone pages use the existing choice component with fewer adapters. On the emulator, Apple light and Material dark passed selection and navigation for all three pages. The 12 app-content captures matched the previous build pixel for pixel.
+
+Live Listen and Live Translation use one foreground command and microphone-lease path. The focused JVM fixture covered startup, timeout, stale commands, stop and cleanup. On the emulator, Live Listen displayed the missing-earbuds error, released its service and accepted another request.
+
+Rust directly decodes the captured motion-only envelope with one to five sequence bytes. Descriptor and other frames still use field parsing. Differential coverage checks truncation, byte mutations and duplicate commands. The Rust suite passed nine cases, the head-tracking JVM suite passed ten and the standalone stop/discovery harness passed 26. On the Windows host, a one-byte-sequence motion frame had a median of 92.3 ns compared with 112.7 ns before. The measurements overlap and Android timing remains unmeasured.
+
+The Sleep Timer sheet no longer records an unused backdrop layer. The Android 36 emulator tested Apple light and dark duration adjustment, target selection, Back and swipe dismissal. At the same settled scroll position, all four app-content captures matched the previous build pixel for pixel. FOSS and Play Debug each built and passed 631 JVM tests.
+
+Reaching half requires a further reduction of 8,089 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
