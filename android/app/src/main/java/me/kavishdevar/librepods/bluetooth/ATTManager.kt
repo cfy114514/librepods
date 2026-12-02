@@ -29,15 +29,6 @@ import me.kavishdevar.librepods.utils.OwnedCallbackSlot
 private const val TAG = "ATTManager"
 private val packetHex = HexFormat { upperCase = true; bytes.byteSeparator = " " }
 
-private object AttReaderFrame {
-    init { System.loadLibrary("librepods_core") }
-
-    const val TRUNCATED_NOTIFICATION = -2
-    const val REPLY_BASE = 0x100
-    // 0..255 is a notification handle. Replies carry the existing header plus REPLY_BASE.
-    external fun inspect(frame: ByteArray, size: Int): Int
-}
-
 enum class ATTHandles(val value: Int) {
     TRANSPARENCY(0x18),
     LOUD_SOUND_REDUCTION(0x1B),
@@ -280,20 +271,21 @@ class ATTManagerv2 {
                 if (activeReader !== session) break
                 if (len == 0) continue
 
-                val route = AttReaderFrame.inspect(buffer, len)
+                val route = NativeAtt.route(buffer, len)
                 if (BuildConfig.DEBUG) Log.d(TAG, "pdu received ${buffer.toHexString(0, len, packetHex)}")
 
-                if (route >= AttReaderFrame.REPLY_BASE) {
-                    session.responses.offer(buffer, len, AttFrameHeader(route - AttReaderFrame.REPLY_BASE))
+                if (route.isReply) {
+                    session.responses.offer(buffer, len, route)
                     continue
                 }
-                if (route == AttReaderFrame.TRUNCATED_NOTIFICATION) {
+                if (route.truncatedNotification) {
                     Log.w(TAG, "notification PDU too short: ${buffer.toHexString(0, len, packetHex)}")
                 }
-                if (route < 0) continue
-                val handle = route.toByte()
+                val handleValue = route.notificationHandle
+                if (handleValue < 0) continue
+                val handle = handleValue.toByte()
                 val value = buffer.copyOfRange(3, len)
-                ATTHandles.entries.find { it.value == route }?.let {
+                ATTHandles.entries.find { it.value == handleValue }?.let {
                     synchronized(session.cacheLock) {
                         if (isCurrent(session)) {
                             session.notificationVersions[it.ordinal]++

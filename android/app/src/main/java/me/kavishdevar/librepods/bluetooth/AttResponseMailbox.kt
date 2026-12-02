@@ -17,7 +17,7 @@ internal class AttResponseMailbox {
             return value?.takeUnless { cancelled || it.isEmpty() }
         }
 
-        internal fun offer(data: ByteArray, size: Int, frame: AttFrameHeader) {
+        internal fun offer(data: ByteArray, size: Int, frame: AttFrameRoute) {
             if (!cancelled && frame.matchesReply(opcode, requestOpcode)) reply.offer(data.copyOf(size))
         }
 
@@ -38,12 +38,7 @@ internal class AttResponseMailbox {
     }
 
     /** Read only the valid bytes of the socket buffer and take ownership of a matching reply. */
-    fun offer(data: ByteArray, size: Int = data.size) {
-        val response = pending.get() ?: return
-        response.offer(data, size, NativeAtt.frameHeader(data, size))
-    }
-
-    fun offer(data: ByteArray, size: Int, frame: AttFrameHeader) {
+    fun offer(data: ByteArray, size: Int, frame: AttFrameRoute) {
         pending.get()?.offer(data, size, frame)
     }
 

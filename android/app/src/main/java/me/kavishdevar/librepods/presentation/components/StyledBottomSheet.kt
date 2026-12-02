@@ -1,8 +1,12 @@
 package me.kavishdevar.librepods.presentation.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +14,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,11 +27,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -67,6 +75,21 @@ internal fun rememberSheetPageBackdrop(requested: Boolean, source: Any): SheetPa
     val recording = LocalDesignSystem.current == DesignSystem.Apple &&
         (requested || mountedSheets.intValue > 0)
     return remember(layer, recording, source) { SheetPageBackdrop(layer, mountedSheets, recording) }
+}
+
+@Composable
+internal fun SettingsBottomSheet(
+    onDismiss: () -> Unit, backdrop: LayerBackdrop, @StringRes closeLabel: Int,
+    modifier: Modifier = Modifier, verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    dismissEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit,
+) = StyledBottomSheet(visible = true, onDismiss = onDismiss, backdrop = backdrop,
+    opaque = LocalDesignSystem.current == DesignSystem.Material, dismissEnabled = dismissEnabled) {
+    Column(modifier, verticalArrangement = verticalArrangement) {
+        content()
+        TextButton(onDismiss, Modifier.align(Alignment.End), enabled = dismissEnabled) {
+            Text(stringResource(closeLabel))
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

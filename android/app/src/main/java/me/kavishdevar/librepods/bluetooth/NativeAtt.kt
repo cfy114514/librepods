@@ -6,17 +6,23 @@ internal object NativeAtt {
     /** Null selects a read request. An empty array is a write with an empty value. */
     external fun encodeRequest(handle: Int, value: ByteArray?): ByteArray
 
-    private external fun inspectFrame(frame: ByteArray, size: Int): Int
+    private external fun routeFrame(frame: ByteArray, size: Int): Int
 
-    fun frameHeader(frame: ByteArray, size: Int): AttFrameHeader = AttFrameHeader(inspectFrame(frame, size))
+    fun route(frame: ByteArray, size: Int): AttFrameRoute = AttFrameRoute(routeFrame(frame, size))
 }
 
-@JvmInline
-internal value class AttFrameHeader(private val packed: Int) {
-    private val kind: Int get() = packed ushr 24
-    val truncatedNotification: Boolean get() = kind == 3
-    val notificationHandle: Int get() = if (kind == 2) (packed ushr 8) and 0xffff else -1
+private const val REPLY_BASE = 0x100
 
-    fun matchesReply(opcode: Byte, requestOpcode: Byte?): Boolean =
-        packed >= 0 && (packed.toByte() == opcode || kind == 1 && (packed ushr 8).toByte() == requestOpcode)
+/** Rust routes a notification by its supported handle and retains the headers of matching candidates. */
+@JvmInline
+internal value class AttFrameRoute(private val code: Int) {
+    val isReply: Boolean get() = code >= REPLY_BASE
+    val truncatedNotification: Boolean get() = code == -2
+    val notificationHandle: Int get() = if (code in 0 until REPLY_BASE) code else -1
+
+    fun matchesReply(opcode: Byte, requestOpcode: Byte?): Boolean {
+        if (!isReply) return false
+        val header = code - REPLY_BASE
+        return header.toByte() == opcode || header ushr 24 == 1 && (header ushr 8).toByte() == requestOpcode
+    }
 }

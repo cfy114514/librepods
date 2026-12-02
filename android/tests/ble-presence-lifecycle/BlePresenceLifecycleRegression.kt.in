@@ -44,6 +44,7 @@ private class Configuration {
     var takeoverWhenRingingCall = true
     val deviceName = "AirPods"
 }
+private enum class FlagSetting { TAKEOVER_WHEN_DISCONNECTED, TAKEOVER_WHEN_MEDIA_START, TAKEOVER_WHEN_RINGING_CALL }
 private class Battery
 private class BatteryHistory { var flushes = 0; fun flush() { flushes++ } }
 private class ConnectionNotice(val name: String, val batteries: List<Battery>, val reversed: Boolean,
@@ -59,6 +60,11 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
 @@TAKEOVER_TYPE@@
     val serviceScope = MainQueue()
     val config = Configuration()
+    private fun isFlagEnabled(flag: FlagSetting) = when (flag) {
+        FlagSetting.TAKEOVER_WHEN_DISCONNECTED -> config.takeoverWhenDisconnected
+        FlagSetting.TAKEOVER_WHEN_MEDIA_START -> config.takeoverWhenMediaStart
+        FlagSetting.TAKEOVER_WHEN_RINGING_CALL -> config.takeoverWhenRingingCall
+    }
     val blePresenceGeneration = AtomicLong()
     val notificationGeneration = AtomicLong()
     val batteryNotification = BatteryNotification()

@@ -147,8 +147,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import me.kavishdevar.librepods.bluetooth.shouldConnectAtt
-import kotlin.reflect.KMutableProperty1
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -204,23 +204,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val cameraCaptureInFlight = AtomicBoolean(false)
     @Volatile private var disconnectedBecauseReversed = false
 
-    private class ServiceConfig(
-        var earDetectionEnabled: Boolean = true,
-        var headGestures: Boolean = true,
-        var disconnectWhenNotWearing: Boolean = false,
-
-        // AirPods state-based takeover
-        @Volatile var takeoverWhenDisconnected: Boolean = true,
-        @Volatile var takeoverWhenIdle: Boolean = true,
-        @Volatile var takeoverWhenMusic: Boolean = false,
-        @Volatile var takeoverWhenCall: Boolean = true,
-
-        // Phone state-based takeover
-        @Volatile var takeoverWhenRingingCall: Boolean = true,
-        @Volatile var takeoverWhenMediaStart: Boolean = true,
-    )
-
-    private lateinit var config: ServiceConfig
+    private val enabledFlags = AtomicReference(emptySet<FlagSetting>())
+    private fun isFlagEnabled(flag: FlagSetting) = flag in enabledFlags.get()
     private val deviceName get() = sharedPreferences.getString("name", "AirPods") ?: "AirPods"
     private val cameraAction get() = cameraActionFromString(sharedPreferences.getString("camera_action", null))
 
@@ -477,7 +462,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         ) {
             val generation = takeoverGeneration.get()
             val bleGeneration = blePresenceGeneration.get()
-            if (config.takeoverWhenDisconnected &&
+            if (isFlagEnabled(FlagSetting.TAKEOVER_WHEN_DISCONNECTED) &&
                 device.connectionState == "Disconnected" && BluetoothConnectionManager.aacpSocket?.isConnected != true) {
                 Log.d(TAG, "Seems no device has taken over, we will.")
                 val bluetoothManager = getSystemService(BluetoothManager::class.java)
@@ -487,7 +472,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     val bluetoothDevice = bluetoothAdapter.getRemoteDevice(savedAddress)
                     val canConnect = {
                         generation == takeoverGeneration.get() && bleGeneration == blePresenceGeneration.get() &&
-                            config.takeoverWhenDisconnected &&
+                            isFlagEnabled(FlagSetting.TAKEOVER_WHEN_DISCONNECTED) &&
                             savedAddress.equals(macAddress, ignoreCase = true) && !serviceResources.isClosed
                     }
                     synchronized(BluetoothConnectionManager) {
@@ -597,7 +582,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         with(sharedPreferences) {
             edit {
-                for (flag in flagSettings.values) if (!contains(flag.key)) putBoolean(flag.key, flag.default)
+                for (flag in FlagSetting.entries) if (!contains(flag.key)) putBoolean(flag.key, flag.default)
                 if (!contains("adaptive_strength")) putInt("adaptive_strength", 51)
                 if (!contains("tone_volume")) putInt("tone_volume", 75)
                 if (!contains("conversational_awareness_volume")) putInt("conversational_awareness_volume", 43)
@@ -645,7 +630,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                             bleManager.getMostRecentStatus()?.isRightInEar == true
                         if (worn) serviceScope.launch { takeOver("call") }
                         if (state == TelephonyManager.CALL_STATE_OFFHOOK) isInCall = true
-                        else if (config.headGestures) handleIncomingCall()
+                        else if (isFlagEnabled(FlagSetting.HEAD_GESTURES)) handleIncomingCall()
                     }
 
                     TelephonyManager.CALL_STATE_IDLE -> {
@@ -878,7 +863,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 val peer = currentPacketPeer() ?: return
                 when (controlCommand.identifier) {
                     ControlCommandIdentifiers.LISTENING_MODE.value -> {
-                        ancNotification.setStatus(byteArrayOf(controlCommand.value.firstOrNull() ?: 0))
+                        ancNotification.updateStatus(controlCommand.value.firstOrNull() ?: 0)
                         publishListeningMode()
                     }
                     ControlCommandIdentifiers.ALLOW_OFF_OPTION.value -> {
@@ -1288,7 +1273,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         fun worn(left: Byte, right: Byte) = (if (left == 0.toByte()) 1 else 0) + (if (right == 0.toByte()) 1 else 0)
         val previous = earDetectionNotification.status.let { worn(it[0], it[1]) }
         earDetectionNotification.updateStatus(reading)
-        if (!audioProfileOwnership.allowsMediaControl(macAddress) || !config.earDetectionEnabled) return
+        if (!audioProfileOwnership.allowsMediaControl(macAddress) || !isFlagEnabled(FlagSetting.EAR_DETECTION)) return
 
         val current = reading.wornCount
         var restoring = false
@@ -1301,7 +1286,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             audioProfileOwnership.cancelPendingRestore()
             serviceScope.launch(Dispatchers.Main.immediate) { clearStaleA2dpConnectionReceiver() }
             MediaController.sendPause(force = true)
-            if (config.disconnectWhenNotWearing) disconnectAudio(this, device, restorable = true)
+            if (isFlagEnabled(FlagSetting.DISCONNECT_WHEN_UNWORN)) disconnectAudio(this, device, restorable = true)
         }
 
         if (previous != 2 && current == 2) {
@@ -1459,38 +1444,38 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     // Load and observe the same keys. A few older takeover settings have different
     // defaults at startup and when a previously saved preference is removed.
-    private data class FlagSetting(
-        val key: String, val default: Boolean, val field: KMutableProperty1<ServiceConfig, Boolean>? = null,
+    private enum class FlagSetting(
+        val key: String, val default: Boolean, val observed: Boolean = false,
         val removed: Boolean = default
-    )
-    private val flagSettings = listOf(
-        FlagSetting("conversational_awareness_pause_music", false),
-        FlagSetting("personalized_volume", false),
-        FlagSetting("automatic_ear_detection", true, ServiceConfig::earDetectionEnabled),
-        FlagSetting("long_press_nc", true),
-        FlagSetting("show_phone_battery_in_widget", true),
-        FlagSetting("single_anc", true),
-        FlagSetting("long_press_transparency", true),
-        FlagSetting("conversational_awareness", true),
-        FlagSetting("relative_conversational_awareness_volume", true),
-        FlagSetting("long_press_adaptive", true),
-        FlagSetting("loud_sound_reduction", true),
-        FlagSetting("long_press_off", false),
-        FlagSetting("volume_control", true),
-        FlagSetting("head_gestures", true, ServiceConfig::headGestures),
-        FlagSetting("disconnect_when_not_wearing", false, ServiceConfig::disconnectWhenNotWearing),
-        FlagSetting("takeover_when_disconnected", false, ServiceConfig::takeoverWhenDisconnected),
-        FlagSetting("takeover_when_idle", false, ServiceConfig::takeoverWhenIdle, removed = true),
-        FlagSetting("takeover_when_music", false, ServiceConfig::takeoverWhenMusic),
-        FlagSetting("takeover_when_call", false, ServiceConfig::takeoverWhenCall, removed = true),
-        FlagSetting("takeover_when_ringing_call", false, ServiceConfig::takeoverWhenRingingCall, removed = true),
-        FlagSetting("takeover_when_media_start", false, ServiceConfig::takeoverWhenMediaStart, removed = true),
-    ).associateBy(FlagSetting::key)
+    ) {
+        PAUSE_FOR_CONVERSATION("conversational_awareness_pause_music", false),
+        PERSONALIZED_VOLUME("personalized_volume", false),
+        EAR_DETECTION("automatic_ear_detection", true, observed = true),
+        LONG_PRESS_NC("long_press_nc", true),
+        PHONE_BATTERY("show_phone_battery_in_widget", true),
+        SINGLE_ANC("single_anc", true),
+        LONG_PRESS_TRANSPARENCY("long_press_transparency", true),
+        CONVERSATION_AWARENESS("conversational_awareness", true),
+        RELATIVE_CONVERSATION_VOLUME("relative_conversational_awareness_volume", true),
+        LONG_PRESS_ADAPTIVE("long_press_adaptive", true),
+        LOUD_SOUND_REDUCTION("loud_sound_reduction", true),
+        LONG_PRESS_OFF("long_press_off", false),
+        VOLUME_CONTROL("volume_control", true),
+        HEAD_GESTURES("head_gestures", true, observed = true),
+        DISCONNECT_WHEN_UNWORN("disconnect_when_not_wearing", false, observed = true),
+        TAKEOVER_WHEN_DISCONNECTED("takeover_when_disconnected", false, observed = true),
+        TAKEOVER_WHEN_IDLE("takeover_when_idle", false, observed = true, removed = true),
+        TAKEOVER_WHEN_MUSIC("takeover_when_music", false, observed = true),
+        TAKEOVER_WHEN_CALL("takeover_when_call", false, observed = true, removed = true),
+        TAKEOVER_WHEN_RINGING_CALL("takeover_when_ringing_call", false, observed = true, removed = true),
+        TAKEOVER_WHEN_MEDIA_START("takeover_when_media_start", false, observed = true, removed = true)
+    }
+    private val observedFlags = FlagSetting.entries.filter(FlagSetting::observed).associateBy(FlagSetting::key)
 
     private fun initializeConfig() {
-        config = ServiceConfig().also { fresh ->
-            for ((key, default, field) in flagSettings.values) field?.set(fresh, sharedPreferences.getBoolean(key, default))
-        }
+        enabledFlags.set(observedFlags.values.filterTo(mutableSetOf()) {
+            sharedPreferences.getBoolean(it.key, it.default)
+        })
     }
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
@@ -1500,7 +1485,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
         }
 
-        flagSettings[key]?.let { it.field?.set(config, preferences.getBoolean(key, it.removed)) }
+        observedFlags[key]?.let { flag ->
+            val enabled = preferences.getBoolean(key, flag.removed)
+            enabledFlags.updateAndGet { if (enabled) it + flag else it - flag }
+        }
         when (key) {
             "name" -> sendBatteryNotification()
             "mac_address" -> {
@@ -1529,9 +1517,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 updateBatteryWidget()
             }
             "off_listening_mode", "off_listening_mode_address", "airpods_model_address", "airpods_model_number" -> updateNoiseControlWidget()
-            "head_gestures" -> if (!config.headGestures) gestureDetector?.stopDetection()
+            FlagSetting.HEAD_GESTURES.key -> if (!isFlagEnabled(FlagSetting.HEAD_GESTURES)) gestureDetector?.stopDetection()
             "use_alternate_head_tracking_packets" -> applyHeadTrackingDesired(headTrackingSession.capture())
-            "takeover_when_disconnected" -> if (!config.takeoverWhenDisconnected) audioProfileOwnership.cancelClaim()
+            FlagSetting.TAKEOVER_WHEN_DISCONNECTED.key -> if (!isFlagEnabled(FlagSetting.TAKEOVER_WHEN_DISCONNECTED)) audioProfileOwnership.cancelClaim()
             in stemPreferences -> setupStemActions()
             "camera_action" -> {
                 cameraGeneration.incrementAndGet()
@@ -1903,7 +1891,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     fun handleIncomingCall() {
         if (isInCall) return
-        if (config.headGestures) {
+        if (isFlagEnabled(FlagSetting.HEAD_GESTURES)) {
             initGestureDetector()
             gestureDetector?.startDetection { accepted ->
                 respondToCall(accepted)
@@ -2270,8 +2258,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
     private fun takeoverEnabled(request: TakeoverRequest): Boolean = request.explicit || when (request.reason) {
-        "music" -> config.takeoverWhenMediaStart
-        "call" -> config.takeoverWhenRingingCall
+        "music" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_MEDIA_START)
+        "call" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_RINGING_CALL)
         else -> false
     }
 
@@ -2325,10 +2313,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         if (!request.explicit) {
             if (status?.isLeftInEar == false && status.isRightInEar == false) return
             val allowed = when (status?.connectionState) {
-                "Disconnected" -> config.takeoverWhenDisconnected
-                "Idle" -> config.takeoverWhenIdle
-                "Music" -> config.takeoverWhenMusic
-                "Call", "Ringing", "Hanging Up" -> config.takeoverWhenCall
+                "Disconnected" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_DISCONNECTED)
+                "Idle" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_IDLE)
+                "Music" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_MUSIC)
+                "Call", "Ringing", "Hanging Up" -> isFlagEnabled(FlagSetting.TAKEOVER_WHEN_CALL)
                 else -> false
             }
             if (!allowed) return

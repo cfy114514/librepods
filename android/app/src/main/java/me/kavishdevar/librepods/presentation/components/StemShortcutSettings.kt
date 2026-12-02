@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,8 +40,6 @@ import me.kavishdevar.librepods.data.StemShortcutDescription
 import me.kavishdevar.librepods.data.StemShortcutOption
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.stemShortcutStore
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.shortcuts.StemShortcutDispatcher
 
 @Composable
@@ -113,69 +110,64 @@ fun StemShortcutSettings(
     }
 
     if (pickerOpen) {
-        StyledBottomSheet(
-            visible = true, onDismiss = onDismissPicker, backdrop = backdrop,
-            opaque = LocalDesignSystem.current == DesignSystem.Material, dismissEnabled = !saving,
+        SettingsBottomSheet(
+            onDismiss = onDismissPicker, backdrop = backdrop, closeLabel = R.string.stem_shortcut_cancel,
+            dismissEnabled = !saving,
         ) {
-            Column {
-                Text(stringResource(R.string.stem_shortcut_choose), style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.stem_shortcut_supported), style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.stem_shortcut_search)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !saving,
-                )
-                Spacer(Modifier.height(8.dp))
-                if (saveFailed) Text(stringResource(R.string.stem_shortcut_save_failed), color = MaterialTheme.colorScheme.error)
-                if (loadFailed) {
-                    Text(stringResource(R.string.stem_shortcut_load_failed))
-                    TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.stem_shortcut_retry)) }
-                } else if (options == null) {
-                    Text(stringResource(R.string.stem_shortcut_loading))
-                } else {
-                    val filtered = options.orEmpty().filter { it.label.contains(query, true) || it.detail.contains(query, true) }
-                    if (filtered.isEmpty()) Text(stringResource(R.string.stem_shortcut_no_matches))
-                    LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 320.dp)) {
-                        items(filtered, key = { StemShortcutCodec.encode(it.target)!! }) { option ->
-                            TextButton(
-                                enabled = enabled && !saving,
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    saving = true
-                                    saveFailed = false
-                                    scope.launch {
-                                        try {
-                                            val saved = withContext(Dispatchers.IO) {
-                                                runCatching {
-                                                    stemShortcutStore(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
-                                                        .write(side, option.target)
-                                                }.getOrDefault(false)
-                                            }
-                                            if (saved) {
-                                                onActivate()
-                                                onDismissPicker()
-                                                refresh++
-                                            } else saveFailed = true
-                                        } finally { saving = false }
-                                    }
-                                },
-                            ) {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Text(option.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(option.detail, style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.stem_shortcut_choose), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.stem_shortcut_supported), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text(stringResource(R.string.stem_shortcut_search)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !saving,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (saveFailed) Text(stringResource(R.string.stem_shortcut_save_failed), color = MaterialTheme.colorScheme.error)
+            if (loadFailed) {
+                Text(stringResource(R.string.stem_shortcut_load_failed))
+                TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.stem_shortcut_retry)) }
+            } else if (options == null) {
+                Text(stringResource(R.string.stem_shortcut_loading))
+            } else {
+                val filtered = options.orEmpty().filter { it.label.contains(query, true) || it.detail.contains(query, true) }
+                if (filtered.isEmpty()) Text(stringResource(R.string.stem_shortcut_no_matches))
+                LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 320.dp)) {
+                    items(filtered, key = { StemShortcutCodec.encode(it.target)!! }) { option ->
+                        TextButton(
+                            enabled = enabled && !saving,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                saving = true
+                                saveFailed = false
+                                scope.launch {
+                                    try {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                stemShortcutStore(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
+                                                    .write(side, option.target)
+                                            }.getOrDefault(false)
+                                        }
+                                        if (saved) {
+                                            onActivate()
+                                            onDismissPicker()
+                                            refresh++
+                                        } else saveFailed = true
+                                    } finally { saving = false }
                                 }
+                            },
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(option.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(option.detail, style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                }
-                TextButton(onClick = onDismissPicker, enabled = !saving, modifier = Modifier.align(Alignment.End)) {
-                    Text(stringResource(R.string.stem_shortcut_cancel))
                 }
             }
         }

@@ -94,7 +94,7 @@ private fun cachesWritesAndCollectorRestartsDoNotCreateObservations() = runBlock
     BatteryFixture().use { f ->
         val empty = f.snapshot()
         f.cache.setBatteryDirect(90, false, 80, false, 70, true)
-        f.cache.setBattery(batteryFrame())
+        f.cache.updateFromPacket(batteryFrame())
         expect(f.aacp.sendPacket(batteryFrame(), f.socket), "Exercise real outgoing socket writer")
         repeat(20) {
             val seen = mutableListOf<Any>()

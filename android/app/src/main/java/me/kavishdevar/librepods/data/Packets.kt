@@ -19,7 +19,6 @@
 package me.kavishdevar.librepods.data
 
 import android.os.Parcelable
-import android.util.Log
 import kotlinx.parcelize.Parcelize
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.EarDetectionReading
@@ -76,10 +75,6 @@ enum class NoiseControlMode(val englishLabel: String, val labelRes: Int, val ico
     }
 }
 
-private fun ByteArray.matchesNotification(length: Int, opcode: Byte): Boolean =
-    size == length && this[0] == 4.toByte() && this[1] == 0.toByte() &&
-        this[2] == 4.toByte() && this[3] == 0.toByte() && this[4] == opcode && this[5] == 0.toByte()
-
 class AirPodsNotifications {
     companion object {
         const val AIRPODS_CONNECTED = "me.kavishdevar.librepods.AIRPODS_CONNECTED"
@@ -100,28 +95,17 @@ class AirPodsNotifications {
     class EarDetection {
         var status: List<Byte> = listOf(0x01, 0x01)
 
-        fun setStatus(data: ByteArray) = updateStatus(NativeAacp.readEarDetection(data))
-
         internal fun updateStatus(reading: EarDetectionReading) {
             if (reading.hasStandardStatus) status = listOf(reading.left, reading.right)
         }
 
-        fun isEarDetectionData(data: ByteArray): Boolean = NativeAacp.readEarDetection(data).hasStandardStatus
     }
 
     class ANC {
         var status: Int = 1
             private set
 
-        fun isANCData(data: ByteArray): Boolean = data.matchesNotification(11, 0x09) && data[6] == 0x0d.toByte()
-
-        fun setStatus(data: ByteArray) {
-            when (data.size) {
-                11 -> status = data[7].toInt()
-                1, 4 -> status = data[0].toInt()
-                else -> Log.d("ANC", "Invalid ANC data size: ${data.size}")
-            }
-        }
+        internal fun updateStatus(value: Byte) { status = value.toInt() }
 
         val name: String get() = when (val mode = NoiseControlMode.fromWire(status)) {
             NoiseControlMode.NOISE_CANCELLATION -> "ON"
@@ -135,8 +119,6 @@ class AirPodsNotifications {
         // Publish all three components in display order after each complete update.
         private val readings = Array(batteryComponents.size) { Battery(batteryComponents[it], 0, BatteryStatus.DISCONNECTED) }
         @Volatile private var snapshot = java.util.List.copyOf(readings.asList())
-
-        fun isBatteryData(data: ByteArray): Boolean = data.matchesNotification(22, 0x04)
 
         @Synchronized fun setBatteryDirect(
             leftLevel: Int,
@@ -176,10 +158,6 @@ class AirPodsNotifications {
             }
         }
 
-        fun setBattery(data: ByteArray) {
-            updateFromPacket(data)
-        }
-
         /** Atomically update live state and return the original readings for history. */
         @Synchronized internal fun updateFromPacket(data: ByteArray): List<Battery> {
             if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
@@ -205,10 +183,6 @@ class AirPodsNotifications {
     class ConversationalAwarenessNotification {
         var status: Byte = 0
             private set
-
-        fun isConversationalAwarenessData(data: ByteArray): Boolean = NativeAacp.decodeConversationAwareness(data) >= 0
-
-        fun setData(data: ByteArray): Boolean = updateFromPacket(data) >= 0
 
         internal fun updateFromPacket(data: ByteArray): Int {
             val level = NativeAacp.decodeConversationAwareness(data)

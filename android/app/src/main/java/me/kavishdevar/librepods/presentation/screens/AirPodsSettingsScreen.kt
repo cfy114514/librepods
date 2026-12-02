@@ -105,8 +105,8 @@ import me.kavishdevar.librepods.presentation.components.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard
 import me.kavishdevar.librepods.presentation.components.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.ScenePresetsDialog
+import me.kavishdevar.librepods.presentation.components.SettingsBottomSheet
 import me.kavishdevar.librepods.presentation.components.SleepTimerSettings
-import me.kavishdevar.librepods.presentation.components.StyledBottomSheet
 import me.kavishdevar.librepods.presentation.components.StyledButton
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
@@ -159,7 +159,6 @@ private fun AirPodsSettingsScreen(
 ) {
     val context = LocalContext.current
     val sharedPreferences = remember(context) { context.getSharedPreferences("settings", MODE_PRIVATE) }
-    val material = LocalDesignSystem.current == DesignSystem.Material
     var showScenes by remember(device) { mutableStateOf(false) }
     var showHealth by remember(state.selectedPeerVersion, state.serviceBindingId, state.isLocallyConnected) {
         mutableStateOf(false)
@@ -415,18 +414,16 @@ private fun AirPodsSettingsScreen(
         }
 
         if (showHealth && insights != null) {
-            StyledBottomSheet(visible = true, onDismiss = { showHealth = false }, backdrop = sheetBackdrop.layer, opaque = material) {
-                Column(Modifier.heightIn(max = 560.dp)) {
-                    Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        ObservedConnectionHealthCard(
-                            state.selectedPeer ?: sharedPreferences.getString("mac_address", null),
-                            state.selectedPeerVersion, state.serviceBindingId, insights::captureConnectionHealth,
-                            onOpenDiagnostics = openDiagnostics,
-                        )
-                    }
-                    TextButton(onClick = { showHealth = false }, modifier = Modifier.align(Alignment.End)) {
-                        Text(stringResource(android.R.string.ok))
-                    }
+            SettingsBottomSheet(
+                onDismiss = { showHealth = false }, backdrop = sheetBackdrop.layer,
+                closeLabel = android.R.string.ok, modifier = Modifier.heightIn(max = 560.dp),
+            ) {
+                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    ObservedConnectionHealthCard(
+                        state.selectedPeer ?: sharedPreferences.getString("mac_address", null),
+                        state.selectedPeerVersion, state.serviceBindingId, insights::captureConnectionHealth,
+                        onOpenDiagnostics = openDiagnostics,
+                    )
                 }
             }
         }

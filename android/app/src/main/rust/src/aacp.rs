@@ -47,7 +47,8 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
 ) -> jlong {
     crate::jni_or(env, INVALID_HEADER, |env| {
         let size = env.get_array_length(&packet)? as usize;
-        let mut prefix = [0; 7];
+        // The same prefix holds a complete control command or head-tracking header.
+        let mut prefix = [0; 12];
         let available = size.min(prefix.len());
         env.get_byte_array_region(&packet, 0, &mut prefix[..available])?;
         if !has_header(&prefix[..available]) {
@@ -56,7 +57,8 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
         if size < 6 {
             return Ok(SHORT_HEADER);
         }
-        let opcode = prefix[4] as u8;
+        let prefix = prefix.map(|byte| byte as u8);
+        let opcode = prefix[4];
         let minimum = match opcode {
             BATTERY_INFO => BATTERY_INFO_SIZE,
             CONTROL_COMMAND => 11,
@@ -73,18 +75,13 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             return Ok(TRUNCATED_PAYLOAD);
         }
         let payload = match opcode {
-            BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..] == [0, 3]),
+            BATTERY_INFO => i64::from(size == BATTERY_INFO_SIZE && prefix[5..7] == [0, 3]),
             CONTROL_COMMAND => {
-                let mut command = [0; 5];
-                env.get_byte_array_region(packet, 6, &mut command)?;
-                let [identifier, a, b, c, d] = command.map(|byte| byte as u8);
-                pack_control(identifier, [a, b, c, d])
+                pack_control(prefix[6], [prefix[7], prefix[8], prefix[9], prefix[10]])
             }
             SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
             HEAD_TRACKING => {
-                let mut payload_size = [0; 2];
-                env.get_byte_array_region(packet, 10, &mut payload_size)?;
-                let declared = u16::from_le_bytes(payload_size.map(|byte| byte as u8));
+                let declared = u16::from_le_bytes([prefix[10], prefix[11]]);
                 if prefix[5] != 0 || usize::from(declared) != size - minimum {
                     return Ok(TRUNCATED_PAYLOAD);
                 }

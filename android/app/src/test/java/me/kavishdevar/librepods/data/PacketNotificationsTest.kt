@@ -28,25 +28,20 @@ class PacketNotificationsTest {
         battery.setBatteryDirect(58, false, 65, false, 42, false)
         val packet = byteArrayOf(4, 0, 4, 0, 4, 0, 3,
             2, 1, 127, 2, 1, 4, 1, 60, 2, 1, 8, 1, 0xFF.toByte(), 2, 1)
-        battery.setBattery(packet)
+        battery.updateFromPacket(packet)
         assertEquals(listOf(60, 65, 42), battery.getBattery().map { it.level })
         assertEquals(BatteryStatus.DISCONNECTED, battery.getBattery()[1].status)
         assertEquals(BatteryStatus.DISCONNECTED, battery.getBattery()[2].status)
         packet[9] = 75
         packet[19] = 100
-        battery.setBattery(packet)
+        battery.updateFromPacket(packet)
         assertEquals(listOf(60, 75, 100), battery.getBattery().map { it.level })
     }
     @Test fun packetTypesRequireTheirHeaderAndFullPayload() {
-        val battery = AirPodsNotifications.BatteryNotification()
-        val ear = AirPodsNotifications.EarDetection()
-        val anc = AirPodsNotifications.ANC()
-        val convo = AirPodsNotifications.ConversationalAwarenessNotification()
-        val packets = listOf(
-            Triple(byteArrayOf(4, 0, 4, 0, 4, 0) + ByteArray(16), 6, battery::isBatteryData),
-            Triple(byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1), 5, ear::isEarDetectionData),
-            Triple(byteArrayOf(4, 0, 4, 0, 9, 0, 0x0D, 2, 0, 0, 0), 7, anc::isANCData),
-            Triple(byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1), 8, convo::isConversationalAwarenessData)
+        val packets = listOf<Triple<ByteArray, Int, (ByteArray) -> Boolean>>(
+            Triple(byteArrayOf(4, 0, 4, 0, 4, 0, 3) + ByteArray(15), 7) { NativeAacp.inspectFrame(it) == 0x104L },
+            Triple(byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1), 5) { NativeAacp.readEarDetection(it).hasStandardStatus },
+            Triple(byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1), 8) { NativeAacp.decodeConversationAwareness(it) >= 0 }
         )
         for ((packet, prefixLength, matches) in packets) {
             assertTrue(matches(packet))
@@ -58,6 +53,11 @@ class PacketNotificationsTest {
                 assertFalse(matches(wrong))
             }
         }
+        val control = byteArrayOf(4, 0, 4, 0, 9, 0, 0x0D, 2, 0, 0, 0)
+        val frame = NativeAacp.inspectFrame(control)
+        assertEquals(0x0D09L, frame and 0xffffL)
+        for (length in control.indices) assertTrue(NativeAacp.inspectFrame(control.copyOf(length)) < 0)
+        assertEquals(frame, NativeAacp.inspectFrame(control + 0))
     }
 
     @Test fun previousConnectionValuesRemainUnavailableUntilEachComponentReportsAgain() {
@@ -68,7 +68,7 @@ class PacketNotificationsTest {
         assertTrue(battery.getBattery().all { it.status == BatteryStatus.DISCONNECTED })
         val packet = byteArrayOf(4, 0, 4, 0, 4, 0, 3,
             4, 1, 60, 2, 1, 2, 1, 127, 2, 1, 8, 1, 127, 2, 1)
-        battery.setBattery(packet)
+        battery.updateFromPacket(packet)
         assertEquals(BatteryStatus.NOT_CHARGING, battery.getBattery()[0].status)
         assertEquals(BatteryStatus.DISCONNECTED, battery.getBattery()[1].status)
         assertEquals(BatteryStatus.DISCONNECTED, battery.getBattery()[2].status)
@@ -91,15 +91,17 @@ class PacketNotificationsTest {
 
     @Test fun ancNameTracksChangesAndShortEventsPreserveState() {
         val anc = AirPodsNotifications.ANC()
-        anc.setStatus(byteArrayOf(2))
+        anc.updateStatus(2)
         assertEquals("ON", anc.name)
-        anc.setStatus(byteArrayOf(3))
+        anc.updateStatus(3)
         assertEquals("TRANSPARENCY", anc.name)
+        anc.updateStatus(-1)
+        assertEquals(-1, anc.status)
         val ear = AirPodsNotifications.EarDetection()
-        ear.setStatus(byteArrayOf())
+        ear.updateStatus(NativeAacp.readEarDetection(byteArrayOf()))
         assertEquals(listOf<Byte>(1, 1), ear.status)
         val conversation = AirPodsNotifications.ConversationalAwarenessNotification()
-        conversation.setData(byteArrayOf())
+        conversation.updateFromPacket(byteArrayOf())
         assertEquals(0.toByte(), conversation.status)
     }
 
@@ -132,7 +134,7 @@ class PacketNotificationsTest {
             assertEquals(-1, notification.updateFromPacket(invalid))
             assertEquals((-1).toByte(), notification.status)
         }
-        assertTrue(notification.setData(valid.copyOf().apply { this[9] = 0 }))
+        assertEquals(0, notification.updateFromPacket(valid.copyOf().apply { this[9] = 0 }))
         assertEquals(0.toByte(), notification.status)
     }
 

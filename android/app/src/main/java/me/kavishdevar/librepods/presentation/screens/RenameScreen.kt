@@ -16,15 +16,32 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.presentation.screens
 
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,22 +51,31 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import me.kavishdevar.librepods.presentation.components.StyledInputField
-import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.AirPodsNameProblem
 import me.kavishdevar.librepods.data.airPodsNameProblem
-import kotlinx.coroutines.delay
-import kotlin.io.encoding.ExperimentalEncodingApi
+import me.kavishdevar.librepods.presentation.theme.DesignSystem
+import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
+import me.kavishdevar.librepods.presentation.theme.systemAppleColors
+import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RenameScreen(viewModel: AirPodsViewModel) {
     val state by viewModel.uiState.collectAsState()
@@ -81,7 +107,7 @@ fun RenameScreen(viewModel: AirPodsViewModel) {
                     if ((edited || lastName != initialName) && airPodsNameProblem(lastName) == null) submit(lastName)
                 }
             }
-            StyledInputField(textFieldState, focusRequester)
+            DeviceNameInput(textFieldState, focusRequester)
             val error = when (problem) {
                 AirPodsNameProblem.EMPTY -> R.string.rename_name_empty
                 AirPodsNameProblem.TOO_LONG -> R.string.rename_name_too_long
@@ -92,5 +118,97 @@ fun RenameScreen(viewModel: AirPodsViewModel) {
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         }
 
+    }
+}
+
+@Composable
+private fun DeviceNameInput(inputState: TextFieldState, focusRequester: FocusRequester) {
+    if (LocalDesignSystem.current == DesignSystem.Material) {
+        TextField(
+            state = inputState,
+            placeholder = {
+                Text(
+                    text = "",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                )
+            },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .focusRequester(focusRequester)
+        )
+    } else {
+        val colors = systemAppleColors()
+        val textColor = colors.onSurface
+        val style = TextStyle(fontSize = 16.sp, color = textColor, fontFamily = sfProFamily)
+        val hasText = inputState.text.isNotEmpty()
+        val density = LocalDensity.current
+        val spacerHeight by animateDpAsState(
+            targetValue = if (hasText) with(density) { 32.sp.toDp() } else 0.dp,
+            label = "labelSpacer"
+        )
+
+        val transition = updateTransition(hasText, label = "floating")
+        val yOffset by transition.animateDp(label = "y") {
+            if (it) with(density) { (-48).sp.toDp() } else 0.dp
+        }
+
+        Spacer(modifier = Modifier.height(spacerHeight))
+
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 58.dp)
+                    .background(
+                        colors.surface,
+                        RoundedCornerShape(28.dp)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            focusRequester.requestFocus()
+                        }
+                    }
+            ) {
+                BasicTextField(
+                    state = inputState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = style,
+                    cursorBrush = SolidColor(textColor),
+                    decorator = { innerTextField ->
+                        Row(
+                            modifier = Modifier.padding(top = 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    "", modifier = Modifier.offset(y = yOffset),
+                                    style = style.copy(fontWeight = FontWeight.Light, color = textColor.copy(alpha = 0.8f))
+                                )
+                                innerTextField()
+                            }
+                            if (hasText) {
+                                IconButton(onClick = { inputState.clearText() }) {
+                                    Text("􀁡", style = style.copy(color = textColor.copy(alpha = 0.6f)))
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp)
+                        .focusRequester(focusRequester)
+                )
+            }
+        }
     }
 }
