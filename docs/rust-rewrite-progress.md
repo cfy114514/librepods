@@ -55,6 +55,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Battery, glass buttons and retired Android utilities | 26,236 | −23.05% |
 | Connection cleanup, live audio, headset metadata and shared scaffold | 26,082 | −23.50% |
 | Profile registration, retired AACP sends and connection island | 25,999 | −23.75% |
+| Widget publication, Material backdrop and retired Quick Settings dialog | 25,440 | −25.38% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -74,4 +75,14 @@ Rust returns validated AACP reply offsets in one JNI primitive, eliminating the 
 
 The connection island skips layout writes when the integer height or text margin stays the same. In an Android 36 emulator, the static region of the resting island matched the earlier build in light and dark mode. Short-pull rebound, upward dismissal and downward expansion into the app worked in both modes. FOSS and Play each passed 640 JVM tests. Rust passed 8 tests, and the standalone disconnect, BLE presence, and head-tracking suites passed 14, 52, and 26 cases respectively.
 
-Reaching half requires a further reduction of 8,952 lines. The next reduction target is the duplicated online and offline widget publication path. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.
+The service and offline receivers share one widget publisher. Battery widgets reuse the history projection and phone reading for each batch and still render using each widget's dimensions. On the Android 36 emulator, two battery widgets and an ANC widget matched the previous output pixel for pixel across service running and stopped states, resizing, and the phone battery switch.
+
+Incoming control notifications carry the AACP opcode and control value in one JNI result. Rust validates the frame and copies only the needed bytes from a padded notification. Fixtures cover the signed and padded values, and the standalone bare and repeated-header decoder stays available.
+
+Material stops recording the navigation body into an unused Haze layer. Apple and Material home and settings matched the previous static app content in both themes. The Apple toolbar and blurred content matched at the same settled scroll positions in both themes, and scrolling and navigating back worked.
+
+Removed the retired Quick Settings activity and its private volume controls, accounting for 521 nonblank lines. Both Debug manifests retain the tile and its binding permission. The emulator showed the same unavailable AirPods / Disconnected tile. Also removed unused ATT wrappers and the service's write-only AirPods information fields. The ATT reader regression passed seven cases and the information writer preserves all twelve preference keys inside the selected-peer guard.
+
+The FOSS and Play Debug builds each passed 628 JVM tests after the retirement work. The difference from 640 comes from the twelve tests for the retired dialog's volume session. Both Debug APKs were rebuilt after the information cleanup, and FOSS passed twenty focused AACP validation and information-cache tests. Rust and the standalone head-tracking regressions passed eight and twenty-six cases respectively.
+
+Reaching half requires a further reduction of 8,393 lines. The next reduction target is the connected settings sections that forward data and callbacks through single-use adapters. AirPods streaming, connected-device settings pages, Quick Settings mode changes on a paired headset, and frame timing still need a physical Android device.
