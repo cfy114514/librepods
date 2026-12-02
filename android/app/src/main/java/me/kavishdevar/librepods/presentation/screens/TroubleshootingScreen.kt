@@ -91,9 +91,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,14 +106,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@Composable
-fun CustomIconButton(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Box(Modifier.clickable(onClick = onClick).padding(8.dp), contentAlignment = Alignment.Center) { content() }
-}
-
 private enum class LogStep(val instruction: String) {
     CHECK_MODULE("First, let's ensure Xposed module is properly configured. Tap the button below to check Xposed scope settings."),
     DISCONNECT("Please put your AirPods in the case and close it, so they disconnect completely."),
@@ -125,7 +114,7 @@ private enum class LogStep(val instruction: String) {
     FINISHED("Log collection complete! You can now save or share the logs.")
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TroubleshootingScreen() {
     val context = LocalContext.current
@@ -208,9 +197,7 @@ fun TroubleshootingScreen() {
         coroutineScope.launch {
             var connectionStopJob: Job? = null
             try {
-                logCollector.clearLogs()
-                logCollector.addLogMarker(LogCollector.LogMarkerType.START)
-                logCollector.killBluetoothService()
+                logCollector.prepareCollection()
                 delay(500)
                 if (!isCollectingLogs || collectionAttempt != attempt) return@launch
                 step = LogStep.COLLECTING
@@ -246,7 +233,7 @@ fun TroubleshootingScreen() {
     fun stopCollection() {
         val attempt = collectionAttempt
         coroutineScope.launch {
-            logCollector.addLogMarker(LogCollector.LogMarkerType.CUSTOM, "Manual stop requested by user")
+            logCollector.markManualStop()
             delay(1000)
             if (collectionAttempt != attempt) return@launch
             logCollector.stopLogCollection()
@@ -258,8 +245,6 @@ fun TroubleshootingScreen() {
         }
     }
 
-    val backdrop = rememberLayerBackdrop()
-
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -267,7 +252,7 @@ fun TroubleshootingScreen() {
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
 
         SettingsColumn(
-            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).verticalScroll(scrollState)
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState)
                 .background(MaterialTheme.colorScheme.surfaceContainer),
             topPadding = topPadding,
             bottomPadding = bottomPadding
@@ -316,7 +301,7 @@ fun TroubleshootingScreen() {
                         when (step) {
                             LogStep.CHECK_MODULE -> LogButton("Open Xposed Settings", buttonColors) {
                                 coroutineScope.launch {
-                                    logCollector.openXposedSettings(context)
+                                    logCollector.openXposedSettings()
                                     delay(2000)
                                     step = LogStep.DISCONNECT
                                 }
@@ -398,11 +383,7 @@ fun TroubleshootingScreen() {
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            logCollector.stopLogCollection()
-        }
-    }
+    DisposableEffect(Unit) { onDispose(logCollector::stopLogCollection) }
 }
 
 private fun shareLog(context: Context, file: File) {
@@ -441,7 +422,7 @@ private fun SavedLogList(
         files.forEach { file ->
             Row(row.clickable { onOpen(file) }, verticalAlignment = Alignment.CenterVertically) {
                 LogFileDetails(file, textColor, Modifier.weight(1f))
-                CustomIconButton(onClick = { onDelete(file) }) {
+                Box(Modifier.clickable { onDelete(file) }.padding(8.dp), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Delete, contentDescription = "Delete", tint = errorColor)
                 }
             }
