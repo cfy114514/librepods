@@ -18,9 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,8 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,10 +40,9 @@ import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 @Composable
 fun AdaptiveStrengthScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
-    val backdrop = rememberLayerBackdrop()
 
     SettingsColumn(
-        modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.settingsSurface(),
         spacing = 16.dp
     ) {
         PremiumPrompt(!state.isPremium, navigateToPurchase)
