@@ -588,4 +588,17 @@ Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks, and the
 92 JNI symbols matched the previous build on all four ABIs. Native and preview
 drawing commands matched across 4,675 release-note outlines.
 
+## Streaming WAV header parsing
+
+The Rust parser accepts a bounded stream reader so it can be tested without a JVM.
+The Android adapter keeps the caller's reusable buffer and the same DataInputStream
+operations. Header parsing stops at the first PCM byte and preserves unsigned data
+lengths, including lengths over 2 GiB.
+
+Separate optimized host libraries replayed 11,271 synthetic streams through the
+production Kotlin reader with JNI checking enabled. The packed metadata, PCM output
+and 397,953 ordered stream operations matched. All 1,084 injected stream exceptions
+retained their original object identity. Both revisions passed eight focused JVM
+tests and exported the same JNI symbols.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
