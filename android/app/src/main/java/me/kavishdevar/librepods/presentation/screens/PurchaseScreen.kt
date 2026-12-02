@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.ListItemOrientation
@@ -56,14 +55,10 @@ fun PurchaseScreen(
     backStack: SnapshotStateList<Screen>
 ) {
     val context = LocalContext.current
-    val scrollState = rememberScrollState()
-
     val state by viewModel.uiState.collectAsState()
 
-    val backdrop = rememberLayerBackdrop()
-
     SettingsColumn(
-        modifier = Modifier.layerBackdrop(backdrop).verticalScroll(scrollState).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier = Modifier.verticalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surfaceContainer)
     ) {
         me.kavishdevar.librepods.presentation.components.BillingStatusNotice(
             state.billingReady, state.billingError, viewModel::refreshBilling)

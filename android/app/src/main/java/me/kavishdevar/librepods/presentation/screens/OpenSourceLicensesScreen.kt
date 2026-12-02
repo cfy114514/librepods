@@ -18,34 +18,20 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.R
-import kotlin.io.encoding.ExperimentalEncodingApi
 
-@SuppressLint("DefaultLocale")
-@ExperimentalHazeMaterialsApi
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalEncodingApi::class)
 @Composable
 fun OpenSourceLicensesScreen() {
-    val backdrop = rememberLayerBackdrop()
-
     SettingsColumn(
-        modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.settingsSurface(),
         spacing = 16.dp
     ) {
         val context = LocalContext.current
@@ -54,11 +40,6 @@ fun OpenSourceLicensesScreen() {
                 .bufferedReader()
                 .use { it.readText() }
         }
-        LibrariesContainer(
-            libraries = libraries,
-            modifier = Modifier
-                .padding(0.dp)
-                .fillMaxSize()
-        )
+        LibrariesContainer(libraries = libraries, modifier = Modifier.fillMaxSize())
     }
 }
