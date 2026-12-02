@@ -1,18 +1,12 @@
 package me.kavishdevar.librepods.services
 
 import me.kavishdevar.librepods.bluetooth.aacpDiagnosticPayload
-import me.kavishdevar.librepods.bluetooth.proximityKeysSummary
+import me.kavishdevar.librepods.bluetooth.redactStoredAacpDiagnostic
 
 /** Reuse text for the last identical packet. Callers serialize access with their history. */
 internal class PacketLogFormatter(private val maximumMemoizedPacketBytes: Int = 1024) {
     companion object {
-        fun redactStoredEntry(entry: String): String {
-            val prefix = "AirPods: "
-            val opcode = prefix.length + 4 * 3
-            if (!entry.startsWith(prefix) || !entry.regionMatches(opcode, "31", 0, 2)) return entry
-            val bytes = (entry.length - prefix.length + 1) / 3
-            return prefix + proximityKeysSummary(bytes)
-        }
+        fun redactStoredEntry(entry: String): String = redactStoredAacpDiagnostic(entry)
     }
 
     private val hexFormat = HexFormat { upperCase = true; bytes.byteSeparator = " " }

@@ -58,6 +58,32 @@ class PacketLogFormatterTest {
         val unrelated = "AirPods: 04 00 04 00 19 00 31 31"
         assertEquals(unrelated, PacketLogFormatter.redactStoredEntry(unrelated))
     }
+
+    @Test fun liveDiagnosticsRedactOnlyTheOpcodeAtIndexFour() {
+        val hex = HexFormat { upperCase = true; bytes.byteSeparator = " " }
+        for (size in listOf(0, 1, 4, 5, 511, 512, 513, 1_025, 2_048)) {
+            val packet = ByteArray(size) { index -> (index * 73).toByte() }
+            val normal = packet.toHexString(hex)
+            formatter.format(packet, "AirPods")
+            assertEquals("AirPods: $normal", formatter.entry)
+            assertEquals("Data received: $normal", formatter.received)
+            if (size >= 5) {
+                packet[4] = 0x31
+                formatter.format(packet, "AirPods")
+                assertEquals("AirPods: Proximity key response ($size bytes, payload hidden)", formatter.entry)
+            }
+        }
+    }
+
+    @Test fun restoredRedactionUsesFixedUtf16PositionsEvenInMalformedText() {
+        val prefix = "AirPods: 🎧\uD800" + "x".repeat(9)
+        val atOpcode = prefix + "31 Z\uDC00"
+        assertEquals("AirPods: Proximity key response (6 bytes, payload hidden)",
+            PacketLogFormatter.redactStoredEntry(atOpcode))
+        for (other in listOf(prefix + " 31", prefix.takeLast(11) + "31", prefix + "3")) {
+            assertSame(other, PacketLogFormatter.redactStoredEntry(other))
+        }
+    }
     @Test fun oversizedPacketsAreFormattedButNotRetainedAsMemoizedHistory() {
         val formatter = PacketLogFormatter(2)
         formatter.format(byteArrayOf(1), "AirPods")

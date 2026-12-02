@@ -6,6 +6,7 @@ use jni::sys::{
 };
 use std::ptr;
 
+mod diagnostics;
 mod routing;
 
 pub(crate) const HEADER: [u8; 4] = [4, 0, 4, 0];

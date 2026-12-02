@@ -13,6 +13,7 @@ mod conversation_volume;
 mod equalizer;
 mod gesture;
 mod head_tracking;
+mod head_tracking_startup;
 mod hearing;
 mod orientation;
 mod receiver;

@@ -332,4 +332,16 @@ Rust validates and serializes the existing versioned stem shortcut records for a
 
 FOSS and Play Debug each built and passed 770 JVM tests and Android Lint. Rust passed 16 tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the volume plan and stem shortcut JNI functions. Audio timing, shortcut launches on paired devices and Liquid Glass pixels still require device verification.
 
+## Head tracking startup and packet diagnostics
+
+Rust classifies head tracking startup, the first motion sample, one-shot retry, failure, late recovery and stop. Android retains request identity, packet selection, the two-second timeout and status publication. Steady motion and closed sample gates return before the JNI call.
+
+The host replay matched `41c002b` across 46,004 scenarios and 939,000 operation snapshots. It checked applied request identity, returned retry claims, replacement and stop behavior, and 461,675 actual status flow notifications. The trace exercised 30,000 steady samples and matched 2,705,719 total events.
+
+Rust formats the summary for a live AACP proximity-key response from its packet length. The historical log classifier receives only 23 leading UTF-16 units and the total entry length. It matches the legacy fixed-offset redaction rule for malformed and well-formed entries. Ordinary packet logs continue to use Kotlin's HexFormat after the host comparison showed extra overhead from a JNI formatter.
+
+The redaction replay matched `41c002b` for 37,332 packet traces and 40,007 restored log strings, including the full output and memoized object reuse. It exercised 9,594 live and 12,305 restored redactions. Each revision passed the nine focused formatter tests. Both revisions also passed nine startup tests and all 29 head tracking stop and discovery cases.
+
+FOSS and Play Debug each built and passed 776 JVM tests and Android Lint. Rust passed 18 unit tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks and contained the new JNI entry points on all four ABIs. Head tracking startup on paired devices and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
