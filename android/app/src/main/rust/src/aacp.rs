@@ -1,7 +1,9 @@
 use jni::JNIEnv;
 use jni::errors::{Error, Result as JniResult};
 use jni::objects::{JByteArray, JIntArray, JObject, JString};
-use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jbyte, jbyteArray, jint, jintArray, jlong};
+use jni::sys::{
+    JNI_FALSE, JNI_TRUE, jboolean, jbyte, jbyteArray, jint, jintArray, jlong, jlongArray,
+};
 use std::borrow::Cow;
 use std::ptr;
 
@@ -26,6 +28,11 @@ const CONVERSATION_AWARENESS: u8 = 0x4b;
 const SET_FEATURE_FLAGS: u8 = 0x4d;
 const HEADPHONE_ACCOMMODATION: u8 = 0x53;
 pub(crate) const CUSTOM_EQ: u8 = 0x63;
+const CONNECTED_DEVICES_HEADER_SIZE: usize = 9;
+const CONNECTED_DEVICE_SIZE: usize = 8;
+const MAX_CONNECTED_DEVICES: usize = u8::MAX as usize;
+const MAX_CONNECTED_DEVICES_FRAME_SIZE: usize =
+    CONNECTED_DEVICES_HEADER_SIZE + CONNECTED_DEVICE_SIZE * MAX_CONNECTED_DEVICES;
 
 const INVALID_HEADER: jlong = -1;
 const SHORT_HEADER: jlong = -2;
@@ -56,7 +63,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             CONVERSATION_AWARENESS => 10,
             INFORMATION | PROXIMITY_KEYS_RESPONSE => 7,
             AUDIO_SOURCE | CUSTOM_EQ => 13,
-            CONNECTED_DEVICES => 9,
+            CONNECTED_DEVICES => CONNECTED_DEVICES_HEADER_SIZE,
             SMART_ROUTING_RESPONSE | HEAD_TRACKING => 12,
             HEADPHONE_ACCOMMODATION => 140,
             _ => 6,
@@ -452,29 +459,47 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inform
     })
 }
 
+fn decode_connected_devices<'a>(
+    frame: &[i8],
+    devices: &'a mut [jlong; MAX_CONNECTED_DEVICES],
+) -> Result<&'a [jlong], &'static str> {
+    let (header, records) = frame
+        .split_first_chunk::<CONNECTED_DEVICES_HEADER_SIZE>()
+        .ok_or("Data array too short to parse Connected Devices Response")?;
+    if header[4] as u8 != CONNECTED_DEVICES {
+        return Err("Data array does not start with CONNECTED_DEVICES opcode");
+    }
+    let count = usize::from(header[8] as u8);
+    let records = records
+        .get(..count * CONNECTED_DEVICE_SIZE)
+        .ok_or("Truncated connected devices list")?;
+    for (device, record) in devices
+        .iter_mut()
+        .zip(records.as_chunks::<CONNECTED_DEVICE_SIZE>().0)
+    {
+        let [a, b, c, d, e, f, info1, info2] = record.map(|byte| byte as u8);
+        // Connected-device addresses arrive in display order. Match the sender-address ABI.
+        *device = i64::from_le_bytes([f, e, d, c, b, a, info1, info2]);
+    }
+    Ok(&devices[..count])
+}
+
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_connectedDeviceCount(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decodeConnectedDevices(
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
-) -> jint {
-    crate::jni_or(env, 0, |env| {
-        let mut header = [0; 9];
-        let size = env.get_array_length(&packet)? as usize;
-        let error = if size < header.len() {
-            "Data array too short to parse Connected Devices Response"
-        } else {
-            env.get_byte_array_region(packet, 0, &mut header)?;
-            let count = header[8] as u8;
-            if header[4] as u8 != CONNECTED_DEVICES {
-                "Data array does not start with CONNECTED_DEVICES opcode"
-            } else if usize::from(count) > (size - header.len()) / 8 {
-                "Truncated connected devices list"
-            } else {
-                return Ok(jint::from(count));
-            }
-        };
-        invalid_packet(env, error)
+) -> jlongArray {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        let mut frame = [0; MAX_CONNECTED_DEVICES_FRAME_SIZE];
+        let size = (env.get_array_length(&packet)? as usize).min(frame.len());
+        env.get_byte_array_region(packet, 0, &mut frame[..size])?;
+        let mut devices = [0; MAX_CONNECTED_DEVICES];
+        let decoded = decode_connected_devices(&frame[..size], &mut devices)
+            .or_else(|message| invalid_packet(env, message))?;
+        let output = env.new_long_array(decoded.len() as jint)?;
+        env.set_long_array_region(&output, 0, decoded)?;
+        Ok(output.into_raw())
     })
 }
 
@@ -533,4 +558,53 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
         }
         Ok(i64::from(keys[0] as u32) | (i64::from(keys[1]) << 32))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connected_devices_preserve_wire_order_and_reject_partial_records() {
+        let mut frame = [
+            4, 0, 4, 0, 0x2e, 0, 0, 0, 2, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, -1, -128, -86, -69,
+            -52, -35, -18, -1, 1, 2, 0x7f,
+        ];
+        let expected = [
+            i64::from_le_bytes([0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0xff, 0x80]),
+            i64::from_le_bytes([0xff, 0xee, 0xdd, 0xcc, 0xbb, 0xaa, 0x01, 0x02]),
+        ];
+        let mut decoded = [0; MAX_CONNECTED_DEVICES];
+        for length in 0..frame.len() - 1 {
+            assert!(decode_connected_devices(&frame[..length], &mut decoded).is_err());
+        }
+        assert_eq!(
+            decode_connected_devices(&frame[..frame.len() - 1], &mut decoded),
+            Ok(expected.as_slice())
+        );
+        assert_eq!(
+            decode_connected_devices(&frame, &mut decoded),
+            Ok(expected.as_slice())
+        );
+        frame[4] = 0x1d;
+        assert!(decode_connected_devices(&frame, &mut decoded).is_err());
+    }
+
+    #[test]
+    fn connected_devices_support_zero_and_the_full_unsigned_count() {
+        let mut frame = [0; MAX_CONNECTED_DEVICES_FRAME_SIZE];
+        frame[..CONNECTED_DEVICES_HEADER_SIZE].copy_from_slice(&[4, 0, 4, 0, 0x2e, 0, 0, 0, -1]);
+        frame[frame.len() - 1] = -1;
+        let mut decoded = [0; MAX_CONNECTED_DEVICES];
+        let records = decode_connected_devices(&frame, &mut decoded).unwrap();
+        assert_eq!(records.len(), 255);
+        assert_eq!(records[254], -1i64 << 56);
+        assert!(decode_connected_devices(&frame[..frame.len() - 1], &mut decoded).is_err());
+        frame[8] = 0;
+        assert!(
+            decode_connected_devices(&frame, &mut decoded)
+                .unwrap()
+                .is_empty()
+        );
+    }
 }

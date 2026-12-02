@@ -44,8 +44,8 @@ internal object NativeAacp {
     /** Start and exclusive end offsets for the 11 information fields. */
     external fun informationRanges(packet: ByteArray): IntArray
 
-    /** Validates the declared record count against the length of the packet. */
-    external fun connectedDeviceCount(packet: ByteArray): Int
+    /** Each record packs the address in the low six bytes, followed by info1 and info2. */
+    external fun decodeConnectedDevices(packet: ByteArray): LongArray
 
     /** Low word first, with positive offsets for IRK, negative for ENC_KEY and zero for an absent key. */
     external fun proximityKeyOffsets(packet: ByteArray): Long

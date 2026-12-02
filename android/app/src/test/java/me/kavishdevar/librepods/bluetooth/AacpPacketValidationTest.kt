@@ -190,17 +190,23 @@ class AacpPacketValidationTest {
         val previous = AACPManager.Companion.ConnectedDevice("11:22:33:44:55:66", 0, 0, "Mac")
         manager.javaClass.getDeclaredField("connectedDevices").apply { isAccessible = true }
             .set(manager, listOf(previous))
-        assertEquals(listOf(previous.copy(info1 = -1, info2 = -128),
-            AACPManager.Companion.ConnectedDevice("AA:BB:CC:DD:EE:FF", 1, 2, null)),
-            manager.parseConnectedDevicesResponse(header + first + second + 0x7f.toByte()))
+        val packet = header + first + second + 0x7f.toByte()
+        val expected = listOf(previous.copy(info1 = -1, info2 = -128),
+            AACPManager.Companion.ConnectedDevice("AA:BB:CC:DD:EE:FF", 1, 2, null))
+        assertEquals(expected, manager.parseConnectedDevicesResponse(packet))
+        // Direct calls historically validate the opcode and count. Receive also validates the prefix.
+        val wrongPrefix = packet.copyOf().apply { this[0] = 0 }
+        assertEquals(expected, manager.parseConnectedDevicesResponse(wrongPrefix))
+        assertEquals(NativeAacp.INVALID_HEADER, NativeAacp.inspectFrame(wrongPrefix))
         assertThrows(IllegalArgumentException::class.java) {
             manager.parseConnectedDevicesResponse(header + first + second.copyOf(7))
         }
         assertThrows(IllegalArgumentException::class.java) {
             manager.parseConnectedDevicesResponse(header.copyOf().apply { this[4] = 0x1d } + first + second)
         }
-        val many = header.copyOf().apply { this[8] = 130.toByte() } + ByteArray(130 * 8)
-        assertEquals(130, manager.parseConnectedDevicesResponse(many).size)
+        val many = header.copyOf().apply { this[8] = -1 } + ByteArray(255 * 8) + 0x7f.toByte()
+        assertEquals(255, manager.parseConnectedDevicesResponse(many).size)
+        assertTrue(manager.parseConnectedDevicesResponse(header.copyOf().apply { this[8] = 0 }).isEmpty())
     }
 
     @Test fun binaryRoutingReplyPreservesDeviceTypePriorityAndIndependentTags() {

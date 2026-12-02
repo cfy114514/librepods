@@ -67,7 +67,6 @@ class AACPManager {
         }
 
         private val packetHex = HexFormat { upperCase = true; bytes.byteSeparator = " " }
-        private val addressHex = HexFormat { upperCase = true; bytes.byteSeparator = ":" }
         private val HEADER_BYTES = byteArrayOf(0x04, 0x00, 0x04, 0x00)
 
         internal fun hasExpectedHeader(packet: ByteArray): Boolean {
@@ -795,12 +794,14 @@ class AACPManager {
     }
 
     fun parseConnectedDevicesResponse(data: ByteArray): List<ConnectedDevice> {
-        val deviceCount = NativeAacp.connectedDeviceCount(data)
+        val devices = NativeAacp.decodeConnectedDevices(data)
         val previous = connectedDevices
-        return List(deviceCount) { index ->
-            val offset = 9 + 8 * index
-            val mac = data.toHexString(offset, offset + 6, addressHex)
-            ConnectedDevice(mac, data[offset + 6], data[offset + 7], previous.find { it.mac == mac }?.type)
+        return devices.map { device ->
+            val mac = NativeAacp.senderAddress(device)
+            ConnectedDevice(
+                mac, NativeAacp.senderMetadata(device), (device ushr 56).toByte(),
+                previous.find { it.mac == mac }?.type
+            )
         }
     }
 
