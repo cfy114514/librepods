@@ -1,6 +1,6 @@
-//! Sleep-timer clock policy. Android owns persistence and alarm delivery.
+//! Sleep-timer record admission and clock policy. Android owns persistence and alarm delivery.
 use jni::JNIEnv;
-use jni::objects::JObject;
+use jni::objects::{JObject, JString};
 use jni::sys::{JNI_FALSE, jboolean, jint, jlong};
 
 const DISCARD_RESTORE: jlong = -1;
@@ -29,6 +29,37 @@ enum DeliveryAction {
     UsePending = 1,
     Early = 2,
     Begin = 3,
+}
+
+fn valid_record_fields(token: &[u8], mode: jint, end_wall: jlong, end_elapsed: jlong) -> bool {
+    (1..=64).contains(&token.len())
+        && token
+            .iter()
+            .all(|&byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        && (1..=4).contains(&mode)
+        && end_wall > 0
+        && end_elapsed >= 0
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeSleepTimer_validRecordFields(
+    env: JNIEnv,
+    _: JObject,
+    token: JString,
+    mode: jint,
+    end_wall: jlong,
+    end_elapsed: jlong,
+) -> jboolean {
+    crate::jni_or(env, JNI_FALSE, |env| {
+        let token = env.get_string(&token)?;
+        // Modified UTF-8 preserves the admitted ASCII grammar and encodes NUL as non-ASCII.
+        Ok(jboolean::from(valid_record_fields(
+            token.to_bytes(),
+            mode,
+            end_wall,
+            end_elapsed,
+        )))
+    })
 }
 
 fn rebooted(saved_boot: i32, current_boot: i32) -> bool {
@@ -165,4 +196,22 @@ pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeSleepTimer_plan
         TimePair::new(delivery_wall, delivery_elapsed, boot),
         TimePair::new(wall, elapsed, current_boot),
     ) as jint
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_record_fields;
+
+    #[test]
+    fn saved_timer_accepts_only_ascii_tokens_and_valid_endpoints() {
+        assert!(valid_record_fields(b"z-A0", 1, 1, 0));
+        assert!(valid_record_fields(&[b'X'; 64], 4, i64::MAX, i64::MAX));
+        for invalid in [b"".as_slice(), b"bad/token", b"bad\xc0\x80", &[b'X'; 65]] {
+            assert!(!valid_record_fields(invalid, 1, 1, 0));
+        }
+        assert!(!valid_record_fields(b"end", 0, 1, 0));
+        assert!(!valid_record_fields(b"end", 5, 1, 0));
+        assert!(!valid_record_fields(b"end", 4, 0, 0));
+        assert!(!valid_record_fields(b"end", 4, 1, -1));
+    }
 }

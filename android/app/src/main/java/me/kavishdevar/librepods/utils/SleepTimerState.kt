@@ -14,8 +14,9 @@ internal data class SleepTimerRecord(
     val deliveryWall: Long = 0, val deliveryElapsed: Long = 0
 ) {
     val delivering: Boolean get() = deliveryWall > 0
-    fun valid(): Boolean = token.matches(Regex("[A-Za-z0-9-]{1,64}")) &&
-        batteryHistoryIdentity(address) == address && mode in 1..4 && endWall > 0 && endElapsed >= 0
+    fun valid(): Boolean = token.length in 1..64 &&
+        NativeSleepTimer.validRecordFields(token, mode, endWall, endElapsed) &&
+        batteryHistoryIdentity(address) == address
     fun matches(selected: String): Boolean = batteryHistoryIdentity(selected) == address
     fun remaining(clock: TimerClock): Long = remainingAt(endWall, endElapsed, clock)
     fun deliveryRemaining(clock: TimerClock): Long = remainingAt(deliveryWall, deliveryElapsed, clock, delivery = true)
@@ -62,6 +63,7 @@ private object NativeSleepTimer {
     const val DISCARD_RESTORE = -1L
     const val KEEP_DELIVERY = -2L
 
+    external fun validRecordFields(token: String, mode: Int, endWall: Long, endElapsed: Long): Boolean
     external fun remaining(deadlineWall: Long, deadlineElapsed: Long, boot: Int, wall: Long, elapsed: Long,
         currentBoot: Int, forceWall: Boolean, delivery: Boolean): Long
     external fun staleAfterReboot(deadlineWall: Long, boot: Int, wall: Long, currentBoot: Int,

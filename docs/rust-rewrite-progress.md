@@ -502,4 +502,22 @@ fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
 All four ABIs exported the saved-reading validation entry and the existing JNI interfaces.
 Native and preview drawing commands matched across 4,675 release-note outlines.
 
+## Persisted sleep timer records
+
+Rust validates the saved token, mode and deadline fields. Kotlin reads the typed
+existing preferences, checks the canonical device address, and owns legacy cleanup,
+alarm scheduling and service delivery. Clock and delivery policy read the boot and
+delivery fields after record admission.
+
+The production record and manager replay matched `59fb8f6` across 73,034 trace
+records. It covered all UTF-16 units, invalid preference types, signed clock boundaries,
+legacy cleanup, restore after reboot, stale owners, and the order of alarm and service
+calls. Both revisions passed all 15 focused JVM tests.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. The Rust
+suite passed 37 tests, the standalone suites passed 352 scenarios, and the SDP hook
+fixture passed. The APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks
+and exported the admitted-record JNI entry on all four ABIs. Native and preview
+drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
