@@ -110,7 +110,7 @@ def main():
     methods = replacements["OBSERVATION_METHODS"]
     with tempfile.TemporaryDirectory(prefix="librepods-observation-read-jvm-") as temporary:
         build = Path(temporary)
-        if b"NativeBatterySessionReceipt.reduce(" in production["data/BatterySessionRepository.kt"]:
+        if any(b'System.loadLibrary("librepods_core")' in content for content in production.values()):
             target = build / "cargo-target"
             subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(target)],
                            cwd=root / "app/src/main/rust", env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
