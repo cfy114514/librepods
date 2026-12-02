@@ -414,4 +414,16 @@ The host replay matched `a20192a` across 35,010 records. It covered all 32,768 c
 
 FOSS and Play Debug each built and passed 803 JVM tests and Android Lint. Rust passed 30 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the scene composer. Preset application on paired hardware and Liquid Glass pixels still require device verification.
 
+## Head-tracking sessions and ear detection
+
+Rust decides when a head-tracking lease changes the desired stream. Kotlin keeps the synchronized lease registry, exact peer equality and lock-free ticket readers. A switch still publishes a disabled ticket for the new peer before publishing the enabled ticket. Other consumers on the same peer retain the active ticket until the final release.
+
+The host replay matched `3def398` for 43,449 events, including mixed consumers, stale and equivalent leases, signed counters, concurrent lease IDs and extracted service startup and shutdown actions. A separate 49,152-step ownership replay also matched. Both revisions passed 17 focused tests and all 29 head-tracking stop and discovery cases.
+
+The AACP inspector now packs the restore, forced pause, play and ordinary pause decisions for each preceding wear count in its existing result. It preserves the reported ear bytes and the last-pair interpretation for extended reports. Android selects the matching decision after updating notification state and continues to own preference and ownership checks, restore admission, media actions and logging.
+
+The ear-detection replay matched `3def398` for 137,824 frames and 1,741,965 ordered effects in 101,824 traces. It compared the original status broadcast bytes, extended reports that retain prior status, all 65,536 raw ear-byte combinations, blocked requests, forced pauses and asynchronous cleanup. It exercised the production packet reader and service callback with synthetic platform effects.
+
+FOSS and Play Debug each built and passed 806 JVM tests and Android Lint. Rust passed 31 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the head-tracking session and AACP parser entries. Paired-device head tracking, ear detection and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

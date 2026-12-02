@@ -139,6 +139,32 @@ class PacketNotificationsTest {
         assertEquals(1, overlapping.wornCount)
     }
 
+    @Test fun earPlaybackPlansPreserveTheReportAndEveryWearTransition() {
+        val expected = listOf(
+            listOf(2, 10, 10),
+            listOf(5, 0, 8),
+            listOf(5, 4, 0)
+        )
+        for (size in listOf(8, 9, 13, 14, 129)) for (worn in 0..2) {
+            val frame = ByteArray(size) { -1 }
+            byteArrayOf(4, 0, 4, 0, 6, 0, -42, -43).copyInto(frame)
+            frame[size - 2] = if (worn > 0) 0 else 17
+            frame[size - 1] = if (worn == 2) 0 else 19
+            val packed = NativeAacp.inspectFrame(frame) ushr 8
+            val reported = (frame[6].toInt() and 255) or ((frame[7].toInt() and 255) shl 8)
+            val low = reported or (worn shl 16) or (if (size == 8) (1 shl 18) else 0)
+            assertEquals(low.toLong(), packed and 0x7FFFF)
+            val reading = EarDetectionReading(packed.toInt())
+            for (prior in 0..2) {
+                val plan = reading.playbackPlan(prior)
+                val flags = (if (plan.restore) 1 else 0) + (if (plan.forcePause) 2 else 0) +
+                    (if (plan.play) 4 else 0) + (if (plan.pause) 8 else 0)
+                assertEquals(expected[worn][prior], flags)
+            }
+        }
+        assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.inspectFrame(byteArrayOf(4, 0, 4, 0, 6, 0, 0)))
+    }
+
     @Test fun conversationDeliversUnsignedLevelsAndMarksMalformedFrames() {
         val manager = AACPManager()
         val received = mutableListOf<Int>()

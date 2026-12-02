@@ -92,7 +92,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
                 };
                 let worn = i64::from(policy[0] == 0) + i64::from(policy[1] == 0);
                 let reported = i64::from(u16::from_le_bytes([prefix[6], prefix[7]]));
-                reported | (worn << 16) | (i64::from(size == 8) << 18)
+                reported | (worn << 16) | (i64::from(size == 8) << 18) | ear_playback_plans(worn)
             }
             CONVERSATION_AWARENESS if size == 10 && prefix[5..8] == [0, 2, 0] => {
                 // Leave zero for a malformed notification.
@@ -112,6 +112,22 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             _ => 0,
         };
         Ok((payload << 8) | i64::from(opcode))
+    })
+}
+
+/// The caller selects four effect flags using its preceding standard wear count (0, 1, or 2).
+fn ear_playback_plans(current: i64) -> i64 {
+    (0..=2).fold(0, |packed, previous| {
+        let changed = previous != current;
+        let restore = previous == 0 && current > 0;
+        let force_pause = current == 0;
+        let play = changed && (current == 2 || (previous == 0 && current == 1));
+        let pause = changed && !play;
+        let flags = i64::from(restore)
+            | (i64::from(force_pause) << 1)
+            | (i64::from(play) << 2)
+            | (i64::from(pause) << 3);
+        packed | (flags << (19 + 4 * previous))
     })
 }
 

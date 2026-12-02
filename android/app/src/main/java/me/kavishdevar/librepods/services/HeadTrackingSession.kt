@@ -21,37 +21,55 @@ internal class HeadTrackingSession : Closeable {
 
     @Synchronized fun acquire(consumer: Consumer, peer: String?): Lease? {
         if (closed) return null
-        if (ticket.peer != peer) { leases.clear(); update(false, peer) }
+        val plan = NativeHeadTrackingSession.acquirePlan(ticket.peer != peer, ticket.enabled)
+        // A peer switch publishes a disabled ticket before the first lease starts that peer.
+        if (plan == NativeHeadTrackingSession.REPLACE) replacePeer(peer)
         val lease = Lease(++leaseId, consumer, peer)
         leases[consumer] = lease
-        update(true, peer)
+        if (plan != NativeHeadTrackingSession.KEEP) publish(true, peer)
         return lease
     }
 
     @Synchronized fun release(lease: Lease): Ticket? {
         if (closed || leases[lease.consumer] != lease) return null
         leases.remove(lease.consumer)
-        update(leases.isNotEmpty(), ticket.peer)
+        when (NativeHeadTrackingSession.releasePlan(ticket.enabled, leases.isNotEmpty())) {
+            NativeHeadTrackingSession.ENABLE -> publish(true, ticket.peer)
+            NativeHeadTrackingSession.DISABLE -> publish(false, ticket.peer)
+        }
         return ticket
     }
 
     @Synchronized fun selectPeer(peer: String?) {
-        if (!closed && ticket.peer != peer) {
-            leases.clear()
-            update(false, peer)
-        }
+        if (!closed && ticket.peer != peer) replacePeer(peer)
     }
 
-    private fun update(enabled: Boolean, peer: String?) {
-        if (ticket.enabled != enabled || ticket.peer != peer)
-            ticket = Ticket(ticket.id + 1, enabled, peer)
+    private fun replacePeer(peer: String?) {
+        leases.clear()
+        publish(false, peer)
     }
+
+    private fun publish(enabled: Boolean, peer: String?) {
+        ticket = Ticket(ticket.id + 1, enabled, peer)
+    }
+
     fun capture(): Ticket = ticket
     fun isCurrent(value: Ticket): Boolean = !closed && value == ticket
     fun currentStart(id: Long): Ticket? = ticket.takeIf { !closed && it.id == id && it.enabled }
     @Synchronized override fun close() {
         closed = true
-        leases.clear()
-        ticket = Ticket(ticket.id + 1, false, null)
+        replacePeer(null)
     }
+}
+
+private object NativeHeadTrackingSession {
+    init { System.loadLibrary("librepods_core") }
+
+    const val KEEP = 0
+    const val ENABLE = 1
+    const val DISABLE = 2
+    const val REPLACE = 3
+
+    external fun acquirePlan(peerChanged: Boolean, enabled: Boolean): Int
+    external fun releasePlan(enabled: Boolean, remainingConsumers: Boolean): Int
 }

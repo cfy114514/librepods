@@ -37,7 +37,9 @@ class HeadTrackingSessionTest {
     @Test fun anotherPeerCannotBorrowAnEarlierRequest() {
         val first = state.request(true, "AA")!!
         val second = state.request(true, "BB")!!
+        assertEquals(first.id + 2, second.id)
         assertFalse(state.isCurrent(first))
+        assertNull(state.currentStart(first.id))
         assertEquals("BB", state.currentStart(second.id)!!.peer)
     }
 
@@ -85,6 +87,38 @@ class HeadTrackingSessionTest {
         state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")
         state.request(true, "AA")
         assertTrue(state.request(false, "AA")!!.enabled)
+    }
+
+    @Test fun allThreeConsumersCanShareAnUnselectedPeerWithoutReplacingItsTicket() {
+        val preview = state.acquire(HeadTrackingSession.Consumer.PREVIEW, null)!!
+        val shared = state.capture()
+        val gesture = state.acquire(HeadTrackingSession.Consumer.GESTURE, null)!!
+        assertSame(shared, state.request(true, null))
+        assertSame(shared, state.request(false, "AA"))
+        assertSame(shared, state.release(gesture))
+        assertSame(shared, state.release(preview))
+        assertSame(shared, state.currentStart(shared.id))
+        assertTrue(state.isCurrent(shared.copy()))
+
+        val stopped = state.request(false, null)!!
+        assertEquals(HeadTrackingSession.Ticket(shared.id + 1, false, null), stopped)
+        assertNull(state.currentStart(shared.id))
+        assertFalse(state.isCurrent(shared.copy()))
+    }
+
+    @Test fun releaseMatchesTheCurrentLeaseByItsFields() {
+        val preview = state.acquire(HeadTrackingSession.Consumer.PREVIEW, "AA")!!
+        val gesture = state.acquire(HeadTrackingSession.Consumer.GESTURE, "AA")!!
+        val shared = state.capture()
+        val equivalent = preview.copy(peer = charArrayOf('A', 'A').concatToString())
+        assertEquals(preview, equivalent)
+        assertNotSame(preview.peer, equivalent.peer)
+
+        assertNull(state.release(preview.copy(consumer = HeadTrackingSession.Consumer.GESTURE)))
+        assertNull(state.release(preview.copy(peer = "aa")))
+        assertSame(shared, state.release(equivalent))
+        assertNull(state.release(preview))
+        assertFalse(state.release(gesture.copy())!!.enabled)
     }
 
     @Test fun latePreviewCloseCannotReleaseItsReplacement() {

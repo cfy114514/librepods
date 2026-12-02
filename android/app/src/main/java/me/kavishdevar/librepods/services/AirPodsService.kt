@@ -1269,12 +1269,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         if (!audioProfileOwnership.allowsMediaControl(macAddress) || !isFlagEnabled(FlagSetting.EAR_DETECTION)) return
 
         val current = reading.wornCount
+        val playback = reading.playbackPlan(previous)
         var restoring = false
-        if (previous == 0 && current > 0) {
+        if (playback.restore) {
             showIsland(this, earbudBatteryLevel(), sourceSocket = source)
             restoring = restoreAudio(playWhenConnected = true)
             if (MediaController.getMusicActive()) MediaController.userPlayedTheMedia = true
-        } else if (current == 0) {
+        } else if (playback.forcePause) {
             if (islandWindow?.isVisible == true) islandWindow?.close()
             audioProfileOwnership.cancelPendingRestore()
             serviceScope.launch(Dispatchers.Main.immediate) { clearStaleA2dpConnectionReceiver() }
@@ -1293,13 +1294,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         if (previous != 0 || current != 1) {
             Log.d("AirPodsParser", "inEarData: ${wearStates[previous]}, newInEarData: ${wearStates[current]}")
         }
-        if (previous == current) return
-        if (current == 2 || (previous == 0 && current == 1)) {
+        if (playback.play) {
             if (!restoring) {
                 MediaController.sendPlay()
                 MediaController.iPausedTheMedia = false
             }
-        } else MediaController.sendPause()
+        } else if (playback.pause) MediaController.sendPause()
     }
 
     private fun resetConversation(resumeMedia: Boolean = false, peer: String? = null, socket: BluetoothSocket? = null) {

@@ -76,4 +76,15 @@ internal value class EarDetectionReading(private val decoded: Int) {
     val left: Byte get() = decoded.toByte()
     val right: Byte get() = (decoded ushr 8).toByte()
     val wornCount: Int get() = (decoded ushr 16) and 3
+
+    fun playbackPlan(previousWorn: Int): EarPlaybackPlan =
+        EarPlaybackPlan((decoded ushr (19 + 4 * previousWorn)) and 0xF)
+}
+
+@JvmInline
+internal value class EarPlaybackPlan(private val flags: Int) {
+    val restore: Boolean get() = flags and 1 != 0
+    val forcePause: Boolean get() = flags and 2 != 0
+    val play: Boolean get() = flags and 4 != 0
+    val pause: Boolean get() = flags and 8 != 0
 }
