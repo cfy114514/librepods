@@ -34,6 +34,23 @@ class LogPreviewTest {
         assertEquals(original, file.readText())
     }
 
+    @Test fun byteWindowSkipsToTheFirstLfOnlyWhenItStartsPartwayThroughALine() {
+        val file = temporaryFolder.newFile()
+        val first = "x".repeat(4094)
+        val second = "z".repeat(4095)
+        val recent = "y".repeat(4094)
+        val exactWindow = "$first\r$second\r\n" + "$recent\r\n".repeat(62)
+        val completeLines = listOf(first, second) + List(62) { recent } + ""
+        file.writeText(exactWindow)
+        assertEquals(LogPreview(completeLines, isTruncated = false), readLogPreview(file))
+
+        file.writeText("\n$exactWindow")
+        assertEquals(LogPreview(completeLines, isTruncated = true), readLogPreview(file))
+
+        file.writeText("prefix$exactWindow")
+        assertEquals(LogPreview(completeLines.drop(2), isTruncated = true), readLogPreview(file))
+    }
+
     @Test fun excessiveLineCountIsBoundedEvenForSmallFiles() {
         val file = temporaryFolder.newFile()
         file.writeText((1..3000).joinToString("\n"))
@@ -56,6 +73,19 @@ class LogPreviewTest {
         assertEquals(4097, preview.lines.single().length)
         assertTrue(preview.isTruncated)
         assertEquals(1024 * 1024L, file.length())
+    }
+
+    @Test fun clippingUsesUtf16CodeUnitsEvenWhenItSplitsAnAstralCharacter() {
+        val file = temporaryFolder.newFile()
+        val rocket = "\uD83D\uDE80"
+        val exact = "x".repeat(4094) + rocket
+        val prefix = "y".repeat(4095)
+        file.writeText("$exact\r$prefix$rocket\r\n")
+
+        val preview = readLogPreview(file)
+
+        assertEquals(listOf(exact, "$prefix\uD83D…", ""), preview.lines)
+        assertTrue(preview.isTruncated)
     }
 
     @Test fun emptyLogCanBePreviewed() {

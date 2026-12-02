@@ -18,6 +18,7 @@ mod head_tracking;
 mod head_tracking_startup;
 mod hearing;
 mod listening_modes;
+mod log_preview;
 mod orientation;
 mod receiver;
 mod recognition;

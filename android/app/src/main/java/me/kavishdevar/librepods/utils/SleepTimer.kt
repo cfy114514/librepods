@@ -81,15 +81,15 @@ object SleepTimerManager {
                 return@synchronized null
             }
             val now = clock(context)
-            if (!record.matches(selected(context)) || record.staleAfterReboot(now, afterReboot) ||
-                (record.delivering && record.deliveryRemaining(now) == 0L)) {
+            val restoration = if (record.matches(selected(context))) record.restoration(now, afterReboot) else null
+            if (restoration == null) {
                 clear(context)
                 return@synchronized null
             }
-            val rebased = record.rebase(now, afterReboot)
+            val rebased = restoration.record
             save(context, rebased)
             schedule(context, rebased)
-            if (rebased.delivering || rebased.remaining(now) == 0L) rebased.token else null
+            if (restoration.fireImmediately) rebased.token else null
         }
         token?.let { fire(context, it) }
     }
@@ -117,21 +117,26 @@ object SleepTimerManager {
         val record = current(context) ?: return@synchronized null
         if (expectedToken != null && record.token != expectedToken) return@synchronized null
         val now = clock(context)
-        if (!record.matches(selected(context)) || record.staleAfterReboot(now)) {
+        if (!record.matches(selected(context))) {
             clear(context); return@synchronized null
         }
-        if (record.delivering) {
-            if (record.deliveryRemaining(now) > 0) return@synchronized record
-            clear(context); return@synchronized null
+        when (record.deliveryAction(now)) {
+            SleepTimerDeliveryAction.CLEAR -> {
+                clear(context)
+                null
+            }
+            SleepTimerDeliveryAction.USE_PENDING -> record
+            SleepTimerDeliveryAction.EARLY -> {
+                if (expectedToken != null) schedule(context, record)
+                null
+            }
+            SleepTimerDeliveryAction.BEGIN -> {
+                val pending = record.beginDelivery(now, DELIVERY_GRACE)
+                save(context, pending)
+                schedule(context, pending)
+                pending
+            }
         }
-        if (record.remaining(now) > 0) {
-            if (expectedToken != null) schedule(context, record)
-            return@synchronized null
-        }
-        val pending = record.beginDelivery(now, DELIVERY_GRACE)
-        save(context, pending)
-        schedule(context, pending)
-        pending
     }
 
     internal fun canDeliver(context: Context, record: SleepTimerRecord, address: String): Boolean = synchronized(lock) {

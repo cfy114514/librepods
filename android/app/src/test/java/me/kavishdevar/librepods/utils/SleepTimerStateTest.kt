@@ -90,6 +90,34 @@ class SleepTimerStateTest {
         assertFalse(due.staleAfterReboot(now))
         assertEquals(0L, due.rebase(now).remaining(now))
     }
+    @Test fun restorationRetainsPendingRecordOnlyBeforeItsExactDeliveryDeadline() {
+        val pending = record.beginDelivery(clock, 30_000)
+        val beforeExpiry = clock.copy(elapsed = clock.elapsed + 29_999)
+        val restored = requireNotNull(pending.restoration(beforeExpiry, confirmedReboot = false))
+        assertSame(pending, restored.record)
+        assertTrue(restored.fireImmediately)
+        assertEquals(SleepTimerDeliveryAction.USE_PENDING, pending.deliveryAction(beforeExpiry))
+        assertNull(pending.restoration(beforeExpiry, confirmedReboot = true))
+
+        val expiry = beforeExpiry.copy(elapsed = beforeExpiry.elapsed + 1)
+        assertNull(pending.restoration(expiry, confirmedReboot = false))
+        assertEquals(SleepTimerDeliveryAction.CLEAR, pending.deliveryAction(expiry))
+    }
+    @Test fun restorationAndDeliveryKeepDueBoundaryAndWrappedClockArithmetic() {
+        val early = clock.copy(elapsed = record.endElapsed - 1)
+        assertFalse(requireNotNull(record.restoration(early, confirmedReboot = false)).fireImmediately)
+        assertEquals(SleepTimerDeliveryAction.EARLY, record.deliveryAction(early))
+        val due = early.copy(elapsed = early.elapsed + 1)
+        assertTrue(requireNotNull(record.restoration(due, confirmedReboot = false)).fireImmediately)
+        assertEquals(SleepTimerDeliveryAction.BEGIN, record.deliveryAction(due))
+        assertNull(record.restoration(due.copy(wall = record.endWall), confirmedReboot = true))
+
+        val wrapped = record.copy(endWall = Long.MAX_VALUE, endElapsed = Long.MAX_VALUE)
+        val negativeClock = clock.copy(elapsed = -1)
+        assertTrue(requireNotNull(wrapped.restoration(negativeClock, confirmedReboot = false)).fireImmediately)
+        assertEquals(SleepTimerDeliveryAction.BEGIN, wrapped.deliveryAction(negativeClock))
+    }
+
     @Test fun minuteBoundaryRefreshPreservesEveryDisplayedMinuteWithSixtyTicksPerHour() {
         val endAt = 3_600_000L
         var now = 0L

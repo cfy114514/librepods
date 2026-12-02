@@ -394,4 +394,16 @@ The service sender matched 172 additional scenarios. The replay exercised admiss
 
 FOSS and Play Debug each built and passed 798 JVM tests and Android Lint. Rust passed 27 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. The widget display and media-state behavior on Android hardware and Liquid Glass pixels still require device verification.
 
+## Troubleshooting log preview and sleep timer delivery
+
+Rust selects the last 2,000 log lines and clips individual lines after 4,096 UTF-16 units. Kotlin reads the last 256 KiB and retains the JVM's UTF-8 decoder, file exceptions and share and save paths. The native parser preserves how LF cuts the partial first line, then recognizes CR, LF and CRLF and keeps empty final lines. Kotlin slices the original decoded string using the returned ranges, preserving the legacy behavior at a split surrogate pair.
+
+The host replay matched `7126ce7` for 3,792 synthetic files and paths. It compared every UTF-16 unit and truncation flag, including a matrix containing all 65,536 two-byte combinations, malformed input, file exceptions, and the original file contents. Both revisions passed 11 focused checks with JNI checking enabled.
+
+Rust combines the sleep timer's clock comparisons to decide how to restore a persisted record and whether delivery should clear, reschedule an early alarm, reuse a pending record, or begin delivery. Kotlin retains peer and token checks, both clock snapshots, record persistence, alarm operations and the service request path.
+
+The timer replay matched `7126ce7` across 56,235 operations and 1,097,471 ordered effects. It exercised confirmed and inferred reboots, pending grace boundaries, stale alarms, clock arithmetic and injected platform failures. Reported exceptions, persisted records, scheduled alarms, and service requests matched.
+
+FOSS and Play Debug each built and passed 802 JVM tests and Android Lint. Rust passed 29 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. Alarm delivery on Android hardware and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

@@ -4,6 +4,10 @@ import me.kavishdevar.librepods.data.batteryHistoryIdentity
 
 internal data class TimerClock(val wall: Long, val elapsed: Long, val boot: Int)
 
+internal data class SleepTimerRestoration(val record: SleepTimerRecord, val fireImmediately: Boolean)
+
+internal enum class SleepTimerDeliveryAction { CLEAR, USE_PENDING, EARLY, BEGIN }
+
 internal data class SleepTimerRecord(
     val token: String, val address: String, val mode: Int,
     val endWall: Long, val endElapsed: Long, val boot: Int,
@@ -18,14 +22,33 @@ internal data class SleepTimerRecord(
     fun staleAfterReboot(clock: TimerClock, confirmedReboot: Boolean = false): Boolean =
         NativeSleepTimer.staleAfterReboot(endWall, boot, clock.wall, clock.boot, delivering, confirmedReboot)
     fun rebase(clock: TimerClock, confirmedReboot: Boolean = false): SleepTimerRecord =
-        if (delivering) this else remainingAt(endWall, endElapsed, clock, forceWall = confirmedReboot).let {
-            copy(endWall = clock.wall + it, endElapsed = clock.elapsed + it, boot = clock.boot)
+        if (delivering) this else rebaseWith(clock, remainingAt(endWall, endElapsed, clock, forceWall = confirmedReboot))
+
+    fun restoration(clock: TimerClock, confirmedReboot: Boolean): SleepTimerRestoration? {
+        val remaining = NativeSleepTimer.restoreRemaining(
+            endWall, endElapsed, deliveryWall, deliveryElapsed, boot,
+            clock.wall, clock.elapsed, clock.boot, confirmedReboot
+        )
+        return when (remaining) {
+            NativeSleepTimer.DISCARD_RESTORE -> null
+            NativeSleepTimer.KEEP_DELIVERY -> SleepTimerRestoration(this, fireImmediately = true)
+            else -> SleepTimerRestoration(rebaseWith(clock, remaining), fireImmediately = remaining == 0L)
         }
+    }
+
+    fun deliveryAction(clock: TimerClock): SleepTimerDeliveryAction =
+        SleepTimerDeliveryAction.entries[NativeSleepTimer.planDelivery(
+            endWall, endElapsed, deliveryWall, deliveryElapsed, boot, clock.wall, clock.elapsed, clock.boot
+        )]
+
     fun beginDelivery(clock: TimerClock, graceMillis: Long): SleepTimerRecord {
         require(graceMillis > 0)
         return copy(boot = clock.boot, deliveryWall = clock.wall + graceMillis,
             deliveryElapsed = clock.elapsed + graceMillis)
     }
+
+    private fun rebaseWith(clock: TimerClock, remaining: Long): SleepTimerRecord =
+        copy(endWall = clock.wall + remaining, endElapsed = clock.elapsed + remaining, boot = clock.boot)
 
     private fun remainingAt(deadlineWall: Long, deadlineElapsed: Long, clock: TimerClock,
         forceWall: Boolean = false, delivery: Boolean = false): Long =
@@ -36,10 +59,17 @@ internal data class SleepTimerRecord(
 private object NativeSleepTimer {
     init { System.loadLibrary("librepods_core") }
 
+    const val DISCARD_RESTORE = -1L
+    const val KEEP_DELIVERY = -2L
+
     external fun remaining(deadlineWall: Long, deadlineElapsed: Long, boot: Int, wall: Long, elapsed: Long,
         currentBoot: Int, forceWall: Boolean, delivery: Boolean): Long
     external fun staleAfterReboot(deadlineWall: Long, boot: Int, wall: Long, currentBoot: Int,
         delivering: Boolean, confirmedReboot: Boolean): Boolean
+    external fun restoreRemaining(deadlineWall: Long, deadlineElapsed: Long, deliveryWall: Long,
+        deliveryElapsed: Long, boot: Int, wall: Long, elapsed: Long, currentBoot: Int, confirmedReboot: Boolean): Long
+    external fun planDelivery(deadlineWall: Long, deadlineElapsed: Long, deliveryWall: Long,
+        deliveryElapsed: Long, boot: Int, wall: Long, elapsed: Long, currentBoot: Int): Int
 }
 
 /** The UI displays whole remaining minutes; wake at their boundary instead of every second. */
