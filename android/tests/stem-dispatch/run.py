@@ -52,7 +52,7 @@ def main():
                 data = (template.replace("@@EXECUTE_STEM_ACTION@@",
                                          between("    private fun executeStemAction(", "    private fun processEarDetectionChange("))
                         .replace("@@RECEIVED_OBSERVATIONS@@",
-                                 between("    private class ReceivedControlObservations(", "    private val ownedControlObservations"))).encode()
+                                 between("    private inner class ControlObservations(", "    // Ownership and observation revisions"))).encode()
             target = build / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)

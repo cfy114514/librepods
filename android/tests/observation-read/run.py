@@ -61,10 +61,14 @@ def main():
     for name, content in [(str(service_path), service_bytes), *production.items()]:
         print(f"Source SHA256 {hashlib.sha256(content).hexdigest()} {name}", flush=True)
     service = service_bytes.decode().replace("\r\n", "\n")
+    bound_socket = "    private fun retireControlObservations()" in service
     replacements = {
         "CONTROL_TYPES": between(service, "    private inner class ControlObservations(", "    private var lastBleBatteryStatus:"),
         "OBSERVATION_METHODS": between(service, "    /** No profile acquisition or reconnect: only a response from this live bound service. */", "    @SuppressLint(\"MissingPermission\")\n    internal fun isCurrentControlSocket("),
+        "RETIRE_OBSERVATIONS": between(service, "    private fun retireControlObservations()", "    fun disconnectForCD()") if bound_socket else "",
         "PUBLISH": between(service, "                    val healthSelection = connectionHealth.selection()?.takeIf { it.peer.equals(device.address, true) }", "                    this@AirPodsService.device = device"),
+        "BEFORE_PUBLISH": "val packetGeneration = 0L" if bound_socket else "var observations: ControlObservations? = null",
+        "CAPTURED": "binding" if bound_socket else "checkNotNull(observations)",
     }
     battery_types = between(production.pop("data/Packets.kt").decode(), "object BatteryComponent {", "enum class NoiseControlMode")
     production["data/BatteryTypes.kt"] = ("package me.kavishdevar.librepods.data\nimport android.os.Parcelable\nimport kotlinx.parcelize.Parcelize\n" + battery_types).encode()

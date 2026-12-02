@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.services
 
 import android.content.Context
 import android.content.Platform
+import java.io.Closeable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import me.kavishdevar.librepods.bluetooth.AACPManager
@@ -16,8 +17,9 @@ internal class AirPodsService : Context() {
     private val aacpManager = AACPManager()
     private val sharedPreferences = Platform.settings
     private val serviceScope = MainQueue()
-    private val receivedControlObservations = ThreadLocal<ReceivedControlObservations>()
-    private val reader = ReceivedControlObservations(ControlObservations(source), aacpManager.captureDeviceSession())
+    private val connectionHealth = ConnectionHealthMonitor()
+    private val receivedControlObservations = ThreadLocal<ControlObservations>()
+    private val reader = ControlObservations(source, aacpManager.captureDeviceSession(), null, null)
 
     init {
         BluetoothConnectionManager.aacpSocket = source
@@ -48,7 +50,6 @@ internal class AirPodsService : Context() {
 
 @@EXECUTE_STEM_ACTION@@
 
-    private data class ControlObservations(val socket: Any)
 @@RECEIVED_OBSERVATIONS@@
 
     private class MainQueue {
@@ -59,6 +60,15 @@ internal class AirPodsService : Context() {
         }
         fun drain() { while (pending.isNotEmpty()) pending.removeFirst().invoke() }
     }
+}
+
+private typealias BluetoothSocket = Any
+private class BatterySessionRepository {
+    class Connection : Closeable { override fun close() = Unit }
+}
+private class ConnectionHealthMonitor {
+    class ControlTicket
+    fun controlClosed(ticket: ControlTicket) = Unit
 }
 
 private object BluetoothConnectionManager { var aacpSocket: Any? = null }

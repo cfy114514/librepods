@@ -50,6 +50,7 @@ private class AirPodsService {
 @@CONTROL_TYPES@@
 
 @@OBSERVATION_METHODS@@
+@@RETIRE_OBSERVATIONS@@
 
     class Connection(private val battery: (Long) -> Boolean, private val packet: (Long) -> Boolean) {
         fun battery(at: Long) = battery.invoke(at)
@@ -59,11 +60,11 @@ private class AirPodsService {
     fun connect(peer: String = PEER): Connection {
         val device = BluetoothDevice(peer)
         val connectedSocket = BluetoothSocket()
-        var observations: ControlObservations? = null
-        synchronized(BluetoothConnectionManager) {
+        val captured = synchronized(BluetoothConnectionManager) {
+            @@BEFORE_PUBLISH@@
 @@PUBLISH@@
+            @@CAPTURED@@
         }
-        val captured = requireNotNull(observations)
         return Connection(
             { at -> captured.battery?.recordReceived(listOf(Battery(BatteryComponent.LEFT, 70, BatteryStatus.NOT_CHARGING)), at) == true },
             { at -> captured.health?.let { connectionHealth.controlPacket(it, at) } == true })

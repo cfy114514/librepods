@@ -30,6 +30,7 @@ BASE_SOURCES = (
     "data/BatterySessionPacketRecorder.kt",
 )
 BATTERY_SOURCES = (
+    "utils/ObservationSampler.kt",
     "data/BatterySession.kt",
     "data/BatterySessionObserver.kt",
     "data/BatterySessionRepository.kt",

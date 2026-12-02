@@ -366,7 +366,7 @@ private fun blockedAvailabilityCannotFreezeTheActualDisplayFlow() = runBlocking 
         val ticks = MutableStateFlow(0L)
         val shown = Channel<BatterySessionPresentation>(Channel.UNLIMITED)
         observer.start()
-        observer.refreshAvailability({ f.clock.now }) { true }
+        observer.refresh(this, { f.clock.now }) { true }?.join()
         val display = observer.presentations(f.repository.snapshots, ticks) { f.clock.now }
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { display.collect { shown.send(it) } }
         val release = CountDownLatch(1)
@@ -376,13 +376,11 @@ private fun blockedAvailabilityCannotFreezeTheActualDisplayFlow() = runBlocking 
             expectEquals(BatterySessionEstimateState.ROUGH_ESTIMATE,
                 withTimeout(5_000) { shown.receive() }.left.state, "Real flow initially shows a mature estimate")
             f.clock.advance(1)
-            reader = launch {
-                observer.refreshAvailability({ f.clock.now }) {
-                    entered.countDown()
-                    release.await()
-                    true
-                }
-            }
+            reader = requireNotNull(observer.refresh(this, { f.clock.now }) {
+                entered.countDown()
+                release.await()
+                true
+            })
             // Yield the coroutine that enters the actual production IO read, without a timed sleep.
             kotlinx.coroutines.yield()
             entered.reached("Availability read entered")
@@ -400,7 +398,7 @@ private fun blockedAvailabilityCannotFreezeTheActualDisplayFlow() = runBlocking 
                 batterySessionPresentation(PEER_A, f.snapshot(), f.clock.now).left.state,
                 "This regression expires availability while the raw battery evidence is still fresh")
             var extraReads = 0
-            observer.refreshAvailability({ f.clock.now }) { extraReads++; true }
+            observer.refresh(this, { f.clock.now }) { extraReads++; true }?.join()
             expectEquals(0, extraReads, "A blocked availability read cannot accumulate more reads")
             release.countDown()
             reader.join()
@@ -428,7 +426,7 @@ private fun lifecycleStopFencesBlockedReadsAndObservedLossRetiresTheSegment() = 
         val ticks = MutableStateFlow(0L)
         val shown = Channel<BatterySessionPresentation>(Channel.UNLIMITED)
         observer.start()
-        observer.refreshAvailability({ f.clock.now }) { true }
+        observer.refresh(this, { f.clock.now }) { true }?.join()
         val display = observer.presentations(f.repository.snapshots, ticks) { f.clock.now }
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { display.collect { shown.send(it) } }
         val release = CountDownLatch(1)
@@ -437,13 +435,11 @@ private fun lifecycleStopFencesBlockedReadsAndObservedLossRetiresTheSegment() = 
         try {
             expectEquals(BatterySessionEstimateState.ROUGH_ESTIMATE,
                 withTimeout(5_000) { shown.receive() }.left.state, "Started observer has a current estimate")
-            reader = launch {
-                observer.refreshAvailability({ f.clock.now }) {
-                    entered.countDown()
-                    release.await()
-                    true
-                }
-            }
+            reader = requireNotNull(observer.refresh(this, { f.clock.now }) {
+                entered.countDown()
+                release.await()
+                true
+            })
             kotlinx.coroutines.yield()
             entered.reached("Availability read entered before stop")
             observer.stop()
@@ -452,23 +448,23 @@ private fun lifecycleStopFencesBlockedReadsAndObservedLossRetiresTheSegment() = 
                 "Stop immediately clears the actual display flow without waiting for Binder")
             observer.start()
             var extraReads = 0
-            observer.refreshAvailability({ f.clock.now }) { extraReads++; true }
+            observer.refresh(this, { f.clock.now }) { extraReads++; true }?.join()
             expectEquals(0, extraReads, "Stop/start does not overlap the previous observer read")
             release.countDown()
             reader.join()
             expectEquals(BatterySessionEstimateState.DISCONNECTED, withTimeout(5_000) { display.first() }.left.state,
                 "An old generation cannot publish after stop/start ABA")
-            observer.refreshAvailability({ f.clock.now }) { true }
+            observer.refresh(this, { f.clock.now }) { true }?.join()
             expectEquals(BatterySessionEstimateState.ROUGH_ESTIMATE,
                 withTimeout(5_000) { shown.receive() }.left.state, "A new availability query can resume fresh evidence")
-            observer.refreshAvailability({ f.clock.now }) {
+            observer.refresh(this, { f.clock.now }) {
                 // The service availability helper retires the captured session on observed loss.
                 f.connection.close()
                 false
-            }
+            }?.join()
             expectEquals(BatterySessionEstimateState.DISCONNECTED,
                 withTimeout(5_000) { shown.receive() }.left.state, "Observed permission/adapter loss retires the session")
-            observer.refreshAvailability({ f.clock.now }) { true }
+            observer.refresh(this, { f.clock.now }) { true }?.join()
             expectEquals(BatterySessionEstimateState.DISCONNECTED, withTimeout(5_000) { display.first() }.left.state,
                 "Availability recovery alone cannot revive the retired raw segment")
         } finally {
@@ -489,7 +485,7 @@ private fun blockedAvailabilityStillAllowsPacketsDisconnectAndCancellation() = r
         val ticks = MutableStateFlow(0L)
         val shown = Channel<BatterySessionPresentation>(Channel.UNLIMITED)
         observer.start()
-        observer.refreshAvailability({ f.clock.now }) { true }
+        observer.refresh(this, { f.clock.now }) { true }?.join()
         val display = observer.presentations(f.repository.snapshots, ticks) { f.clock.now }
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { display.collect { shown.send(it) } }
         val release = CountDownLatch(1)
@@ -498,13 +494,11 @@ private fun blockedAvailabilityStillAllowsPacketsDisconnectAndCancellation() = r
         try {
             expectEquals(BatterySessionEstimateState.COLLECTING,
                 withTimeout(5_000) { shown.receive() }.left.state, "Fresh raw packet reaches the observer")
-            reader = launch {
-                observer.refreshAvailability({ f.clock.now }) {
-                    entered.countDown()
-                    release.await()
-                    true
-                }
-            }
+            reader = requireNotNull(observer.refresh(this, { f.clock.now }) {
+                entered.countDown()
+                release.await()
+                true
+            })
             kotlinx.coroutines.yield()
             entered.reached("Availability read entered before raw changes")
             f.receive(batteryFrame(leftStatus = 1), at = f.clock.advance(1))
@@ -521,17 +515,17 @@ private fun blockedAvailabilityStillAllowsPacketsDisconnectAndCancellation() = r
             reader.cancel()
             observer.start()
             var extraReads = 0
-            observer.refreshAvailability({ f.clock.now }) { extraReads++; true }
+            observer.refresh(this, { f.clock.now }) { extraReads++; true }?.join()
             expectEquals(0, extraReads, "Cancellation does not free a still-running blocking read")
             release.countDown()
             reader.join()
-            observer.refreshAvailability({ f.clock.now }) { extraReads++; true }
+            observer.refresh(this, { f.clock.now }) { extraReads++; true }?.join()
             expectEquals(1, extraReads, "A cancelled read releases its slot after the IO call returns")
             expectEquals(BatterySessionEstimateState.DISCONNECTED, withTimeout(5_000) { display.first() }.left.state,
                 "Fresh availability still cannot revive the closed raw connection")
             observer.close()
             observer.start()
-            observer.refreshAvailability({ f.clock.now }) { extraReads++; true }
+            observer.refresh(this, { f.clock.now }) { extraReads++; true }?.join()
             expectEquals(1, extraReads, "Disposing an observer prevents any later query")
         } finally {
             release.countDown()

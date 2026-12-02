@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.presentation.ConnectionHealthAction
 import me.kavishdevar.librepods.presentation.openConnectionHealthSettings
 import me.kavishdevar.librepods.presentation.performConnectionHealthAction
@@ -129,7 +130,7 @@ private fun manualSettingsLaunchExactlyTheRequestedDestination() {
     expect(context.launches.isEmpty(), "Unmapped destination has no settings launch")
 }
 
-private fun delayedPublicReadKeepsOriginalTimestampAndExpires() {
+private fun delayedPublicReadKeepsOriginalTimestampAndExpires() = runBlocking {
     val context = PlatformContext()
     SystemClock.now = MINUTE
     val monitor = ConnectionHealthMonitor { SystemClock.now }
@@ -138,14 +139,16 @@ private fun delayedPublicReadKeepsOriginalTimestampAndExpires() {
     monitor.profileChanged(selection, HealthAudioProfile.MEDIA, HealthProfileState.CONNECTED)
     val observer = ConnectionHealthObserver(PEER_A)
     observer.start()
-    val ticket = requireNotNull(observer.beginRead())
     context.onServiceRead = { SystemClock.now = MINUTE + 20_000 }
     context.services[BluetoothManager::class.java] = object : BluetoothManager() {
         override val adapter = object : BluetoothAdapter() { override val isEnabled = true }
     }
-    val platform = readConnectionHealthPlatform(context)
-    expectEquals(MINUTE, platform.observedAt, "Slow public read is stamped before system calls")
-    val report = requireNotNull(observer.publish(ticket, monitor.snapshot(), platform, SystemClock.now))
+    requireNotNull(observer.refresh(this, { SystemClock.now }) {
+        val platform = readConnectionHealthPlatform(context)
+        expectEquals(MINUTE, platform.observedAt, "Slow public read is stamped before system calls")
+        monitor.snapshot() to platform
+    }).join()
+    val report = requireNotNull(observer.currentReport(SystemClock.now))
     expectEquals(HealthStatus.UNKNOWN, report.rows.single { it.kind == HealthRowKind.MEDIA }.status,
         "Platform evidence already expired during its own read cannot establish connected status")
     expectEquals(HealthStatus.SERVICE_RESPONDING, report.rows.single { it.kind == HealthRowKind.SERVICE }.status,

@@ -19,6 +19,7 @@ def collect_sources(here, source, args, build):
     request = replace_once(request, "private data class HeadTrackingRequest", "data class HeadTrackingRequest")
     enqueue = between(service, "    private fun enqueueHeadTrackingCommand(", "    private fun headTrackingRequestCurrent(")
     guard = between(service, "    private fun headTrackingRequestCurrent(", "    private fun writeHeadTrackingRequest(")
+    peer = between(service, "    private fun selectedPeer()", "    fun startHeadTracking()")
     write = between(service, "    private fun writeHeadTrackingRequest(", '    @SuppressLint("MissingPermission")\n    fun reconnectFromSavedMac()')
     discovery = between(service, "            override fun onHeadTrackingServiceDiscovered()", "            override fun onProximityKeysReceived(")
     # Only visibility/override modifiers change; the service method bodies are unmodified.
@@ -41,7 +42,7 @@ def collect_sources(here, source, args, build):
         packets += "\n" + between(aacp, "    fun createStopHeadTrackingPacket()", "    fun sendRename(")
     else:
         packets = between(aacp, "    fun createStartHeadTrackingPacket()", "    fun createRenamePacket(")
-    substitutions = {"REQUEST": request, "ENQUEUE": enqueue, "GUARD": guard, "WRITE": write,
+    substitutions = {"REQUEST": request, "ENQUEUE": enqueue, "GUARD": peer + "\n" + guard, "WRITE": write,
                      "DISCOVERY": discovery, "ADMISSION": admission, "RECEIVE": receive, "HEADER": header,
                      "DATA_PACKET": data_packet, "PACKETS": packets}
     sources = [source / path for path in (

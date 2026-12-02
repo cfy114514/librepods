@@ -28,7 +28,8 @@ private class HealthMonitor {
 private class BatterySessionLease {
     fun connect(address: String): Closeable = Closeable { }
 }
-private class ControlObservations(val socket: BluetoothSocket, val battery: Closeable?, val health: Any?) : Closeable {
+private class ControlObservations(val socket: BluetoothSocket, val deviceSession: Long, val battery: Closeable?, val health: Any?) : Closeable {
+    constructor(socket: BluetoothSocket, battery: Closeable?, health: Any?) : this(socket, 0, battery, health)
     override fun close() { battery?.close() }
 }
 
@@ -41,11 +42,9 @@ private class AirPodsService : Closeable {
     val aacpManager = AacpState()
     val originalControl = BluetoothSocket()
     val originalAtt = BluetoothSocket()
-    val ownedControlSocket = AtomicReference<BluetoothSocket?>(originalControl)
-    val ownedAttSocket = AtomicReference<BluetoothSocket?>(originalAtt)
     val connectionHealth = HealthMonitor()
     val batterySessionLease = BatterySessionLease()
-    val ownedControlObservations = AtomicReference<ControlObservations?>()
+    @@OWNERSHIP@@
     var device: BluetoothDevice? = null
     private val presence = AtomicLong()
     private val manualRequest = AtomicLong()
@@ -65,19 +64,21 @@ private class AirPodsService : Closeable {
     // lifecycle harness separately executes the actual listener and expiry method.
     fun expireAutomaticSource() { presence.incrementAndGet() }
 
+@@RETIRE_OBSERVATIONS@@
+
     fun publish(connection: ConnectionAttempts.Attempt, connectedSocket: BluetoothSocket): Long {
         val attempt = connection.resources
         val device = connectedSocket.remoteDevice
-        var packetGeneration = -1L
-        var observations: ControlObservations? = null
+        @@BEFORE_PUBLISH@@
 @@PUBLICATION@@
-        return packetGeneration
+        return @@SESSION@@
     }
 
     fun assertUnpublished() {
         check(BluetoothConnectionManager.aacpSocket === originalControl) { "Expired attempt replaced control socket" }
         check(BluetoothConnectionManager.attSocket === originalAtt) { "Expired attempt cleared ATT socket" }
-        check(ownedControlSocket.get() === originalControl && ownedAttSocket.get() === originalAtt)
+        val (control, att) = ownedSockets()
+        check(control === originalControl && att === originalAtt)
         check(batteryNotification.invalidations == 0 && aacpManager.sessions == 0L && device == null) {
             "Expired attempt changed notification, device, or packet-session state"
         }
@@ -85,7 +86,8 @@ private class AirPodsService : Closeable {
 
     fun assertPublished(socket: BluetoothSocket) {
         check(BluetoothConnectionManager.aacpSocket === socket && BluetoothConnectionManager.attSocket == null)
-        check(ownedControlSocket.get() === socket && ownedAttSocket.get() == null)
+        val (control, att) = ownedSockets()
+        check(control === socket && att == null)
         check(batteryNotification.invalidations == 1 && aacpManager.sessions == 1L && device === socket.remoteDevice)
     }
 

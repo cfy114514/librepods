@@ -1,5 +1,12 @@
 package me.kavishdevar.librepods.integration
 
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import me.kavishdevar.librepods.data.ConnectionHealthReport
 import me.kavishdevar.librepods.data.ConnectionHealthSnapshot
 import me.kavishdevar.librepods.data.HealthAudioProfile
@@ -22,7 +29,10 @@ private class HealthFixture {
         HealthPlatformEvidence(clock.now, bluetoothPermission = permission, bluetoothEnabled = enabled)
 
     fun read(snapshot: ConnectionHealthSnapshot? = monitor.snapshot(), platform: HealthPlatformEvidence? = platform()) =
-        requireNotNull(observer.publish(requireNotNull(observer.beginRead()), snapshot, platform, clock.now))
+        runBlocking {
+            requireNotNull(observer.refresh(this, { clock.now }) { snapshot to platform }).join()
+            requireNotNull(observer.currentReport(clock.now))
+        }
 }
 
 private fun ConnectionHealthReport.status(row: HealthRowKind): HealthStatus = rows.single { it.kind == row }.status
@@ -191,41 +201,69 @@ private fun permissionAndAdapterInvalidationRequireFreshEvidence() {
     expectStatus(f.read(), HealthRowKind.CALLS, HealthStatus.UNKNOWN, "Adapter restart requires fresh profile observation")
 }
 
-private fun observerStopRestartAndNewerReadFenceLateResults() {
+private fun observerRefreshesDoNotQueueOrPollAgainImmediately() = runBlocking {
     val f = HealthFixture()
-    val oldRead = requireNotNull(f.observer.beginRead())
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val read = { f.monitor.snapshot() to f.platform() }
+    val first = requireNotNull(f.observer.refresh(this, { f.clock.now }) {
+        entered.countDown()
+        release.await()
+        read()
+    })
+    try {
+        yield()
+        entered.reached("Health read entered")
+        expect(f.observer.reading.value, "Active read disables the manual refresh button")
+        expect(f.observer.refresh(this, { f.clock.now }, read = read) == null, "Manual refresh cannot queue behind an active read")
+        expect(f.observer.refresh(this, { f.clock.now }, 5_000, read) == null, "Periodic refresh cannot queue behind an active read")
+    } finally {
+        release.countDown()
+        first.join()
+    }
+    expect(!f.observer.reading.value, "A completed read releases its slot")
+    f.clock.advance(4_999)
+    expect(f.observer.refresh(this, { f.clock.now }, 5_000, read) == null, "A recent manual read supersedes a periodic read")
+    f.clock.advance(1)
+    requireNotNull(f.observer.refresh(this, { f.clock.now }, 5_000, read)).join()
     f.observer.stop()
-    expect(f.observer.beginRead() == null, "Stopped UI does not create reads")
-    f.observer.start()
-    expect(f.observer.publish(oldRead, f.monitor.snapshot(), f.platform(), f.clock.now) == null, "Stopped UI read cannot publish after restart")
-    val slow = requireNotNull(f.observer.beginRead())
-    val newer = requireNotNull(f.observer.beginRead())
-    f.monitor.profileChanged(f.selection, HealthAudioProfile.MEDIA, HealthProfileState.DISCONNECTED)
-    val fresh = requireNotNull(f.observer.publish(newer, f.monitor.snapshot(), f.platform(), f.clock.now))
-    expectStatus(fresh, HealthRowKind.MEDIA, HealthStatus.DISCONNECTED, "Newer read publishes")
-    expect(f.observer.publish(slow, f.monitor.snapshot(), f.platform(), f.clock.now) == null, "Older completion cannot overwrite newer published read")
-    val finalRead = requireNotNull(f.observer.beginRead())
-    f.observer.close()
-    expect(!f.observer.start(), "Disposed observer cannot restart")
-    expect(f.observer.publish(finalRead, f.monitor.snapshot(), f.platform(), f.clock.now) == null, "Disposed observer cannot publish captured read")
+    expect(f.observer.refresh(this, { f.clock.now }, read = read) == null, "Stopped UI does not start new reads")
 }
 
-private fun recreationRejectsForeignServiceAndObserverTickets() {
+private fun recreationRejectsForeignServiceAndRetiredReads() = runBlocking {
     val old = HealthFixture()
     val oldControl = requireNotNull(old.monitor.controlOpened(old.selection))
-    val oldRead = requireNotNull(old.observer.beginRead())
-    old.monitor.close()
-    old.observer.close()
-    val replacement = HealthFixture()
-    expect(!replacement.monitor.controlPacket(oldControl), "Old service socket ticket is not owned by new monitor")
-    expect(!replacement.monitor.profileChanged(old.selection, HealthAudioProfile.MEDIA, HealthProfileState.CONNECTED), "Old service selection cannot update new instance")
-    expect(replacement.observer.publish(oldRead, old.monitor.snapshot(), old.platform(), old.clock.now) == null, "Old UI read cannot publish into replacement observer")
-    expectStatus(replacement.read(), HealthRowKind.MEDIA, HealthStatus.UNKNOWN, "Recreated service does not inherit live evidence")
-    expectStatus(replacement.read(), HealthRowKind.CONTROL, HealthStatus.UNKNOWN, "Recreated service does not inherit old control state")
-    expect(!old.monitor.controlPacket(oldControl), "Retired service cannot accept its own late callback")
+    val evidence = old.monitor.snapshot() to old.platform()
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val oldRead = requireNotNull(old.observer.refresh(this, { old.clock.now }) {
+        entered.countDown()
+        release.await()
+        evidence
+    })
+    try {
+        yield()
+        entered.reached("Old UI read entered")
+        old.monitor.close()
+        old.observer.close()
+        val replacement = HealthFixture()
+        expect(!replacement.monitor.controlPacket(oldControl), "Old service socket ticket is not owned by new monitor")
+        expect(!replacement.monitor.profileChanged(old.selection, HealthAudioProfile.MEDIA, HealthProfileState.CONNECTED), "Old service selection cannot update new instance")
+        replacement.read()
+        release.countDown()
+        oldRead.join()
+        expect(!old.observer.start() && old.observer.currentReport(old.clock.now) == null, "Closed UI cannot restart or publish a late report")
+        val current = requireNotNull(replacement.observer.currentReport(replacement.clock.now))
+        expectStatus(current, HealthRowKind.MEDIA, HealthStatus.UNKNOWN, "Recreated service does not inherit live evidence")
+        expectStatus(current, HealthRowKind.CONTROL, HealthStatus.UNKNOWN, "Recreated service does not inherit old control state")
+        expect(!old.monitor.controlPacket(oldControl), "Retired service cannot accept its own late callback")
+    } finally {
+        release.countDown()
+        oldRead.join()
+    }
 }
 
-private fun stalledRefreshStillExpiresPreviouslyPublishedEvidence() {
+private fun stalledRefreshStillExpiresPreviouslyPublishedEvidence() = runBlocking {
     val f = HealthFixture()
     f.monitor.profileChanged(f.selection, HealthAudioProfile.MEDIA, HealthProfileState.CONNECTED)
     val control = requireNotNull(f.monitor.controlOpened(f.selection))
@@ -233,24 +271,41 @@ private fun stalledRefreshStillExpiresPreviouslyPublishedEvidence() {
     val initial = f.read()
     expectStatus(initial, HealthRowKind.MEDIA, HealthStatus.CONNECTED, "Initial profile evidence is fresh")
     expectStatus(initial, HealthRowKind.CONTROL, HealthStatus.RECEIVING_DATA, "Initial control evidence is fresh")
-    val stalled = requireNotNull(f.observer.beginRead())
-    val frozenService = f.monitor.snapshot()
-    val frozenPlatform = f.platform()
-    f.clock.advance(15_001)
-    val expired = requireNotNull(f.observer.currentReport(f.clock.now))
-    expectStatus(expired, HealthRowKind.SERVICE, HealthStatus.STALE, "Display-time expiry runs while another read remains incomplete")
-    expectStatus(expired, HealthRowKind.MEDIA, HealthStatus.UNKNOWN, "Expired platform sample cannot hold a healthy profile label")
-    expectStatus(expired, HealthRowKind.CONTROL, HealthStatus.UNKNOWN, "Expired prerequisites cannot hold receiving-data label")
-    val late = requireNotNull(f.observer.publish(stalled, frozenService, frozenPlatform, f.clock.now))
-    expectStatus(late, HealthRowKind.SERVICE, HealthStatus.STALE, "Late read keeps its original observation timestamp")
-    val stopping = requireNotNull(f.observer.beginRead())
-    f.observer.stop()
-    val stopped = requireNotNull(f.observer.currentReport(f.clock.now))
-    expectStatus(stopped, HealthRowKind.SERVICE, HealthStatus.UNKNOWN, "Lifecycle stop immediately withdraws previous service response")
-    expect(f.observer.publish(stopping, f.monitor.snapshot(), f.platform(), f.clock.now) == null,
-        "Read that outlives lifecycle stop cannot restore display state")
-    f.observer.close()
-    expect(f.observer.currentReport(f.clock.now) == null, "Disposed observer has no current report")
+    val ticks = MutableStateFlow(0L)
+    val shown = Channel<ConnectionHealthReport>(Channel.UNLIMITED)
+    val collector = launch { f.observer.reports(ticks) { f.clock.now }.collect { shown.send(it) } }
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val frozen = f.monitor.snapshot() to f.platform()
+    val stalled = requireNotNull(f.observer.refresh(this, { f.clock.now }) {
+        entered.countDown()
+        release.await()
+        frozen
+    })
+    try {
+        expectEquals(initial, withTimeout(5_000) { shown.receive() }, "Reports flow shows initial evidence")
+        entered.reached("Health platform read entered")
+        f.clock.advance(15_001)
+        ticks.value++
+        val expired = withTimeout(5_000) { shown.receive() }
+        expectStatus(expired, HealthRowKind.SERVICE, HealthStatus.STALE, "Display-time expiry runs while another read remains incomplete")
+        expectStatus(expired, HealthRowKind.MEDIA, HealthStatus.UNKNOWN, "Expired platform sample cannot hold a healthy profile label")
+        expectStatus(expired, HealthRowKind.CONTROL, HealthStatus.UNKNOWN, "Expired prerequisites cannot hold receiving-data label")
+        f.observer.stop()
+        f.observer.start()
+        expectStatus(withTimeout(5_000) { shown.receive() }, HealthRowKind.SERVICE, HealthStatus.UNKNOWN,
+            "Lifecycle stop immediately withdraws previous service response")
+        expect(f.observer.refresh(this, { f.clock.now }) { frozen } == null, "Reopened UI waits for the retired read to release the slot")
+        release.countDown()
+        stalled.join()
+        expectStatus(requireNotNull(f.observer.currentReport(f.clock.now)), HealthRowKind.SERVICE, HealthStatus.UNKNOWN,
+            "Read that outlives lifecycle stop cannot restore display state")
+    } finally {
+        release.countDown()
+        stalled.join()
+        collector.cancel()
+        f.observer.close()
+    }
 }
 
 private fun repeatedOpenCloseWithoutEvidenceStaysUnknown() {
@@ -277,8 +332,8 @@ internal fun healthCases(): List<IntegrationCase> = listOf(
     "health_delayed_incoming_packet_retains_receipt_time" to ::delayedIncomingPacketCannotMintFreshEvidence,
     "health_peer_and_socket_changes_reject_late_evidence" to ::peerSelectionAndControlReplacementRejectLateEvidence,
     "health_permission_and_adapter_recovery_need_fresh_events" to ::permissionAndAdapterInvalidationRequireFreshEvidence,
-    "health_observer_restart_and_newer_read_reject_late_results" to ::observerStopRestartAndNewerReadFenceLateResults,
-    "health_recreation_rejects_foreign_tickets" to ::recreationRejectsForeignServiceAndObserverTickets,
+    "health_observer_coalesces_busy_and_recent_reads" to ::observerRefreshesDoNotQueueOrPollAgainImmediately,
+    "health_recreation_rejects_foreign_tickets" to ::recreationRejectsForeignServiceAndRetiredReads,
     "health_stalled_refresh_still_expires_published_evidence" to ::stalledRefreshStillExpiresPreviouslyPublishedEvidence,
     "health_repeated_ui_restart_without_evidence_stays_unknown" to ::repeatedOpenCloseWithoutEvidenceStaysUnknown,
 )

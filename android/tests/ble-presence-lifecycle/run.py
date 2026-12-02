@@ -67,6 +67,8 @@ def collect_sources(here, source, args, build):
         "PROFILE_QUEUE": between(service, "    private val profileRequests = serviceResources.track(", "    private val batteryWidgetUpdates ="),
         "LISTENER": function(service, "    private val bleStatusListener = object : BLEManager.AirPodsStatusListener {"),
         "NOTIFICATION": function(service, "    fun updateNotificationContent("),
+        "DEVICE_NAME": between(service, "    private val deviceName get()", "    private val cameraAction get()") if "    private val deviceName get()" in service else "",
+        "SELECTED_PEER": between(service, "    private fun selectedPeer()", "    fun startHeadTracking()") if "    private fun selectedPeer()" in service else "",
         "ADAPTER": adapter,
         "TAKEOVER_TYPE": between(service, "    private enum class TakeoverAction", "    private val takeoverGeneration = AtomicLong()"),
         "TAKEOVER": between(service, "    @RequiresApi(Build.VERSION_CODES.R)\n    fun takeOver(", "    @SuppressLint(\"MissingPermission\")\n    private fun performTakeover("),
@@ -95,9 +97,26 @@ def collect_sources(here, source, args, build):
     print_sources(service_path, identity_path, *sources)
     sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
     content = render((here / "BlePresenceLifecycleRegression.kt.in").read_text(), replacements)
-    publication = render((here / "PublicationRace.kt.in").read_text(), {"PUBLICATION": between(service,
-        "            // Publish AACP without waiting for the optional hearing-feature channel.",
-        "            serviceResources.ensureOpen()")})
+    publication_source = between(service, "            // Publish AACP without waiting for the optional hearing-feature channel.",
+                                 "            serviceResources.ensureOpen()")
+    bound_socket = "val received = connectionAttempts.whileCurrent" in publication_source
+    publication = render((here / "PublicationRace.kt.in").read_text(), {
+        "PUBLICATION": publication_source,
+        "RETIRE_OBSERVATIONS": function(service, "    private fun retireControlObservations()") if bound_socket else "",
+        "OWNERSHIP": (
+            "private var ownedControlObservations: ControlObservations? = ControlObservations(originalControl, 0, null, null)\n"
+            "    private var ownedAttSocket: BluetoothSocket? = originalAtt\n"
+            "    private var controlObservationGeneration = 0L\n"
+            "    private fun ownedSockets() = ownedControlObservations?.socket to ownedAttSocket"
+            if bound_socket else
+            "private val ownedControlSocket = AtomicReference<BluetoothSocket?>(originalControl)\n"
+            "    private val ownedAttSocket = AtomicReference<BluetoothSocket?>(originalAtt)\n"
+            "    private val ownedControlObservations = AtomicReference<ControlObservations?>()\n"
+            "    private fun ownedSockets() = ownedControlSocket.get() to ownedAttSocket.get()"
+        ),
+        "BEFORE_PUBLISH": "" if bound_socket else "var packetGeneration = -1L\n        var observations: ControlObservations? = null",
+        "SESSION": "received.deviceSession" if bound_socket else "packetGeneration",
+    })
     if args.save_generated:
         args.save_generated.parent.mkdir(parents=True, exist_ok=True)
         args.save_generated.write_text(content)

@@ -42,7 +42,7 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
     private enum class Purpose { POLICY }
 @@REQUEST@@
     val serviceScope = MainQueue()
-    private val ownedControlObservations = AtomicReference<ControlObservations?>()
+    @@OWNERSHIP@@
     private val profileRequests = PendingProfileRequests<Int, Purpose, AudioProfileRequest>(setOf(1, 2), setOf(Purpose.POLICY))
     private lateinit var connectionReceiver: BroadcastReceiver
     private lateinit var installedFilter: IntentFilter

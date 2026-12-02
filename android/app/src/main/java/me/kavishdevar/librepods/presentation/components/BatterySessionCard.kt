@@ -16,6 +16,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,10 +32,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.BATTERY_SESSION_DISPLAY_INTERVAL_MS
 import me.kavishdevar.librepods.data.BatteryComponent
@@ -44,6 +48,7 @@ import me.kavishdevar.librepods.data.BatterySessionSnapshot
 import me.kavishdevar.librepods.data.BatterySessionStore
 import me.kavishdevar.librepods.data.batterySessionPresentation
 import me.kavishdevar.librepods.services.ServiceManager
+import me.kavishdevar.librepods.utils.ObservationSampler
 
 /** A lifecycle-scoped display clock expires evidence; it never records battery observations. */
 @Composable
@@ -52,45 +57,10 @@ internal fun BatterySessionCard(address: String, modifier: Modifier = Modifier) 
     val observer = remember(address, lifecycle) { BatterySessionObserver(address) }
     val empty = remember(address) { batterySessionPresentation(address, BatterySessionSnapshot(), 0) }
     var state by remember(observer) { mutableStateOf(empty) }
-    val display = remember(observer) {
-        val clock = flow {
-            while (true) {
-                emit(SystemClock.elapsedRealtime())
-                delay(BATTERY_SESSION_DISPLAY_INTERVAL_MS)
-            }
-        }
+    ObserveSamples(observer, lifecycle, BATTERY_SESSION_DISPLAY_INTERVAL_MS, onStop = { state = empty },
+        read = { runCatching { ServiceManager.getService()?.deviceObservationAvailable() == true }.getOrDefault(false) }) { clock ->
         observer.presentations(BatterySessionStore.snapshots, clock, SystemClock::elapsedRealtime)
-            .flowOn(Dispatchers.Default)
-    }
-    DisposableEffect(observer, lifecycle) {
-        val events = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) {
-                observer.stop()
-                state = empty
-            }
-        }
-        lifecycle.addObserver(events)
-        onDispose { lifecycle.removeObserver(events); observer.close() }
-    }
-    LaunchedEffect(observer, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            display.collect { state = it }
-        }
-    }
-    LaunchedEffect(observer, lifecycle, "availability") {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            observer.start()
-            try {
-                while (isActive) {
-                    observer.refreshAvailability(SystemClock::elapsedRealtime) {
-                        ServiceManager.getService()?.deviceObservationAvailable() == true
-                    }
-                    delay(BATTERY_SESSION_DISPLAY_INTERVAL_MS)
-                }
-            } finally {
-                observer.stop()
-            }
-        }
+            .flowOn(Dispatchers.Default).collect { state = it }
     }
     StyledList(modifier = modifier, title = stringResource(R.string.battery_session_title),
         description = stringResource(R.string.battery_session_description)) {
@@ -102,6 +72,48 @@ internal fun BatterySessionCard(address: String, modifier: Modifier = Modifier) 
             }
         }
     }
+}
+
+@Composable
+internal fun <T> ObserveSamples(
+    observer: ObservationSampler<T>, lifecycle: Lifecycle, intervalMillis: Long, enabled: Boolean = true,
+    onStop: () -> Unit, read: () -> T, display: suspend (Flow<Long>) -> Unit,
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val currentRead by rememberUpdatedState(read)
+    val reset by rememberUpdatedState(onStop)
+    fun request(minimumInterval: Long) {
+        if (enabled && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            observer.refresh(scope, SystemClock::elapsedRealtime, minimumInterval, currentRead)
+    }
+    DisposableEffect(observer, lifecycle) {
+        val events = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) {
+                observer.stop()
+                reset()
+            }
+        }
+        lifecycle.addObserver(events)
+        onDispose { lifecycle.removeObserver(events); observer.close() }
+    }
+    LaunchedEffect(observer, lifecycle, enabled) {
+        if (!enabled) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (!observer.start()) return@repeatOnLifecycle
+            val clock = MutableStateFlow(SystemClock.elapsedRealtime())
+            launch { display(clock) }
+            try {
+                while (isActive) {
+                    clock.value = SystemClock.elapsedRealtime()
+                    request(intervalMillis)
+                    delay(intervalMillis)
+                }
+            } finally {
+                observer.stop()
+            }
+        }
+    }
+    return { request(0) }
 }
 
 @Composable

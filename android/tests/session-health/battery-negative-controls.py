@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Run battery observer regressions and compiled mutations using the cached source harness."""
 import argparse
-import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -25,27 +24,26 @@ def main():
             command.extend(["--" + name.replace("_", "-"), str(value.resolve())])
     # Prove the unmodified production snapshot passes before testing isolated broken copies.
     subprocess.run(command, check=True, timeout=180)
-    relative = "data/BatterySessionObserver.kt"
+    observer = "data/BatterySessionObserver.kt"
+    sampler = "utils/ObservationSampler.kt"
     source_dir = android_root / "app/src/main/java/me/kavishdevar/librepods"
     sources = {name: (source_dir / name).read_bytes() for name in BATTERY_SOURCES}
-    print(f"Observer baseline SHA256 {hashlib.sha256(sources[relative]).hexdigest()}", flush=True)
     blocked_case = "battery_blocked_availability_cannot_freeze_display_flow"
     mutations = (
-        ("display_clock_not_collected", blocked_case, (
-            ("combine(snapshots, clock, availability) { snapshot, _, _ ->",
-             "combine(snapshots, availability) { snapshot, _ ->"),
+        ("display_clock_not_collected", blocked_case, observer, (
+            ("combine(snapshots, clock, samples) { snapshot, _, _ ->",
+             "combine(snapshots, samples) { snapshot, _ ->"),
         )),
-        ("slow_read_retimestamps_its_result", blocked_case, (
-            ("private class Read(val generation: Any, val startedAt: Long)",
-             "private class Read(val generation: Any, var startedAt: Long)"),
-            ("publish(read, available)", "read.startedAt = elapsedRealtime()\n            publish(read, available)"),
+        ("slow_read_retimestamps_its_result", blocked_case, sampler, (
+            ("latest.value = Sample(value, startedAt)", "latest.value = Sample(value, elapsedRealtime())"),
         )),
-        ("retired_lifecycle_read_can_publish", "battery_lifecycle_stop_fences_blocked_reads_and_recovery", (
-            (" && generation === read.generation", ""),
+        ("retired_lifecycle_read_can_publish", "battery_lifecycle_stop_fences_blocked_reads_and_recovery", sampler, (
+            ("pending?.cancel()", "Unit"),
+            ("if (owner === token) latest.value = ", "latest.value = "),
         )),
     )
     with tempfile.TemporaryDirectory(prefix="librepods-battery-negative-") as temporary:
-        for name, case, replacements in mutations:
+        for name, case, relative, replacements in mutations:
             content = sources[relative].decode()
             for original, replacement in replacements:
                 if content.count(original) != 1:

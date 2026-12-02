@@ -107,6 +107,8 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
 
 @@LISTENER@@
 @@PRESENCE_HELPERS@@
+@@DEVICE_NAME@@
+@@SELECTED_PEER@@
 @@NOTIFICATION@@
 @@TAKEOVER@@
 @@CONNECT_TAKEOVER@@

@@ -15,12 +15,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,15 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.ConnectionHealthReport
 import me.kavishdevar.librepods.data.ConnectionHealthRow
@@ -72,66 +62,25 @@ fun ObservedConnectionHealthCard(
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val preview = LocalInspectionMode.current
-    val currentReadService by rememberUpdatedState(readService)
     val observer = remember(selectedPeer, selectionVersion, serviceBindingId, lifecycle) { ConnectionHealthObserver(selectedPeer) }
-    val refresh = remember(observer) { Channel<Unit>(Channel.CONFLATED) }
-    var report by remember(observer) { mutableStateOf(connectionHealthReport(selectedPeer, null, null, SystemClock.elapsedRealtime())) }
-    var refreshing by remember(observer) { mutableStateOf(false) }
+    val empty = remember(observer) { connectionHealthReport(selectedPeer, null, null, SystemClock.elapsedRealtime()) }
+    var report by remember(observer) { mutableStateOf(empty) }
+    val refreshing by observer.reading.collectAsState()
     var failedAction by remember(observer) { mutableStateOf(false) }
     var lastRefresh by remember(observer) { mutableStateOf(-1_000L) }
 
-    DisposableEffect(observer, refresh, lifecycle) {
-        val events = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) {
-                // Fence immediately; cancellation of a blocking Binder read can finish later.
-                observer.stop()
-                report = connectionHealthReport(selectedPeer, null, null, SystemClock.elapsedRealtime())
-            }
-        }
-        lifecycle.addObserver(events)
-        onDispose { lifecycle.removeObserver(events); observer.close(); refresh.close() }
-    }
-    LaunchedEffect(observer, lifecycle, preview, "expiry") {
-        if (preview) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (isActive) {
-                observer.currentReport(SystemClock.elapsedRealtime())?.let { report = it }
-                delay(5_000L)
-            }
-        }
-    }
-    LaunchedEffect(observer, lifecycle, preview) {
-        if (preview) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            observer.start()
-            // A return from settings starts with unknowns until the fresh permission read completes.
-            report = connectionHealthReport(selectedPeer, null, null, SystemClock.elapsedRealtime())
-            try {
-                while (isActive) {
-                    val ticket = observer.beginRead() ?: break
-                    refreshing = true
-                    val reader = currentReadService
-                    val result = withContext(Dispatchers.IO) {
-                        val platform = readConnectionHealthPlatform(context)
-                        val service = runCatching { reader() }.getOrNull()
-                        service to platform
-                    }
-                    observer.publish(ticket, result.first, result.second, SystemClock.elapsedRealtime())?.let { report = it }
-                    refreshing = false
-                    withTimeoutOrNull(5_000L) { refresh.receiveCatching() }
-                }
-            } finally {
-                observer.stop()
-                refreshing = false
-            }
-        }
+    val refresh = ObserveSamples(observer, lifecycle, 5_000L, enabled = !preview, onStop = { report = empty }, read = {
+        val platform = readConnectionHealthPlatform(context)
+        runCatching { readService() }.getOrNull() to platform
+    }) { clock ->
+        observer.reports(clock, SystemClock::elapsedRealtime).collect { report = it }
     }
     ConnectionHealthCard(report, refreshing,
         onRefresh = {
             val now = SystemClock.elapsedRealtime()
             if (now - lastRefresh >= 1_000 && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 lastRefresh = now
-                refresh.trySend(Unit)
+                refresh()
             }
         },
         onAction = { action ->

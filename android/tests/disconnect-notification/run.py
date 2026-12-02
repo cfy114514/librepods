@@ -31,8 +31,12 @@ def collect_sources(here, source, args, build):
     finish = ""
     if "    private fun finishControlDisconnection()" in service:
         finish = between(service, "    private fun finishControlDisconnection()", "    fun disconnectForCD()")
+    ownership = ("private var ownedControlObservations: ControlObservations? = null\n"
+                 "    private var ownedAttSocket: BluetoothSocket? = null\n"
+                 "    private var controlObservationGeneration = 0L" if "private fun retireControlObservations()" in finish else
+                 "private val ownedControlObservations = AtomicReference<ControlObservations?>()")
     replacements = dict(RECEIVER=receiver, FILTER=intent_filter, REGISTRATION=registration, SENDER=sender, WATCH=stale_watch,
-                        POPUP=popup, DISPATCH=dispatch, REVOKE=revoke, FINISH=finish, REQUEST=request)
+                        POPUP=popup, DISPATCH=dispatch, REVOKE=revoke, FINISH=finish, REQUEST=request, OWNERSHIP=ownership)
     sources = [source / "services/AudioProfileOwnership.kt", source / "services/PendingProfileRequests.kt",
                source / "services/CloseableResourceScope.kt"]
     print_sources(service_path, *sources)
