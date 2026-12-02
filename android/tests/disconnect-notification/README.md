@@ -12,6 +12,8 @@ python3 run.py --android-root /path/to/librepods/android
 ```
 
 `--service-source` accepts an old source snapshot to demonstrate the regression.
+When the selected checkout uses Rust audio-profile ownership, the runner builds
+and loads its host JNI library using the locked, cached Cargo dependencies.
 The script prints input hashes and fails if a production extraction boundary changes.
 Only the revocation method's visibility is changed for test access; extracted method
 bodies are unchanged. The actual registration calls bind the receiver to the tested
@@ -22,7 +24,7 @@ audio completion and deadlines are covered by `../ble-presence-lifecycle`.
 
 The harness controls Main/IO execution and Intent delivery. It verifies actual
 production subscription/receiver wiring rather than a test-only boolean deciding
-whether duplicate cleanup should occur. The Android framework, JNI, native socket
+whether duplicate cleanup should occur. The Android framework, native socket
 I/O, real Binder/profile behavior and notification rendering are not exercised.
 The stub notification update performs the production generation/ownership reset,
 while its platform, history, widget and rendering effects are intentionally absent.

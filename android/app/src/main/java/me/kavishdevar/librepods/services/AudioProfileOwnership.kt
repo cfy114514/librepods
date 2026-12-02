@@ -148,10 +148,21 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         advanceEpoch(restoring = true)
         // A policy call already in flight may forbid this profile after the wearer returns.
         // Its queued restore will run only if that call actually grants a release.
-        val pending = pendingReleases.filterValues { it.restorable && it.grantEpoch == grantEpoch }.keys
+        val pending = pendingProfilesForRestore()
         val requested = released + claimed + pending
         if (requested.isEmpty()) return null
         return Ticket(peer, mediaState.epoch, Operation.RESTORE, requested, (released + pending).toSet(), grantEpoch = grantEpoch)
+    }
+
+    private fun pendingProfilesForRestore(): List<Int> {
+        if (pendingReleases.isEmpty()) return emptyList()
+        val candidates = LongArray(pendingReleases.size * 2)
+        pendingReleases.entries.forEachIndexed { index, (profile, ticket) ->
+            val flags = if (ticket.restorable) NativeAudioProfileOwnership.RESTORABLE else 0L
+            candidates[index * 2] = (profile.toLong() and 0xffff_ffffL) or flags
+            candidates[index * 2 + 1] = ticket.grantEpoch
+        }
+        return NativeAudioProfileOwnership.pendingForRestore(candidates, grantEpoch).asList()
     }
 
     @Synchronized fun beginExplicitConnect(peer: String): Ticket = beginExplicitConnect(peer, userInitiated = true)
@@ -193,10 +204,11 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         isCurrent(ticket) && valid()
     }
 
-    @Synchronized private fun eligible(ticket: Ticket, profile: Int): Boolean =
-        isCurrent(ticket) && profile in ticket.profiles &&
-            (ticket.operation != Operation.EXPLICIT_CONNECT || activeExplicit?.pendingProfiles?.contains(profile) == true) &&
-            (ticket.operation != Operation.RESTORE || profile in released || profile in claimed)
+    @Synchronized private fun eligible(ticket: Ticket, profile: Int): Boolean {
+        if (!isCurrent(ticket) || profile !in ticket.profiles) return false
+        return NativeAudioProfileOwnership.allowProfile(ticket.operation.ordinal,
+            activeExplicit?.pendingProfiles?.contains(profile) == true, profile in released, profile in claimed)
+    }
 
     /** Register only a policy write about to enter Binder, not a pending profile lookup. */
     fun applyReleasePolicy(
@@ -217,9 +229,10 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     @Synchronized fun recordReleased(ticket: Ticket, profile: Int, accepted: Boolean) {
         val inFlight = pendingReleases[profile] === ticket
         if (inFlight) pendingReleases.remove(profile)
-        val belongsToGrant = inFlight && matches(ticket.address) && ticket.grantEpoch == grantEpoch
-        if ((isCurrent(ticket) || belongsToGrant) && ticket.operation == Operation.RELEASE && ticket.restorable &&
-            !mediaState.lost && profile in ticket.profiles && accepted) released.add(profile)
+        if (ticket.operation != Operation.RELEASE) return
+        if (NativeAudioProfileOwnership.grantRelease(isCurrent(ticket), inFlight && matches(ticket.address),
+                ticket.grantEpoch, grantEpoch, ticket.restorable, mediaState.lost,
+                profile in ticket.profiles, accepted)) released.add(profile)
     }
 
     @Synchronized fun recordRestored(ticket: Ticket, profile: Int) {
@@ -229,4 +242,19 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     }
 
     private fun matches(peer: String): Boolean = mediaState.selectedAddress(peer) != null
+}
+
+private object NativeAudioProfileOwnership {
+    init { System.loadLibrary("librepods_core") }
+
+    const val RESTORABLE = 1L shl 32
+
+    /** Alternating profile/flags and grant epoch in insertion order. */
+    external fun pendingForRestore(candidates: LongArray, grantEpoch: Long): IntArray
+
+    external fun allowProfile(operation: Int, stillPending: Boolean, released: Boolean, claimed: Boolean): Boolean
+
+    external fun grantRelease(current: Boolean, inFlightForPeer: Boolean,
+        ticketGrant: Long, grantEpoch: Long, restorable: Boolean, ownershipLost: Boolean,
+        requested: Boolean, accepted: Boolean): Boolean
 }

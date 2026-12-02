@@ -8,6 +8,11 @@ from regression_jvm import between, print_sources, render, run
 from regression_sources import battery_identity_source
 
 
+def ownership_requires_rust(source):
+    ownership = source / "services/AudioProfileOwnership.kt"
+    return "NativeAudioProfileOwnership" in ownership.read_text(encoding="utf-8")
+
+
 def collect_sources(here, source, args, build):
     service_path = args.service_source or source / "services/AirPodsService.kt"
     service = service_path.read_text(encoding="utf-8")
@@ -86,4 +91,5 @@ def collect_sources(here, source, args, build):
 
 if __name__ == "__main__":
     run(__file__, __doc__, "me.kavishdevar.librepods.services.DisconnectNotificationRegressionKt", collect_sources,
+        requires_rust=ownership_requires_rust,
         path_options=(("--service-source", "Optional service snapshot for proving an old regression"),))

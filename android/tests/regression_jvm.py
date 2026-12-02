@@ -36,6 +36,8 @@ def run(script, description, main_class, collect_sources, *, path_options=(), li
         jars.extend(matches)
     classpath = os.pathsep.join(map(str, jars))
     source = args.android_root.resolve() / "app/src/main/java/me/kavishdevar/librepods"
+    if callable(requires_rust):
+        requires_rust = requires_rust(source)
     with tempfile.TemporaryDirectory(prefix=f"librepods-{here.name}-") as temporary:
         build = Path(temporary)
         sources = [here.parent / "platform/Log.kt", *collect_sources(here, source, args, build)]

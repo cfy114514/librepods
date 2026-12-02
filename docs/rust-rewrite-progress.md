@@ -344,4 +344,16 @@ The redaction replay matched `41c002b` for 37,332 packet traces and 40,007 resto
 
 FOSS and Play Debug each built and passed 776 JVM tests and Android Lint. Rust passed 18 unit tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks and contained the new JNI entry points on all four ABIs. Head tracking startup on paired devices and Liquid Glass pixels still require device verification.
 
+## Audio profile reconnect grants and camera readiness
+
+Rust selects which in-flight policy writes can enroll a profile for restore, decides whether a returned release earns a grant, and checks each enrolled profile against its live grant at Binder admission. Android retains exact ticket identity, the separate media and grant epochs, the order of the profile sets, Binder calls, and its ownership monitor.
+
+Rust parses fragmented camera process output for the readiness line and shares the stem shortcut package grammar with the camera's dotted-name rule. Android owns process creation, its readiness deadline and interruption checks, and camera command delivery.
+
+The audio replay matched `51b86f3` across 4,180 scenarios and 356,226 trace rows, including ordered tickets, synchronous reentry, failed policy calls, and results delivered after ownership changes. A separate 48-case replay covered nested Binder calls, concurrent pending profiles and signed profile IDs. The camera replay matched the same revision for 26,187 simulated process runs and 197,511 package names, including the order of permission checks, reads, writes and cleanup.
+
+The disconnect harness builds and loads the host library when the selected checkout uses the native audio grant policy. Both revisions passed 18 disconnect cases, 56 BLE presence scenarios and 43 focused ownership tests.
+
+FOSS and Play Debug each built and passed 781 JVM tests and Android Lint. Rust passed 20 unit tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the audio grant and camera JNI entry points. Audio reconnects and camera actions on paired devices, plus Liquid Glass pixels, still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

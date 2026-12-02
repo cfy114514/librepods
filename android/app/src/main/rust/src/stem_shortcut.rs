@@ -5,6 +5,8 @@ use jni::{
 };
 use std::{ptr, str};
 
+mod camera;
+
 const APP_PREFIX: &str = "1|app|";
 const ACTION_PREFIX: &str = "1|action|";
 const CAMERA: jint = -1;
@@ -16,8 +18,9 @@ enum Target {
     Alarms,
 }
 
-fn parse_package(name: &str) -> Option<Target> {
-    let valid = (1..=255).contains(&name.len())
+fn valid_package(name: &str, require_multiple_parts: bool) -> bool {
+    (1..=255).contains(&name.len())
+        && (!require_multiple_parts || name.contains('.'))
         && name.as_bytes().split(|&byte| byte == b'.').all(|part| {
             part.split_first().is_some_and(|(first, rest)| {
                 first.is_ascii_alphabetic()
@@ -25,8 +28,11 @@ fn parse_package(name: &str) -> Option<Target> {
                         .iter()
                         .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
             })
-        });
-    valid.then_some(Target::App)
+        })
+}
+
+fn parse_package(name: &str) -> Option<Target> {
+    valid_package(name, false).then_some(Target::App)
 }
 
 fn parse_action(action: &str) -> Option<Target> {

@@ -39,6 +39,22 @@ class AudioProfileOwnershipTest {
         assertNull(state.beginRestore(peer))
     }
 
+    @Test fun distinctProfileIdsRetainIndependentRestoreGrants() {
+        val profiles = linkedSetOf(Int.MIN_VALUE, 0, 64, Int.MAX_VALUE)
+        val owner = AudioProfileOwnership(profiles).apply { select(peer) }
+        val release = owner.beginRelease(peer, restorable = true)!!
+        owner.recordReleased(release, Int.MIN_VALUE, accepted = true)
+        owner.recordReleased(release, 64, accepted = true)
+        owner.recordReleased(release, 128, accepted = true)
+        val restore = owner.beginRestore(peer)!!
+        assertEquals(listOf(Int.MIN_VALUE, 64), restore.profiles.toList())
+        assertEquals(restore.profiles, restore.releasedProfiles)
+        assertTrue(owner.withCurrent(restore, Int.MIN_VALUE) { owner.recordRestored(restore, Int.MIN_VALUE) })
+        assertFalse(owner.withCurrent(restore, Int.MIN_VALUE) { fail("Cleared profile ran again") })
+        assertTrue(owner.withCurrent(restore, 64) {})
+        assertFalse(owner.withCurrent(restore, 0) { fail("Another profile borrowed a restore grant") })
+    }
+
     @Test fun socketDropKeepsAcceptedForbiddenPoliciesButInvalidatesOldCallbacks() {
         releaseProfile(a2dp)
         val oldRestore = state.beginRestore(peer)!!
@@ -437,5 +453,35 @@ class AudioProfileOwnershipTest {
         assertTrue(state.applyReleasePolicy(ticket, a2dp) { state.beginExplicitConnect(peer); true })
         assertFalse(state.hasReleased(peer))
         assertNull(state.beginRestore(peer))
+    }
+
+    @Test fun aNonRestorablePolicyWriteNeverOffersOrGrantsARestoreWhileInFlight() {
+        val release = state.beginRelease(peer, restorable = false)!!
+        assertTrue(state.applyReleasePolicy(release, a2dp) {
+            assertNull(state.beginRestore(peer))
+            assertFalse(state.hasReleased(peer))
+            true
+        })
+        assertFalse(state.isCurrent(release))
+        assertFalse(state.hasReleased(peer))
+        assertNull(state.beginRestore(peer))
+    }
+
+    @Test fun aRestoreWithAcceptedAndPendingReleasesChecksEachProfileAtExecution() {
+        releaseProfile(a2dp)
+        val release = state.beginRelease(peer, restorable = true)!!
+        lateinit var restore: AudioProfileOwnership.Ticket
+        assertTrue(state.applyReleasePolicy(release, headset) {
+            restore = state.beginRestore(peer)!!
+            assertEquals(listOf(a2dp, headset), restore.profiles.toList())
+            assertEquals(restore.profiles, restore.releasedProfiles)
+            assertTrue(state.withCurrent(restore, a2dp) {})
+            assertFalse(state.withCurrent(restore, headset) { fail("A pending write cannot restore audio yet") })
+            true
+        })
+        assertTrue(state.withCurrent(restore, headset) { state.recordRestored(restore, headset) })
+        assertFalse(state.withCurrent(restore, headset) { fail("Completed profile no longer has a grant") })
+        assertTrue(state.withCurrent(restore, a2dp) { state.recordRestored(restore, a2dp) })
+        assertFalse(state.hasReleased(peer))
     }
 }

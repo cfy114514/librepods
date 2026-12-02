@@ -45,4 +45,13 @@ class CameraForegroundStateTest {
         assertFalse(validCameraPackage(""))
         assertTrue(validCameraPackage("net.example.camera2"))
     }
+
+    @Test fun cameraPackagesRequireADotAndKeepTheAsciiAndLengthBoundaries() {
+        assertTrue(validCameraPackage("A.B2_0"))
+        assertTrue(validCameraPackage("A." + "b".repeat(253)))
+        for (value in listOf("Camera", "a..b", "a._b", "a.0b", "a.é", "a.\uD800", "a.\u0000",
+            "A." + "b".repeat(254))) {
+            assertFalse(validCameraPackage(value))
+        }
+    }
 }
