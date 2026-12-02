@@ -13,11 +13,12 @@ Closing a bottom popup releases that window's display state. The last authentica
 lid state survives BLE advertising gaps, scanner restarts and service recreation within
 the same app process. A gap can dismiss the current card. Later advertisements with the
 same open state leave it dismissed. An authenticated close followed by an open can show
-the card again. A selected device or identity change,
-Bluetooth turning off, or an explicitly reported Classic disconnection resets the lid
-observation for the next connection. A late dismissal from an older window cannot clear
-the replacement window's state. Queued work is rechecked against the current service,
-selected peer, identity key, lid state, setting and permission before attaching a view.
+the card again. Changing the selected device or identity and turning Bluetooth off
+reset the lid observation. The first explicit Classic disconnect also resets it.
+The next explicit Classic connection allows a later disconnect to reset it again.
+Service recreation in the same process retains that record. Each window owns its
+dismissal callback. Before attaching a view, the app checks the current service,
+selected peer, identity key, lid state, setting and permission.
 
 Window attachment reports success explicitly. A failed attachment or setup step
 cleans up the receiver, timer, animation and video resources and does not mark the
@@ -46,6 +47,13 @@ The current cases also check that a genuine close and reopen, a connection reset
 and a different selected identity can display the popup. All 39 scan ordering and 31
 popup trigger cases passed. FOSS and Play Debug each built and passed 811 JVM tests
 and Android Lint.
+
+The duplicate Classic disconnect cases reproduce two unwanted openings on `07cbc0e`.
+The updated 33-case popup suite covers a duplicate disconnect and a reported Classic
+reconnection followed by repeated disconnects. The 40-case BLE scan suite covers the
+same record across a manager replacement and an event from the retired manager.
+All seven affected standalone suites passed 248 cases. FOSS and Play Debug each
+built and passed 812 JVM tests and Android Lint.
 
 Manual follow-up should cover repeated lid openings while connected, process death
 with the lid still open, startup with Bluetooth disabled followed by enabling it,

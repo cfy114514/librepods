@@ -22,10 +22,11 @@ def collect_sources(here, source, args, build):
     timeout_ms, = re.findall(r'(?m)^        private const val LID_CLOSE_TIMEOUT_MS = ([0-9]+)L$', ble)
     # A platform scan restart must retain or clear the lid exactly as that source did.
     stop = between(ble, '    fun stopScanning()', '    private fun processScanResult(')
-    stop = stop.split('    internal fun resetLidObservation()', 1)[0]
+    reset_marker = '    internal fun resetLidObservation('
+    stop = stop.split(reset_marker, 1)[0]
     scan_retirement, = re.findall(r'(?m)^\s*(synchronized\(lidState\) \{ lidState\.(?:pause|reset)\(\) \})$', stop)
-    reset = (between(ble, '    internal fun resetLidObservation()', '    private fun processScanResult(')
-             if '    internal fun resetLidObservation()' in ble else '')
+    reset = (between(ble, reset_marker, '    private fun processScanResult(')
+             if reset_marker in ble else '')
     replacements = {
         'POPUP': between(service, '    var popupShown = false',
                          '    var islandOpen = false' if '    var islandOpen = false' in service else '    private var islandWindow:'),
@@ -34,7 +35,7 @@ def collect_sources(here, source, args, build):
         'BLE_EXPIRY': timeout,
         'BLE_RESET': reset,
         'BLE_HISTORY': ('    private val popupLidHistory = me.kavishdevar.librepods.bluetooth.ProcessBleLidHistory.claim(Any())'
-                        if 'popupLidHistory.reset()' in reset else ''),
+                        if 'popupLidHistory.reset(' in reset else ''),
         'BLE_SCAN_RETIREMENT': scan_retirement,
         'LID_TIMEOUT_MS': timeout_ms,
         'SCAN': between(service, '    @Volatile private var bleScanningRequested = false', '    companion object {\n        private val pendingAudioProfiles') if current else '',
@@ -45,6 +46,8 @@ def collect_sources(here, source, args, build):
         'ADAPTER': between(service, '            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {', '            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)'),
         'ACL': between(service, '                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {',
                        '                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {'),
+        'ACL_CONNECTED': between(service, '                BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_UUID -> {',
+                                 '\n            }\n        }\n    }\n\n    val externalBroadcastFilter'),
     }
     if current:
         assert any(tracking in service for tracking in (

@@ -1569,9 +1569,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             (key == "show_bottom_sheet_popup" && !preferences.getBoolean(key, true))) dismissPopup()
     }
 
-    private fun resetPopupLid() {
-        if (::bleManager.isInitialized) bleManager.resetLidObservation()
-        dismissPopup()
+    private fun resetPopupLid(disconnectedPeer: String? = null) {
+        if (!::bleManager.isInitialized || bleManager.resetLidObservation(disconnectedPeer)) dismissPopup()
     }
 
     private fun dismissPopup() {
@@ -2138,10 +2137,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             val target = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
             when (action) {
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    if (target.address.equals(selectedPeer(), ignoreCase = true) &&
+                    val peer = selectedPeer()
+                    if (peer != null && target.address.equals(peer, ignoreCase = true) &&
                         intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_BREDR) == BluetoothDevice.TRANSPORT_BREDR) {
                         resetConnectedIsland()
-                        if (intent.hasExtra(BluetoothDevice.EXTRA_TRANSPORT)) resetPopupLid()
+                        if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, -1) == BluetoothDevice.TRANSPORT_BREDR) {
+                            resetPopupLid(peer)
+                        }
                     }
                 }
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
@@ -2162,6 +2164,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     }
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_UUID -> {
+                    if (action == BluetoothDevice.ACTION_ACL_CONNECTED &&
+                        intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, -1) == BluetoothDevice.TRANSPORT_BREDR) {
+                        val peer = selectedPeer()
+                        if (peer != null && target.address.equals(peer, ignoreCase = true) && ::bleManager.isInitialized)
+                            bleManager.classicConnected(peer)
+                    }
                     if (isKnownAirPods(target)) attachControlIfAudioConnected(target)
                     // Avoid proactively creating an SDP/ACL link to idle paired devices.
                 }

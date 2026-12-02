@@ -36,12 +36,15 @@ internal object ProcessBleLidHistory {
     private var application: Any? = null
     private var owner: Lease? = null
     private var last: Observation? = null
+    private var disconnectedPeer: String? = null
 
     class Lease internal constructor() : Closeable {
         fun observe(peer: String, irk: String?, timestampNanos: Long, lidOpen: Boolean): Boolean? =
             ProcessBleLidHistory.observe(this, peer, irk, timestampNanos, lidOpen)
 
-        fun reset() = ProcessBleLidHistory.reset(this)
+        fun reset(disconnectedPeer: String? = null) = ProcessBleLidHistory.reset(this, disconnectedPeer)
+
+        fun classicConnected(peer: String) = ProcessBleLidHistory.classicConnected(this, peer)
 
         override fun close() = ProcessBleLidHistory.release(this)
     }
@@ -50,6 +53,7 @@ internal object ProcessBleLidHistory {
         if (this.application !== application) {
             this.application = application
             last = null
+            disconnectedPeer = null
         }
         return Lease().also { owner = it }
     }
@@ -68,8 +72,15 @@ internal object ProcessBleLidHistory {
         return changed
     }
 
-    @Synchronized private fun reset(lease: Lease) {
-        if (owner === lease) last?.lidOpen = null
+    @Synchronized private fun reset(lease: Lease, disconnectedPeer: String?): Boolean {
+        if (owner !== lease || (disconnectedPeer != null && this.disconnectedPeer == disconnectedPeer)) return false
+        this.disconnectedPeer = disconnectedPeer
+        last?.lidOpen = null
+        return true
+    }
+
+    @Synchronized private fun classicConnected(lease: Lease, peer: String) {
+        if (owner === lease && disconnectedPeer == peer) disconnectedPeer = null
     }
 
     @Synchronized private fun release(lease: Lease) {

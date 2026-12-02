@@ -589,6 +589,29 @@ private fun recreationRetainsOnlyThePopupWatermark() = Fixture().use { f ->
     } finally { successor.stopScanning() }
 }
 
+private fun recreationRetainsTheClassicDisconnectBoundary() = Fixture().use { f ->
+    SystemClock.now = 2_000; f.single(seen = 2_000)
+    check(f.manager.resetLidObservation(OWNER))
+    SystemClock.now = 3_000; f.single(seen = 3_000)
+    check(f.lids == listOf(true, true))
+    f.manager.stopScanning()
+
+    val successor = f.startManager()
+    try {
+        check(!successor.resetLidObservation(OWNER)) { "Service replacement accepted a duplicate Classic disconnect" }
+        f.manager.classicConnected(OWNER)
+        check(!successor.resetLidObservation(OWNER)) { "A retired service recorded Classic connection evidence" }
+        SystemClock.now = 4_000; f.single(seen = 4_000)
+        check(f.lids == listOf(true, true))
+
+        successor.classicConnected(OWNER)
+        check(successor.resetLidObservation(OWNER))
+        SystemClock.now = 5_000; f.single(seen = 5_000)
+        check(f.lids == listOf(true, true, true))
+        check(!successor.resetLidObservation(OWNER))
+    } finally { successor.close() }
+}
+
 private fun replacementServiceDoesNotShareLidEvidenceWithAnotherIdentity() = Fixture().use { f ->
     SystemClock.now = 5_000; f.single(seen = 5_000)
     f.manager.stopScanning()
@@ -709,6 +732,7 @@ fun main() {
         "silence dismisses without rearming lid" to ::silenceDismissesWithoutRearmingTheLid,
         "service recreation does not replay an open lid" to ::serviceRecreationDoesNotReplayAnOpenLid,
         "recreation retains only the popup watermark" to ::recreationRetainsOnlyThePopupWatermark,
+        "recreation retains the classic disconnect boundary" to ::recreationRetainsTheClassicDisconnectBoundary,
         "replacement service does not share lid evidence with another identity" to ::replacementServiceDoesNotShareLidEvidenceWithAnotherIdentity,
         "new IRK resets ordering" to ::changingIrkResetsOrderingForTheNewIdentity,
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,

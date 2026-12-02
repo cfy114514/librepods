@@ -86,7 +86,9 @@ private object BluetoothAdapter {
 }
 private class BluetoothDevice(val address: String) {
     companion object {
+        const val ACTION_ACL_CONNECTED = "acl-connected"
         const val ACTION_ACL_DISCONNECTED = "acl-disconnected"
+        const val ACTION_UUID = "uuid"
         const val EXTRA_TRANSPORT = "transport"
         const val TRANSPORT_BREDR = 1
         const val TRANSPORT_LE = 2
@@ -135,6 +137,8 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     private fun invalidateConnectionObservations() { observationInvalidations++ }
     private fun resetConnectedIsland() = Unit
     private fun selectedPeer() = sharedPreferences.getString("mac_address", null)
+    private fun isKnownAirPods(target: BluetoothDevice) = true
+    private fun attachControlIfAudioConnected(target: BluetoothDevice) = Unit
     // Actual BLE presence retirement is verified by tests/ble-presence-lifecycle.
     private fun expireBlePresence() = Unit
     fun adapter(enabled: Boolean) {
@@ -150,11 +154,18 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
         bleManager.stopScanning()
         bleManager.startScanning(owner)
     }
-    fun disconnect(address: String = PEER, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) {
+    fun disconnect(address: String = PEER, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) =
+        classicLinkEvent(BluetoothDevice.ACTION_ACL_DISCONNECTED, address, transport)
+    fun connect(address: String = PEER, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) =
+        classicLinkEvent(BluetoothDevice.ACTION_ACL_CONNECTED, address, transport)
+    fun reportUuid() = classicLinkEvent(BluetoothDevice.ACTION_UUID, PEER, BluetoothDevice.TRANSPORT_BREDR)
+
+    private fun classicLinkEvent(action: String, address: String, transport: Int?) {
         val target = BluetoothDevice(address)
         val intent = Intent(transport)
-        when (BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+        when (action) {
 @@ACL@@
+@@ACL_CONNECTED@@
         }
     }
     fun changePreference(key: String, value: String) {
@@ -249,6 +260,39 @@ fun main() {
         service.disconnect(PEER.lowercase())
         service.advertisement(true)
         check(PopupWindow.opens == 2 && service.popupShown) { "Explicit Classic disconnect did not rearm the lid" }
+    }
+    scenario("duplicate selected Classic disconnect cannot rearm the same open lid") { service ->
+        service.advertisement(true); last().finishClose()
+        service.disconnect()
+        service.advertisement(true); last().finishClose()
+        check(PopupWindow.opens == 2) { "First Classic disconnect did not rearm the lid" }
+
+        service.disconnect(PEER.lowercase())
+        service.advertisement(true)
+        check(PopupWindow.opens == 2) { "Duplicate Classic disconnect rearmed the open lid" }
+
+        service.connect(OTHER_PEER)
+        service.connect(transport = BluetoothDevice.TRANSPORT_LE)
+        service.connect(transport = null)
+        service.reportUuid()
+        service.disconnect()
+        service.advertisement(true)
+        check(PopupWindow.opens == 2) { "Unrelated connection evidence admitted another Classic disconnect" }
+    }
+    scenario("reported Classic reconnection permits one later disconnect and leaves physical lid edges intact") { service ->
+        service.advertisement(true); last().finishClose()
+        service.disconnect(); service.advertisement(true); last().finishClose()
+
+        service.advertisement(false); service.advertisement(true); last().finishClose()
+        check(PopupWindow.opens == 3) { "Authenticated lid reopening was suppressed" }
+
+        service.connect(PEER.lowercase())
+        service.advertisement(true)
+        check(PopupWindow.opens == 3) { "Classic connect replayed the still-open lid" }
+        service.disconnect(); service.advertisement(true); last().finishClose()
+        check(PopupWindow.opens == 4) { "Disconnect after Classic reconnection did not rearm the lid" }
+        service.disconnect(); service.advertisement(true)
+        check(PopupWindow.opens == 4) { "Following Classic disconnect rearmed twice" }
     }
     scenario("lid close retires current window and rearms next opening") { service ->
         service.advertisement(true); val old = last()

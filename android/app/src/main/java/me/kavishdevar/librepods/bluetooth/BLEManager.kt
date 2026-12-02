@@ -272,10 +272,13 @@ class BLEManager(private val context: Context) : Closeable {
         mostRecentAddress = null
     }
 
-    internal fun resetLidObservation() = synchronized(scanStateLock) {
+    internal fun resetLidObservation(disconnectedPeer: String? = null): Boolean = synchronized(scanStateLock) {
+        if (!popupLidHistory.reset(disconnectedPeer)) return@synchronized false
         synchronized(lidState) { lidState.reset() }
-        popupLidHistory.reset()
+        true
     }
+
+    internal fun classicConnected(peer: String) = popupLidHistory.classicConnected(peer)
 
     private fun processScanResult(result: ScanResult, isCurrent: () -> Boolean) {
         try {

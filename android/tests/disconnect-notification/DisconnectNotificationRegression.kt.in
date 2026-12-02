@@ -27,7 +27,7 @@ private object Manifest { object permission { const val BLUETOOTH_CONNECT = "blu
 private class BLEManager {
     class Status(val lidOpen: Boolean = true)
     fun getMostRecentStatus() = Status()
-    fun resetLidObservation() = Unit
+    fun resetLidObservation(disconnectedPeer: String? = null): Boolean = true
 }
 private class ControlObservations(val socket: BluetoothSocket) {
     var att: BluetoothSocket? = null
