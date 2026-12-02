@@ -56,6 +56,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Connection cleanup, live audio, headset metadata and shared scaffold | 26,082 | −23.50% |
 | Profile registration, retired AACP sends and connection island | 25,999 | −23.75% |
 | Widget publication, Material backdrop and retired Quick Settings dialog | 25,440 | −25.38% |
+| Connected settings, camera form retirement and PCM16 fast path | 25,243 | −25.96% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -85,4 +86,12 @@ Removed the retired Quick Settings activity and its private volume controls, acc
 
 The FOSS and Play Debug builds each passed 628 JVM tests after the retirement work. The difference from 640 comes from the twelve tests for the retired dialog's volume session. Both Debug APKs were rebuilt after the information cleanup, and FOSS passed twenty focused AACP validation and information-cache tests. Rust and the standalone head-tracking regressions passed eight and twenty-six cases respectively.
 
-Reaching half requires a further reduction of 8,393 lines. The next reduction target is the connected settings sections that forward data and callbacks through single-use adapters. AirPods streaming, connected-device settings pages, Quick Settings mode changes on a paired headset, and frame timing still need a physical Android device.
+Connected settings use the existing shared list and toggle components directly. The listening-mode selector and sleep timer reuse their available modes while retaining their separate current-mode defaults. On the Android 36 emulator, the demo settings passed Apple and Material scrolling, audio and connection row checks, and serial-number cycling in both light and dark mode. The eight top and bottom app-content captures matched the previous build pixel for pixel.
+
+The active Camera Control route owns the package field after the old App Settings form and its store entry were removed. The emulator rejected an invalid package, saved a valid package without surrounding spaces, and cleared the override when the field was blank.
+
+Idle and stationary-pressed Liquid Glass buttons skip drag geometry and continue applying pressure scaling. The transform matched the previous output over 2,240 JVM comparisons. In the Apple emulator appearance, the Settings back button's resting, dragged and settled regions matched in both themes. The largest mean channel difference during the held press was 0.0173 out of 255. A normal tap still navigated back.
+
+Rust reads PCM16 WAV blocks directly into its sample buffer. The new regression checks a full block, a short final block and the untouched output tail. On the Windows host JNI benchmark, 2,048-sample blocks went from 809 to 659 ns. The 1,024-sample playback block showed no clear improvement. FOSS and Play Debug each built and passed 629 JVM tests. The standalone WAV and Rust suites passed seven and eight cases respectively.
+
+Reaching half requires a further reduction of 8,196 lines. The next candidate is repeated live battery snapshot reads across the service's broadcasts, Bluetooth metadata and notifications. AirPods streaming, hearing controls for paired models, Quick Settings mode changes and Android frame timing still need a physical Android device.
