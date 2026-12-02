@@ -151,7 +151,7 @@ class AacpPacketValidationTest {
         } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun informationRangesHandlePaddingAndPreserveKotlinUtf8Replacement() {
+    @Test fun informationFieldsHandlePaddingAndPreserveKotlinUtf8Replacement() {
         val header = byteArrayOf(4, 0, 4, 0, 0x1d, 0, 2, -43, 0, 4, 0, 0)
         val name = "耳机 🎧"
         val malformedUtf8 = byteArrayOf(0xed.toByte(), 0xa0.toByte(), 0x80.toByte())
@@ -168,7 +168,25 @@ class AacpPacketValidationTest {
             "S", "V1", "V2", "H", "U", "L", "R", "V3"), manager.parseInformationPacket(full))
     }
 
-    @Test fun informationRangesRetainOffsetsAcrossTheNativeBufferLimit() {
+    @Test fun informationFieldsPreserveReplacementForConsecutiveMalformedBytes() {
+        val header = byteArrayOf(4, 0, 4, 0, 0x1d, 0, 0, 4, 0)
+        val name = "AirPods".encodeToByteArray()
+        val malformedFields = listOf(
+            byteArrayOf(-19, -96, -128, -19, -65, -65),
+            byteArrayOf(-32, -128, -128, -31, -128, 65),
+            byteArrayOf(-16, -113, -65, -65, -12, -112, -128, -128),
+            byteArrayOf(-16, -112, -128, -128, -30, -126),
+            byteArrayOf(-128, -64, -81, -1, -30, -126, -84),
+        )
+        for (malformed in malformedFields) {
+            val packet = header + malformed + 0.toByte() + name
+            val information = manager.parseInformationPacket(packet)
+            assertEquals(malformed.decodeToString(), information.name)
+            assertEquals("AirPods", information.modelNumber)
+        }
+    }
+
+    @Test fun informationFieldsKeepWireOrderAcrossTheNativeBufferLimit() {
         val header = byteArrayOf(4, 0, 4, 0, 0x1d, 0, 0, 4, 0)
         val suffix = "\u0000\u0000A3048".encodeToByteArray()
         val nameEnding = "耳🎧"
@@ -180,8 +198,6 @@ class AacpPacketValidationTest {
             assertEquals(name, information.name)
             assertEquals("A3048", information.modelNumber)
             assertEquals("", information.manufacturer)
-            assertArrayEquals(intArrayOf(header.size, packetSize - suffix.size),
-                NativeAacp.informationRanges(packet).copyOfRange(0, 2))
         }
     }
 

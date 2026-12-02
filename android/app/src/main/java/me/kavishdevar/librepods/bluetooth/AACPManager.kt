@@ -795,27 +795,19 @@ class AACPManager {
     }
 
     fun parseInformationPacket(packet: ByteArray): AirPodsInformation {
-        val ranges = NativeAacp.informationRanges(packet)
-        var index = 0
-        fun nextField(): String {
-            val start = ranges[index]
-            val end = ranges[index + 1]
-            index += 2
-            return packet.decodeToString(start, end)
-        }
-
+        val fields = NativeAacp.informationFields(packet)
         return AirPodsInformation(
-            name = nextField(),
-            modelNumber = nextField(),
-            manufacturer = nextField(),
-            serialNumber = nextField(),
-            version1 = nextField(),
-            version2 = nextField(),
-            hardwareRevision = nextField(),
-            updaterIdentifier = nextField(),
-            leftSerialNumber = nextField(),
-            rightSerialNumber = nextField(),
-            version3 = nextField(),
+            name = fields[0],
+            modelNumber = fields[1],
+            manufacturer = fields[2],
+            serialNumber = fields[3],
+            version1 = fields[4],
+            version2 = fields[5],
+            hardwareRevision = fields[6],
+            updaterIdentifier = fields[7],
+            leftSerialNumber = fields[8],
+            rightSerialNumber = fields[9],
+            version3 = fields[10],
         )
     }
 

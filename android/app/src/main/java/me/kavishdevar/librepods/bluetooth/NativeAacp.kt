@@ -40,8 +40,8 @@ internal object NativeAacp {
     /** Writes three unsigned component, level and status triples in wire order, or returns false for a wrong-sized packet. */
     external fun decodeBatteryReadings(packet: ByteArray, readings: IntArray): Boolean
 
-    /** Start and exclusive end offsets for the 11 information fields. */
-    external fun informationRanges(packet: ByteArray): IntArray
+    /** The 11 information fields in wire order, with empty strings for absent fields. */
+    external fun informationFields(packet: ByteArray): Array<String>
 
     /** Each record packs the address in the low six bytes, followed by info1 and info2. */
     external fun decodeConnectedDevices(packet: ByteArray): LongArray

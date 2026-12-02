@@ -6,6 +6,7 @@ mod battery_session;
 mod battery_view;
 mod ble_status;
 mod card_shape;
+mod connection_health;
 mod equalizer;
 mod gesture;
 mod head_tracking;

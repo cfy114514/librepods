@@ -1,8 +1,8 @@
 use jni::JNIEnv;
 use jni::errors::{Error, Result as JniResult};
-use jni::objects::{JByteArray, JIntArray, JObject, JString};
+use jni::objects::{JByteArray, JIntArray, JObject, JString, JValue};
 use jni::sys::{
-    JNI_FALSE, JNI_TRUE, jboolean, jbyte, jbyteArray, jint, jintArray, jlong, jlongArray,
+    JNI_FALSE, JNI_TRUE, jboolean, jbyte, jbyteArray, jint, jlong, jlongArray, jobjectArray,
 };
 use std::ptr;
 
@@ -422,34 +422,29 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
 const INFORMATION_FIELDS: usize = 11;
 const INFORMATION_PAYLOAD_OFFSET: usize = 6;
 
-fn information_ranges(payload: &[i8]) -> Result<[jint; INFORMATION_FIELDS * 2], &'static str> {
+fn information_fields(payload: &[u8]) -> Result<[&[u8]; INFORMATION_FIELDS], &'static str> {
     let mut fields = payload
         .split(|&byte| byte == 0)
         .skip(1)
         .filter(|field| !field.is_empty());
     // The first field after the binary prefix precedes the device name.
     fields.next().ok_or("Information packet has no fields")?;
-    let mut ranges = [(INFORMATION_PAYLOAD_OFFSET + payload.len()) as jint; INFORMATION_FIELDS * 2];
-    for (range, field) in ranges.as_chunks_mut::<2>().0.iter_mut().zip(fields) {
-        let start = field.as_ptr().addr() - payload.as_ptr().addr() + INFORMATION_PAYLOAD_OFFSET;
-        *range = [start as jint, (start + field.len()) as jint];
-    }
-    Ok(ranges)
+    Ok(std::array::from_fn(|_| fields.next().unwrap_or_default()))
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_informationRanges(
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_informationFields(
     env: JNIEnv,
     _: JObject,
     packet: JByteArray,
-) -> jintArray {
+) -> jobjectArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let size = env.get_array_length(&packet)? as usize;
         if size <= INFORMATION_PAYLOAD_OFFSET {
             return invalid_packet(env, "Truncated information packet");
         }
         let payload_size = size - INFORMATION_PAYLOAD_OFFSET;
-        let mut storage = [0; 256];
+        let mut storage = [0u8; 256];
         let mut oversized;
         let payload = if let Some(bytes) = storage.get_mut(..payload_size) {
             bytes
@@ -457,10 +452,44 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inform
             oversized = vec![0; payload_size];
             &mut oversized[..]
         };
-        env.get_byte_array_region(packet, INFORMATION_PAYLOAD_OFFSET as jint, payload)?;
-        let ranges = information_ranges(payload).or_else(|message| invalid_packet(env, message))?;
-        let output = env.new_int_array(ranges.len() as jint)?;
-        env.set_int_array_region(&output, 0, &ranges)?;
+        // SAFETY: i8 and u8 have the same size and alignment, and all bit patterns are valid.
+        let bytes =
+            unsafe { std::slice::from_raw_parts_mut(payload.as_mut_ptr().cast(), payload_size) };
+        env.get_byte_array_region(&packet, INFORMATION_PAYLOAD_OFFSET as jint, bytes)?;
+        let fields = information_fields(payload).or_else(|message| invalid_packet(env, message))?;
+        let string_class = env.find_class("java/lang/String")?;
+        let string_class = env.auto_local(string_class);
+        let output =
+            env.new_object_array(INFORMATION_FIELDS as jint, &*string_class, JObject::null())?;
+        let mut utf8 = None;
+        for (index, field) in fields.into_iter().enumerate() {
+            let value = match std::str::from_utf8(field) {
+                Ok(text) => JObject::from(env.new_string(text)?),
+                Err(_) => {
+                    // Keep the platform's UTF-8 replacement grouping for malformed input.
+                    let charset = if let Some(charset) = &utf8 {
+                        charset
+                    } else {
+                        let charset = env
+                            .get_static_field(
+                                "java/nio/charset/StandardCharsets",
+                                "UTF_8",
+                                "Ljava/nio/charset/Charset;",
+                            )?
+                            .l()?;
+                        utf8.insert(env.auto_local(charset))
+                    };
+                    let field = env.byte_array_from_slice(field)?;
+                    let field = env.auto_local(field);
+                    env.new_object(
+                        &*string_class,
+                        "([BLjava/nio/charset/Charset;)V",
+                        &[JValue::Object(&field), JValue::Object(charset)],
+                    )?
+                }
+            };
+            env.set_object_array_element(&output, index as jint, &*env.auto_local(value))?;
+        }
         Ok(output.into_raw())
     })
 }

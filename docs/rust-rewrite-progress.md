@@ -10,7 +10,7 @@
 - AACP battery packets are decoded once in Rust. Live state and history share the unsigned readings in their original order. Missing levels preserve the last known percentage in live state without creating a history reading.
 - The Rust AACP control codec builds both bare commands and complete send frames, and preserves the variable number of leading AACP headers on input. The service receives the already parsed command so the normal receive path decodes it once.
 - The ATT reader uses the receive buffer directly for frame inspection. Only an accepted reply or a notification value gets an owned copy, so queued data survives the next read.
-- Rust locates AACP device-information fields and validates connected-device framing. Kotlin still applies its UTF-8 replacement rules, formats addresses in wire order, and owns the session snapshot.
+- Rust decodes AACP device-information fields and validates connected-device framing. The platform decoder supplies replacement characters for malformed UTF-8, while Kotlin formats addresses in wire order and owns the session snapshot.
 - Rust validates proximity-key entry headers without reading the key values. Android copies the selected keys only after validation and still accepts the firmware's complete single-key reply. New packet diagnostics hide the key payload and existing app history is redacted when loaded. Previously exported logs are outside this change.
 - Rust decodes AACP audio-source and stem events. Audio-source and TiPi routing replies now carry the sender address and metadata in one JNI return value, avoiding both temporary arrays previously used to reverse the address.
 - Rust decodes ear detection and conversation awareness once per notification. Android keeps its existing broadcast values and media policy, including the different broadcast positions and policy tail in extended ear-detection frames.
@@ -24,7 +24,7 @@
 - Rust checks the AACP header and minimum payload size and returns the unsigned opcode in one call for normal dispatch. The short-packet diagnostics, unknown opcode callbacks and borrowed head-motion fast path preserve their previous behavior.
 - Custom EQ writes now build the full wire frame in Rust, removing the extra JVM byte array from direct sends and queued slider updates. Exact bare packet bytes remain available. Custom EQ readback returns its fields as a JNI primitive, preserving the unsigned length, signed state and band values, and tolerance for trailing bytes.
 - Rust builds the four legacy head-tracking start and stop variants and the discovered-service request in a single JNI output. The discovered path skips preparing a legacy packet. Exact bare and framed fixtures cover all legacy variants and the two-byte service ID.
-- The AACP device-information decoder reads the payload into a 256-byte Rust stack buffer, which fits the documented 222-byte frame. Longer frames use one allocation, with the same field offsets, padding rules and Kotlin UTF-8 decoding.
+- The AACP device-information decoder reads the payload into a 256-byte Rust stack buffer, which fits the documented 222-byte frame. Longer frames use a heap buffer and the same field scanner.
 - The FOSS and Play debug APKs built and each passed all 639 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
 
 ## Signed release checkpoint
@@ -273,5 +273,17 @@ Host JNI replay matched `b93d837` for 1,250,804 rename inputs and 86,000 timer i
 FOSS and Play Debug each built and passed 744 JVM tests and Android Lint. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. The rename and sleep timer JNI entry points were present on all four ABIs.
 
 The standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. On-device rename, Android alarm delivery and Liquid Glass pixels still require device verification.
+
+## Connection health and device information
+
+Rust classifies connection health from the platform sample, both audio profiles, the control link, and the foreground service. Android attributes device evidence to the selected Bluetooth address, collects the underlying observations and builds the report. The initial settings card constructs its empty report without a native library.
+
+The host replay matched `871e852` for 1,363,027 complete reports, covering all 14 statuses and four background policies. The comparison included row order, nullable timestamps, previous profile states, and exact freshness boundaries for the platform and device evidence.
+
+Rust reads the 11 AACP INFORMATION fields and decodes valid UTF-8 before returning the strings to Android. Malformed fields use the platform's UTF-8 replacement rules on bytes from the same packet snapshot. The parser skips the binary prefix and padding and fills absent fields with empty strings.
+
+The INFORMATION replay matched `871e852` for 134,927 packets, including consecutive malformed bytes, supplementary characters, and long fields around the native buffer boundary. The focused suites passed 16 connection-health tests and 17 AACP packet tests on each revision.
+
+FOSS and Play Debug each built and passed 750 JVM tests and Android Lint. Rust passed 12 tests and the standalone suites passed 335 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. Each contained both new JNI entry points on all four ABIs. Connection-health behavior with paired AirPods and Liquid Glass pixels still require device verification.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

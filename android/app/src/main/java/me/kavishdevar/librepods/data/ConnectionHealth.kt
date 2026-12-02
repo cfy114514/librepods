@@ -53,13 +53,7 @@ data class ConnectionHealthReport(
     val checkedAt: Long? = null,
 )
 
-internal const val HEALTH_EVIDENCE_MAX_AGE_MS = 120_000L
-internal const val HEALTH_SAMPLE_MAX_AGE_MS = 15_000L
-
 internal fun connectionHealthIdentity(address: String?): String? = batteryHistoryIdentity(address)
-
-internal fun healthEvidenceFresh(observedAt: Long, now: Long, maxAge: Long): Boolean =
-    observedAt >= 0 && now >= observedAt && now - observedAt <= maxAge
 
 /** An absent or expired observation never becomes a disconnection, or a healthy connection. */
 internal fun connectionHealthReport(
@@ -69,56 +63,67 @@ internal fun connectionHealthReport(
     now: Long,
 ): ConnectionHealthReport {
     val peer = connectionHealthIdentity(selectedPeer)
-    val currentPlatform = platform?.takeIf { healthEvidenceFresh(it.observedAt, now, HEALTH_SAMPLE_MAX_AGE_MS) }
-    val serviceSampleFresh = snapshot?.let { healthEvidenceFresh(it.observedAt, now, HEALTH_SAMPLE_MAX_AGE_MS) } == true
+    // Layout previews and the initial settings card only need the empty report.
+    if (snapshot == null && platform == null) {
+        val deviceStatus = if (peer == null) HealthStatus.NO_DEVICE else HealthStatus.UNKNOWN
+        return ConnectionHealthReport(peer, HealthRowKind.entries.map { kind ->
+            ConnectionHealthRow(kind, if (kind == HealthRowKind.SERVICE) HealthStatus.UNKNOWN else deviceStatus)
+        })
+    }
     val owned = snapshot?.takeIf { peer != null && connectionHealthIdentity(it.peer) == peer }
-    fun ownedEvidenceFresh(observedAt: Long) = owned != null && serviceSampleFresh &&
-        owned.service != HealthServiceState.STOPPED && healthEvidenceFresh(observedAt, now, HEALTH_EVIDENCE_MAX_AGE_MS)
-    val prerequisite = when {
-        peer == null -> HealthStatus.NO_DEVICE
-        currentPlatform?.bluetoothPermission == false -> HealthStatus.PERMISSION_REQUIRED
-        currentPlatform?.bluetoothEnabled == false -> HealthStatus.BLUETOOTH_OFF
-        currentPlatform?.bluetoothPermission != true || currentPlatform.bluetoothEnabled != true -> HealthStatus.UNKNOWN
-        else -> null
-    }
-    fun profileRow(profile: HealthAudioProfile, kind: HealthRowKind): ConnectionHealthRow {
-        prerequisite?.let { return ConnectionHealthRow(kind, it) }
-        val evidence = owned?.profiles?.get(profile) ?: return ConnectionHealthRow(kind, HealthStatus.UNKNOWN)
-        val status = if (!ownedEvidenceFresh(evidence.observedAt)) HealthStatus.STALE else when (evidence.state) {
-            HealthProfileState.CONNECTED -> HealthStatus.CONNECTED
-            HealthProfileState.CONNECTING -> HealthStatus.CONNECTING
-            HealthProfileState.DISCONNECTED -> HealthStatus.DISCONNECTED
-            HealthProfileState.DISCONNECTING -> HealthStatus.DISCONNECTING
-        }
-        return ConnectionHealthRow(kind, status, evidence.observedAt, evidence.state)
-    }
+    val media = owned?.profiles?.get(HealthAudioProfile.MEDIA)
+    val calls = owned?.profiles?.get(HealthAudioProfile.CALLS)
     val control = owned?.control
-    val lastPacketAt = control?.takeIf { it.connected }?.lastPacketAt
-    val controlStatus = prerequisite ?: when {
-        control == null -> HealthStatus.UNKNOWN
-        !ownedEvidenceFresh(lastPacketAt ?: control.changedAt) -> HealthStatus.STALE
-        !control.connected -> HealthStatus.DISCONNECTED
-        lastPacketAt != null -> HealthStatus.RECEIVING_DATA
-        else -> HealthStatus.WAITING_FOR_DATA
-    }
-    val serviceStatus = when {
-        snapshot == null -> HealthStatus.UNKNOWN
-        !serviceSampleFresh -> HealthStatus.STALE
-        snapshot.service == HealthServiceState.STOPPED -> HealthStatus.SERVICE_STOPPED
-        snapshot.service == HealthServiceState.STARTING -> HealthStatus.SERVICE_STARTING
-        else -> HealthStatus.SERVICE_RESPONDING
-    }
-    val background = when {
-        currentPlatform?.backgroundRestricted == true -> HealthBackgroundPolicy.RESTRICTED
-        currentPlatform?.batteryOptimizationExempt == false -> HealthBackgroundPolicy.OPTIMIZED
-        currentPlatform?.backgroundRestricted == false && currentPlatform.batteryOptimizationExempt == true -> HealthBackgroundPolicy.UNRESTRICTED
-        else -> HealthBackgroundPolicy.UNKNOWN
+    val platformFlags = platform?.bluetoothPermission.evidenceCode() or
+        (platform?.bluetoothEnabled.evidenceCode() shl 2) or
+        (platform?.batteryOptimizationExempt.evidenceCode() shl 4) or
+        (platform?.backgroundRestricted.evidenceCode() shl 6)
+    val summary = NativeConnectionHealth.summarize(
+        now, peer != null,
+        snapshot?.service?.ordinal ?: -1, snapshot?.observedAt ?: -1L,
+        platformFlags, platform?.observedAt ?: -1L,
+        media?.state?.ordinal ?: -1, media?.observedAt ?: -1L,
+        calls?.state?.ordinal ?: -1, calls?.observedAt ?: -1L,
+        control?.connected.evidenceCode(), control?.changedAt ?: -1L,
+        control?.lastPacketAt != null, control?.lastPacketAt ?: -1L,
+    )
+    val showEvidence = summary and NativeConnectionHealth.EVIDENCE_VISIBLE != 0
+    fun status(kind: HealthRowKind) = HealthStatus.entries[(summary ushr (4 * kind.ordinal)) and 0xf]
+    fun profileRow(kind: HealthRowKind, evidence: HealthProfileEvidence?): ConnectionHealthRow {
+        val shown = evidence.takeIf { showEvidence }
+        return ConnectionHealthRow(kind, status(kind), shown?.observedAt, shown?.state)
     }
     return ConnectionHealthReport(peer,
-        listOf(profileRow(HealthAudioProfile.MEDIA, HealthRowKind.MEDIA),
-            profileRow(HealthAudioProfile.CALLS, HealthRowKind.CALLS),
-            ConnectionHealthRow(HealthRowKind.CONTROL, controlStatus,
-                if (prerequisite == null) control?.lastPacketAt ?: control?.changedAt else null),
-            ConnectionHealthRow(HealthRowKind.SERVICE, serviceStatus, snapshot?.observedAt)),
-        background, currentPlatform?.bluetoothPermission == false, currentPlatform?.observedAt)
+        listOf(profileRow(HealthRowKind.MEDIA, media), profileRow(HealthRowKind.CALLS, calls),
+            ConnectionHealthRow(HealthRowKind.CONTROL, status(HealthRowKind.CONTROL),
+                if (showEvidence) control?.lastPacketAt ?: control?.changedAt else null),
+            ConnectionHealthRow(HealthRowKind.SERVICE, status(HealthRowKind.SERVICE), snapshot?.observedAt)),
+        HealthBackgroundPolicy.entries[(summary ushr 16) and 3],
+        summary and NativeConnectionHealth.PERMISSION_REQUIRED != 0,
+        if (summary and NativeConnectionHealth.PLATFORM_FRESH != 0) platform?.observedAt else null)
+}
+
+private fun Boolean?.evidenceCode(): Int = when (this) {
+    null -> 0
+    false -> 1
+    true -> 2
+}
+
+private object NativeConnectionHealth {
+    init { System.loadLibrary("librepods_core") }
+
+    const val PLATFORM_FRESH = 1 shl 18
+    const val EVIDENCE_VISIBLE = 1 shl 19
+    const val PERMISSION_REQUIRED = 1 shl 20
+
+    /** Four row statuses in order, then background policy and the three flags above. */
+    external fun summarize(
+        now: Long, hasPeer: Boolean,
+        serviceState: Int, serviceAt: Long,
+        platformFlags: Int, platformAt: Long,
+        mediaState: Int, mediaAt: Long,
+        callsState: Int, callsAt: Long,
+        controlConnected: Int, controlAt: Long,
+        hasPacket: Boolean, packetAt: Long,
+    ): Int
 }
