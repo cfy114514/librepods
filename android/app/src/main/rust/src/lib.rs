@@ -18,9 +18,11 @@ mod head_tracking_startup;
 mod hearing;
 mod orientation;
 mod receiver;
+mod recognition;
 mod scene_feedback;
 mod sleep_timer;
 mod stem_shortcut;
+mod temporary_premium;
 
 use jni::{JNIEnv, errors::Error};
 

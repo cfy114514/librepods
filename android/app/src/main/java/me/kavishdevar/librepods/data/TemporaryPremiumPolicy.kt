@@ -8,20 +8,38 @@ internal data class TemporaryPremiumPlan(
 internal fun temporaryPremiumPlan(values: Map<AppSetting, Any>, play: Boolean, paid: Boolean, now: Long): TemporaryPremiumPlan {
     val expiry = values.getValue(AppSetting.PREMIUM_EXPIRY) as Long
     val upgraded = values.getValue(AppSetting.FOSS_UPGRADED) as Boolean
-    if (paid) return TemporaryPremiumPlan(0, buildMap {
-        if (expiry != 0L) put(AppSetting.PREMIUM_EXPIRY, null)
-        if (play && upgraded) put(AppSetting.FOSS_UPGRADED, null)
+    val decision = NativeTemporaryPremium.resolve(expiry, now, play && upgraded, paid)
+        ?: return TemporaryPremiumPlan(0)
+    if (paid) return TemporaryPremiumPlan(decision[0], buildMap {
+        val changes = decision[1]
+        if (changes and NativeTemporaryPremium.CLEAR_EXPIRY != 0L) put(AppSetting.PREMIUM_EXPIRY, null)
+        if (changes and NativeTemporaryPremium.CLEAR_UPGRADED != 0L) put(AppSetting.FOSS_UPGRADED, null)
     })
-    return temporaryPremiumMigration(expiry, play && upgraded, now) ?: TemporaryPremiumPlan(0)
+    return migrationResult(decision)
 }
 
 /** A null result leaves the device screen's existing entitlement untouched. */
-internal fun temporaryPremiumMigration(expiry: Long, eligible: Boolean, now: Long): TemporaryPremiumPlan? {
-    if (expiry > 0L) return if (expiry > now) TemporaryPremiumPlan(expiry - now)
-        else TemporaryPremiumPlan(0, mapOf(AppSetting.PREMIUM_EXPIRY to null, AppSetting.FOSS_UPGRADED to null))
-    if (eligible) {
-        val duration = 28L * 24 * 60 * 60 * 1000
-        return TemporaryPremiumPlan(duration, mapOf(AppSetting.PREMIUM_EXPIRY to now + duration))
+internal fun temporaryPremiumMigration(expiry: Long, eligible: Boolean, now: Long): TemporaryPremiumPlan? =
+    NativeTemporaryPremium.resolve(expiry, now, eligible, paid = false)?.let(::migrationResult)
+
+private fun migrationResult(decision: LongArray): TemporaryPremiumPlan {
+    val (remaining, flags, expiry) = decision
+    val changes = when (flags) {
+        NativeTemporaryPremium.SET_EXPIRY -> mapOf(AppSetting.PREMIUM_EXPIRY to expiry)
+        NativeTemporaryPremium.CLEAR_EXPIRY or NativeTemporaryPremium.CLEAR_UPGRADED ->
+            mapOf(AppSetting.PREMIUM_EXPIRY to null, AppSetting.FOSS_UPGRADED to null)
+        else -> emptyMap()
     }
-    return null
+    return TemporaryPremiumPlan(remaining, changes)
+}
+
+private object NativeTemporaryPremium {
+    init { System.loadLibrary("librepods_core") }
+
+    const val CLEAR_EXPIRY = 1L
+    const val CLEAR_UPGRADED = 2L
+    const val SET_EXPIRY = 4L
+
+    /** Remaining milliseconds, preference edit flags, and the replacement expiry when set. */
+    external fun resolve(expiry: Long, now: Long, eligible: Boolean, paid: Boolean): LongArray?
 }

@@ -37,15 +37,17 @@ import me.kavishdevar.librepods.audio.microphoneOwnership
 import me.kavishdevar.librepods.translation.LiveTranslationController
 import me.kavishdevar.librepods.translation.PlatformTranslationCapabilities
 import me.kavishdevar.librepods.translation.PlatformTranslationClient
+import me.kavishdevar.librepods.translation.RecognitionFailureKind
+import me.kavishdevar.librepods.translation.RecognitionTurns
 import me.kavishdevar.librepods.translation.TranslationError
 import me.kavishdevar.librepods.translation.TranslationException
 import me.kavishdevar.librepods.translation.TranslationLine
 import me.kavishdevar.librepods.translation.TranslationOutput
-import me.kavishdevar.librepods.translation.RecognitionTurns
 import me.kavishdevar.librepods.translation.TranslationPair
 import me.kavishdevar.librepods.translation.TranslationSentenceQueue
 import me.kavishdevar.librepods.translation.TranslationSessions
 import me.kavishdevar.librepods.translation.pair
+import me.kavishdevar.librepods.translation.planRecognitionFailure
 import java.io.File
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -196,17 +198,19 @@ class LiveTranslationService : LiveAudioService(feature) {
             override fun onError(error: Int) {
                 if (!session.active || !recognitionTurns.complete(turn)) return
                 recognitionWatchdog?.cancel()
-                when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> scheduleListen(session, 1000)
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
-                        if (++recognitionFailures <= 2) scheduleListen(session, recognitionFailures * 1500L)
-                        else requestStop(TranslationError.SERVICE)
-                    }
-                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> requestStop(TranslationError.LANGUAGE_MODEL)
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> requestStop(TranslationError.PERMISSION)
-                    SpeechRecognizer.ERROR_AUDIO -> requestStop(TranslationError.AUDIO)
-                    else -> requestStop(TranslationError.SERVICE)
+                val kind = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> RecognitionFailureKind.SILENCE
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> RecognitionFailureKind.BUSY
+                    SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> RecognitionFailureKind.LANGUAGE_MODEL
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> RecognitionFailureKind.PERMISSION
+                    SpeechRecognizer.ERROR_AUDIO -> RecognitionFailureKind.AUDIO
+                    else -> RecognitionFailureKind.SERVICE
                 }
+                if (kind == RecognitionFailureKind.BUSY) recognitionFailures++
+                val plan = planRecognitionFailure(kind, recognitionFailures)
+                val retryMillis = plan.retryMillis
+                if (retryMillis != null) scheduleListen(session, retryMillis)
+                else requestStop(checkNotNull(plan.stopError))
             }
         })
     }

@@ -356,4 +356,14 @@ The disconnect harness builds and loads the host library when the selected check
 
 FOSS and Play Debug each built and passed 781 JVM tests and Android Lint. Rust passed 20 unit tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the audio grant and camera JNI entry points. Audio reconnects and camera actions on paired devices, plus Liquid Glass pixels, still require device verification.
 
+## Live translation recognition and temporary Premium
+
+Rust determines when a new recognition turn can start, how a current turn completes, and when to retry or stop after an Android recognition error. Kotlin retains the synchronized callback gate, Android recognizer and timers. The native calls receive state, turn IDs and error categories. Microphone samples and recognized text stay on the existing Android path.
+
+The host replay matched `5aac6b9` across 3,397 scenarios and 498,422 ordered events. It exercised late and duplicate callbacks, pause and resume during synthesized speech, the recognition watchdog, and busy backoff with synthetic input and a virtual clock.
+
+Rust resolves temporary Premium expiry, the 28-day Play migration, and preference cleanup after a paid entitlement. The host replay matched the same revision across 323,060 calls, including exact preference edit order, absent device migration, malformed settings and signed deadline boundaries.
+
+FOSS and Play Debug each built and passed 788 JVM tests and Android Lint. Rust passed 23 unit tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new JNI entry points. Offline recognition on Android and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
