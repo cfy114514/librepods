@@ -1,6 +1,6 @@
 # Stem dispatch regression harness
 
-Run `python3 android/tests/stem-dispatch/run.py --negative-controls` from the repository root. It uses Java and a cached Gradle distribution's Kotlin compiler, without running Gradle or downloading dependencies. `--compiler-lib` selects another cached compiler directory.
+Run `python3 android/tests/stem-dispatch/run.py --negative-controls` from the repository root. It uses Java, a cached Gradle distribution's Kotlin compiler, and an offline Cargo build for the production shortcut codec. `--compiler-lib` selects another cached compiler directory.
 
 The harness snapshots and compiles the production `StemAction`, `StemShortcut`, `AndroidStemShortcuts`, and `StemShortcutDispatchActivity` sources and prints their SHA-256 hashes. Android boundary doubles control clock, activity focus/resume, notification permission, keyguard, notification tokens, and launch outcomes. Two cases also compile the production `AirPodsService` stem action and reader observation type. They exercise the handoff from an accepted socket event to the Android launch adapter, including session retirement and reuse of the reader's receipt timestamp. Device launch eligibility and voice startup still need a device check.
 

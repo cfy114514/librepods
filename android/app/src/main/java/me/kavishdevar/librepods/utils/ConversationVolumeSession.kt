@@ -160,43 +160,44 @@ internal class ConversationVolumeSession(
                 val state = actual
                 val current = lease.backend.volume()
                 if (!isCurrent(input)) return
-                val maximum = lease.backend.maximum().coerceAtLeast(0)
+                val maximum = lease.backend.maximum()
                 if (!isCurrent(input)) return
-                val next = state ?: Attenuation(lease, current.coerceIn(0, maximum)).also { actual = it }
-                val target = if (settings.relative) next.base * settings.percent / 100
-                    else minOf(next.base, maximum * settings.percent / 100)
-                if (state == null || next.restoring) {
+                val plan = VolumeRampPlan(NativeConversationVolume.lower(
+                    current, maximum, state?.base ?: -1, settings.percent, settings.relative,
+                    state?.restoring == true))
+                val next = state ?: Attenuation(lease, plan.start).also { actual = it }
+                if (plan.beginPhrase) {
                     val captured = next.paused
                     next.paused = lease.onBegin(settings.pause) { isCurrent(input) } || captured
                 }
                 next.restoring = false
                 next.endHandled = false; next.finishedRamp = false
                 if (!isCurrent(input)) return
-                ramp(input, current.coerceIn(0, maximum), target.coerceIn(0, maximum))
+                ramp(input, plan)
             }
             is Action.Restore -> {
                 val state = actual ?: return
                 val current = lease.backend.volume()
                 if (!isCurrent(input)) return
-                val maximum = lease.backend.maximum().coerceAtLeast(0)
+                val maximum = lease.backend.maximum()
                 if (!isCurrent(input)) return
                 state.restoring = true
                 state.endHandled = false; state.finishedRamp = false
                 val paused = state.paused
-                ramp(input, current.coerceIn(0, maximum), state.base.coerceIn(0, maximum))
+                ramp(input, VolumeRampPlan(NativeConversationVolume.restore(current, maximum, state.base)))
                 state.endHandled = lease.onEnd(paused, action.resume) { isCurrent(input) }
                 if (state.endHandled) state.paused = false
                 finishIfRestored(state)
             }
         }
     }
-    private fun ramp(input: Input, from: Int, to: Int) {
-        fadeInput = input; fadeTarget = to
-        if (from == to) {
+    private fun ramp(input: Input, plan: VolumeRampPlan) {
+        fadeInput = input; fadeTarget = plan.target
+        if (!plan.hasSteps) {
             actual?.let { if (it.restoring) { it.finishedRamp = true; finishIfRestored(it) } }
             return
         }
-        transition.start(from, to)
+        transition.start(plan.start, plan.target)
     }
     private fun finishIfRestored(state: Attenuation) {
         if (actual === state && state.restoring && state.finishedRamp && state.endHandled) actual = null
@@ -209,4 +210,21 @@ internal class ConversationVolumeSession(
         }
         signal()
     }
+}
+
+@JvmInline
+private value class VolumeRampPlan(private val packed: Long) {
+    val start: Int get() = packed.toInt() and Int.MAX_VALUE
+    val target: Int get() = (packed ushr 32).toInt() and Int.MAX_VALUE
+    val beginPhrase: Boolean get() = packed.toInt() < 0
+    val hasSteps: Boolean get() = packed < 0
+}
+
+private object NativeConversationVolume {
+    init { System.loadLibrary("librepods_core") }
+
+    // Each word carries a nonnegative volume. Its sign bit marks begin-phrase or ramp steps.
+    external fun lower(current: Int, maximum: Int, previousBase: Int, percent: Int,
+        relative: Boolean, restoring: Boolean): Long
+    external fun restore(current: Int, maximum: Int, base: Int): Long
 }

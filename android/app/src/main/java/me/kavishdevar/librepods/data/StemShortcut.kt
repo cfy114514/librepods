@@ -35,26 +35,34 @@ enum class StemShortcutPress {
 
 /** A small versioned format, never an arbitrary Intent URI or persisted activity component. */
 object StemShortcutCodec {
-    private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*")
-
     fun encode(target: StemShortcutTarget): String? = when (target) {
-        is StemShortcutTarget.App -> target.packageName.takeIf {
-            it.length in 1..255 && packageName.matches(it)
-        }?.let { "1|app|$it" }
-        is StemShortcutTarget.SystemAction -> "1|action|${target.action.id}"
+        is StemShortcutTarget.App -> target.packageName.takeIf { it.length in 1..255 }
+            ?.let { NativeStemShortcutCodec.encode(it, app = true) }
+        is StemShortcutTarget.SystemAction -> NativeStemShortcutCodec.encode(target.action.id, app = false)
     }
 
     fun decode(value: String?): StemShortcutTarget? {
         if (value == null || value.length > 272) return null
-        val parts = value.split('|')
-        if (parts.size != 3 || parts[0] != "1") return null
-        return when (parts[1]) {
-            "app" -> StemShortcutTarget.App(parts[2]).takeIf { encode(it) != null }
-            "action" -> SupportedStemShortcut.entries.firstOrNull { it.id == parts[2] }
-                ?.let(StemShortcutTarget::SystemAction)
-            else -> null
+        return when (val target = NativeStemShortcutCodec.classify(value)) {
+            NativeStemShortcutCodec.INVALID -> null
+            NativeStemShortcutCodec.CAMERA -> StemShortcutTarget.SystemAction(SupportedStemShortcut.CAMERA)
+            NativeStemShortcutCodec.ALARMS -> StemShortcutTarget.SystemAction(SupportedStemShortcut.ALARMS)
+            else -> StemShortcutTarget.App(value.substring(target))
         }
     }
+}
+
+private object NativeStemShortcutCodec {
+    init { System.loadLibrary("librepods_core") }
+
+    const val INVALID = 0
+    const val CAMERA = -1
+    const val ALARMS = -2
+
+    external fun encode(value: String, app: Boolean): String?
+
+    /** App records return the positive start offset of the package name. */
+    external fun classify(value: String): Int
 }
 
 /** The storage boundary is injectable so persistence and left/right isolation can be tested. */

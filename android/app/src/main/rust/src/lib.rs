@@ -9,6 +9,7 @@ mod ble_rpa;
 mod ble_status;
 mod card_shape;
 mod connection_health;
+mod conversation_volume;
 mod equalizer;
 mod gesture;
 mod head_tracking;
@@ -17,6 +18,7 @@ mod orientation;
 mod receiver;
 mod scene_feedback;
 mod sleep_timer;
+mod stem_shortcut;
 
 use jni::{JNIEnv, errors::Error};
 

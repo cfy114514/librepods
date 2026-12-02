@@ -129,10 +129,11 @@ class ConversationVolumeSessionTest {
             unschedule = { action -> ticks.removeAll { it.first === action } })
         inner class Backend(var value: Int = 10, val name: String = "original") : ConversationVolumeBackend {
             var reads = 0; var maximumReads = 0; var onRead: (() -> Unit)? = null; var onSet: (() -> Unit)? = null
+            var maxVolume = 15
             var failSet = false; var failRead = false; val values = mutableListOf<Int>()
             override fun volume(): Int { check(dispatcher.running); reads++; events.add("$name read"); val old = value
                 onRead?.also { onRead = null; it() }; if (failRead) error("read"); return old }
-            override fun maximum(): Int { check(dispatcher.running); maximumReads++; return 15 }
+            override fun maximum(): Int { check(dispatcher.running); maximumReads++; return maxVolume }
             override fun set(value: Int) { check(dispatcher.running); this.value = value; values.add(value); events.add("$name set $value")
                 onSet?.also { onSet = null; it() }; if (failSet) error("set after mutation") }
         }
@@ -156,6 +157,40 @@ class ConversationVolumeSessionTest {
         val f = Fixture(); val b = f.Backend(3); val lease = f.session.claim(b, { true })
         lease.start(false, 43, false); f.drain(); assertTrue(b.values.isEmpty()); assertTrue(f.ticks.isEmpty())
         lease.stop(false); f.drain(); assertTrue(b.values.isEmpty()); f.finish()
+    }
+
+    @Test fun volumeTargetsRetainIntegerOverflowAndClampBeforeStartingTheRamp() {
+        for (relative in listOf(false, true)) {
+            val f = Fixture()
+            val b = f.Backend(Int.MAX_VALUE).apply { maxVolume = Int.MAX_VALUE }
+            val lease = f.session.claim(b, { true })
+            // The wrapped product is negative, so the target clamps to zero. Execute only one step.
+            lease.start(relative, 100, false)
+            f.step()
+            assertEquals(Int.MAX_VALUE - 1, b.value)
+
+            lease.close()
+            f.drain()
+            assertEquals(listOf(Int.MAX_VALUE - 1, Int.MAX_VALUE), b.values)
+            f.finish()
+        }
+    }
+
+    @Test fun loweringTheMaximumClampsAnEndRampAndKeepsTheRetirementBase() {
+        for (retire in listOf(false, true)) {
+            val f = Fixture()
+            val b = f.Backend()
+            val lease = f.session.claim(b, { true })
+            lease.start(true, 40, false)
+            f.drain()
+            assertEquals(4, b.value)
+
+            b.maxVolume = 6
+            if (retire) lease.close() else lease.stop(false)
+            f.drain()
+            assertEquals(if (retire) 10 else 6, b.value)
+            f.finish()
+        }
     }
     @Test fun releaseRestoresOnIoAndLateDispatchedTickCannotAttenuateAgain() {
         val f = Fixture(); val b = f.Backend(); val lease = f.session.claim(b, { true })
@@ -188,6 +223,87 @@ class ConversationVolumeSessionTest {
         lease.start(true, 43, false); f.drain(); lease.stop(false); f.step(); assertEquals(5, b.value)
         lease.start(true, 43, false); f.drain(); assertEquals(4, b.value)
         lease.stop(false); f.drain(); assertEquals(10, b.value); f.finish()
+    }
+
+    @Test fun aCompletedRampKeepsTheOriginalBaseAndPauseUntilTheEndIsHandled() {
+        val f = Fixture()
+        val b = f.Backend()
+        val ends = mutableListOf<Pair<Boolean, Boolean>>()
+        val lease = f.session.claim(b, { true }, onBegin = { pause, _ -> pause },
+            onEnd = { paused, resume, _ -> ends += paused to resume; !resume })
+
+        lease.start(true, 40, true)
+        f.drain()
+        lease.stop(true)
+        f.drain()
+        assertEquals(10, b.value)
+
+        b.value = 8
+        lease.start(true, 50, false)
+        f.drain()
+        assertEquals(5, b.value)
+        lease.stop(false)
+        f.drain()
+        assertEquals(10, b.value)
+        assertEquals(listOf(true to true, true to false), ends)
+
+        b.value = 8
+        lease.start(true, 50, false)
+        f.drain()
+        assertEquals(4, b.value)
+        lease.stop(false)
+        f.drain()
+        assertEquals(8, b.value)
+        assertEquals(false to false, ends.last())
+        f.finish()
+    }
+
+    @Test fun aDifferentResumeRequestRetriesAnUnhandledEndWithoutReusingItsGuard() {
+        val f = Fixture()
+        val b = f.Backend()
+        val ends = mutableListOf<Triple<Boolean, Boolean, () -> Boolean>>()
+        val lease = f.session.claim(b, { true }, onBegin = { pause, _ -> pause },
+            onEnd = { paused, resume, current -> ends += Triple(paused, resume, current); !resume })
+
+        lease.start(true, 100, true)
+        f.drain()
+        lease.stop(true)
+        f.drain()
+        lease.stop(true)
+        f.drain()
+        val first = ends.single()
+        assertTrue(first.third())
+
+        lease.stop(false)
+        assertFalse(first.third())
+        f.drain()
+        assertEquals(listOf(true to true, true to false), ends.map { it.first to it.second })
+        assertTrue(b.values.isEmpty())
+        f.finish()
+    }
+
+    @Test fun aPhraseOfferedByTheFinalRestoreWriteReadsItsOwnBase() {
+        val f = Fixture()
+        val b = f.Backend()
+        val lease = f.session.claim(b, { true })
+
+        lease.start(true, 40, false)
+        f.drain()
+        lease.stop(false)
+        repeat(5) { f.step() }
+        assertEquals(9, b.value)
+
+        b.onSet = {
+            assertEquals(10, b.value)
+            b.value = 8
+            lease.start(true, 50, false)
+        }
+        f.drain()
+        assertEquals(4, b.value)
+        lease.stop(false)
+        f.drain()
+        assertEquals(8, b.value)
+        f.finish()
     }
     @Test fun duplicateStartsDoNotReadAgainAndOldTickCannotReplaceTheNewPendingTick() {
         val f = Fixture(); val b = f.Backend(); val lease = f.session.claim(b, { true })

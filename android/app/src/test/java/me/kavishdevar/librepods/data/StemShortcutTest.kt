@@ -31,6 +31,26 @@ class StemShortcutTest {
         assertEquals(alarms, StemShortcutCodec.decode("1|action|alarms"))
     }
 
+    @Test fun versionedTargetsKeepExactAsciiGrammarCaseAndLength() {
+        val longest = "A." + "b".repeat(253)
+        for (name in listOf("A", "a.B9_0.z", longest)) {
+            val stored = "1|app|$name"
+            val target = StemShortcutTarget.App(name)
+            assertEquals(stored, StemShortcutCodec.encode(target))
+            assertEquals(target, StemShortcutCodec.decode(stored))
+        }
+        for (name in listOf(".A", "A.", "A..b", "a.0b", "a._b", "a.é", "a.🎧",
+            "a.\uD800", "a.\u0000", "A".repeat(256))) {
+            assertNull(StemShortcutCodec.encode(StemShortcutTarget.App(name)))
+            assertNull(StemShortcutCodec.decode("1|app|$name"))
+        }
+        assertEquals("1|action|camera", StemShortcutCodec.encode(camera))
+        assertEquals("1|action|alarms", StemShortcutCodec.encode(alarms))
+        for (action in listOf("Camera", "alarms|", "alarms\u0000", "alarms\uDC00")) {
+            assertNull(StemShortcutCodec.decode("1|action|$action"))
+        }
+    }
+
     @Test fun invalidWritesAndStorageFailuresNeverReportSaved() {
         var writes = 0
         val store = StemShortcutStore({ "1|app|org.example.player" }) { _, _ -> writes++; false }

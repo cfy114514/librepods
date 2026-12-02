@@ -322,4 +322,14 @@ The scan replay passed all 35 cases on both revisions. The new encrypted-tail ca
 
 FOSS and Play Debug each built and passed 764 JVM tests and Android Lint. Rust passed 14 tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new proximity and battery receipt JNI functions. Live BLE reception and Liquid Glass pixels still require device verification.
 
+## Conversation volume ramps and stem shortcut records
+
+Rust calculates the starting and target volumes for speech attenuation and restoration. The plan chooses whether to begin a phrase or schedule a ramp, including interruptions during restoration and the original signed integer rounding. Android owns the audio backend, captured pause, lease guards and 50 ms scheduler.
+
+The host replay matched `9f119b6` across 649,244 ordered events in 6,853 scenarios. It compared audio reads and writes, timer scheduling and cancellation, begin and end callbacks, and failures. Both revisions also passed 28 conversation volume tests and five adjacent ramp tests.
+
+Rust validates and serializes the existing versioned stem shortcut records for apps and system actions. Kotlin reads and writes the stored target and delivers the existing Android requests. The host comparison matched `9f119b6` for 160,575 encode inputs and 304,646 decode inputs, including malformed UTF-16 and the ASCII grammar and length boundaries. Both revisions passed 29 focused codec tests, and the candidate passed all 21 dispatch cases and five negative controls.
+
+FOSS and Play Debug each built and passed 770 JVM tests and Android Lint. Rust passed 16 tests and the standalone suites passed 337 scenarios. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity, and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the volume plan and stem shortcut JNI functions. Audio timing, shortcut launches on paired devices and Liquid Glass pixels still require device verification.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

@@ -27,7 +27,8 @@ def main():
     java = shutil.which("java")
     if not java:
         parser.error("java is required")
-    root = args.android_root.resolve() / "app/src/main/java/me/kavishdevar/librepods"
+    android_root = args.android_root.resolve()
+    root = android_root / "app/src/main/java/me/kavishdevar/librepods"
     names = ("data/StemAction.kt", "data/StemShortcut.kt", "data/AndroidStemShortcuts.kt", "shortcuts/StemShortcutDispatchActivity.kt")
     snapshot = {name: (root / name).read_bytes() for name in names}
     service_name = "services/AirPodsService.kt"
@@ -72,8 +73,11 @@ def main():
         subprocess.run([java, "-cp", str(lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
                         "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", cp,
                         "-d", str(classes), *map(str, sources)], check=True)
-        command = [java, "-cp", os.pathsep.join([str(classes), cp]),
-                   "me.kavishdevar.librepods.shortcuts.StemDispatchIntegrationKt"]
+        command = [java]
+        if native_target is not None:
+            command.append(f"-Djava.library.path={native_target / 'debug'}")
+        command.extend(["-cp", os.pathsep.join([str(classes), cp]),
+                        "me.kavishdevar.librepods.shortcuts.StemDispatchIntegrationKt"])
         if case:
             command.append(case)
         return subprocess.run(command, text=True, stdout=subprocess.PIPE if capture else None,
@@ -81,6 +85,12 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="librepods-stem-dispatch-") as temp:
         build = Path(temp)
+        native_target = None
+        if b"NativeStemShortcutCodec" in snapshot["data/StemShortcut.kt"]:
+            native_target = build / "cargo-target"
+            subprocess.run(["cargo", "build", "--locked", "--offline", "--lib",
+                            "--target-dir", str(native_target)], cwd=android_root / "app/src/main/rust",
+                           env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
         result = run(snapshot, build / "baseline", args.case)
         if result.returncode or not args.negative_controls:
             raise SystemExit(result.returncode)
