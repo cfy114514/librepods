@@ -540,4 +540,23 @@ fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
 checks. The 92 JNI symbols matched the previous build on all four ABIs. Native and
 preview drawing commands matched across 4,675 release-note outlines.
 
+## ATT frame routing
+
+Rust separates the routing decision from its JNI byte source. Non-positive sizes
+return before a buffer read. An oversized declaration reads the buffer length, and
+an admitted frame reads up to its first three bytes. The existing result encodes
+reply type, notification handle and the truncated-notification decision. Host
+tests check read order and operation failures directly.
+
+Separate host libraries matched `b8aec08` across 2,152,576 packed routes and
+300,672 Kotlin projections. Both versions passed ten mailbox tests and twelve
+reader lifecycle scenarios. The optimized JNI benchmarks had overlapping x86 host
+sample ranges. Device timing requires separate measurement.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. The Rust
+suite passed 42 tests, the standalone suites passed 352 scenarios, and the SDP hook
+fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
+checks. The 92 JNI symbols matched the previous build on all four ABIs. Native and
+preview drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
