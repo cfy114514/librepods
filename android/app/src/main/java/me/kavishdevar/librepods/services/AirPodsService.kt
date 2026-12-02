@@ -314,7 +314,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val localMacLookupFinished = CountDownLatch(1)
     private lateinit var inMemoryLogs: PacketLogBuffer
     private val packetLogFormatter = PacketLogFormatter()
-    private var lastBatterySnapshot: Pair<String?, List<Battery>>? = null
+    @Volatile private var lastBatterySnapshot: Pair<String?, List<Battery>>? = null
     private val audioChargingState = AudioChargingState()
     private data class ConversationUpdate(
         val generation: Long, val level: Int? = null, val peer: String? = null,
@@ -435,7 +435,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             if (lastBatterySnapshot != null && previous != null && device.hasSameBatteryAs(previous)) return
             batteryNotification.setBatteryDirect(device.leftBattery ?: -1, device.isLeftCharging,
                 device.rightBattery ?: -1, device.isRightCharging, device.caseBattery ?: -1, device.isCaseCharging)
-            updateBattery(force = false)
+            updateBattery()
         }
         @SuppressLint("NewApi")
         override fun onDeviceStatusChanged(
@@ -802,7 +802,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 val owner = currentPacketPeer() ?: return
                 val readings = batteryNotification.updateFromPacket(batteryInfo)
                 if (readings.isNotEmpty()) batteryHistory.record(owner, readings)
-                updateBattery(force = false)
+                updateBattery()
 
                 val batteries = batteryNotification.getBattery()
                 for (battery in batteries) {
@@ -1595,24 +1595,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         broadcastToApp(AirPodsNotifications.ANC_DATA) { putExtra("data", ancNotification.status) }
     }
 
-    fun sendBatteryBroadcast() {
-        broadcastBatteryInformation()
+    fun sendBatteryBroadcast() = sendBatteryBroadcast(device, batteryNotification.getBattery())
+
+    private fun sendBatteryBroadcast(target: BluetoothDevice?, batteries: List<Battery>) {
+        if (target != null) broadcastBatteryInformation(target, batteries)
         broadcastToApp(AirPodsNotifications.BATTERY_DATA) {
-            putParcelableArrayListExtra("data", ArrayList(batteryNotification.getBattery()))
+            putParcelableArrayListExtra("data", ArrayList(batteries))
         }
     }
 
-    fun sendBatteryNotification() {
-        updateNotificationContent(
-            true,
-            config.deviceName,
-            batteryNotification.getBattery()
-        )
-    }
+    private fun sendBatteryNotification(batteries: List<Battery> = batteryNotification.getBattery()) =
+        updateNotificationContent(true, batteries)
 
-    fun setBatteryMetadata() {
-        val target = device ?: return
-        val snapshot = batteryNotification.getBattery()
+    private fun setBatteryMetadata(target: BluetoothDevice, snapshot: List<Battery>) {
         val values = linkedMapOf<Int, String>()
         for (battery in snapshot) {
             if (!battery.isAvailableReading()) continue
@@ -1669,15 +1664,16 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
     @SuppressLint("MissingPermission")
-    @OptIn(ExperimentalMaterial3Api::class)
     @Synchronized
-    fun updateBattery(force: Boolean = true) {
-        val snapshot = device?.address to batteryNotification.getBattery().toList()
-        if (!force && snapshot == lastBatterySnapshot) return
-        setBatteryMetadata()
+    private fun updateBattery() {
+        val target = device
+        val batteries = batteryNotification.getBattery()
+        val snapshot = target?.address to batteries
+        if (snapshot == lastBatterySnapshot) return
+        if (target != null) setBatteryMetadata(target, batteries)
         updateBatteryWidget()
-        sendBatteryBroadcast()
-        sendBatteryNotification()
+        sendBatteryBroadcast(target, batteries)
+        sendBatteryNotification(batteries)
         lastBatterySnapshot = snapshot
     }
 
@@ -1725,9 +1721,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
     @Synchronized
-    fun updateNotificationContent(
-        connected: Boolean, airpodsName: String? = null, batteryList: List<Battery>? = null
-    ) {
+    fun updateNotificationContent(connected: Boolean, batteries: List<Battery> = emptyList()) {
         if (serviceResources.isClosed || ServiceManager.getService() !== this) return
         if (!connected) {
             headTrackingStartup.clear()
@@ -1742,7 +1736,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val socket = BluetoothConnectionManager.aacpSocket ?: return
         if (!isCurrentControlSocket(socket)) return
         val peer = me.kavishdevar.librepods.data.batteryHistoryIdentity(socket.remoteDevice.address) ?: return
-        val notice = ConnectionNotice(airpodsName ?: config.deviceName, batteryList?.toList().orEmpty(),
+        val notice = ConnectionNotice(config.deviceName, batteries,
             disconnectedBecauseReversed, peer, notificationGeneration.get(), aacpManager.captureDeviceSession(), socket)
         notificationLease?.offer(notice) {
             !serviceResources.isClosed && ServiceManager.getService() === this &&
@@ -1861,10 +1855,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val ACTION_ASI_UPDATE_BLUETOOTH_DATA = "batterywidget.impl.action.update_bluetooth_data"
 
     @SuppressLint("MissingPermission")
-    fun broadcastBatteryInformation() {
-        if (device == null || checkSelfPermission("android.permission.INTERACT_ACROSS_USERS") != PackageManager.PERMISSION_GRANTED) return
-
-        val batteryList = batteryNotification.getBattery()
+    private fun broadcastBatteryInformation(target: BluetoothDevice, batteryList: List<Battery>) {
+        if (checkSelfPermission("android.permission.INTERACT_ACROSS_USERS") != PackageManager.PERMISSION_GRANTED) return
         val batteryUnified = systemHeadsetBatteryLevel(batteryList) ?: return
         val vendorIndicator = appleHeadsetBatteryIndicator(batteryUnified)
 
@@ -1886,8 +1878,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 BluetoothHeadset.AT_CMD_TYPE_SET
             )
             putExtra(BluetoothHeadset.EXTRA_VENDOR_SPECIFIC_HEADSET_EVENT_ARGS, arguments)
-            putExtra(BluetoothDevice.EXTRA_DEVICE, device)
-            putExtra(BluetoothDevice.EXTRA_NAME, device?.name)
+            putExtra(BluetoothDevice.EXTRA_DEVICE, target)
+            putExtra(BluetoothDevice.EXTRA_NAME, target.name)
             addCategory("${BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY}.$APPLE")
         }
         if (vendorIndicator != null) {
@@ -1908,7 +1900,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         // Broadcast battery level changes
         val batteryIntent = Intent(ACTION_BATTERY_LEVEL_CHANGED).apply {
-            putExtra(BluetoothDevice.EXTRA_DEVICE, device)
+            putExtra(BluetoothDevice.EXTRA_DEVICE, target)
             putExtra(EXTRA_BATTERY_LEVEL, batteryUnified)
         }
 
@@ -1948,7 +1940,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val peer = me.kavishdevar.librepods.data.batteryHistoryIdentity(target.address) ?: return
         if (peer != me.kavishdevar.librepods.data.batteryHistoryIdentity(sharedPreferences.getString("mac_address", "") ?: "")) return
         val request = MetadataRequest(kind, target,
-            MetadataScope(peer, metadataSelection.get(), aacpManager.captureDeviceSession()), values.toMap(), modelNumber, batterySnapshot?.toList())
+            MetadataScope(peer, metadataSelection.get(), aacpManager.captureDeviceSession()), values.toMap(), modelNumber, batterySnapshot)
         synchronized(metadataBindingLock) {
             // Keep publication and queue replacement ordered across callback threads.
             if (kind == MetadataKind.INFORMATION) desiredInformationMetadata = request else desiredBatteryMetadata = request
@@ -2191,7 +2183,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val target = adapter.bondedDevices.firstOrNull { it.address.equals(request.peer, ignoreCase = true) } ?: return
         if (!takeoverCurrent(request)) return
         if (config.bleOnlyMode) {
-            updateNotificationContent(true, config.deviceName, batteryNotification.getBattery())
+            sendBatteryNotification()
         } else {
             val media = connectAudioForTakeover(request, target, null) {
                 device = target
@@ -2219,7 +2211,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
     private fun connectedEarbudLevel(): Int {
-        fun requiredLevel(component: Int) = batteryNotification.getBattery().firstOrNull { it.component == component }?.level!!
+        val batteries = batteryNotification.getBattery()
+        fun requiredLevel(component: Int) = batteries.first { it.component == component }.level
         return minOf(requiredLevel(BatteryComponent.LEFT), requiredLevel(BatteryComponent.RIGHT))
     }
 
@@ -2429,7 +2422,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             refreshCachedInformation()
             setMetadatas(device)
             if (!isCurrentConnection()) return
-            updateNotificationContent(true, config.deviceName, batteryNotification.getBattery())
+            sendBatteryNotification()
             Log.d(TAG, "<LogCollector:Complete:Success> Socket connected")
             sharedPreferences.edit {
                 putBoolean("connection_successful", true)
@@ -2683,14 +2676,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     val batteryNotification = AirPodsNotifications.BatteryNotification()
     val conversationAwarenessNotification =
         AirPodsNotifications.ConversationalAwarenessNotification()
-
-    @Suppress("unused")
-    fun setEarDetection(enabled: Boolean) {
-        if (config.earDetectionEnabled != enabled) {
-            config.earDetectionEnabled = enabled
-            sharedPreferences.edit { putBoolean("automatic_ear_detection", enabled) }
-        }
-    }
 
     fun getBattery(): List<Battery> = batteryNotification.getBattery()
     fun getANC(): Int = ancNotification.status

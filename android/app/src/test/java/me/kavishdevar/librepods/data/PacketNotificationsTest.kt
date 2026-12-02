@@ -5,6 +5,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PacketNotificationsTest {
+    @Test fun batterySnapshotRemainsImmutableAcrossDuplicateReportsAndNewReadings() {
+        val battery = AirPodsNotifications.BatteryNotification()
+        battery.setBatteryDirect(58, true, 65, false, 42, false)
+        val published = battery.getBattery()
+        battery.setBatteryDirect(58, true, 65, false, 42, false)
+        assertSame(published, battery.getBattery())
+        assertThrows(UnsupportedOperationException::class.java) {
+            (published as MutableList<Battery>)[0] = Battery(4, 0, BatteryStatus.DISCONNECTED)
+        }
+        battery.invalidate()
+        val invalidated = battery.getBattery()
+        assertEquals(listOf(58, 65, 42), invalidated.map { it.level })
+        assertTrue(invalidated.all { it.status == BatteryStatus.DISCONNECTED })
+        assertEquals(Battery(4, 58, BatteryStatus.CHARGING), published.first())
+        battery.invalidate()
+        assertSame(invalidated, battery.getBattery())
+    }
+
     @Test fun invalidBatteryReadingsPreserveLastValidLevelAndComponentOrder() {
         val battery = AirPodsNotifications.BatteryNotification()
         battery.setBatteryDirect(58, false, 65, false, 42, false)

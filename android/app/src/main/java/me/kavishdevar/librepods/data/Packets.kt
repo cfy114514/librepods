@@ -132,9 +132,9 @@ class AirPodsNotifications {
 
     class BatteryNotification {
         private val packetReadings = IntArray(3 * 3)
-        // Insertion order is the public widget and history order, regardless of packet order.
-        private val readings = batteryComponents
-            .associateWith { Battery(it, 0, BatteryStatus.DISCONNECTED) }.toMutableMap()
+        // Publish all three components in display order after each complete update.
+        private val readings = Array(batteryComponents.size) { Battery(batteryComponents[it], 0, BatteryStatus.DISCONNECTED) }
+        @Volatile private var snapshot = java.util.List.copyOf(readings.asList())
 
         fun isBatteryData(data: ByteArray): Boolean = data.matchesNotification(22, 0x04)
 
@@ -149,6 +149,7 @@ class AirPodsNotifications {
             updateDirect(BatteryComponent.LEFT, leftLevel, leftCharging)
             updateDirect(BatteryComponent.RIGHT, rightLevel, rightCharging)
             updateDirect(BatteryComponent.CASE, caseLevel, caseCharging)
+            publishSnapshot()
         }
 
         private fun updateDirect(component: Int, level: Int, charging: Boolean) {
@@ -158,8 +159,21 @@ class AirPodsNotifications {
         }
 
         private inline fun update(component: Int, level: Int, valid: () -> Battery) {
-            val previous = readings[component] ?: return
-            readings[component] = if (level in 0..100) valid() else previous.copy(status = BatteryStatus.DISCONNECTED)
+            val index = batteryComponents.indexOf(component)
+            if (index < 0) return
+            if (level in 0..100) readings[index] = valid() else invalidate(index)
+        }
+
+        private fun invalidate(index: Int) {
+            val reading = readings[index]
+            if (reading.status != BatteryStatus.DISCONNECTED) readings[index] = reading.copy(status = BatteryStatus.DISCONNECTED)
+        }
+
+        private fun publishSnapshot() {
+            val previous = snapshot
+            if (readings.indices.any { readings[it] != previous[it] }) {
+                snapshot = java.util.List.copyOf(readings.asList())
+            }
         }
 
         fun setBattery(data: ByteArray) {
@@ -169,20 +183,23 @@ class AirPodsNotifications {
         /** Atomically update live state and return the original readings for history. */
         @Synchronized internal fun updateFromPacket(data: ByteArray): List<Battery> {
             if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
-            return List(3) { index ->
+            val received = List(3) { index ->
                 val offset = index * 3
                 val reading = Battery(packetReadings[offset], packetReadings[offset + 1], packetReadings[offset + 2])
                 update(reading.component, reading.level) { reading }
                 reading
             }
+            publishSnapshot()
+            return received
         }
 
         /** Retain the last valid percentages for history consumers. */
         @Synchronized fun invalidate() {
-            readings.replaceAll { _, value -> value.copy(status = BatteryStatus.DISCONNECTED) }
+            for (index in readings.indices) invalidate(index)
+            publishSnapshot()
         }
 
-        @Synchronized fun getBattery(): List<Battery> = readings.values.toList()
+        fun getBattery(): List<Battery> = snapshot
     }
 
     class ConversationalAwarenessNotification {
