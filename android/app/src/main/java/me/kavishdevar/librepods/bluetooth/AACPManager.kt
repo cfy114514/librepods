@@ -575,22 +575,19 @@ class AACPManager {
     }
 
     /** Returns true when this frame contains a motion sample, even if its service is filtered. */
-    private fun receiveHeadTracking(packet: ByteArray, size: Int, current: () -> Boolean): Boolean {
-        val report = RtBuddyHeadTracking.parseComplete(packet, size) ?: return false
-        val discovered = report.discoveredService
-        if (discovered != null && discovered != headTrackingService && updateDeviceState(current) {
-                headTrackingService = discovered
-            } && current()) {
-            callback?.onHeadTrackingServiceDiscovered()
+    private fun receiveHeadTracking(packet: ByteArray, size: Int, current: () -> Boolean): Boolean =
+        RtBuddyHeadTracking.decodeComplete(packet, size) { discovered, motion ->
+            if (discovered != 0 && discovered != headTrackingService && updateDeviceState(current) {
+                    headTrackingService = discovered
+                } && current()) {
+                callback?.onHeadTrackingServiceDiscovered()
+            }
+            val service = headTrackingService
+            if (motion != null && (service != null && motion.service == service ||
+                    service == null && (motion.service == 14 || motion.service == 16)) && current()) {
+                callback?.onHeadTrackingReceived(motion)
+            }
         }
-        val motion = report.motion ?: return false
-        val service = headTrackingService
-        if ((service != null && motion.service == service ||
-                service == null && (motion.service == 14 || motion.service == 16)) && current()) {
-            callback?.onHeadTrackingReceived(motion)
-        }
-        return true
-    }
 
     fun sendNotificationRequest(): Boolean =
         sendPacket(NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0, framed = true))

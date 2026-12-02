@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.lang.reflect.Proxy
 
+internal data class RtBuddyReport(val discoveredService: Int?, val motion: HeadTrackingMotion?)
+
+internal fun RtBuddyHeadTracking.parse(packet: ByteArray): RtBuddyReport? {
+    if (!complete(packet)) return null
+    var report: RtBuddyReport? = null
+    decodeComplete(packet, packet.size) { service, motion ->
+        report = RtBuddyReport(service.takeIf { it != 0 }, motion)
+    }
+    return report
+}
+
 class RtBuddyHeadTrackingTest {
     // Actual A3441 USB capture, sequence 127, command service 15 / 58-byte devmotion6 report.
     private val live = "04 00 04 00 17 00 00 00 10 00 44 00 08 7f 10 01 3a 3e 08 0f 1a 3a 01 80 ed 93 5e 12 01 00 00 03 00 83 1f 76 07 46 00 00 00 00 73 ae c0 42 7c fa 92 00 4c 00 fe ff ab 84 00 e5 73 0e e4 ff 21 00 19 00 43 02 f2 02 62 01 14 e8 84 3c a1 02 00 00"
@@ -83,6 +94,11 @@ class RtBuddyHeadTrackingTest {
 
     @Test fun malformedOuterAndNestedLengthsAndUnexpectedReportFormatsAreRejected() {
         for (length in live.indices) assertNull(RtBuddyHeadTracking.parse(live.copyOf(length))?.motion)
+        for (index in 6..9) {
+            val invalidEnvelope = live.copyOf().apply { this[index] = (this[index].toInt() xor 1).toByte() }
+            assertTrue(RtBuddyHeadTracking.complete(invalidEnvelope))
+            assertNull(RtBuddyHeadTracking.parse(invalidEnvelope))
+        }
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[10] = 1 })?.motion)
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[21] = 0x7f })?.motion)
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[31] = 2 })?.motion)

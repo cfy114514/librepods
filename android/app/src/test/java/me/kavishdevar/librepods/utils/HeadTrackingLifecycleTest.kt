@@ -12,7 +12,11 @@ class HeadTrackingLifecycleTest {
         HeadTracking.reset()
         try {
             fun receive(packet: ByteArray) {
-                RtBuddyHeadTracking.parse(packet)?.motion?.let(HeadTracking::processMotion)
+                if (RtBuddyHeadTracking.complete(packet)) {
+                    RtBuddyHeadTracking.decodeComplete(packet, packet.size) { _, motion ->
+                        motion?.let(HeadTracking::processMotion)
+                    }
+                }
             }
             val payload = ByteArray(58).apply {
                 this[0] = 1
