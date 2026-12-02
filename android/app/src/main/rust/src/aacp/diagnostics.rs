@@ -1,6 +1,7 @@
 use jni::{
     JNIEnv,
-    objects::{JCharArray, JObject},
+    errors::Result as JniResult,
+    objects::{JCharArray, JObject, JString},
     sys::{jint, jstring},
 };
 use std::ptr;
@@ -30,6 +31,17 @@ fn stored_entry_redaction(
     Some(key_summary(DEVICE_LOG_PREFIX, bytes))
 }
 
+fn redact_stored(
+    env: &JNIEnv,
+    units: &[u16; STORED_PREFIX_UNITS],
+    length: jint,
+) -> JniResult<jstring> {
+    match stored_entry_redaction(units, length) {
+        Some(redacted) => Ok(env.new_string(redacted)?.into_raw()),
+        None => Ok(ptr::null_mut()),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacpDiagnostics_keySummary(
     env: JNIEnv,
@@ -51,10 +63,23 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacpDiagnos
     crate::jni_or(env, ptr::null_mut(), |env| {
         let mut units = [0; STORED_PREFIX_UNITS];
         env.get_char_array_region(&prefix, 0, &mut units)?;
-        let value = match stored_entry_redaction(&units, entry_length) {
-            Some(redacted) => env.new_string(redacted)?.into_raw(),
-            None => ptr::null_mut(),
-        };
-        Ok(value)
+        redact_stored(env, &units, entry_length)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacpDiagnostics_redactStoredEntry(
+    env: JNIEnv,
+    _: JObject,
+    entry: JString,
+    length: jint,
+) -> jstring {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        if length < STORED_PREFIX_UNITS as jint {
+            return Ok(ptr::null_mut());
+        }
+        let mut units = [0; STORED_PREFIX_UNITS];
+        crate::java_utf16::read_prefix(env, &entry, &mut units)?;
+        redact_stored(env, &units, length)
     })
 }

@@ -295,31 +295,15 @@ fn rename_name_bytes(
         return Err(Error::NullPtr("rename name"));
     }
 
-    let raw = env.get_native_interface();
-    // SAFETY: The current JNI invocation provides a valid interface and a non-null String.
-    // The region copy writes exactly `length` code units into a buffer of at least that size.
     let mut units = [0; MAX_RENAME_BYTES];
-    let length = unsafe {
-        let interface = &**raw;
-        let get_length = interface
-            .GetStringLength
-            .ok_or(Error::JNIEnvMethodNotFound("GetStringLength"))?;
-        let length = get_length(raw, name.as_raw());
-        if length as usize > units.len() {
-            return Ok(Err(RenameError::TooLong));
-        }
-        let get_region = interface
-            .GetStringRegion
-            .ok_or(Error::JNIEnvMethodNotFound("GetStringRegion"))?;
-        get_region(raw, name.as_raw(), 0, length, units.as_mut_ptr());
-        length as usize
+    let length = crate::java_utf16::length(env, name)?;
+    let Some(units) = units.get_mut(..length) else {
+        return Ok(Err(RenameError::TooLong));
     };
-    if env.exception_check()? {
-        return Err(Error::JavaException);
-    }
+    crate::java_utf16::read_prefix(env, name, units)?;
 
     let mut byte_count = 0;
-    for character in char::decode_utf16(units[..length].iter().copied()) {
+    for character in char::decode_utf16(units.iter().copied()) {
         let Ok(character) = character else {
             return Ok(Err(RenameError::Invalid));
         };

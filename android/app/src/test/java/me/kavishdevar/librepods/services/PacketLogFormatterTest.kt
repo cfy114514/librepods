@@ -80,7 +80,10 @@ class PacketLogFormatterTest {
         val atOpcode = prefix + "31 Z\uDC00"
         assertEquals("AirPods: Proximity key response (6 bytes, payload hidden)",
             PacketLogFormatter.redactStoredEntry(atOpcode))
-        for (other in listOf(prefix + " 31", prefix.takeLast(11) + "31", prefix + "3")) {
+        val longEntry = atOpcode + "\u0000\uD800\uDC00".repeat(20_000)
+        assertEquals("AirPods: Proximity key response (20006 bytes, payload hidden)",
+            PacketLogFormatter.redactStoredEntry(longEntry))
+        for (other in listOf(prefix + " 31", prefix.takeLast(11) + "31", prefix + "3", "X$longEntry")) {
             assertSame(other, PacketLogFormatter.redactStoredEntry(other))
         }
     }

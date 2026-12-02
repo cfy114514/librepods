@@ -19,6 +19,7 @@ mod head_tracking;
 mod head_tracking_session;
 mod head_tracking_startup;
 mod hearing;
+mod java_utf16;
 mod listening_modes;
 mod log_preview;
 mod media_playback;

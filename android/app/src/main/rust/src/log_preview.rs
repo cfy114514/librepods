@@ -59,28 +59,9 @@ fn string_units(env: &JNIEnv, text: &JString) -> Result<Vec<u16>> {
     if text.is_null() {
         return Err(Error::NullPtr("preview text"));
     }
-    let raw = env.get_native_interface();
-    // SAFETY: `raw` and the Java string belong to the active JNI invocation.
-    let interface = unsafe { &**raw };
-    let get_length = interface
-        .GetStringLength
-        .ok_or(Error::JNIEnvMethodNotFound("GetStringLength"))?;
-    let get_region = interface
-        .GetStringRegion
-        .ok_or(Error::JNIEnvMethodNotFound("GetStringRegion"))?;
-    // SAFETY: `text` is non-null and the JVM returns its length in UTF-16 units.
-    let length = unsafe { get_length(raw, text.as_raw()) };
-    if env.exception_check()? {
-        return Err(Error::JavaException);
-    }
-    let mut units = vec![0; length as usize];
-    if !units.is_empty() {
-        // SAFETY: the source and destination each have exactly `length` UTF-16 units.
-        unsafe { get_region(raw, text.as_raw(), 0, length, units.as_mut_ptr()) };
-        if env.exception_check()? {
-            return Err(Error::JavaException);
-        }
-    }
+    let length = crate::java_utf16::length(env, text)?;
+    let mut units = vec![0; length];
+    crate::java_utf16::read_prefix(env, text, &mut units)?;
     Ok(units)
 }
 
