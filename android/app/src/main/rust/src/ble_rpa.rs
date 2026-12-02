@@ -1,9 +1,11 @@
 //! Local authentication of a Bluetooth resolvable private address.
+use crate::battery_history::canonical_address;
 use aes::cipher::{Block, BlockEncrypt, BlockSizeUser, KeyInit, consts::U16};
 use aes::{Aes128, Aes192, Aes256};
 use jni::JNIEnv;
-use jni::objects::{JByteArray, JObject};
-use jni::sys::{JNI_FALSE, jboolean};
+use jni::errors::Result;
+use jni::objects::{JByteArray, JObject, JString};
+use jni::sys::{JNI_FALSE, jboolean, jint};
 use zeroize::Zeroizing;
 
 const ADDRESS_LENGTH: usize = 6;
@@ -43,6 +45,39 @@ fn matches_rpa(address: [u8; ADDRESS_LENGTH], irk: &[i8]) -> bool {
     encrypted && difference == 0
 }
 
+fn address_in_bluetooth_order(address: &[u8]) -> Option<[u8; ADDRESS_LENGTH]> {
+    let address = canonical_address(address)?;
+    let nibble = |digit: u8| {
+        if digit <= b'9' {
+            digit - b'0'
+        } else {
+            digit - b'A' + 10
+        }
+    };
+    let mut bytes = [0; ADDRESS_LENGTH];
+    for (octet, target) in bytes.iter_mut().rev().enumerate() {
+        let offset = octet * 3;
+        *target = nibble(address[offset]) << 4 | nibble(address[offset + 1]);
+    }
+    Some(bytes)
+}
+
+fn key_length(env: &JNIEnv, irk: &JByteArray) -> Result<Option<usize>> {
+    let length = env.get_array_length(irk)? as usize;
+    Ok(matches!(length, 16 | 24 | 32).then_some(length))
+}
+
+fn matches_java_key(
+    env: &JNIEnv,
+    address: [u8; ADDRESS_LENGTH],
+    irk: &JByteArray,
+    length: usize,
+) -> Result<jboolean> {
+    let mut irk_bytes = Zeroizing::new([0; MAX_KEY_LENGTH]);
+    env.get_byte_array_region(irk, 0, &mut irk_bytes[..length])?;
+    Ok(matches_rpa(address, &irk_bytes[..length]).into())
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeBluetoothRpa_matches(
     env: JNIEnv,
@@ -54,21 +89,50 @@ pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeBluetoothRpa_ma
         if env.get_array_length(&address)? as usize != ADDRESS_LENGTH {
             return Ok(JNI_FALSE);
         }
-        let key_length = env.get_array_length(&irk)? as usize;
-        if !matches!(key_length, 16 | 24 | 32) {
+        let Some(length) = key_length(env, &irk)? else {
             return Ok(JNI_FALSE);
-        }
+        };
         let mut rpa = [0; ADDRESS_LENGTH];
-        let mut irk_bytes = Zeroizing::new([0; MAX_KEY_LENGTH]);
         env.get_byte_array_region(&address, 0, &mut rpa)?;
-        env.get_byte_array_region(&irk, 0, &mut irk_bytes[..key_length])?;
-        Ok(matches_rpa(rpa.map(|byte| byte as u8), &irk_bytes[..key_length]).into())
+        matches_java_key(env, rpa.map(|byte| byte as u8), &irk, length)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_utils_NativeBluetoothRpa_matchesAddress(
+    env: JNIEnv,
+    _: JObject,
+    address: JString,
+    irk: JByteArray,
+) -> jint {
+    const NON_CANONICAL_ADDRESS: jint = -1;
+    crate::jni_or(env, NON_CANONICAL_ADDRESS, |env| {
+        // SAFETY: The JVM checks the native method's java.lang.String argument type.
+        let text = unsafe { env.get_string_unchecked(&address)? };
+        let Some(rpa) = address_in_bluetooth_order(text.to_bytes()) else {
+            return Ok(NON_CANONICAL_ADDRESS);
+        };
+        drop(text);
+        let Some(length) = key_length(env, &irk)? else {
+            return Ok(0);
+        };
+        Ok(jint::from(matches_java_key(env, rpa, &irk, length)?))
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::matches_rpa;
+    use super::{address_in_bluetooth_order, matches_rpa};
+
+    #[test]
+    fn platform_address_keeps_bluetooth_byte_order() {
+        assert_eq!(
+            address_in_bluetooth_order(b"70:81:94:0d:FB:aA"),
+            Some([0xaa, 0xfb, 0x0d, 0x94, 0x81, 0x70])
+        );
+        assert_eq!(address_in_bluetooth_order(b"70:81:94:0d:FB:AG"), None);
+        assert_eq!(address_in_bluetooth_order(b"70:81:94:0d:FB:AA "), None);
+    }
 
     #[test]
     fn bluetooth_ah_vector_matches_and_rejects_every_changed_hash_bit() {

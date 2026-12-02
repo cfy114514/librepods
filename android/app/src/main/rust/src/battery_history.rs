@@ -7,7 +7,7 @@ use std::ptr;
 const ADDRESS_LENGTH: usize = 17;
 const SLOTS: usize = 3;
 
-fn canonical_address(bytes: &[u8]) -> Option<[u8; ADDRESS_LENGTH]> {
+pub(crate) fn canonical_address(bytes: &[u8]) -> Option<[u8; ADDRESS_LENGTH]> {
     let mut address: [u8; ADDRESS_LENGTH] = bytes.try_into().ok()?;
     for (index, byte) in address.iter_mut().enumerate() {
         if index % 3 == 2 {

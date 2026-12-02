@@ -29,7 +29,8 @@ class CachedRpaVerifierTest {
     }
 
     @Test fun directVerificationUsesAllHashBitsAndPreservesExistingTextParsing() {
-        val spellings = listOf(address.lowercase(), "+070:0181:194:10d:-5:1aa", "7F:$address", "７０:８１:９４:０Ｄ:ＦＢ:ＡＡ")
+        val spellings = listOf(address.lowercase(), "70:81:94:+D:FB:AA", "+070:0181:194:10d:-5:1aa",
+            "7F:$address", "７０:８１:９４:０Ｄ:ＦＢ:ＡＡ")
         spellings.forEach { spelling -> assertTrue(spelling, BluetoothCryptography.verifyRPA(spelling, key)) }
         // The address matcher compares the AES hash for the supplied bytes without checking the address type.
         assertTrue(BluetoothCryptography.verifyRPA("C0:02:01:7B:2B:3A", key))
