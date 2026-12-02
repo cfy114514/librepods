@@ -1,1 +1,1 @@
-213527ce5f6e66a69593cae1f5f7dddd90547b7e4dd59bc6d5e8848b90c9fe75  LibrePods-1.0.6-airpods5.8-preview.1-foss-release.apk
+a41927ea968c4eb8acbd8697dcf5ce07c766e7c48337a7b1d04aeea553da52b8  LibrePods-1.0.6-airpods5.8-preview.1-foss-release.apk
