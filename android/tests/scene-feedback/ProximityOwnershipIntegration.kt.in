@@ -1,0 +1,173 @@
+@file:OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+
+package me.kavishdevar.librepods.bluetooth.proximity
+
+import android.bluetooth.BluetoothSocket
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.lang.reflect.Proxy
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.io.encoding.Base64
+import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.BluetoothConnectionManager
+import me.kavishdevar.librepods.bluetooth.IntegrationCase
+import me.kavishdevar.librepods.bluetooth.expect
+import me.kavishdevar.librepods.bluetooth.reached
+import me.kavishdevar.librepods.bluetooth.withWorker
+
+private const val FIRST = "AA:BB:CC:DD:EE:01"
+private const val SECOND = "AA:BB:CC:DD:EE:02"
+
+private object Manifest {
+    object permission { const val BLUETOOTH_CONNECT = "connect" }
+}
+private object PackageManager { const val PERMISSION_GRANTED = 0 }
+private object ServiceManager {
+    var current: AirPodsService? = null
+    fun getService() = current
+}
+private class Resources { var isClosed = false }
+private class Peer(val address: String)
+private class PeerSocket(val peer: Peer) : BluetoothSocket() {
+    override val isConnected = true
+    override val inputStream = ByteArrayInputStream(byteArrayOf())
+    override val outputStream = ByteArrayOutputStream()
+    override fun close() = Unit
+}
+private val BluetoothSocket.remoteDevice get() = (this as PeerSocket).peer
+private class ControlObservations(val socket: BluetoothSocket, val deviceSession: Long)
+
+private class SharedPreferences {
+    private val values = mutableMapOf<String, String>()
+    @Volatile var beforeEdit: () -> Unit = {}
+    var beforeApply: () -> Unit = {}
+
+    @Synchronized fun getString(key: String, fallback: String?): String? = values[key] ?: fallback
+    @Synchronized fun select(peer: String) { values["mac_address"] = peer }
+    @Synchronized fun snapshot(): Map<String, String> = values.toMap()
+
+    fun edit(): Editor {
+        beforeEdit()
+        return Editor()
+    }
+
+    inner class Editor {
+        private val changes = mutableMapOf<String, String>()
+        fun putString(key: String, value: String): Editor {
+            changes[key] = value
+            return this
+        }
+        fun apply() {
+            beforeApply()
+            synchronized(this@SharedPreferences) { values.putAll(changes) }
+        }
+    }
+}
+
+private inline fun SharedPreferences.edit(block: SharedPreferences.Editor.() -> Unit) {
+    val editor = edit()
+    editor.block()
+    editor.apply()
+}
+
+/** The service callback and receipt checks below are compiled from production by the runner. */
+private class AirPodsService : AutoCloseable {
+    private val aacpManager = AACPManager()
+    val sharedPreferences = SharedPreferences()
+    private val serviceResources = Resources()
+    private val receivedControlObservations = ThreadLocal<ControlObservations>()
+    private var ownedControlObservations: ControlObservations? = null
+
+    init {
+        ServiceManager.current = this
+        val callback = AACPManager.PacketCallback::class.java
+        val noOp = Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, _, _ -> null } as AACPManager.PacketCallback
+        aacpManager.setPacketCallback(object : AACPManager.PacketCallback by noOp {
+@@PROXIMITY_CALLBACK@@
+        })
+    }
+
+    private fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
+
+@@RECEIPT_GUARDS@@
+
+    fun activate(peer: String, reuseSocket: BluetoothSocket? = null): ControlObservations {
+        sharedPreferences.select(peer)
+        val socket = reuseSocket ?: PeerSocket(Peer(peer))
+        return synchronized(BluetoothConnectionManager) {
+            val receipt = ControlObservations(socket, aacpManager.beginDeviceSession())
+            ownedControlObservations = receipt
+            BluetoothConnectionManager.aacpSocket = socket
+            receipt
+        }
+    }
+
+    fun receive(receipt: ControlObservations, packet: ByteArray) {
+        receivedControlObservations.set(receipt)
+        try {
+            aacpManager.receiveSocketPacket(packet.copyOf(1024), packet.size, receipt.deviceSession) {
+                isCurrentControlSocket(receipt.socket)
+            }
+        } finally {
+            receivedControlObservations.remove()
+        }
+    }
+
+    override fun close() = synchronized(BluetoothConnectionManager) {
+        serviceResources.isClosed = true
+        ownedControlObservations = null
+        BluetoothConnectionManager.aacpSocket = null
+        ServiceManager.current = null
+    }
+}
+
+private fun twoKeys(irk: Byte, encryption: Byte): ByteArray =
+    byteArrayOf(4, 0, 4, 0, 0x31, 0, 2, 1, 0, 16, 0) + ByteArray(16) { irk } +
+        byteArrayOf(4, 0, 16, 0) + ByteArray(16) { encryption }
+
+private fun retiredProximityReplyCannotOverwriteReplacementKeys(reuseSocket: Boolean) = AirPodsService().use { service ->
+    val old = service.activate(FIRST)
+    val replacementPeer = if (reuseSocket) FIRST else SECOND
+    val editing = CountDownLatch(1)
+    val releaseOld = CountDownLatch(1)
+    service.sharedPreferences.beforeEdit = {
+        service.sharedPreferences.beforeEdit = {}
+        editing.countDown()
+        releaseOld.reached("release the old preference editor")
+    }
+    withWorker { worker ->
+        val pending = worker.submit { service.receive(old, twoKeys(1, 2)) }
+        try {
+            editing.reached("old reply decoded and reached the preference editor")
+            val replacement = service.activate(replacementPeer, old.socket.takeIf { reuseSocket })
+            var appliedUnderPublicationLock = false
+            service.sharedPreferences.beforeApply = {
+                appliedUnderPublicationLock = Thread.holdsLock(BluetoothConnectionManager)
+            }
+            service.receive(replacement, twoKeys(3, 4))
+            expect(appliedUnderPublicationLock, "Fresh reply applied outside the connection publication lock")
+            service.sharedPreferences.beforeApply = {}
+            val expected = mapOf("mac_address" to replacementPeer,
+                "IRK" to Base64.encode(ByteArray(16) { 3 }), "IRK_owner" to replacementPeer,
+                "ENC_KEY" to Base64.encode(ByteArray(16) { 4 }), "ENC_KEY_owner" to replacementPeer)
+            expect(service.sharedPreferences.snapshot() == expected, "Replacement failed to publish both key/owner pairs")
+
+            releaseOld.countDown()
+            pending.get(5, TimeUnit.SECONDS)
+            val actual = service.sharedPreferences.snapshot()
+            expect(actual == expected, "Retired reply replaced current keys: IRK owner=${actual["IRK_owner"]}, ENC owner=${actual["ENC_KEY_owner"]}")
+        } finally {
+            releaseOld.countDown()
+        }
+    }
+}
+
+internal fun proximityOwnershipIntegrationCases(): List<IntegrationCase> = listOf(
+    "retired_proximity_reply_cannot_overwrite_replacement_keys" to {
+        retiredProximityReplyCannotOverwriteReplacementKeys(reuseSocket = false)
+    },
+    "retired_proximity_reply_cannot_overwrite_keys_on_reused_socket" to {
+        retiredProximityReplyCannotOverwriteReplacementKeys(reuseSocket = true)
+    },
+)

@@ -121,6 +121,18 @@ def extracted_tipi(snapshot, template):
             .replace("@@RELEASE@@", release)).encode()
 
 
+def extracted_proximity_owner(snapshot, template):
+    text = snapshot[SERVICE_SOURCE].decode().replace("\r\n", "\n")
+    callback = between(text, "            override fun onProximityKeysReceived(",
+                       "            override fun onStemPressReceived(")
+    guards = between(text, "    private inline fun currentSocketPeer(",
+                     "    /** No profile acquisition or reconnect:")
+    control = between(text, "    internal fun isCurrentControlSocket(",
+                      "    internal fun isCurrentAttSocket(")
+    return (template.replace("@@PROXIMITY_CALLBACK@@", callback)
+            .replace("@@RECEIPT_GUARDS@@", guards + "\n" + control)).encode()
+
+
 def build_native(rust_root, target):
     subprocess.run(["cargo", "build", "--locked", "--offline", "--lib", "--target-dir", str(target)],
                    cwd=rust_root, env={**os.environ, "RUSTUP_AUTO_INSTALL": "0"}, check=True)
@@ -165,6 +177,7 @@ def main():
     service_template = (here / "InteractiveService.kt.in").read_text()
     startup_template = (here / "StartupIntegration.kt.in").read_text()
     tipi_template = (here / "TiPiIntegration.kt.in").read_text()
+    proximity_template = (here / "ProximityOwnershipIntegration.kt.in").read_text()
     tipi_fixtures = (here.parents[1] / "app/src/test/resources/tipi-routing-packets.txt").read_bytes()
     revision = subprocess.run(["git", "-C", str(android_root), "rev-parse", "HEAD"],
                               text=True, capture_output=True)
@@ -209,6 +222,9 @@ def main():
         tipi_source = build / "TiPiIntegration.kt"
         tipi_source.write_bytes(extracted_tipi(snapshot, tipi_template))
         sources.append(tipi_source)
+        proximity_source = build / "ProximityOwnershipIntegration.kt"
+        proximity_source.write_bytes(extracted_proximity_owner(snapshot, proximity_template))
+        sources.append(proximity_source)
         resources = re.findall(r"R\.(drawable|string)\.(\w+)",
                                (snapshot["data/AirPods.kt"] + snapshot["data/Packets.kt"]).decode())
         resource_stub = build / "R.kt"

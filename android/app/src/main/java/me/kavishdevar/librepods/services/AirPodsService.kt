@@ -982,13 +982,22 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
 
             override fun onProximityKeysReceived(proximityKeys: ByteArray) {
+                val receipt = receivedControlObservations.get() ?: return
                 val owner = currentPacketPeer() ?: return
                 val keys = aacpManager.parseProximityKeysResponse(proximityKeys)
-                sharedPreferences.edit {
-                    for (key in keys) {
-                        putString(key.key.name, Base64.encode(key.value))
-                        putString("${key.key.name}_owner", owner)
-                    }
+                val editor = sharedPreferences.edit()
+                for ((type, value) in keys) {
+                    editor.putString(type.name, Base64.encode(value))
+                    editor.putString("${type.name}_owner", owner)
+                }
+                if (currentPacketPeer() != owner) return
+                synchronized(BluetoothConnectionManager) {
+                    if (serviceResources.isClosed || ServiceManager.getService() !== this@AirPodsService ||
+                        ownedControlObservations !== receipt || !aacpManager.isCurrentDeviceSession(receipt.deviceSession) ||
+                        BluetoothConnectionManager.aacpSocket !== receipt.socket || !receipt.socket.isConnected ||
+                        !owner.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true)) return
+                    // Publish the key and owner together before a replacement can publish its keys.
+                    editor.apply()
                 }
             }
 
