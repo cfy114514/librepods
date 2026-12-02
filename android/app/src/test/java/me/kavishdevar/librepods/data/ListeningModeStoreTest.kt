@@ -36,4 +36,25 @@ class ListeningModeStoreTest {
         assertTrue(cachedOffListeningMode(values("A3531") + ("off_listening_mode" to "false")))
         assertTrue(cachedOffListeningMode(emptyMap<String, Any>()))
     }
+
+    @Test fun liveReplyPrecedesTheCacheAndDoesNotAuthorizeAnotherPeersModel() {
+        val cached = values("A3531")
+        assertEquals(listOf(1, 3, 4, 2), cachedListeningModes(cached, deviceValue = byteArrayOf(1, 0)))
+        assertEquals(listOf(3, 4, 2), cachedListeningModes(cached, deviceValue = byteArrayOf()))
+        assertEquals(listOf(3, 4, 2), cachedListeningModes(cached, allowOff = false, deviceValue = byteArrayOf(1)))
+        assertFalse(cachedOffListeningMode(values("A3531", other), byteArrayOf(-1, 1)))
+        val otherModel = cached + ("airpods_model_address" to other)
+        assertTrue(cachedOffListeningMode(otherModel, byteArrayOf(1)))
+        assertTrue(cachedListeningModes(otherModel, deviceValue = byteArrayOf(1)).isEmpty())
+    }
+
+    @Test fun ownedOptionsRequireCanonicalAddressesEvenWhenTheRawOwnersAreEqual() {
+        val cached = values("A2084", "\u00a0${selected.lowercase()}\u00a0")
+        assertEquals(listOf(3, 2), cachedListeningModes(cached))
+        val malformed = "AA:BB:CC:DD:EE:FG"
+        val invalid = cached + mapOf("mac_address" to malformed, "airpods_model_address" to malformed,
+            OFF_LISTENING_MODE_OWNER to malformed)
+        assertTrue(cachedOffListeningMode(invalid))
+        assertTrue(cachedListeningModes(invalid).isEmpty())
+    }
 }

@@ -1833,22 +1833,23 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    fun isOffListeningModeEnabled(): Boolean = offListeningModeEnabled(sharedPreferences.all)
+    fun isOffListeningModeEnabled(): Boolean {
+        val values = sharedPreferences.all
+        return me.kavishdevar.librepods.data.cachedOffListeningMode(values, liveOffListeningModeValue(values))
+    }
 
     @SuppressLint("MissingPermission")
-    private fun offListeningModeEnabled(values: Map<String, *>): Boolean {
+    private fun liveOffListeningModeValue(values: Map<String, *>): ByteArray? {
         val socket = BluetoothConnectionManager.aacpSocket
-        val value = if (socket != null && isCurrentControlSocket(socket) &&
+        return if (socket != null && isCurrentControlSocket(socket) &&
             socket.remoteDevice.address.equals(values["mac_address"] as? String, ignoreCase = true))
             aacpManager.getControlCommandStatus(AACPManager.Companion.ControlCommandIdentifiers.ALLOW_OFF_OPTION)?.value else null
-        return me.kavishdevar.librepods.data.isOffListeningModeAllowed(value,
-            me.kavishdevar.librepods.data.cachedOffListeningMode(values))
     }
 
     fun supportedListeningModes(): List<Int> {
         if (serviceResources.isClosed) return emptyList()
         val values = sharedPreferences.all
-        return me.kavishdevar.librepods.data.cachedListeningModes(values, offListeningModeEnabled(values))
+        return me.kavishdevar.librepods.data.cachedListeningModes(values, deviceValue = liveOffListeningModeValue(values))
     }
 
     fun requestConnectionNotificationRefresh() {

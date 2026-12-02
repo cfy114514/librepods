@@ -36,8 +36,17 @@ internal fun ownedListeningCapabilities(model: String, owner: String, selected: 
     return ownedAirPodsModel(model, owner, selected)?.capabilities
 }
 
-private object NativeListeningModes {
+internal object NativeListeningModes {
     init { System.loadLibrary("librepods_core") }
+
+    const val SUPPORTS_LISTENING = 1
+    const val SUPPORTS_ADAPTIVE = 2
+    const val OFF_ALLOWED = 1 shl 16
+
+    /** The low four nibbles contain mode values in display order, followed by the Off permission bit. */
+    external fun resolveOwned(
+        selected: String, modelOwner: String?, offOwner: String?, overrideOff: Int, deviceByte: Int, capabilities: Int,
+    ): Int
 
     external fun toggleMask(mask: Int, modeBit: Int): Int
     external fun nextMode(currentMode: Int, configByte: Int, offModeEnabled: Boolean): Int
