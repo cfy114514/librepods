@@ -349,7 +349,7 @@ class AACPManager {
     internal interface PacketCallback {
         fun onBatteryInfoReceived(batteryInfo: ByteArray) {}
         fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean) = onBatteryInfoReceived(batteryInfo)
-        fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean, readings: List<Battery>) =
+        fun onBatteryInfoReceived(batteryInfo: ByteArray, sessionFrame: Boolean, decodedReadings: List<Battery>) =
             onBatteryInfoReceived(batteryInfo, sessionFrame)
         fun onEarDetectionReceived(reading: EarDetectionReading)
         fun onConversationAwarenessReceived(reading: ConversationAwarenessReading)
