@@ -31,12 +31,13 @@ import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 @Composable
 fun VersionScreen(viewModel: AirPodsViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val device = state.device
 
     SettingsColumn(Modifier.settingsSurface()) {
-        StyledList(title = stringResource(R.string.version)) {
-            val title = stringResource(R.string.version)
-            listOf(state.version1, state.version2, state.version3).forEachIndexed { index, version ->
-                StyledListItem(name = "$title ${index + 1}", description = version, enabled = false)
+        val title = stringResource(R.string.version)
+        StyledList(title = title) {
+            listOf(device?.version1, device?.version2, device?.version3).forEachIndexed { index, version ->
+                StyledListItem(name = "$title ${index + 1}", description = version.orEmpty(), enabled = false)
             }
         }
     }

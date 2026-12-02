@@ -64,7 +64,6 @@ import me.kavishdevar.librepods.data.temporaryPremiumMigration
 import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatteryStatus
-import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
 import me.kavishdevar.librepods.data.StemAction
 import me.kavishdevar.librepods.data.RemoteXposedPreferences
@@ -113,20 +112,13 @@ data class AirPodsUiState(
 
     val isLocallyConnected: Boolean = false,
 
-    val instance: AirPodsInstance? = null,
-    val capabilities: Set<Capability> = emptySet(),
+    val device: AirPodsInstance? = null,
+    val demo: Boolean = false,
 
     val controlStates: Map<ControlCommandIdentifiers, ByteArray> = emptyMap(),
     val offListeningMode: Boolean = true,
 
     val battery: List<Battery> = emptyList(),
-
-    val modelName: String = "",
-    val actualModel: String = "",
-    val serialNumbers: List<String> = emptyList(),
-    val version1: String = "",
-    val version2: String = "",
-    val version3: String = "",
 
     val headTrackingActive: Boolean = false,
     val headTrackingPeer: String? = null,
@@ -153,19 +145,10 @@ data class AirPodsUiState(
     val timeUntilFOSSPremiumExpiry: Long = 0L,
 
     val customEq: CustomEq = CustomEq(1, 50, 50, 50) // disabled
-)
-
-private fun AirPodsUiState.withDeviceDetails(
-    device: AirPodsInstance?, peer: String?, peerVersion: Long, demo: Boolean = false
-) = copy(
-    selectedPeer = peer, selectedPeerVersion = peerVersion,
-    instance = if (demo) null else device,
-    capabilities = device?.model?.capabilities.orEmpty(),
-    modelName = if (demo) device?.model?.displayName.orEmpty() else device?.model?.name ?: "AirPods",
-    actualModel = device?.actualModelNumber.orEmpty(),
-    serialNumbers = listOf(device?.serialNumber.orEmpty(), device?.leftSerialNumber.orEmpty(), device?.rightSerialNumber.orEmpty()),
-    version1 = device?.version1.orEmpty(), version2 = device?.version2.orEmpty(), version3 = device?.version3.orEmpty()
-)
+) {
+    val capabilities get() = device?.model?.capabilities.orEmpty()
+    val pairedModel get() = if (demo) null else device?.model
+}
 
 private fun AirPodsUiState.withControlValue(id: ControlCommandIdentifiers, value: ByteArray, fromDevice: Boolean) = copy(
     controlStates = controlStates + (id to value),
@@ -173,7 +156,7 @@ private fun AirPodsUiState.withControlValue(id: ControlCommandIdentifiers, value
         value[0] == 1.toByte() else dynamicEndOfCharge
 )
 
-val demoInstance = AirPodsInstance(
+private val demoInstance = AirPodsInstance(
     name = "[DEMO] AirPods Pro",
     model = AirPodsModels.getModelByModelNumber("A3064")!!,
     actualModelNumber = "A3064",
@@ -187,6 +170,8 @@ val demoInstance = AirPodsInstance(
 
 val demoState = AirPodsUiState(
     deviceName = demoInstance.name,
+    device = demoInstance,
+    demo = true,
 
     isLocallyConnected = true,
 
@@ -233,7 +218,7 @@ val demoState = AirPodsUiState(
         ControlCommandIdentifiers.DYNAMIC_END_OF_CHARGE to byteArrayOf(0x01),
         ControlCommandIdentifiers.LISTENING_MODE to byteArrayOf(0x04)
     )
-).withDeviceDetails(demoInstance, null, 0, demo = true)
+)
 
 class AirPodsViewModel : ViewModel() {
     private lateinit var sharedPreferences: SharedPreferences
@@ -285,7 +270,6 @@ class AirPodsViewModel : ViewModel() {
             if (!isDemoMode) {
                 loadCurrentStatus()
                 refreshAttConnection()
-                loadEq()
             }
             return
         }
@@ -323,11 +307,9 @@ class AirPodsViewModel : ViewModel() {
 
         observeBroadcasts()
         loadName()
-        loadInstance()
         loadSharedPreferences()
         observeAACP()
         loadCurrentStatus()
-        loadEq()
         loadATT()
         observeATT()
         observeSharedPreferences()
@@ -449,9 +431,6 @@ class AirPodsViewModel : ViewModel() {
             when (key) {
                 "name" -> loadName()
                 "mac_address" -> if (!isDemoMode) { loadInstance(); loadSharedPreferences(); renewHeadPreviewLease() }
-                "airpods_model_address", "airpods_model_number",
-                "airpods_serial_number", "airpods_left_serial_number", "airpods_right_serial_number",
-                "airpods_version1", "airpods_version2", "airpods_version3" -> if (!isDemoMode) loadInstance()
                 "off_listening_mode", "off_listening_mode_address", "automatic_ear_detection", "automatic_connection_ctrl_cmd",
                 "head_gestures", "left_long_press_action", "right_long_press_action",
                 "dynamic_end_of_charge", "foss_upgraded", "premium_expiry_time" -> loadSharedPreferences()
@@ -465,7 +444,6 @@ class AirPodsViewModel : ViewModel() {
         val actions = mapOf<String, (Intent) -> Unit>(
             AirPodsNotifications.AIRPODS_L2CAP_CONNECTED to {
                 loadCurrentStatus()
-                loadEq()
                 refreshAttConnection()
             },
             AirPodsNotifications.AIRPODS_ATT_CONNECTED to { refreshAttConnection() },
@@ -566,6 +544,7 @@ class AirPodsViewModel : ViewModel() {
             isLocallyConnected = AirPodsStatusUpdates.connected,
             battery = owner.getBattery(),
             controlStates = owner.aacpManager.getControlCommandStatusSnapshot().associate { it.identifier to it.value },
+            customEq = owner.aacpManager.customEq,
             vendorIdHook = RemoteXposedPreferences.currentState().vendorIdHook
         ) }
     }
@@ -632,24 +611,16 @@ class AirPodsViewModel : ViewModel() {
         saveFlag("dynamic_end_of_charge", enabled) { copy(dynamicEndOfCharge = enabled) }
     }
 
-    private fun loadEq() {
-        _uiState.update { it.copy(customEq = service.aacpManager.customEq) }
-    }
-
     private fun loadInstance() {
-        val instance = service.airpodsInstance
         val selected = me.kavishdevar.librepods.data.batteryHistoryIdentity(sharedPreferences.getString("mac_address", "") ?: "")
+        val instance = service.airpodsInstanceFor(selected)
         if (renamePeerIdentity != selected) { renamePeerIdentity = selected; renamePeerVersion++ }
 
-        _uiState.update { it.withDeviceDetails(instance, selected, renamePeerVersion) }
+        _uiState.update { it.copy(device = instance, demo = false, selectedPeer = selected, selectedPeerVersion = renamePeerVersion) }
     }
 
     fun reconnectFromSavedMac() {
         service.reconnectFromSavedMac()
-    }
-
-    fun setName(name: String) {
-        createRenameEditor()(name)
     }
 
     fun createRenameEditor(): (String) -> Boolean {

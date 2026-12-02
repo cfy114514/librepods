@@ -176,17 +176,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         "airpods_serial_number", "airpods_left_serial_number", "airpods_right_serial_number",
         "airpods_version1", "airpods_version2", "airpods_version3")
     val airpodsInstance: AirPodsInstance?
-        get() = cachedInformation?.takeIf {
-            ::sharedPreferences.isInitialized && it.owner == me.kavishdevar.librepods.data.batteryHistoryIdentity(
-                sharedPreferences.getString("mac_address", "") ?: "")
-        }?.instance
+        get() = if (::sharedPreferences.isInitialized) airpodsInstanceFor(
+            me.kavishdevar.librepods.data.batteryHistoryIdentity(sharedPreferences.getString("mac_address", "").orEmpty())
+        ) else null
+
+    internal fun airpodsInstanceFor(peer: String?): AirPodsInstance? =
+        cachedInformation?.takeIf { it.owner == peer }?.instance
 
     @Synchronized
-    private fun refreshCachedInformation(notify: Boolean = false) {
+    private fun refreshCachedInformation(): Boolean {
         val updated = me.kavishdevar.librepods.data.cachedAirPodsInformation(sharedPreferences.all)
-        val changed = cachedInformation != updated
+        if (cachedInformation == updated) return false
         cachedInformation = updated
-        if (notify && changed) broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
+        return true
     }
     @Volatile var cameraActive = cameraOpen
     private val cameraGeneration = AtomicLong()
@@ -942,6 +944,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     "AirPodsParser",
                     "Device Information: name: ${deviceInformation.name}, modelNumber: ${deviceInformation.modelNumber}, manufacturer: ${deviceInformation.manufacturer}, serialNumber: ${deviceInformation.serialNumber}, version1: ${deviceInformation.version1}, version2: ${deviceInformation.version2}, hardwareRevision: ${deviceInformation.hardwareRevision}, updaterIdentifier: ${deviceInformation.updaterIdentifier}, leftSerialNumber: ${deviceInformation.leftSerialNumber}, rightSerialNumber: ${deviceInformation.rightSerialNumber}, version3: ${deviceInformation.version3}"
                 )
+                val changed: Boolean
                 val informationDevice = synchronized(BluetoothConnectionManager) {
                     // A delayed old information callback cannot overwrite a replacement
                     // session's owned snapshot after that session has been published.
@@ -960,12 +963,12 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                         putString("airpods_hardware_revision", deviceInformation.hardwareRevision)
                         putString("airpods_updater_identifier", deviceInformation.updaterIdentifier)
                     }
-                    refreshCachedInformation()
+                    changed = refreshCachedInformation()
                     device
                 }
+                if (changed) broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
                 requestSleepTimerDelivery()
                 informationDevice?.let(::setMetadatas)
-                broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
             }
 
             @SuppressLint("NewApi")
@@ -1414,7 +1417,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
         if (preferences == null || key == null) return
-        if (key in informationKeys) refreshCachedInformation(notify = true)
+        if (key in informationKeys && refreshCachedInformation()) {
+            broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
+        }
 
         configReaders[key]?.invoke(config, preferences, false)
         when (key) {
@@ -2419,7 +2424,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             attempt.ensureOpen()
             serviceResources.ensureOpen()
 
-            refreshCachedInformation()
+            if (refreshCachedInformation()) broadcastToApp(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED)
             setMetadatas(device)
             if (!isCurrentConnection()) return
             sendBatteryNotification()

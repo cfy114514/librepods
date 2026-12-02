@@ -12,6 +12,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -46,13 +47,16 @@ fun NavigationRoot(
 
     val currentScreen = backStack.last()
 
-    val state by airPodsViewModel.uiState.collectAsState()
-
+    val state = airPodsViewModel.uiState.collectAsState()
+    val connectedName by remember(state) {
+        derivedStateOf { state.value.takeIf { it.isLocallyConnected }?.deviceName }
+    }
+    val headTrackingActive by remember(state) { derivedStateOf { state.value.headTrackingActive } }
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
 
     val title = when (currentScreen) {
         Screen.Onboarding, Screen.ReleaseNotes -> ""
-        Screen.AirPodsSettings -> if (state.isLocallyConnected) state.deviceName else stringResource(R.string.app_name)
+        Screen.AirPodsSettings -> connectedName ?: stringResource(R.string.app_name)
         is Screen.LongPress -> currentScreen.bud
         is Screen.CallControl -> currentScreen.action
         is Screen.WithTitle -> stringResource(currentScreen.titleResource)
@@ -62,14 +66,14 @@ fun NavigationRoot(
         if (currentScreen != Screen.AirPodsSettings && currentScreen != Screen.HeadTracking) emptyList()
         else listOf { backdrop ->
             val settings = currentScreen == Screen.AirPodsSettings
-            val active = state.headTrackingActive
+            val active = !settings && headTrackingActive
             fun toggle(enabled: Boolean) {
                 if (enabled) airPodsViewModel.startHeadTracking() else airPodsViewModel.stopHeadTracking()
             }
             fun performAction() {
                 if (settings) backStack.add(Screen.AppSettings)
                 else {
-                    val enable = !state.headTrackingActive
+                    val enable = !headTrackingActive
                     toggle(enable)
                     if (!m3eEnabled) Log.d("HeadTrackingScreen", if (enable) "Head tracking started" else "Head tracking stopped")
                 }

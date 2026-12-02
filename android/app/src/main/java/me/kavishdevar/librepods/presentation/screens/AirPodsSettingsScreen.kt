@@ -58,7 +58,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -146,18 +145,11 @@ private fun AirPodsSettingsScreen(
     navigateToPurchase: () -> Unit
 ) {
     val context = LocalContext.current
-    val sharedPreferences = context.getSharedPreferences("settings", MODE_PRIVATE)
-    var deviceName by remember { mutableStateOf(sharedPreferences.getString("name", state.deviceName).toString()) }
-    DisposableEffect(sharedPreferences) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "name") deviceName = sharedPreferences.getString("name", "AirPods Pro").toString()
-        }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
+    val sharedPreferences = remember(context) { context.getSharedPreferences("settings", MODE_PRIVATE) }
 
     if (state.isLocallyConnected) {
         val capabilities = state.capabilities
+        val pairedModel = state.pairedModel
         val listeningModes = remember(capabilities, state.offListeningMode) {
             availableListeningModes(capabilities, state.offListeningMode)
         }
@@ -176,19 +168,19 @@ private fun AirPodsSettingsScreen(
             item(key = "battery") {
                 BatteryView(
                     batteryList = state.battery,
-                    budsRes = state.instance?.model?.budsRes ?: R.drawable.airpods_pro_2_buds,
-                    caseRes = state.instance?.model?.caseRes ?: R.drawable.airpods_pro_2_case
+                    budsRes = pairedModel?.budsRes ?: R.drawable.airpods_pro_2_buds,
+                    caseRes = pairedModel?.caseRes ?: R.drawable.airpods_pro_2_case
                 )
             }
             settingsItem("name", spacing = 32.dp, spacerKey = "spacer_battery") {
                 StyledListItem(
                     name = stringResource(R.string.name),
-                    description = deviceName,
+                    description = if (state.demo) sharedPreferences.getString("name", state.deviceName) else state.deviceName,
                     onClick = { navigate(Screen.Rename) },
                 )
             }
 
-            val hearingCapabilities = state.instance?.model?.capabilities.orEmpty()
+            val hearingCapabilities = pairedModel?.capabilities.orEmpty()
             val showProtection = Capability.PPE in hearingCapabilities
             val showHearingAid = Capability.HEARING_AID in hearingCapabilities && state.vendorIdHook
             settingsItem("hearing_health", spacing = 24.dp, visible = showProtection || showHearingAid) {
@@ -368,7 +360,12 @@ private fun AirPodsSettingsScreen(
 @Composable
 private fun AboutDevice(state: AirPodsUiState, navigate: (Screen) -> Unit) {
     var serialIndex by remember { mutableIntStateOf(0) }
-    val serial = state.serialNumbers.getOrNull(serialIndex).orEmpty()
+    val device = state.device
+    val serial = when (serialIndex) {
+        1 -> device?.leftSerialNumber
+        2 -> device?.rightSerialNumber
+        else -> device?.serialNumber
+    }.orEmpty()
     val apple = LocalDesignSystem.current == DesignSystem.Apple
     val serialLabel = when (serialIndex) {
         1 -> if (apple) "􀀛 $serial" else "${stringResource(R.string.left)} $serial"
@@ -376,10 +373,11 @@ private fun AboutDevice(state: AirPodsUiState, navigate: (Screen) -> Unit) {
         else -> serial
     }
     StyledList(title = stringResource(R.string.about)) {
-        InfoRow(R.string.model_name, state.modelName)
-        InfoRow(R.string.model_number, state.actualModel)
+        val model = device?.model
+        InfoRow(R.string.model_name, if (state.demo) model?.displayName.orEmpty() else model?.name ?: "AirPods")
+        InfoRow(R.string.model_number, device?.actualModelNumber.orEmpty())
         InfoRow(R.string.serial_number, serialLabel) { serialIndex = (serialIndex + 1) % 3 }
-        InfoRow(R.string.version, state.version3) { navigate(Screen.VersionInfo) }
+        InfoRow(R.string.version, device?.version3.orEmpty()) { navigate(Screen.VersionInfo) }
     }
 }
 
