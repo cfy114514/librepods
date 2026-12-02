@@ -23,9 +23,6 @@ private val initialFlags = appFlags.filterTo(mutableSetOf()) { it != AppSetting.
 internal data class AppSettingsUiState(
     val enabledFlags: Set<AppSetting> = initialFlags,
     val conversationalAwarenessVolume: Float = 43f,
-    val showCameraDialog: Boolean = false,
-    val cameraPackageValue: String = "",
-    val cameraPackageError: String? = null,
     val vendorIdHook: Boolean = false,
     val forceLegacyL2capWorkaround: Boolean = false,
     val xposedPreferencesReady: Boolean = false,
@@ -87,7 +84,6 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
 
             conversationalAwarenessVolume = if (current.conversationalAwarenessVolume.roundToInt() == volume)
                 current.conversationalAwarenessVolume else volume.toFloat(),
-            cameraPackageValue = if (current.showCameraDialog) current.cameraPackageValue else values.getValue(AppSetting.CAMERA_PACKAGE) as String,
 
             isPremium = paidPremium || premium.remainingMillis > 0,
             timeUntilFOSSPremiumExpiry = premium.remainingMillis
@@ -111,23 +107,6 @@ class AppSettingsViewModel(application: Application) : AndroidViewModel(applicat
         if (!volume.isFinite()) return
         val bounded = volume.coerceIn(0f, 100f)
         set(AppSetting.VOLUME, bounded.roundToInt()) { it.copy(conversationalAwarenessVolume = bounded) }
-    }
-
-    fun setShowCameraDialog(show: Boolean) {
-        if (!closed) _uiState.update { it.copy(showCameraDialog = show) }
-    }
-
-    fun setCameraPackageValue(value: String) {
-        if (!closed) _uiState.update { it.copy(cameraPackageValue = value) }
-    }
-
-    fun setCameraPackageError(error: String?) {
-        if (!closed) _uiState.update { it.copy(cameraPackageError = error) }
-    }
-
-    fun saveCameraPackage() {
-        val value = _uiState.value.cameraPackageValue.takeUnless { it.isBlank() }
-        set(AppSetting.CAMERA_PACKAGE, value) { it.copy(showCameraDialog = false) }
     }
 
     fun refreshXposedPreferences() {

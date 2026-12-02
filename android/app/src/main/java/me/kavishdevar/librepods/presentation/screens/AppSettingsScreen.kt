@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -49,8 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -137,7 +134,6 @@ fun AppSettingsScreen(
         AppInfoCard { navigate(Screen.ReleaseNotes) }
         StyledList { InfoRow(R.string.open_source_licenses) { navigate(Screen.OpenSourceLicenses) } }
     }
-    if (state.showCameraDialog) CameraPackageDialog(state, viewModel)
 }
 
 private class Flag(val key: AppSetting, val label: Int, val description: Int? = null)
@@ -205,27 +201,6 @@ private fun FormDialog(title: Int, confirm: Int, dismiss: () -> Unit, submit: ()
         confirmButton = { TextButton(onClick = submit, enabled = enabled) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } }
     )
-}
-
-@Composable
-private fun CameraPackageDialog(state: AppSettingsUiState, viewModel: AppSettingsViewModel) {
-    val context = LocalContext.current
-    val success = stringResource(R.string.custom_camera_package_set_success)
-    FormDialog(R.string.set_custom_camera_package, R.string.camera_save_package, { viewModel.setShowCameraDialog(false) }, {
-        viewModel.saveCameraPackage()
-        Toast.makeText(context, success, Toast.LENGTH_SHORT).show()
-    }) {
-        Text(stringResource(R.string.enter_custom_camera_package))
-        OutlinedTextField(
-            value = state.cameraPackageValue, onValueChange = {
-                viewModel.setCameraPackageValue(it)
-                viewModel.setCameraPackageError(null)
-            }, label = { Text(stringResource(R.string.custom_camera_package)) }, modifier = Modifier.fillMaxWidth(),
-            isError = state.cameraPackageError != null,
-            supportingText = state.cameraPackageError?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii)
-        )
-    }
 }
 
 private class ContactDraft {
