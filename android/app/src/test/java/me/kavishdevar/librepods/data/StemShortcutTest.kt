@@ -237,6 +237,44 @@ class StemShortcutTest {
         assertFalse(recreated.onFocusChanged(true))
     }
 
+    @Test fun duplicateIdsKeepReplacementOrderAndRemoveBeforeReentrantValidation() {
+        val requests = StemShortcutRequests { "Token" }
+        val left = StemShortcutBinding(StemShortcutSide.LEFT, StemAction.CUSTOM_SHORTCUT, app)
+        val right = left.copy(side = StemShortcutSide.RIGHT)
+        val events = mutableListOf<String>()
+        requests.register(right, 100) { error("Replaced source was retired") }
+        requests.register(left, 100) { events += "left source"; true }
+        requests.register(right, 100) { events += "new right source"; true }
+        assertNull(requests.consume(null, 101) { error("Missing ID bypasses validation") })
+        assertNull(requests.consume("token", 101) { error("ID equality is case-sensitive") })
+
+        val chosen = requests.consume("Token", 101) { first ->
+            events += "right binding"
+            assertEquals(left, requests.consume("Token", 101) { second ->
+                events += "left binding"
+                second
+            }?.binding)
+            first
+        }
+        assertEquals(right, chosen?.binding)
+        assertEquals(listOf("right binding", "left binding", "left source", "new right source"), events)
+        assertNull(requests.consume("Token", 101) { error("Both requests were consumed") })
+
+        requests.register(left, 100) { true }
+        requests.register(right, 100) { true }
+        requests.discard("Token")
+        assertNull(requests.consume("Token", 101) { error("Discard removes every matching slot") })
+    }
+
+    @Test fun requestExpiryKeepsSignedElapsedBoundaries() {
+        val binding = StemShortcutBinding(StemShortcutSide.LEFT, StemAction.CUSTOM_SHORTCUT, app)
+        assertTrue(isStemShortcutRequestCurrent(binding, binding, Long.MAX_VALUE, Long.MAX_VALUE))
+        assertTrue(isStemShortcutRequestCurrent(binding, binding, Long.MAX_VALUE - 60_000, Long.MAX_VALUE))
+        assertFalse(isStemShortcutRequestCurrent(binding, binding, Long.MAX_VALUE - 60_001, Long.MAX_VALUE))
+        assertFalse(isStemShortcutRequestCurrent(binding, binding, Long.MIN_VALUE, Long.MAX_VALUE))
+        assertFalse(isStemShortcutRequestCurrent(binding, binding, Long.MAX_VALUE, Long.MIN_VALUE))
+    }
+
     @Test fun existingActionNamesAndSideKeysRemainStable() {
         assertEquals(StemAction.DIGITAL_ASSISTANT, StemAction.fromString("DIGITAL_ASSISTANT"))
         assertEquals(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.fromString("CYCLE_NOISE_CONTROL_MODES"))

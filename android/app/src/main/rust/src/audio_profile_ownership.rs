@@ -10,6 +10,14 @@ const RESTORE: jint = 1;
 const EXPLICIT_CONNECT: jint = 2;
 const RESTORABLE: i64 = 1 << 32;
 
+// Reconnect action flags shared with AudioProfileReconnectPlan.
+const SKIP_PROFILE: jint = 1;
+const WRITE_POLICY: jint = 2;
+const STOP_ON_POLICY_REJECTION: jint = 4;
+const WATCH_CONNECTION: jint = 8;
+const RESUME_EXISTING: jint = 16;
+const RESUME_EXPLICIT: jint = 32;
+
 fn pending_profiles(candidates: &[[i64; 2]], current_grant: i64) -> Vec<i32> {
     candidates
         .iter()
@@ -25,6 +33,38 @@ fn allow_profile(operation: i32, still_pending: bool, released: bool, claimed: b
         EXPLICIT_CONNECT => still_pending,
         _ => false,
     }
+}
+
+fn reconnect_plan(
+    operation: jint,
+    headset: bool,
+    a2dp: bool,
+    can_set_policy: bool,
+    play_when_connected: bool,
+    has_socket: bool,
+) -> jint {
+    if headset && !can_set_policy {
+        return SKIP_PROFILE;
+    }
+    let mut plan = 0;
+    if can_set_policy {
+        plan |= WRITE_POLICY;
+        if operation == RESTORE {
+            plan |= STOP_ON_POLICY_REJECTION;
+        }
+    }
+    if a2dp && play_when_connected {
+        if has_socket {
+            plan |= WATCH_CONNECTION;
+        }
+        if operation == RESTORE {
+            plan |= RESUME_EXISTING;
+        }
+    }
+    if a2dp && operation == EXPLICIT_CONNECT {
+        plan |= RESUME_EXPLICIT;
+    }
+    plan
 }
 
 #[unsafe(no_mangle)]
@@ -92,6 +132,27 @@ pub extern "system" fn Java_me_kavishdevar_librepods_services_NativeAudioProfile
         .into()
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_services_NativeAudioProfileOwnership_reconnectPlan(
+    _: JNIEnv,
+    _: JObject,
+    operation: jint,
+    headset: jboolean,
+    a2dp: jboolean,
+    can_set_policy: jboolean,
+    play_when_connected: jboolean,
+    has_socket: jboolean,
+) -> jint {
+    reconnect_plan(
+        operation,
+        headset != JNI_FALSE,
+        a2dp != JNI_FALSE,
+        can_set_policy != JNI_FALSE,
+        play_when_connected != JNI_FALSE,
+        has_socket != JNI_FALSE,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +175,29 @@ mod tests {
         assert!(allow_profile(RESTORE, false, true, false));
         assert!(allow_profile(RESTORE, false, false, true));
         assert!(!allow_profile(EXPLICIT_CONNECT, false, true, true));
+    }
+
+    #[test]
+    fn reconnect_gates_policy_and_media_per_profile_and_operation() {
+        assert_eq!(
+            reconnect_plan(RESTORE, true, false, false, true, true),
+            SKIP_PROFILE
+        );
+        assert_eq!(
+            reconnect_plan(RESTORE, false, true, true, true, true),
+            WRITE_POLICY | STOP_ON_POLICY_REJECTION | WATCH_CONNECTION | RESUME_EXISTING
+        );
+        assert_eq!(
+            reconnect_plan(RESTORE, false, true, false, true, false),
+            RESUME_EXISTING
+        );
+        assert_eq!(
+            reconnect_plan(EXPLICIT_CONNECT, false, true, true, false, false),
+            WRITE_POLICY | RESUME_EXPLICIT
+        );
+        assert_eq!(
+            reconnect_plan(EXPLICIT_CONNECT, false, false, true, true, true),
+            WRITE_POLICY
+        );
     }
 }

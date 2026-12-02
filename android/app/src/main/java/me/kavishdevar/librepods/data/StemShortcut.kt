@@ -59,10 +59,27 @@ private object NativeStemShortcutCodec {
     const val CAMERA = -1
     const val ALARMS = -2
 
+    const val REGISTER = 0
+    const val DISCARD = 1
+    const val CONSUME = 2
+    const val INBOX_SLOT_MASK = 3
+    const val INBOX_SLOT_BITS = 2
+
+    const val RESUME = 0
+    const val CHANGE_FOCUS = 1
+    const val PAUSE = 2
+    const val HANDLED = 1
+    const val DISPATCH = 8
+
     external fun encode(value: String, app: Boolean): String?
 
     /** App records return the positive start offset of the package name. */
     external fun classify(value: String): Int
+
+    /** Removed slot bits occupy the low two bits, followed by the remaining registration order. */
+    external fun reduceInbox(order: Int, operation: Int, operand: Int): Int
+    external fun advanceWindow(state: Int, event: Int, focused: Boolean): Int
+    external fun requestIsFresh(createdAt: Long, now: Long, lifetime: Long): Boolean
 }
 
 /** The storage boundary is injectable so persistence and left/right isolation can be tested. */
@@ -161,50 +178,67 @@ class StemShortcutRequests(private val newId: () -> String = { UUID.randomUUID()
             false // Permission or service ownership can disappear while the request is pending.
         }
     }
-    private val pending = mutableMapOf<StemShortcutSide, Request>()
+    private val pending = arrayOfNulls<Request>(StemShortcutSide.entries.size)
+    private var order = 0
 
     fun register(binding: StemShortcutBinding, createdAt: Long, isSourceCurrent: () -> Boolean): String {
         val request = Request(newId(), binding, createdAt, isSourceCurrent)
-        pending[binding.side] = request
+        val index = binding.side.ordinal
+        val decision = NativeStemShortcutCodec.reduceInbox(order, NativeStemShortcutCodec.REGISTER, 1 shl index)
+        order = decision ushr NativeStemShortcutCodec.INBOX_SLOT_BITS
+        pending[index] = request
         return request.id
     }
 
     fun discard(id: String) {
-        pending.entries.removeAll { it.value.id == id }
+        val matches = matchingSlots(id)
+        if (matches != 0) {
+            removePending(NativeStemShortcutCodec.reduceInbox(order, NativeStemShortcutCodec.DISCARD, matches))
+        }
     }
 
     fun consume(id: String?, now: Long, currentBinding: (StemShortcutBinding) -> StemShortcutBinding?): Request? {
-        val request = pending.values.firstOrNull { it.id == id } ?: return null
-        pending.remove(request.binding.side)
+        if (id == null) return null
+        val matches = matchingSlots(id)
+        if (matches == 0) return null
+        val decision = NativeStemShortcutCodec.reduceInbox(order, NativeStemShortcutCodec.CONSUME, matches)
+        val selected = decision and NativeStemShortcutCodec.INBOX_SLOT_MASK
+        if (selected == 0) return null
+        val request = checkNotNull(pending[selected.countTrailingZeroBits()])
+        removePending(decision)
         // Remove before invoking callbacks: replay, recreation, and failed attempts cannot consume twice.
         return request.takeIf { it.isCurrent(now, currentBinding) }
+    }
+
+    private fun matchingSlots(id: String): Int {
+        var matches = 0
+        for (index in pending.indices) if (pending[index]?.id == id) matches = matches or (1 shl index)
+        return matches
+    }
+
+    private fun removePending(decision: Int) {
+        val slots = decision and NativeStemShortcutCodec.INBOX_SLOT_MASK
+        order = decision ushr NativeStemShortcutCodec.INBOX_SLOT_BITS
+        for (index in pending.indices) if (slots and (1 shl index) != 0) pending[index] = null
     }
 }
 
 /** Window focus and resume can arrive in either order. Consume a dispatch only once. */
 class StemShortcutDispatchLifecycle(handled: Boolean = false) {
-    var handled = handled
-        private set
-    private var resumed = false
-    private var focused = false
+    private var state = if (handled) NativeStemShortcutCodec.HANDLED else 0
+    val handled: Boolean get() = state and NativeStemShortcutCodec.HANDLED != 0
 
-    fun onResume(windowFocused: Boolean): Boolean {
-        resumed = true
-        focused = windowFocused
-        return takeRequest()
-    }
+    fun onResume(windowFocused: Boolean): Boolean =
+        advance(NativeStemShortcutCodec.RESUME, windowFocused)
 
-    fun onFocusChanged(windowFocused: Boolean): Boolean {
-        focused = windowFocused
-        return takeRequest()
-    }
+    fun onFocusChanged(windowFocused: Boolean): Boolean =
+        advance(NativeStemShortcutCodec.CHANGE_FOCUS, windowFocused)
 
-    fun onPause() { resumed = false }
+    fun onPause() { advance(NativeStemShortcutCodec.PAUSE, windowFocused = false) }
 
-    private fun takeRequest(): Boolean {
-        if (handled || !resumed || !focused) return false
-        handled = true
-        return true
+    private fun advance(event: Int, windowFocused: Boolean): Boolean {
+        state = NativeStemShortcutCodec.advanceWindow(state, event, windowFocused)
+        return state and NativeStemShortcutCodec.DISPATCH != 0
     }
 }
 
@@ -230,8 +264,8 @@ fun isStemShortcutRequestCurrent(
     current: StemShortcutBinding?,
     createdAt: Long,
     now: Long,
-): Boolean = requested == current && createdAt >= 0 && now >= createdAt &&
-    now - createdAt <= STEM_SHORTCUT_REQUEST_LIFETIME_MS
+): Boolean = requested == current &&
+    NativeStemShortcutCodec.requestIsFresh(createdAt, now, STEM_SHORTCUT_REQUEST_LIFETIME_MS)
 
 /** A service running in the foreground is not itself a visible activity or a BAL exemption. */
 fun deliverStemShortcut(

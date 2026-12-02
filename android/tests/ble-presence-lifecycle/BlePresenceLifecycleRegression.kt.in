@@ -54,7 +54,11 @@ private class NoticeLease {
     fun clear() { clears++ }
     fun offer(notice: ConnectionNotice, valid: () -> Boolean) = Unit
 }
-private object MediaController { var pausedWhileTakingOver = false; fun sendPlay() = Unit }
+private object MediaController {
+    var pausedWhileTakingOver = false
+    var playCalls = 0
+    fun sendPlay() { playCalls++ }
+}
 private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)) {
 @@PROFILE_TYPE@@
 @@TAKEOVER_TYPE@@
@@ -149,6 +153,12 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
         val ticket = checkNotNull(audioProfileOwnership.beginExplicitConnectIfSelected(target.address))
         connectAudioProfiles(this, target, ticket, socket = null, playWhenConnected = false)
     }
+    fun queueRestore() {
+        val target = BluetoothDevice(PEER)
+        val ticket = checkNotNull(audioProfileOwnership.beginRestore(target.address))
+        connectAudioProfiles(this, target, ticket, socket = checkNotNull(BluetoothConnectionManager.aacpSocket),
+            playWhenConnected = true)
+    }
     fun queueRelease() = disconnectAudio(this, BluetoothDevice(PEER))
     fun startSavedReconnect() = reconnectFromSavedMac()
     fun finishSavedReconnect() = manualContinuations.removeFirst().invoke()
@@ -205,6 +215,7 @@ fun main() {
         total++
         BluetoothConnectionManager.aacpSocket = null
         MediaController.pausedWhileTakingOver = false
+        MediaController.playCalls = 0
         try { body(AirPodsService()); println("PASS $name") }
         catch (failure: Throwable) { failures++; println("FAIL $name: ${failure.message}") }
     }
@@ -496,6 +507,47 @@ fun main() {
         var actions = 0
         restore.profiles.forEach { profile -> ownership.withCurrent(restore, profile) { actions++ } }
         check(actions == 0 && ownership.beginRestore(PEER) == null)
+    }
+    scenario("denied policy preserves a held release without connecting or playing") {
+        publishControl()
+        val release = checkNotNull(audioProfileOwnership.beginRelease(PEER, restorable = true))
+        audioProfileOwnership.recordReleased(release, BluetoothProfile.A2DP, accepted = true)
+        deniedPermissions += Manifest.permission.BLUETOOTH_PRIVILEGED
+        queueRestore(); dispatchProfiles()
+        expectProfileCalls(0)
+        check(audioProfileOwnership.hasReleased(PEER) && MediaController.playCalls == 0)
+    }
+    scenario("policy rejection vetoes restore but only accepted explicit A2DP resumes playback") {
+        publishControl()
+        val release = checkNotNull(audioProfileOwnership.beginRelease(PEER, restorable = true))
+        audioProfileOwnership.recordReleased(release, BluetoothProfile.A2DP, accepted = true)
+        profiles.forEach { it.policyResult = false }
+        MediaController.pausedWhileTakingOver = true
+        queueRestore(); dispatchProfiles()
+        expectProfileCalls(0, policies = 1)
+        check(audioProfileOwnership.hasReleased(PEER) && MediaController.playCalls == 0)
+
+        val a2dp = profiles.single { it.id == BluetoothProfile.A2DP }
+        a2dp.connectResult = false
+        queueDirect(); dispatchProfiles()
+        expectProfileCalls(2, policies = 3)
+        check(MediaController.playCalls == 0) { "Headset success or A2DP rejection resumed playback" }
+
+        a2dp.connectResult = true
+        queueDirect(); dispatchProfiles()
+        expectProfileCalls(4, policies = 5)
+        check(MediaController.playCalls == 1) { "Accepted explicit A2DP did not resume playback exactly once" }
+    }
+    scenario("rejected pending release may play the local A2DP profile without reconnecting") {
+        publishControl()
+        val release = checkNotNull(audioProfileOwnership.beginRelease(PEER, restorable = true))
+        check(!audioProfileOwnership.applyReleasePolicy(release, BluetoothProfile.A2DP) {
+            queueRestore()
+            false
+        })
+        dispatchProfiles()
+        expectProfileCalls(0)
+        check(!audioProfileOwnership.hasReleased(PEER) && MediaController.playCalls == 1)
     }
     scenario("adapter OFF retires queued BLE automatic socket source") {
         observeDisconnected()

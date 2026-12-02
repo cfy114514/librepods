@@ -2982,8 +2982,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             if (ticket.operation == AudioProfileOwnership.Operation.EXPLICIT_CONNECT)
                 serviceScope.launch(Dispatchers.Main.immediate) { clearStaleA2dpConnectionReceiver() }
             for (profile in ticket.profiles) {
-                val canSetPolicy = context.canSetAudioPolicy(profile)
-                if (profile == BluetoothProfile.HEADSET && !canSetPolicy) {
+                val plan = planAudioProfileReconnect(ticket.operation,
+                    headset = profile == BluetoothProfile.HEADSET, a2dp = profile == BluetoothProfile.A2DP,
+                    canSetPolicy = context.canSetAudioPolicy(profile), playWhenConnected = playWhenConnected,
+                    hasSocket = socket != null)
+                if (plan.skipProfile) {
                     audioConnectDeadline.complete(ticket, profile)
                     continue
                 }
@@ -2995,20 +2998,19 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     audioProfileOwnership.withCurrent(ticket, profile, ::valid) operation@ {
                         enteredOperation = true
                         // Never undo a released policy after the permission needed to restore it was revoked.
-                        if (profile in ticket.releasedProfiles && !canSetPolicy) return@operation
-                        if (canSetPolicy) {
+                        if (!plan.allowsConnection(profile in ticket.releasedProfiles)) return@operation
+                        if (plan.writePolicy) {
                             if (proxy.setAudioPolicy(target, 100)) audioProfileOwnership.recordRestored(ticket, profile)
-                            else if (ticket.operation == AudioProfileOwnership.Operation.RESTORE) return@operation
+                            else if (plan.stopOnPolicyRejection) return@operation
                         }
                         if (!current()) return@operation
-                        val receiver = if (playWhenConnected && profile == BluetoothProfile.A2DP && socket != null)
+                        val receiver = if (plan.watchConnection && socket != null)
                             registerA2dpConnectionReceiver(target, ticket, socket) else null
                         try {
                             val accepted = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, target) == true
                             if (current() && accepted) {
                                 if (profile !in ticket.releasedProfiles) audioProfileOwnership.recordRestored(ticket, profile)
-                                explicitMediaConnected = profile == BluetoothProfile.A2DP &&
-                                    ticket.operation == AudioProfileOwnership.Operation.EXPLICIT_CONNECT
+                                explicitMediaConnected = plan.resumeExplicit
                             } else if (receiver != null) clearA2dpConnectionReceiver(receiver)
                         } catch (e: Exception) {
                             if (receiver != null) clearA2dpConnectionReceiver(receiver)
@@ -3017,8 +3019,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     }
                     // A returning wearer can queue behind a policy write that is later rejected.
                     // Resume an existing local profile without granting or attempting a connection.
-                    if (!enteredOperation && playWhenConnected && profile == BluetoothProfile.A2DP &&
-                        ticket.operation == AudioProfileOwnership.Operation.RESTORE && current() &&
+                    if (!enteredOperation && plan.resumeExisting && current() &&
                         observedProfileConnectionState(proxy, target, profile) == BluetoothProfile.STATE_CONNECTED && current()) MediaController.sendPlay()
                     // MediaController may call takeOver while holding its own lock. Keep its lock
                     // outside the profile policy transaction to avoid an inverse lock order.

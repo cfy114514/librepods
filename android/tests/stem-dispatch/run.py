@@ -94,13 +94,15 @@ def main():
         result = run(snapshot, build / "baseline", args.case)
         if result.returncode or not args.negative_controls:
             raise SystemExit(result.returncode)
+        remove_consumed = ("removePending(decision)" if b"reduceInbox" in snapshot["data/StemShortcut.kt"]
+                           else "pending.remove(request.binding.side)")
         mutations = (
             ("missing_launch_revalidation", "data/AndroidStemShortcuts.kt",
              "if (!canLaunch()) return StemLaunchAttempt.FAILED", "// Deliberately skip launch revalidation",
              "source_or_age_change_during_resolution_cannot_launch_or_fallback"),
             ("lost_notification_owner", "data/StemShortcut.kt", " && isSourceCurrent()", "",
              "source_ownership_survives_notification_and_foreground_handoff"),
-            ("activity_request_replay", "data/StemShortcut.kt", "pending.remove(request.binding.side)", "// Deliberately retain consumed request",
+            ("activity_request_replay", "data/StemShortcut.kt", remove_consumed, "// Deliberately retain consumed request",
              "replayed_activity_intent_does_not_launch_twice"),
             ("retagged_reader_event", service_name, "StemShortcutEventGuard(source, this, received.deviceSession, peer)",
              "StemShortcutEventGuard(source, this, aacpManager.captureDeviceSession(), peer)",

@@ -426,4 +426,14 @@ The ear-detection replay matched `3def398` for 137,824 frames and 1,741,965 orde
 
 FOSS and Play Debug each built and passed 806 JVM tests and Android Lint. Rust passed 31 tests, the standalone suites passed 337 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched for all 4,675 release-note outlines. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the head-tracking session and AACP parser entries. Paired-device head tracking, ear detection and Liquid Glass pixels still require device verification.
 
+## Audio profile reconnect plans and stem shortcut dispatch
+
+Rust plans per-profile reconnect work from the operation, permissions and media request. Kotlin keeps the live grant checks, policy and connect calls, receiver lifecycle, and media operations outside the policy lock. A rejected policy blocks automatic restore, while explicit connect follows the existing fallback. The service still checks current ownership after Binder returns.
+
+The host replay matched `deccb7e` for 1,312 scenarios and 43,776 ordered events. It exercised profile order and permission, held releases, accepted and rejected Binder calls, exceptions, stale original connections, receiver cleanup and completion. Both revisions passed 43 focused ownership tests and 59 BLE presence scenarios, including three new reconnect checks through the production service excerpt.
+
+Rust also tracks the order of the two pending stem-shortcut sides, selects and removes requests, resolves one-shot window dispatch, and checks request expiry. Kotlin retains request objects and invokes their binding and source callbacks after removal. Replay on both revisions matched 86,095 registrations, 21,096 discards, 63,865 consume attempts, 140,000 window events and 75,360 expiry checks. Both revisions passed 31 focused tests. The standalone suite passed 21 scenarios and detected all five intentional regressions.
+
+FOSS and Play Debug each built and passed 808 JVM tests and Android Lint. The combined Rust suite passed 32 tests. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new reconnect and dispatch entries.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

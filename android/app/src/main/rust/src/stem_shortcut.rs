@@ -6,6 +6,7 @@ use jni::{
 use std::{ptr, str};
 
 mod camera;
+mod dispatch;
 
 const APP_PREFIX: &str = "1|app|";
 const ACTION_PREFIX: &str = "1|action|";

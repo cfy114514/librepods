@@ -244,6 +244,25 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     private fun matches(peer: String): Boolean = mediaState.selectedAddress(peer) != null
 }
 
+@JvmInline
+internal value class AudioProfileReconnectPlan(private val flags: Int) {
+    val skipProfile: Boolean get() = flags and 1 != 0
+    val writePolicy: Boolean get() = flags and 2 != 0
+    val stopOnPolicyRejection: Boolean get() = flags and 4 != 0
+    val watchConnection: Boolean get() = flags and 8 != 0
+    val resumeExisting: Boolean get() = flags and 16 != 0
+    val resumeExplicit: Boolean get() = flags and 32 != 0
+
+    fun allowsConnection(released: Boolean): Boolean = !released || writePolicy
+}
+
+internal fun planAudioProfileReconnect(
+    operation: AudioProfileOwnership.Operation, headset: Boolean, a2dp: Boolean,
+    canSetPolicy: Boolean, playWhenConnected: Boolean, hasSocket: Boolean
+): AudioProfileReconnectPlan = AudioProfileReconnectPlan(NativeAudioProfileOwnership.reconnectPlan(
+    operation.ordinal, headset, a2dp, canSetPolicy, playWhenConnected, hasSocket
+))
+
 private object NativeAudioProfileOwnership {
     init { System.loadLibrary("librepods_core") }
 
@@ -257,4 +276,7 @@ private object NativeAudioProfileOwnership {
     external fun grantRelease(current: Boolean, inFlightForPeer: Boolean,
         ticketGrant: Long, grantEpoch: Long, restorable: Boolean, ownershipLost: Boolean,
         requested: Boolean, accepted: Boolean): Boolean
+
+    external fun reconnectPlan(operation: Int, headset: Boolean, a2dp: Boolean,
+        canSetPolicy: Boolean, playWhenConnected: Boolean, hasSocket: Boolean): Int
 }
