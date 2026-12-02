@@ -1,0 +1,75 @@
+package me.kavishdevar.librepods.services
+
+import android.content.Context
+import android.content.Platform
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
+import me.kavishdevar.librepods.data.*
+import me.kavishdevar.librepods.shortcuts.StemShortcutDispatcher
+
+/** Injects the socket event and controls when the Android main-thread handoff runs. */
+internal class AirPodsService : Context() {
+    private val source = Any()
+    private val peer = "AA:BB"
+    private val aacpManager = AACPManager()
+    private val sharedPreferences = Platform.settings
+    private val serviceScope = MainQueue()
+    private val receivedControlObservations = ThreadLocal<ReceivedControlObservations>()
+    private val reader = ReceivedControlObservations(ControlObservations(source), aacpManager.captureDeviceSession())
+
+    init {
+        BluetoothConnectionManager.aacpSocket = source
+        ServiceManager.current = this
+        sharedPreferences.values["mac_address"] = peer
+    }
+
+    var session: Long
+        get() = aacpManager.session
+        set(value) { aacpManager.session = value }
+
+    fun acceptPress(receivedAt: Long) {
+        nextRead(receivedAt)
+        receivedControlObservations.set(reader)
+        try {
+            executeStemAction(StemAction.CUSTOM_SHORTCUT, AACPManager.Companion.StemPressBudType.LEFT, StemPressType.LONG_PRESS)
+        } finally {
+            receivedControlObservations.remove()
+        }
+    }
+
+    fun nextRead(receivedAt: Long) { reader.receivedAt = receivedAt }
+
+    fun runMain() = serviceScope.drain()
+    private fun currentPacketPeer() = peer
+    private fun isCurrentControlSocket(socket: Any) = BluetoothConnectionManager.aacpSocket === socket
+    private fun broadcastToApp(action: String): Unit = error("Unexpected broadcast: $action")
+
+@@EXECUTE_STEM_ACTION@@
+
+    private data class ControlObservations(val socket: Any)
+@@RECEIVED_OBSERVATIONS@@
+
+    private class MainQueue {
+        private val pending = ArrayDeque<() -> Unit>()
+        fun launch(dispatcher: CoroutineDispatcher, block: () -> Unit) {
+            check(dispatcher === Dispatchers.Main)
+            pending.addLast(block)
+        }
+        fun drain() { while (pending.isNotEmpty()) pending.removeFirst().invoke() }
+    }
+}
+
+private object BluetoothConnectionManager { var aacpSocket: Any? = null }
+private object ServiceManager {
+    var current: AirPodsService? = null
+    fun getService() = current
+}
+private object MediaController {
+    fun sendPlayPause(): Unit = error("Unexpected play/pause action")
+    fun sendPreviousTrack(): Unit = error("Unexpected previous track action")
+    fun sendNextTrack(): Unit = error("Unexpected next track action")
+}
+private object Log { fun d(tag: String, message: String) = Unit }
+private const val SET_ANC_MODE = "set_anc"

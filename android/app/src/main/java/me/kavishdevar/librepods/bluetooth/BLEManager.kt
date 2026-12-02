@@ -95,6 +95,9 @@ class BLEManager(private val context: Context) {
         fun onDeviceDisappeared()
     }
 
+    // Scan operations serialize on this manager; callbacks use only this short
+    // state lock, which is never held across Bluetooth framework calls.
+    private val scanStateLock = Any()
     private var mBluetoothLeScanner: BluetoothLeScanner? = null
     @Volatile private var mScanCallback: ScanCallback? = null
     @Volatile private var airPodsStatusListener: AirPodsStatusListener? = null
@@ -138,7 +141,9 @@ class BLEManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun startScanning() {
+    @Synchronized
+    fun startScanning(canStart: () -> Boolean = { true }) {
+        if (!canStart() || mScanCallback != null) return
         stopScanning()
         try {
             Log.d(TAG, "Starting BLE scanner")
@@ -156,7 +161,7 @@ class BLEManager(private val context: Context) {
                 return
             }
 
-            mBluetoothLeScanner = btAdapter.bluetoothLeScanner
+            val scanner = btAdapter.bluetoothLeScanner ?: return
 
             val scanSettings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -179,51 +184,80 @@ class BLEManager(private val context: Context) {
                 .setManufacturerData(76, manufacturerData, manufacturerDataMask)
                 .build()
 
-            mScanCallback = object : ScanCallback() {
+            val callback = object : ScanCallback() {
+                private fun isCurrent() = mScanCallback === this && canStart()
+
                 override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    if (mScanCallback !== this) return
-                    processScanResult(result)
+                    if (!isCurrent()) return
+                    processScanResult(result, ::isCurrent)
                 }
 
                 override fun onBatchScanResults(results: List<ScanResult>) {
-                    if (mScanCallback !== this) return
+                    if (!isCurrent()) return
                     advertisementDeduplicator.inBatch {
                         // Keep the newest state for each address in this batch.
                         for (result in results.sortedByDescending { it.timestampNanos }) {
-                            if (mScanCallback !== this) break
-                            processScanResult(result)
+                            if (!isCurrent()) break
+                            processScanResult(result, ::isCurrent)
                         }
                     }
                 }
 
                 override fun onScanFailed(errorCode: Int) {
-                    if (mScanCallback !== this) return
-                    mScanCallback = null
-                    cleanupTask.stop()
+                    synchronized(scanStateLock) {
+                        if (!isCurrent()) return
+                        mScanCallback = null
+                        cleanupTask.stop()
+                    }
                     Log.e(TAG, "BLE scan failed with error code: $errorCode")
                 }
             }
 
-            mBluetoothLeScanner?.startScan(listOf(scanFilter), scanSettings, mScanCallback)
+            synchronized(scanStateLock) {
+                if (!canStart()) return
+                mBluetoothLeScanner = scanner
+                mScanCallback = callback
+            }
+            scanner.startScan(listOf(scanFilter), scanSettings, callback)
+            // Shutdown can invalidate an in-flight Binder call. A synchronous
+            // failure callback also retires this registration before start returns.
+            val started = synchronized(scanStateLock) {
+                if (!canStart() || mScanCallback !== callback) false
+                else {
+                    cleanupTask.start()
+                    true
+                }
+            }
+            if (!started) {
+                stopScanning()
+                return
+            }
             Log.d(TAG, "BLE scanner started successfully")
-
-            cleanupTask.start()
         } catch (t: Throwable) {
-            mScanCallback = null
-            mBluetoothLeScanner = null
-            cleanupTask.stop()
+            stopScanning()
             Log.e(TAG, "Error starting BLE scanner", t)
         }
     }
 
     @SuppressLint("MissingPermission")
+    @Synchronized
     fun stopScanning() {
-        cleanupTask.stop()
-        val callback = mScanCallback
-        val scanner = mBluetoothLeScanner
-        // Invalidate even if stopScan fails after permission/adapter changes.
-        mScanCallback = null
-        mBluetoothLeScanner = null
+        val (scanner, callback) = synchronized(scanStateLock) {
+            cleanupTask.stop()
+            val retired = mBluetoothLeScanner to mScanCallback
+            // Invalidate even if stopScan fails after permission/adapter changes.
+            mScanCallback = null
+            mBluetoothLeScanner = null
+            deviceStatusMap.clear()
+            mostRecentAddress = null
+            synchronized(lidState) {
+                lidState.reset()
+                lastBroadcastTime = 0
+            }
+            // Retain the observation watermark: previously accepted timestamps
+            // stay retired, but a newer observation can reopen the lid.
+            retired
+        }
         try {
             if (scanner != null && callback != null) {
                 Log.d(TAG, "Stopping BLE scanner")
@@ -235,7 +269,7 @@ class BLEManager(private val context: Context) {
         }
     }
 
-    private fun processScanResult(result: ScanResult) {
+    private fun processScanResult(result: ScanResult, isCurrent: () -> Boolean) {
         try {
             val scanRecord = result.scanRecord ?: return
             val address = result.device.address
@@ -251,14 +285,17 @@ class BLEManager(private val context: Context) {
             val irkBase64 = sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)
             val irkOwner = sharedPreferences.getString("IRK_owner", null)
             if (irkOwner != null && !irkOwner.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true)) return
-            if (statusIrk != irkBase64) {
-                deviceStatusMap.clear()
-                mostRecentAddress = null
-                lidState.reset()
-                observationOrder.reset()
-                statusIrk = irkBase64
+            synchronized(scanStateLock) {
+                if (!isCurrent() || irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
+                if (statusIrk != irkBase64) {
+                    deviceStatusMap.clear()
+                    mostRecentAddress = null
+                    synchronized(lidState) { lidState.reset() }
+                    observationOrder.reset()
+                    statusIrk = irkBase64
+                }
+                if (observationOrder.isObsolete(observedAt, SystemClock.elapsedRealtimeNanos())) return
             }
-            if (observationOrder.isObsolete(observedAt, SystemClock.elapsedRealtimeNanos())) return
             if (!rpaVerifier.verify(address, irkBase64)) return
 
             val storedEncryptionKey = sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.ENC_KEY.name, null)
@@ -268,21 +305,31 @@ class BLEManager(private val context: Context) {
             val decryptedData = proximityDecryptor.decryptLastBlock(manufacturerData, encryptionKey)
             val parsedStatus = parseProximityMessage(address, manufacturerData,
                 decryptedData, irkOwner, observedAt / 1_000_000)
-            if (irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null)) return
-            // Batch ordering is only local, and the same AirPods can rotate addresses.
-            // Admit once across that identity before updating presence or any listener.
-            if (!observationOrder.accept(observedAt, SystemClock.elapsedRealtimeNanos())) return
+            val previousStatus: AirPodsStatus?
+            val previousIdentityStatus: AirPodsStatus?
+            val lidChanged: Boolean
+            synchronized(scanStateLock) {
+                // Decoding may finish after an OFF/ON cycle. Only the active scan can publish.
+                if (!isCurrent() || statusIrk != irkBase64 ||
+                    irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null) ||
+                    irkOwner != sharedPreferences.getString("IRK_owner", null) ||
+                    (irkOwner != null && !irkOwner.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true))) return
+                // Admit once across the selected identity, even when its address rotates.
+                if (!observationOrder.accept(observedAt, SystemClock.elapsedRealtimeNanos())) return
 
-            advertisementDeduplicator.markProcessed(address)
-            // Retain the lid's existing grace period after an accepted delivery.
-            lastBroadcastTime = SystemClock.elapsedRealtime()
+                advertisementDeduplicator.markProcessed(address)
+                previousStatus = deviceStatusMap[address]
+                previousIdentityStatus = mostRecentAddress?.let { deviceStatusMap[it] }
+                deviceStatusMap[address] = parsedStatus
+                mostRecentAddress = address
+                synchronized(lidState) {
+                    // Retain the lid's grace period after an accepted delivery.
+                    lastBroadcastTime = SystemClock.elapsedRealtime()
+                    lidChanged = lidState.observe(parsedStatus.lidOpen, observedAt)
+                }
+            }
 
-            val previousStatus = deviceStatusMap[address]
-            val previousIdentityStatus = mostRecentAddress?.let { deviceStatusMap[it] }
-            deviceStatusMap[address] = parsedStatus
-            // Keep nanosecond admission order even when lastSeen milliseconds tie.
-            mostRecentAddress = address
-
+            if (!isCurrent()) return
             airPodsStatusListener?.let { listener ->
                 listener.onBatteryObserved(parsedStatus)
                 if (previousStatus == null) {
@@ -295,7 +342,7 @@ class BLEManager(private val context: Context) {
                     listener.onDeviceStatusChanged(parsedStatus, previousIdentityStatus)
                 }
 
-                if (lidState.observe(parsedStatus.lidOpen, observedAt)) {
+                if (lidChanged && isCurrent()) {
                     listener.onLidStateChanged(parsedStatus.lidOpen)
                     Log.d(TAG, "Lid state ${if (parsedStatus.lidOpen) "opened" else "closed"}")
                 }
@@ -341,7 +388,10 @@ class BLEManager(private val context: Context) {
 
     private fun checkLidStateTimeout() {
         val currentTime = SystemClock.elapsedRealtime()
-        if (lidState.closeIfTimedOut(currentTime, lastBroadcastTime, LID_CLOSE_TIMEOUT_MS)) {
+        val closed = synchronized(lidState) {
+            lidState.closeIfTimedOut(currentTime, lastBroadcastTime, LID_CLOSE_TIMEOUT_MS)
+        }
+        if (closed) {
             Log.d(TAG, "No broadcasts for ${LID_CLOSE_TIMEOUT_MS}ms, forcing lid state to closed")
             airPodsStatusListener?.onLidStateChanged(false)
         }

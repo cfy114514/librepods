@@ -52,27 +52,28 @@ class PopupWindow(private val context: Context, onCloseCallback: () -> Unit = {}
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
         views.root.setOnTouchListener { _, event ->
-            val outside = event.action == MotionEvent.ACTION_DOWN && event.rawY < views.root.top
+            val outside = event.action == MotionEvent.ACTION_OUTSIDE ||
+                (event.action == MotionEvent.ACTION_DOWN && event.rawY < views.root.top)
             if (outside) close()
             outside
         }
     }
 
     @Suppress("DEPRECATION")
-    fun open(name: String = "AirPods Pro", batteryNotification: AirPodsNotifications.BatteryNotification, artworkRes: Int? = null) {
+    fun open(name: String = "AirPods Pro", batteryNotification: AirPodsNotifications.BatteryNotification, artworkRes: Int? = null): Boolean {
+        if (window.isOpen) return true
         val metrics = context.resources.displayMetrics
         val width = if (metrics.widthPixels / metrics.density >= 600) (400 * metrics.density).toInt() else LayoutParams.MATCH_PARENT
         val flags = LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_FULLSCREEN or
             LayoutParams.FLAG_DIM_BEHIND or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         val params = overlayLayout(width, Gravity.BOTTOM, flags).apply { dimAmount = 0.3f }
-        val opened = window.open(context, params, onBattery = ::updateBatteryStatusFromList) {
+        return window.open(context, params, onBattery = ::updateBatteryStatusFromList, onAttached = {
+            views.root.animate().translationY(0f).setDuration(500).setInterpolator(DecelerateInterpolator()).start()
+        }) {
             views.name.text = name
             updateBatteryStatus(batteryNotification)
             showOverlayArtwork(views.video, views.connectionArtwork, artworkRes, R.raw.connected)
             views.root.translationY = metrics.heightPixels.toFloat()
-        }
-        if (opened) {
-            views.root.animate().translationY(0f).setDuration(500).setInterpolator(DecelerateInterpolator()).start()
         }
     }
 

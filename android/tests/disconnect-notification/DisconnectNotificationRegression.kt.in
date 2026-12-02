@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.services
 import android.util.Log
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "DisconnectRegression"
@@ -14,19 +15,34 @@ private class MainQueue {
     fun onIo(action: () -> Unit) { val before = onMain; onMain = false; try { action() } finally { onMain = before } }
     fun drain() { check(onMain); while (pending.isNotEmpty()) pending.removeFirst().invoke() }
 }
+private typealias SharedPreferences = Preferences
+private fun Preferences.getString(key: String, fallback: Nothing?): String? = when (key) {
+    "mac_address" -> address
+    "IRK" -> "test-key"
+    else -> fallback
+}
+private object ServiceManager { var current: AirPodsService? = null; fun getService() = current }
+private class BLEManager { class Status(val lidOpen: Boolean = true); fun getMostRecentStatus() = Status() }
+private class ControlObservations(val socket: BluetoothSocket) {
+    fun close() = Unit
+}
 private object Settings { fun canDrawOverlays(service: Service) = true }
 private class Model(val connectionArtworkRes: Int? = null)
 private class Instance(val model: Model)
-private class PopupWindow(context: Any) {
-    fun close() = Unit
-    fun open(name: String, battery: Any, artwork: Int?) { onOpen?.invoke() }
-    companion object { var onOpen: (() -> Unit)? = null }
+private class PopupWindow(context: Any, private val onClose: () -> Unit = {}) {
+    fun close() { observeClose?.invoke(); onClose() }
+    fun open(name: String, battery: Any, artwork: Int?): Boolean { onOpen?.invoke(); return true }
+    companion object {
+        var onOpen: (() -> Unit)? = null
+        var observeClose: (() -> Unit)? = null
+    }
 }
 private typealias Service = AirPodsService
 private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
     private enum class Purpose { POLICY }
 @@REQUEST@@
     val serviceScope = MainQueue()
+    private val ownedControlObservations = AtomicReference<ControlObservations?>()
     private val profileRequests = PendingProfileRequests<Int, Purpose, AudioProfileRequest>(setOf(1, 2), setOf(Purpose.POLICY))
     private lateinit var connectionReceiver: BroadcastReceiver
     private lateinit var installedFilter: IntentFilter
@@ -39,13 +55,13 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
     private val broadcasts = ArrayDeque<Intent>()
     var observerNotices = 0
     var notificationResets = 0
-    var popupShown = false
-        set(value) { check(serviceScope.onMain) { "Popup state was mutated outside Main" }; field = value }
-    private var popupWindow: PopupWindow? = null
+    val bleManager = BLEManager()
+    val bleScanningRequested = true
     val batteryNotification = Any()
     val airpodsInstance: Instance? = null
 
     init {
+        ServiceManager.current = this
 @@RECEIVER@@
 @@FILTER@@
 @@REGISTRATION@@
@@ -143,7 +159,7 @@ fun main() {
         PopupWindow.onOpen = null
         try { body(AirPodsService()); println("PASS $name") }
         catch (failure: Throwable) { failures++; println("FAIL $name: ${failure.message}") }
-        finally { PopupWindow.onOpen = null }
+        finally { PopupWindow.onOpen = null; PopupWindow.observeClose = null }
     }
 
     scenario("actual API 33 receiver registration keeps the detected-device subscription", sdk = 33) {
@@ -240,11 +256,17 @@ fun main() {
         check(oldWatch.closes == 0) // Registration replacement itself is outside this harness.
     }
     scenario("popup opened during IO retirement is reset on Main afterwards") { service ->
+        var closes = 0
         PopupWindow.onOpen = { service.retireOnIo() }
+        PopupWindow.observeClose = {
+            check(service.serviceScope.onMain) { "Popup closed outside Main" }
+            closes++
+        }
         service.showPopup(service, "AirPods")
         check(service.popupShown)
         service.deliverToObservers()
         check(!service.popupShown) { "IO retirement was overwritten by the main-thread popup completion" }
+        check(closes == 1) { "Retirement did not close the owned window exactly once" }
     }
     scenario("old popup reset cannot clear a replacement connection's popup") { service ->
         service.retireOnIo()

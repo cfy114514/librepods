@@ -27,9 +27,9 @@
 - The AACP device-information decoder reads the payload into a 256-byte Rust stack buffer, which fits the documented 222-byte frame. Longer frames use one allocation, with the same field offsets, padding rules and Kotlin UTF-8 decoding.
 - The FOSS and Play debug APKs built and each passed all 639 JVM tests. Both export the three head-tracking JNI entry points on all four ABIs. The BLE scan ordering, head-tracking stop/discovery and ATT lifecycle reproductions passed 20, 26 and 7 cases respectively. Windows host `cargo test --locked` and formatting checks also passed.
 
-## Final local release candidates
+## Signed release checkpoint
 
-The candidates were built from source commit `e63f6b0` as `1.0.6-airpods5.8-preview.1`.
+The candidates were built from source commit `e63f6b0` as `1.0.6-airpods5.8-preview.1`. The table records their original Gradle output paths. The local copies were removed after `b907780` was pushed. The signed preview from `59baaa8` is available in the `artifacts/android-1.0.6-airpods5.8-preview.1` branch.
 
 | Variant | Local artifact | Bytes | Verification |
 | --- | --- | ---: | --- |
@@ -38,7 +38,7 @@ The candidates were built from source commit `e63f6b0` as `1.0.6-airpods5.8-prev
 
 Both candidates contain the same 42 Rust JNI exports in each of the four Android ABIs. The four Rust libraries in each candidate total 2,066,876 bytes and their ELF load segments are aligned to 16 KiB. The FOSS release APK updated successfully on an isolated Android 36 x86_64 emulator. A cold start displayed the release notes and loaded the packaged Rust library.
 
-The physical phone was still in recovery over ADB at 07:32 on 2026-12-02. End-to-end Bluetooth checks still require Android to boot normally and connect to AirPods.
+End-to-end Bluetooth checks still require an Android device paired with AirPods.
 
 Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 
@@ -60,6 +60,8 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Live battery snapshots, TiPi routing scan and diagnostic collector | 25,196 | −26.10% |
 | Direct AACP settings state, live audio command handling and sleep timer rendering | 25,136 | −26.28% |
 | Shared hearing model, device information and hidden Apple toolbar rendering | 25,018 | −26.62% |
+| Connected-device decoding, Adaptive Audio rendering and shared history workers (`b907780`) | 25,014 | −26.63% |
+| Scene presets, stem shortcuts, battery sessions and connection health merged into the Rust branch | 27,834 | −18.36% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -119,4 +121,16 @@ Device settings derive model information, firmware and serials from one owned de
 
 The Apple scaffold skips its full-page Haze capture while the toolbar is fully hidden and keeps capture during the transition. The Android 36 emulator navigated to Release Notes, swiped to the next card and returned in both themes. The first card and returned Settings content matched pixel for pixel, including a quick Back during entry.
 
-FOSS and Play Debug each built and passed 633 JVM tests. The Rust suite passed nine tests, and the standalone BLE lifecycle regression passed 52 cases. Reaching half requires a further reduction of 7,971 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
+At the hearing and toolbar checkpoint, FOSS and Play Debug each passed 633 JVM tests, the Rust suite passed nine tests, and the standalone BLE lifecycle regression passed 52 cases.
+
+Rust now validates and extracts connected-device records in one JNI call. The tests cover wire order, signed metadata, trailing bytes and the 255-record limit. Android reads saved stem actions from the existing preferences and shares workers and snapshots for packet and battery history. Both Debug builds passed 634 JVM tests, and Rust passed eleven tests.
+
+Adaptive Audio settings no longer record the whole page into an unused graphics layer. On the Android 36 emulator, the resting app content matched the previous build pixel for pixel in Apple light, Apple dark and Material dark. The slider responded to adjustment in all three appearances. The manually dragged Apple captures settled at slightly different positions.
+
+The October branch's scene presets, per-side stem shortcuts, battery sessions, connection health and popup fixes now use the Rust branch's current transport and ownership checks. Scenes use the same queue as manual settings and check incoming device reports for a matching value. Battery sessions reuse the Rust-decoded readings and keep the originating socket and receive time. App and system actions remain behind the existing guarded shortcut flow.
+
+After the merge, FOSS and Play Debug built, passed 733 JVM tests each and passed lint. Standalone tests passed 89 BLE, 75 overlay/disconnect and 103 scene, stem and observation scenarios. On Android 36, Apple light and Material dark opened and refreshed Connection Health, opened Scene Presets in demo mode and saved the camera action in the stem shortcut picker.
+
+The merged features increased first-party production source by 2,820 nonblank lines. A further 10,787 lines must be removed to reach half of the original source.
+
+AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

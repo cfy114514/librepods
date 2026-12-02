@@ -9,7 +9,7 @@ from regression_jvm import between, print_sources, render, run
 
 def collect_sources(here, source, args, build):
     service_path = args.service_source or source / "services/AirPodsService.kt"
-    service = service_path.read_text()
+    service = service_path.read_text(encoding="utf-8")
     request_prefixes = ("    private class AudioProfileRequest(", "    private data class AudioProfileRequest(")
     if sum(service.count(prefix) for prefix in request_prefixes) != 1:
         raise ValueError("Expected exactly one AudioProfileRequest declaration")
@@ -24,7 +24,7 @@ def collect_sources(here, source, args, build):
     if "pendingAttSocket.get()" in sender:
         sender = "        val pendingAttSocket = AtomicReference(att)\n" + sender
     stale_watch = between(service, "    private fun clearStaleA2dpConnectionReceiver()", "    private fun dispatchProfileCleanup(")
-    popup = between(service, "    fun showPopup(service: Service, name: String)", "    var islandOpen = false")
+    popup = between(service, "    var popupShown = false", "    var islandOpen = false")
     dispatch = between(service, "                for (request in requests) {", "\n            }\n        } catch (_: java.util.concurrent.CancellationException)")
     revoke = between(service, "    private fun revokeAudioRestore(", "    private fun restoreAudio(")
     revoke = revoke.replace("private fun revokeAudioRestore", "fun revokeAudioRestore", 1)
@@ -38,7 +38,8 @@ def collect_sources(here, source, args, build):
     print_sources(service_path, *sources)
     sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
     generated = build / "DisconnectNotificationRegression.kt"
-    generated.write_text(render((here / "DisconnectNotificationRegression.kt.in").read_text(), replacements))
+    generated.write_text(render((here / "DisconnectNotificationRegression.kt.in").read_text(encoding="utf-8"), replacements),
+                         encoding="utf-8")
     return [*sources, generated]
 
 

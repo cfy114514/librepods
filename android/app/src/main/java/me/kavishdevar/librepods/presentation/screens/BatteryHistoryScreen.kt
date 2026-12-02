@@ -22,6 +22,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -34,6 +35,7 @@ import me.kavishdevar.librepods.data.BatteryHistoryPresentation
 import me.kavishdevar.librepods.data.BatteryHistorySnapshot
 import me.kavishdevar.librepods.data.batteryHistoryPresentation
 import me.kavishdevar.librepods.data.HistoryTimeFormatter
+import me.kavishdevar.librepods.presentation.components.BatterySessionCard
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
@@ -46,13 +48,26 @@ import java.util.TimeZone
 private data class HistorySettings(val address: String, val enabled: Boolean, val days: Int)
 
 @Composable
-private fun rememberHistoryUi(preview: Boolean = false): BatteryHistoryPresentation {
-    val context = LocalContext.current
-    val settings = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    val store = remember(context) { BatteryHistoryStore(context) }
+private fun rememberHistorySettings(settings: SharedPreferences): StateFlow<HistorySettings> {
     fun readSettings() = HistorySettings(settings.getString("mac_address", "") ?: "",
             settings.getBoolean("show_battery_history", true), settings.getInt("battery_history_days", 7).coerceIn(1, 30))
     val values = remember(settings) { MutableStateFlow(readSettings()) }
+    DisposableEffect(settings) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "mac_address" || key == "show_battery_history" || key == "battery_history_days")
+                values.value = readSettings()
+        }
+        settings.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { settings.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { values.value = readSettings() }
+    return values
+}
+
+@Composable
+private fun rememberHistoryUi(values: StateFlow<HistorySettings>, preview: Boolean = false): BatteryHistoryPresentation {
+    val context = LocalContext.current
+    val store = remember(context) { BatteryHistoryStore(context) }
     val pulse = remember { MutableStateFlow(0L) }
     val locale = LocalLocale.current.platformLocale
     val display = remember(store, values, pulse, locale, preview) {
@@ -86,29 +101,22 @@ private fun rememberHistoryUi(preview: Boolean = false): BatteryHistoryPresentat
             while (isActive) { pulse.value++; delay(60_000) }
         }
     }
-    DisposableEffect(settings) {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == "mac_address" || key == "show_battery_history" || key == "battery_history_days")
-                values.value = readSettings()
-        }
-        settings.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            settings.unregisterOnSharedPreferenceChangeListener(listener)
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        values.value = readSettings()
-        pulse.value++
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { pulse.value++ }
     return state
 }
 
 @Composable
-fun BatteryHistoryScreen() {
+fun BatteryHistoryScreen(showSession: Boolean = true) {
     val context = LocalContext.current
     val settings = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
-    val state = rememberHistoryUi()
+    val values = rememberHistorySettings(settings)
+    val state = rememberHistoryUi(values)
     ScrollableSettingsPage {
+        if (showSession) {
+            val selection by values.collectAsStateWithLifecycle()
+            BatterySessionCard(selection.address)
+            Spacer(Modifier.height(16.dp))
+        }
         StyledToggle(label = stringResource(R.string.show_battery_history), description = stringResource(R.string.battery_history_description),
             checked = state.enabled, onCheckedChange = { value ->
                 settings.edit { putBoolean("show_battery_history", value) }
@@ -142,7 +150,9 @@ fun BatteryHistoryScreen() {
 
 @Composable
 fun BatteryHistoryPreview(onClick: () -> Unit) {
-    val state = rememberHistoryUi(preview = true)
+    val context = LocalContext.current
+    val settings = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    val state = rememberHistoryUi(rememberHistorySettings(settings), preview = true)
     val known = state.readings.filter { it.level != null }
     if (known.isEmpty()) return
     val names = listOf(stringResource(R.string.left), stringResource(R.string.right), stringResource(R.string.case_alt))

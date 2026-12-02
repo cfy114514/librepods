@@ -8,9 +8,23 @@ open class ScanCallback {
 class ScanRecord(private val data: ByteArray) { fun getManufacturerSpecificData(id: Int): ByteArray? = if (id == 76) data else null }
 class ScanResult(val device: BluetoothDevice, val scanRecord: ScanRecord?, val timestampNanos: Long)
 class BluetoothLeScanner {
-    var callback: ScanCallback? = null
-    fun startScan(filters: List<ScanFilter>, settings: ScanSettings, callback: ScanCallback?) { this.callback = callback }
-    fun stopScan(callback: ScanCallback) { if (this.callback === callback) this.callback = null }
+    @Volatile var callback: ScanCallback? = null
+    var starts = 0
+    var stops = 0
+    var onStart: (() -> Unit)? = null
+    var onStop: (() -> Unit)? = null
+    fun startScan(filters: List<ScanFilter>, settings: ScanSettings, callback: ScanCallback?) {
+        synchronized(this) {
+            starts++
+            this.callback = callback
+        }
+        onStart?.invoke()
+    }
+    fun stopScan(callback: ScanCallback) {
+        synchronized(this) { stops++ }
+        onStop?.invoke()
+        synchronized(this) { if (this.callback === callback) this.callback = null }
+    }
 }
 class ScanFilter { class Builder {
     fun setManufacturerData(id: Int, data: ByteArray, mask: ByteArray) = this

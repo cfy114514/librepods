@@ -47,8 +47,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -56,6 +58,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -78,6 +81,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
@@ -88,15 +92,20 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.navigation.Screen
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.data.Capability
+import me.kavishdevar.librepods.data.SceneApplyState
 import me.kavishdevar.librepods.data.availableListeningModes
 import me.kavishdevar.librepods.presentation.MaterialIcons
+import me.kavishdevar.librepods.presentation.components.BatterySessionCard
 import me.kavishdevar.librepods.presentation.components.BatteryView
 import me.kavishdevar.librepods.presentation.components.CallControlSettings
 import me.kavishdevar.librepods.presentation.components.InfoRow
 import me.kavishdevar.librepods.presentation.components.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.NoiseControlSettings
+import me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard
 import me.kavishdevar.librepods.presentation.components.PressAndHoldSettings
+import me.kavishdevar.librepods.presentation.components.ScenePresetsDialog
 import me.kavishdevar.librepods.presentation.components.SleepTimerSettings
+import me.kavishdevar.librepods.presentation.components.StyledBottomSheet
 import me.kavishdevar.librepods.presentation.components.StyledButton
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
@@ -118,6 +127,7 @@ fun AirPodsSettingsRoute(
     navigateToPurchase: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val sceneApplication by viewModel.sceneApplyState.collectAsState()
 
     LaunchedEffect(viewModel, viewModel.isReady) {
         if (viewModel.isReady) viewModel.loadCurrentStatus()
@@ -128,7 +138,7 @@ fun AirPodsSettingsRoute(
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
 
     Box(Modifier.settingsSurface()) {
-        AirPodsSettingsScreen(state, topPadding, bottomPadding, viewModel, navigate, navigateToPurchase)
+        AirPodsSettingsScreen(state, topPadding, bottomPadding, viewModel, navigate, navigateToPurchase, sceneApplication)
     }
 }
 
@@ -142,10 +152,23 @@ private fun AirPodsSettingsScreen(
     // Read-only previews show the same screen without a device controller.
     device: AirPodsViewModel?,
     navigate: (Screen) -> Unit,
-    navigateToPurchase: () -> Unit
+    navigateToPurchase: () -> Unit,
+    sceneApplication: SceneApplyState = SceneApplyState(),
 ) {
     val context = LocalContext.current
     val sharedPreferences = remember(context) { context.getSharedPreferences("settings", MODE_PRIVATE) }
+    val material = LocalDesignSystem.current == DesignSystem.Material
+    val backdrop = rememberLayerBackdrop()
+    val pageBackdrop = if (material) Modifier else Modifier.layerBackdrop(backdrop)
+    var showScenes by remember(device) { mutableStateOf(false) }
+    var showHealth by remember(state.selectedPeerVersion, state.serviceBindingId, state.isLocallyConnected) {
+        mutableStateOf(false)
+    }
+    val insights = device?.takeIf { it.deviceInsightsEnabled }
+    val openDiagnostics = if (BuildConfig.PLAY_BUILD) null else ({
+        showHealth = false
+        navigate(Screen.Troubleshooting)
+    })
 
     if (state.isLocallyConnected) {
         val capabilities = state.capabilities
@@ -156,7 +179,7 @@ private fun AirPodsSettingsScreen(
         val listeningMode = state.controlStates[ControlCommandIdentifiers.LISTENING_MODE]?.firstOrNull()?.toInt()
 
         LazyColumn(
-            modifier = Modifier
+            modifier = pageBackdrop
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(horizontal = 16.dp)
         ) {
@@ -171,6 +194,9 @@ private fun AirPodsSettingsScreen(
                     budsRes = pairedModel?.budsRes ?: R.drawable.airpods_pro_2_buds,
                     caseRes = pairedModel?.caseRes ?: R.drawable.airpods_pro_2_case
                 )
+            }
+            settingsItem("battery_session", visible = insights != null) {
+                BatterySessionCard(state.selectedPeer.orEmpty())
             }
             settingsItem("name", spacing = 32.dp, spacerKey = "spacer_battery") {
                 StyledListItem(
@@ -205,6 +231,13 @@ private fun AirPodsSettingsScreen(
                     supportedModes = listeningModes,
                     noiseControlModeValue = listeningMode ?: 3,
                     onNoiseControlModeChanged = { device?.setControlCommandInt(ControlCommandIdentifiers.LISTENING_MODE, it) },
+                )
+            }
+            settingsItem("scene_presets", visible = device != null && Capability.LISTENING_MODE in capabilities) {
+                StyledListItem(
+                    name = stringResource(R.string.scene_presets_title),
+                    description = stringResource(R.string.scene_presets_description),
+                    onClick = { showScenes = true }
                 )
             }
 
@@ -267,6 +300,14 @@ private fun AirPodsSettingsScreen(
                         { device?.setAutomaticEarDetectionEnabled(it) })
                     ToggleOption(R.string.automatically_connect, state.automaticConnectionEnabled,
                         { device?.setAutomaticConnectionEnabled(it) }, R.string.automatically_connect_description)
+                }
+            }
+            if (insights != null) {
+                settingsItem("connection_health") {
+                    ObservedConnectionHealthCard(
+                        state.selectedPeer, state.selectedPeerVersion, state.serviceBindingId,
+                        insights::captureConnectionHealth, onOpenDiagnostics = openDiagnostics
+                    )
                 }
             }
 
@@ -353,7 +394,34 @@ private fun AirPodsSettingsScreen(
             item(key = "bottom_padding") { Spacer(modifier = Modifier.height(bottomPadding)) }
         }
     } else {
-        DisconnectedSettings(state.connectionSuccessful, bottomPadding, sharedPreferences, device, navigate)
+        DisconnectedSettings(
+            state.connectionSuccessful, bottomPadding, sharedPreferences, device, navigate,
+            onOpenHealth = if (insights != null) ({ showHealth = true }) else null, modifier = pageBackdrop,
+        )
+    }
+
+    if (showScenes && device != null) {
+        ScenePresetsDialog(
+            state.capabilities, state.isPremium, state.canApplyScenePresets, sceneApplication,
+            onApply = device::applyScenePreset, onDismiss = { showScenes = false }, backdrop = backdrop,
+        )
+    }
+
+    if (showHealth && insights != null) {
+        StyledBottomSheet(visible = true, onDismiss = { showHealth = false }, backdrop = backdrop, opaque = material) {
+            Column(Modifier.heightIn(max = 560.dp)) {
+                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    ObservedConnectionHealthCard(
+                        state.selectedPeer ?: sharedPreferences.getString("mac_address", null),
+                        state.selectedPeerVersion, state.serviceBindingId, insights::captureConnectionHealth,
+                        onOpenDiagnostics = openDiagnostics,
+                    )
+                }
+                TextButton(onClick = { showHealth = false }, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        }
     }
 }
 
@@ -384,7 +452,8 @@ private fun AboutDevice(state: AirPodsUiState, navigate: (Screen) -> Unit) {
 @Composable
 private fun DisconnectedSettings(
     hasSavedDevice: Boolean, bottomPadding: Dp, preferences: SharedPreferences,
-    device: AirPodsViewModel?, navigate: (Screen) -> Unit
+    device: AirPodsViewModel?, navigate: (Screen) -> Unit, onOpenHealth: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val material = LocalDesignSystem.current == DesignSystem.Material
     val backdrop = rememberLayerBackdrop()
@@ -412,7 +481,7 @@ private fun DisconnectedSettings(
         detectTapGestures(onLongPress = { device?.activateDemoMode() })
     } else Modifier
     Box(
-        modifier = Modifier.drawBackdrop(
+        modifier = modifier.drawBackdrop(
             backdrop = rememberLayerBackdrop(), exportedBackdrop = backdrop,
             shape = { RoundedCornerShape(0.dp) }, highlight = { Highlight.Ambient.copy(alpha = 0f) }, effects = {}
         ).fillMaxSize().padding(start = 8.dp, end = 8.dp, bottom = bottomPadding).then(longPress),
@@ -442,6 +511,11 @@ private fun DisconnectedSettings(
                 }
             }
             BatteryHistoryPreview(onClick = { navigate(Screen.BatteryHistory) })
+            if (onOpenHealth != null) {
+                TextButton(onClick = onOpenHealth, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.connection_health_open))
+                }
+            }
         }
         if (!BuildConfig.PLAY_BUILD) {
             val troubleshoot = { navigate(Screen.Troubleshooting) }

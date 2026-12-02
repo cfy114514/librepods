@@ -111,7 +111,7 @@ fun AppNavGraph(
                     Screen.LiveListen -> LiveListenScreen()
                     Screen.LiveTranslation -> LiveTranslationScreen()
                     Screen.CameraControl -> CameraControlScreen()
-                    Screen.BatteryHistory -> BatteryHistoryScreen()
+                    Screen.BatteryHistory -> BatteryHistoryScreen(showSession = airPodsViewModel.deviceInsightsEnabled)
                     Screen.MicrophoneSettings -> MicrophoneSettingsScreen(airPodsViewModel)
                 }
             }

@@ -33,7 +33,7 @@ internal object ConnectionNotifications {
             .setSmallIcon(R.drawable.airpods).setContentTitle(title).setContentText(text)
             .setContentIntent(tap).setCategory(category).setPriority(NotificationCompat.PRIORITY_LOW).setOngoing(true)
 
-    fun startForeground(service: Service) {
+    fun startForeground(service: Service): Boolean {
         val channels = listOf(
             NotificationChannel(BACKGROUND, "Background Service Status", NotificationManager.IMPORTANCE_NONE),
             NotificationChannel(CONNECTED, "AirPods Connection Status", NotificationManager.IMPORTANCE_LOW),
@@ -52,10 +52,12 @@ internal object ConnectionNotifications {
         val tap = PendingIntent.getActivity(service, 0, settings, INTENT_FLAGS)
         val notification = ongoing(service, BACKGROUND, "Background Service Running",
             "Useless notification, disable it by clicking on it.", tap, Notification.CATEGORY_SERVICE).build()
-        try {
+        return try {
             service.startForeground(1, notification)
+            true
         } catch (error: Exception) {
             error.printStackTrace()
+            false
         }
     }
 

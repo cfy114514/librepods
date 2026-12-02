@@ -1,0 +1,37 @@
+package me.kavishdevar.librepods.bluetooth
+
+import android.bluetooth.BluetoothSocket
+import android.util.Log
+import java.io.Closeable
+import kotlinx.coroutines.Dispatchers
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
+import me.kavishdevar.librepods.utils.InteractiveCommandQueue
+
+/** The actual service enqueue and worker, with fixture inputs at the service boundary. */
+internal class AirPodsService(val aacpManager: AACPManager) : Closeable {
+    private val TAG = "SceneFeedback"
+    private val serviceResources = Resources()
+    private fun isCurrentControlSocket(socket: BluetoothSocket) =
+        socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
+
+    init { ServiceManager.current = this }
+
+@@INTERACTIVE_WORKER@@
+@@INTERACTIVE_ENQUEUE@@
+
+    override fun close() {
+        ServiceManager.current = null
+        serviceResources.close()
+    }
+
+    private class Resources : Closeable {
+        private val tracked = mutableListOf<Closeable>()
+        fun <T : Closeable> track(resource: T): T = resource.also(tracked::add)
+        override fun close() = tracked.forEach(Closeable::close)
+    }
+}
+
+private object ServiceManager {
+    @Volatile var current: AirPodsService? = null
+    fun getService() = current
+}

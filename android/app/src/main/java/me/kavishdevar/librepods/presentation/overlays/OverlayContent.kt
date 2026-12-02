@@ -67,14 +67,16 @@ internal class OverlayWindow(
     private var updates: BroadcastUpdates? = null
     private var layout: LayoutParams? = null
     private var closing = false
+    private var opened = false
 
     val isVisible get() = view.parent != null && view.isVisible
+    val isOpen get() = opened && !closing
 
     fun open(owner: Context, params: LayoutParams, watchDisconnect: Boolean = false,
-             onBattery: (List<Battery>) -> Unit, prepare: () -> Unit): Boolean {
+             onBattery: (List<Battery>) -> Unit, onAttached: () -> Unit = {}, prepare: () -> Unit): Boolean {
         if (layout != null || view.parent != null) return false
         layout = params
-        val opened = attempt {
+        opened = attempt {
             view.isVisible = true
             prepare()
             manager.addView(view, params)
@@ -88,7 +90,8 @@ internal class OverlayWindow(
                 else intent.batteries()?.let(onBattery)
             }
             updates?.register()
-            restartTimer()
+            check(restartTimer()) { "Unable to schedule overlay timeout" }
+            onAttached()
         }
         if (!opened) close(immediate = true) {}
         return opened
@@ -101,9 +104,9 @@ internal class OverlayWindow(
 
     fun pauseTimer() = handler.removeCallbacks(timeout)
 
-    fun restartTimer() {
+    fun restartTimer(): Boolean {
         pauseTimer()
-        handler.postDelayed(timeout, timeoutMs)
+        return handler.postDelayed(timeout, timeoutMs)
     }
 
     fun resize(height: Int) {
@@ -125,10 +128,11 @@ internal class OverlayWindow(
             pauseTimer()
             stopUpdates()
             attempt(onClosing)
+            attempt { video.setOnPreparedListener(null) }
             attempt { video.stopPlayback() }
         }
-        view.animate().cancel()
-        if (immediate || !attempt { exit(::remove) }) remove()
+        attempt { view.animate().cancel() }
+        if (immediate || view.parent == null || !attempt { exit(::remove) }) remove()
     }
 
     private fun remove() {
@@ -137,6 +141,8 @@ internal class OverlayWindow(
         if (view.parent != null) attempt { manager.removeView(view) }
         layout = null
         closing = false
-        onRemoved()
+        val wasOpen = opened
+        opened = false
+        if (wasOpen) attempt(onRemoved)
     }
 }

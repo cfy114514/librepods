@@ -20,6 +20,15 @@ private object Manifest {
         const val MODIFY_PHONE_STATE = "android.permission.MODIFY_PHONE_STATE"
     }
 }
+private val BluetoothAdapter.Companion.ACTION_STATE_CHANGED get() = "android.bluetooth.adapter.action.STATE_CHANGED"
+private val BluetoothAdapter.Companion.EXTRA_STATE get() = "android.bluetooth.adapter.extra.STATE"
+private val BluetoothAdapter.Companion.STATE_ON get() = 12
+private val BluetoothAdapter.Companion.STATE_OFF get() = 10
+private val BluetoothAdapter.Companion.ERROR get() = Int.MIN_VALUE
+
+private class AdapterStateIntent(val action: String?, private val state: Int) {
+    fun getIntExtra(key: String, fallback: Int) = if (key == BluetoothAdapter.EXTRA_STATE) state else fallback
+}
 private object ServiceManager { var current: AirPodsService? = null; fun getService() = current }
 private class MainQueue : CoroutineScope {
     val clock = VirtualTimeDispatcher()
@@ -80,6 +89,8 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
     private fun recordBleBatteryHistory(status: BLEManager.AirPodsStatus) = Unit
     private fun updateBattery(force: Boolean = false) = Unit
     private fun showPopup(service: AirPodsService, name: String) = Unit
+    // Popup window lifecycle is covered by tests/popup-trigger.
+    private fun dismissPopup() { popupShown = false }
     private fun getSharedPreferences(name: String, mode: Int) = sharedPreferences
     private fun sendBroadcast(intent: Intent) = Unit
     private fun enqueueSocketConnection(adapter: BluetoothAdapter, device: BluetoothDevice, manual: Boolean,
@@ -90,6 +101,9 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
     private fun registerA2dpConnectionReceiver(target: BluetoothDevice, ticket: AudioProfileOwnership.Ticket, socket: BluetoothSocket): BroadcastReceiver? = null
     private fun acquireAudioProfile(context: Context, ticket: PendingProfileRequests.Ticket<Int>) { pending.addLast(ticket) }
     private fun completeAudioProfileAcquisition(context: Context, adapter: BluetoothAdapter, acquisition: Any) = Unit
+    // Keep the real controlled platform query; diagnostic recording is covered separately.
+    private fun observedProfileConnectionState(proxy: BluetoothProfile, target: BluetoothDevice, profile: Int) =
+        proxy.getConnectionState(target)
 
 @@LISTENER@@
 @@PRESENCE_HELPERS@@
@@ -105,6 +119,14 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
 @@RETIRE@@
 @@WATCH@@
 
+    // Actual adapter branch; scanner/UI/diagnostic collaborators do not retire BLE presence.
+    private fun updateBleScanning(enabled: Boolean) = Unit
+    private fun invalidateConnectionObservations() = Unit
+    fun adapter(enabled: Boolean) {
+        val intent = AdapterStateIntent(BluetoothAdapter.ACTION_STATE_CHANGED,
+            if (enabled) BluetoothAdapter.STATE_ON else BluetoothAdapter.STATE_OFF)
+@@ADAPTER@@
+    }
     fun expire() = bleStatusListener.onDeviceDisappeared()
     fun observeDisconnected() = bleStatusListener.onDeviceStatusChanged(
         BLEManager.AirPodsStatus(PEER, connectionState = "Disconnected", leftBattery = 80, rightBattery = 80, caseBattery = 60), null)
@@ -461,6 +483,36 @@ fun main() {
         var actions = 0
         restore.profiles.forEach { profile -> ownership.withCurrent(restore, profile) { actions++ } }
         check(actions == 0 && ownership.beginRestore(PEER) == null)
+    }
+    scenario("adapter OFF retires queued BLE automatic socket source") {
+        observeDisconnected()
+        val stale = autoSocketGuards.single()
+        check(stale())
+        adapter(false)
+        check(!stale()) { "Adapter-off scan retirement preserved obsolete BLE automatic source" }
+        check(audioProfileOwnership.beginRestore(PEER) == null) { "Adapter-off left speculative audio claim" }
+        adapter(true)
+        observeDisconnected()
+        check(autoSocketGuards.last()() && !stale())
+    }
+    scenario("adapter OFF retires queued socketless automatic profile work") {
+        captureTakeover(manual = false)
+        check(queueTakeover())
+        adapter(false)
+        dispatchProfiles()
+        check(connectionCount() == 0 && policyCount() == 0) { "Adapter-off dispatched stale automatic audio" }
+    }
+    scenario("adapter OFF preserves explicit audio request") {
+        queueDirect()
+        adapter(false)
+        expectBoth()
+    }
+    scenario("adapter OFF preserves live control source independently of BLE") {
+        publishControl()
+        val current = captureTakeover(manual = false)
+        val generation = blePresenceGeneration.get()
+        adapter(false)
+        check(current() && blePresenceGeneration.get() == generation)
     }
     scenario("real socket publication protects the outer-guard to manager-lock gap") {
         me.kavishdevar.librepods.services.publication.runPublicationRaceRegressions()

@@ -61,7 +61,7 @@ enum class IslandType {
     MOVED_TO_OTHER_DEVICE,
 }
 
-class IslandWindow(context: Context) {
+class IslandWindow(private val context: Context) {
     private val views = IslandWindowBinding.inflate(LayoutInflater.from(context))
     private val containerView = FrameLayout(context).apply {
         addView(views.root, LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
@@ -113,7 +113,7 @@ class IslandWindow(context: Context) {
         if (service?.islandOpen == true) return
         val metrics = Resources.getSystem().displayMetrics
         val params = overlayLayout((metrics.widthPixels * 0.95).toInt(), Gravity.TOP, LayoutParams.FLAG_NOT_TOUCH_MODAL)
-        val opened = window.open(context, params, watchDisconnect = true, onBattery = {
+        val opened = window.open(this.context, params, watchDisconnect = true, onBattery = {
             if (it.isNotEmpty()) updateBatteryDisplay(it)
         }) {
             service?.islandOpen = true

@@ -12,6 +12,8 @@ SHA-256 hashes and fails when extraction markers are missing or ambiguous. Use
 `--service-source`, `--ownership-source`, `--queue-source`, and (when applicable)
 `--deadline-source` to replay immutable older sources;
 `--save-generated /path/to/Regression.kt` retains both extracted Kotlin files.
+When the source uses the Rust BLE decoder, the runner builds the host JNI
+library offline with the pinned Rust toolchain and cached Cargo dependencies.
 
 The main harness compiles the actual service BLE listener, presence/presentation
 helpers, notification update, takeover admission/guards, explicit audio connection
@@ -58,3 +60,11 @@ This does not exercise Android scan timing, Binder, native socket I/O, profile
 acquisition by the framework, real coroutine thread scheduling, or notification
 rendering. The saved reconnect's control-attempt completion is supplied by the
 harness. Connection-attempt and pending-acquisition bookkeeping have separate unit tests.
+
+Adapter-stop integration also extracts the real `ACTION_STATE_CHANGED` branch
+and checks that it precedes device extraction, since adapter broadcasts have no
+device extra.
+Stopping scanning retires socketless BLE automatic sources and speculative claims;
+explicit audio requests and a live control source retain their existing semantics.
+Four cases cover those boundaries. A snapshot without adapter retirement should
+fail the two automatic-source cases.

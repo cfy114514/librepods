@@ -51,6 +51,14 @@ def collect_sources(here, source, args, build):
     if "private val audioConnectDeadline" in service:
         if service.count(deadline_marker) != 1: raise ValueError("Audio deadline initializer changed")
         sources.append(args.deadline_source or source / "AudioConnectDeadline.kt")
+    receiver = function(service, "    private val bluetoothReceiver = object : BroadcastReceiver()")
+    adapter_marker = "            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {"
+    adapter = ""
+    if args.service_source is None or adapter_marker in receiver:
+        adapter = between(receiver, "            val action = intent.action ?: return",
+                          "            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)")
+        if receiver.index(adapter_marker) > receiver.index("intent.getParcelableExtra("):
+            raise ValueError("Device extraction would drop adapter state broadcasts")
     replacements = {
         "DEADLINE_FIELD": deadline_marker if "private val audioConnectDeadline" in service else "",
         "PROFILE_TYPE": between(service, "    private enum class AudioProfileAction",
@@ -59,6 +67,7 @@ def collect_sources(here, source, args, build):
         "PROFILE_QUEUE": between(service, "    private val profileRequests = serviceResources.track(", "    private val batteryWidgetUpdates ="),
         "LISTENER": function(service, "    private val bleStatusListener = object : BLEManager.AirPodsStatusListener {"),
         "NOTIFICATION": function(service, "    fun updateNotificationContent("),
+        "ADAPTER": adapter,
         "TAKEOVER_TYPE": between(service, "    private enum class TakeoverAction", "    private val takeoverGeneration = AtomicLong()"),
         "TAKEOVER": between(service, "    @RequiresApi(Build.VERSION_CODES.R)\n    fun takeOver(", "    @SuppressLint(\"MissingPermission\")\n    private fun performTakeover("),
         "CONNECT_TAKEOVER": function(service, "    private fun connectAudioForTakeover("),

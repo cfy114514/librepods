@@ -39,6 +39,7 @@ fun PressAndHoldSettings(
 @Composable
 private fun actionLabel(action: StemAction) = when (action) {
     StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
-    StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
+    StemAction.DIGITAL_ASSISTANT -> stringResource(R.string.digital_assistant)
+    StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
     else -> "INVALID!!"
 }

@@ -13,6 +13,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,12 +35,17 @@ fun StyledBottomSheet(
     onDismiss: () -> Unit,
     backdrop: LayerBackdrop,
     opaque: Boolean = false,
+    dismissEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     if (!visible) return
 
     val isDarkTheme = isSystemInDarkTheme()
-    val sheetState = rememberModalBottomSheetState(false) // move this to parent composable
+    val allowDismiss by rememberUpdatedState(dismissEnabled)
+    val confirmTransition: (SheetValue) -> Boolean = remember {
+        { target -> target != SheetValue.Hidden || allowDismiss }
+    }
+    val sheetState = rememberModalBottomSheetState(confirmValueChange = confirmTransition)
 
     val isExpanded =  sheetState.targetValue == SheetValue.Expanded
 
@@ -62,7 +69,7 @@ fun StyledBottomSheet(
         else -> Color(0xFFE0E0E0).copy(alpha = 0.45f)
     }
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = sheetState,
+        onDismissRequest = { if (allowDismiss) onDismiss() }, sheetState = sheetState,
         containerColor = if (opaque) surfaceColor else Color.Transparent,
         dragHandle = {}, shape = shape, scrimColor = scrimColor, modifier = Modifier.padding(4.dp)
     ) {

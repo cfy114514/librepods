@@ -1,11 +1,9 @@
 # Disconnect notification regression
 
-`run.py` compiles the current service's receiver, registration filter, both SDK
-registration branches, EOF sender notification block, optional shared disconnection
-helper, popup method, A2DP watch
-guards, user-revocation method, profile request class and profile-dispatch loop with controlled JVM
-collaborators. It compiles the actual `AudioProfileOwnership.kt` and
-`PendingProfileRequests.kt` unchanged.
+`run.py` uses the shared `regression_jvm` runner. It compiles the service receiver,
+filter, SDK registration branches, socket unpublication and EOF notification,
+popup ownership, A2DP watch guards, user revocation and profile dispatch. It uses
+the production `AudioProfileOwnership.kt` and `PendingProfileRequests.kt`.
 
 Run with a cached Kotlin compiler and Java, without Gradle or downloads:
 
@@ -29,8 +27,10 @@ I/O, real Binder/profile behavior and notification rendering are not exercised.
 The stub notification update performs the production generation/ownership reset,
 while its platform, history, widget and rendering effects are intentionally absent.
 Old ownership and stale-watch retirement are also checked before testing newer work.
-The popup window's `open` hook injects IO retirement before the actual service method
-assigns `popupShown`, so an unsafe IO reset fails deterministically.
+The popup window's `open` hook injects IO retirement before the service accepts
+the window. The scenarios check that queued dismissal clears the retired session
+on Main and preserves a popup from a newer session, even before its socket is
+published.
 
 Static review must also verify that explicit disconnect and changed-peer retirement
 call the same cleanup under their existing socket-ownership lock and preserve the
