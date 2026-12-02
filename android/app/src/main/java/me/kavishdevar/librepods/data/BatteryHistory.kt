@@ -22,9 +22,13 @@ internal data class BatteryHistorySnapshot(
 }
 
 internal fun batteryHistoryIdentity(address: String?): String? =
-    address?.trim()?.takeIf(batteryAddressPattern::matches)?.uppercase(java.util.Locale.ROOT)
+    address?.trim()?.takeIf { it.length == 17 }?.let(NativeBatteryIdentity::canonicalAddress)
 
-private val batteryAddressPattern = Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")
+private object NativeBatteryIdentity {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun canonicalAddress(address: String): String?
+}
 
 internal fun canRecordBleBattery(address: String, irkOwner: String?, hasEncryptionKey: Boolean, encryptionOwner: String?): Boolean {
     val identity = batteryHistoryIdentity(address) ?: return false

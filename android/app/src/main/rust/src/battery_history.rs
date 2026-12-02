@@ -1,9 +1,51 @@
-//! Persisted and display eligibility for left, right and case history.
+//! Bluetooth device identity and eligibility for left, right and case history.
 use jni::JNIEnv;
-use jni::objects::JObject;
-use jni::sys::{jint, jlong};
+use jni::objects::{JObject, JString};
+use jni::sys::{jint, jlong, jstring};
+use std::ptr;
 
+const ADDRESS_LENGTH: usize = 17;
 const SLOTS: usize = 3;
+
+fn canonical_address(bytes: &[u8]) -> Option<[u8; ADDRESS_LENGTH]> {
+    let mut address: [u8; ADDRESS_LENGTH] = bytes.try_into().ok()?;
+    for (index, byte) in address.iter_mut().enumerate() {
+        if index % 3 == 2 {
+            if *byte != b':' {
+                return None;
+            }
+        } else if byte.is_ascii_hexdigit() {
+            byte.make_ascii_uppercase();
+        } else {
+            return None;
+        }
+    }
+    Some(address)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatteryIdentity_canonicalAddress(
+    env: JNIEnv,
+    _: JObject,
+    address: JString,
+) -> jstring {
+    crate::jni_or(env, ptr::null_mut(), |env| {
+        // SAFETY: The JVM checks the native method's java.lang.String argument type.
+        let text = unsafe { env.get_string_unchecked(&address)? };
+        let original = text.to_bytes();
+        let Some(canonical) = canonical_address(original) else {
+            return Ok(ptr::null_mut());
+        };
+        if original == canonical {
+            // Reuse the caller's string if no letter casing changed.
+            drop(text);
+            Ok(address.into_raw())
+        } else {
+            let canonical = std::str::from_utf8(&canonical).expect("validated ASCII address");
+            Ok(env.new_string(canonical)?.into_raw())
+        }
+    })
+}
 
 fn valid_reading(level: jint, seen: jlong) -> bool {
     (0..=100).contains(&level) && seen > 0
@@ -82,6 +124,28 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatteryHistory_s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn canonical_identity_requires_exact_ascii_octets_and_separators() {
+        let base = *b"01:23:45:67:89:AB";
+        assert_eq!(canonical_address(b"01:23:45:67:89:aB"), Some(base));
+        assert_eq!(canonical_address(b"01:23:45:67:89:AB:"), None);
+        assert_eq!(canonical_address(b"01:23:45:67:89:A"), None);
+        for index in 0..base.len() {
+            for byte in 0..=u8::MAX {
+                let mut input = base;
+                input[index] = byte;
+                let mut expected = input;
+                expected[index].make_ascii_uppercase();
+                let accepted = if index % 3 == 2 {
+                    byte == b':'
+                } else {
+                    matches!(byte, b'0'..=b'9' | b'A'..=b'F' | b'a'..=b'f')
+                };
+                assert_eq!(canonical_address(&input), accepted.then_some(expected));
+            }
+        }
+    }
 
     #[test]
     fn saved_readings_accept_valid_future_timestamps() {

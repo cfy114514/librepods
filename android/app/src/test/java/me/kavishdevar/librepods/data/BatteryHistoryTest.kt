@@ -9,6 +9,16 @@ class BatteryHistoryTest {
     private val time = 1_000_000L
     private fun left(level: Int, status: Int = BatteryStatus.NOT_CHARGING) = Battery(BatteryComponent.LEFT, level, status)
 
+    @Test fun selectedAddressKeepsKotlinWhitespaceAndRequiresAsciiHex() {
+        assertSame(first, batteryHistoryIdentity(first))
+        assertEquals(first, batteryHistoryIdentity("\u2003aa:Bb:cC:dd:eE:01\u00a0"))
+        assertNull(batteryHistoryIdentity(null))
+        assertNull(batteryHistoryIdentity("AA-BB:CC:DD:EE:01"))
+        assertNull(batteryHistoryIdentity("\uff21A:BB:CC:DD:EE:01"))
+        assertNull(batteryHistoryIdentity("AA:BB:CC:DD:EE:0\u0000"))
+        assertNull(batteryHistoryIdentity("\u200baa:bb:cc:dd:ee:01"))
+    }
+
     @Test fun validZeroIsDifferentFromNoReportAndSentinelDoesNotOverwriteHistory() {
         val initial = BatteryHistorySnapshot().merge(first, listOf(left(0)), time)
         val same = initial.merge(first, listOf(left(127), left(-1), left(20, BatteryStatus.DISCONNECTED), left(20, 99)), time + 10)
