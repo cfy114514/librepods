@@ -573,7 +573,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         bleManager = BLEManager(this)
         bleManager.setAirPodsStatusListener(bleStatusListener)
-        serviceResources.track(Closeable { bleManager.stopScanning() })
+        serviceResources.track(bleManager)
 
         with(sharedPreferences) {
             edit {

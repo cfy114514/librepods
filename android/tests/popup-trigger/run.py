@@ -33,6 +33,8 @@ def collect_sources(here, source, args, build):
         'EXPIRY_CALLBACK': '::onLidAdvertisementsExpired' if 'fun onLidAdvertisementsExpired(' in lid else '{}',
         'BLE_EXPIRY': timeout,
         'BLE_RESET': reset,
+        'BLE_HISTORY': ('    private val popupLidHistory = me.kavishdevar.librepods.bluetooth.ProcessBleLidHistory.claim(Any())'
+                        if 'popupLidHistory.reset()' in reset else ''),
         'BLE_SCAN_RETIREMENT': scan_retirement,
         'LID_TIMEOUT_MS': timeout_ms,
         'SCAN': between(service, '    @Volatile private var bleScanningRequested = false', '    companion object {\n        private val pendingAudioProfiles') if current else '',
@@ -45,7 +47,10 @@ def collect_sources(here, source, args, build):
                        '                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {'),
     }
     if current:
-        assert 'serviceResources.track(Closeable { bleManager.stopScanning() })' in service
+        assert any(tracking in service for tracking in (
+            'serviceResources.track(Closeable { bleManager.stopScanning() })',
+            'serviceResources.track(bleManager)',
+        ))
         assert '        updateBleScanning(true)\n    }' in service
         assert '        updateBleScanning(false)\n        serviceResources.close()' in service
         assert '        updatePopupPreference(preferences, key)' in service

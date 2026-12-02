@@ -10,9 +10,10 @@ Bluetooth off or changing the selected AirPods allows a new connection to show
 it again. Takeover and transfer statuses can still replace the top island.
 
 Closing a bottom popup releases that window's display state. The last authenticated
-lid state survives BLE advertising gaps and scanner restarts. A gap can dismiss the
-current card, and another open report alone does not reopen it. An authenticated close
-followed by an open can show the card again. A selected device or identity change,
+lid state survives BLE advertising gaps, scanner restarts and service recreation within
+the same app process. A gap can dismiss the current card. Later advertisements with the
+same open state leave it dismissed. An authenticated close followed by an open can show
+the card again. A selected device or identity change,
 Bluetooth turning off, or an explicitly reported Classic disconnection resets the lid
 observation for the next connection. A late dismissal from an older window cannot clear
 the replacement window's state. Queued work is rechecked against the current service,
@@ -39,10 +40,17 @@ surfaces, including failed attachment, late callbacks, blocked scanner calls and
 repeated lifecycle events. They do not establish physical lid detection, Android
 Binder timing or Samsung overlay behavior.
 
-Manual follow-up should cover repeated lid openings while connected, startup with
-Bluetooth disabled followed by enabling it, overlay denial and a later fresh lid
-transition, dismissal while reconnecting, and service recreation. Missing identity
-keys, absent BLE advertisements, disabled permissions/settings and manufacturer
-background restrictions can still prevent a popup. Restoring a permission or
+The service recreation cases start two BLE managers through separate service contexts
+under one application. The unchanged open report and stale close reproduce on `0a17880`.
+The current cases also check that a genuine close and reopen, a connection reset,
+and a different selected identity can display the popup. All 39 scan ordering and 31
+popup trigger cases passed. FOSS and Play Debug each built and passed 811 JVM tests
+and Android Lint.
+
+Manual follow-up should cover repeated lid openings while connected, process death
+with the lid still open, startup with Bluetooth disabled followed by enabling it,
+overlay denial and a later fresh lid transition, and dismissal while reconnecting.
+Missing identity keys, absent BLE advertisements, disabled permissions/settings and
+manufacturer background restrictions can still prevent a popup. Restoring a permission or
 setting does not replay an old lid opening, and a scan failure does not trigger an
 unbounded automatic retry.

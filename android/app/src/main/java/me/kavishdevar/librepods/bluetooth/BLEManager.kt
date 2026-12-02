@@ -31,12 +31,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Manager for Bluetooth Low Energy scanning operations specifically for AirPods
  */
-class BLEManager(private val context: Context) {
+class BLEManager(private val context: Context) : Closeable {
 
     data class AirPodsStatus(
         val address: String,
@@ -105,6 +106,7 @@ class BLEManager(private val context: Context) {
         Log.e(TAG, "Unable to decrypt proximity data", it)
     })
     private val lidState = BleLidState()
+    private val popupLidHistory = ProcessBleLidHistory.claim(context.applicationContext)
     private val observationOrder = BleObservationOrder(STALE_DEVICE_TIMEOUT_MS)
     private val advertisementDeduplicator = BleAdvertisementDeduplicator()
 
@@ -259,6 +261,11 @@ class BLEManager(private val context: Context) {
         }
     }
 
+    override fun close() {
+        popupLidHistory.close()
+        stopScanning()
+    }
+
     // Caller holds scanStateLock. The ordering watermark has its own reset policy.
     private fun clearVisibleStatus() {
         deviceStatusMap.clear()
@@ -267,6 +274,7 @@ class BLEManager(private val context: Context) {
 
     internal fun resetLidObservation() = synchronized(scanStateLock) {
         synchronized(lidState) { lidState.reset() }
+        popupLidHistory.reset()
     }
 
     private fun processScanResult(result: ScanResult, isCurrent: () -> Boolean) {
@@ -311,8 +319,9 @@ class BLEManager(private val context: Context) {
                 // Decoding may finish after an OFF/ON cycle. Only the active scan can publish.
                 if (!isCurrent() || statusIrk != irkBase64 ||
                     irkBase64 != sharedPreferences.getString(AACPManager.Companion.ProximityKeyType.IRK.name, null) ||
-                    irkOwner != sharedPreferences.getString("IRK_owner", null) ||
-                    (irkOwner != null && !irkOwner.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true))) return
+                    irkOwner != sharedPreferences.getString("IRK_owner", null)) return
+                val selectedPeer = if (irkOwner != null) sharedPreferences.getString("mac_address", "") else null
+                if (irkOwner != null && !irkOwner.equals(selectedPeer, ignoreCase = true)) return
                 // Admit once across the selected identity, even when its address rotates.
                 if (!observationOrder.accept(observedAt, SystemClock.elapsedRealtimeNanos())) return
 
@@ -321,9 +330,13 @@ class BLEManager(private val context: Context) {
                 previousIdentityStatus = mostRecentAddress?.let { deviceStatusMap[it] }
                 deviceStatusMap[address] = parsedStatus
                 mostRecentAddress = address
+                // Persist only popup evidence across service owners, not scan/status admission.
+                val popupPeer = selectedPeer ?: sharedPreferences.getString("mac_address", "").orEmpty()
+                val transition = popupLidHistory.observe(popupPeer.trim(), irkBase64, observedAt, parsedStatus.lidOpen)
                 synchronized(lidState) {
                     // Retain the lid's grace period after an accepted delivery.
-                    lidChanged = lidState.observe(parsedStatus.lidOpen, SystemClock.elapsedRealtime())
+                    lidChanged = transition != null &&
+                        lidState.observe(parsedStatus.lidOpen, SystemClock.elapsedRealtime(), transition)
                 }
             }
 

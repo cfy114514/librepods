@@ -51,6 +51,7 @@ private class LidCallbacks(val onLidStateChanged: (Boolean) -> Unit, val onLidAd
 private class BLEManager(private val airPodsStatusListener: LidCallbacks?) {
     private val scanStateLock = Any()
     private val lidState = BleLidState()
+@@BLE_HISTORY@@
     private var timestamp = 0L
     private val SystemClock = object { fun elapsedRealtime() = timestamp }
     var status: Status? = null

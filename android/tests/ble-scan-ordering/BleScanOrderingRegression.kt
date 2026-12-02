@@ -53,7 +53,11 @@ private class Fixture(enabled: Boolean = true) : AutoCloseable {
             return values[key] ?: default
         }
     }
-    val manager = BLEManager(Context(preferences, BluetoothManager(adapter))).apply {
+    private val bluetooth = BluetoothManager(adapter)
+    private val application = Context(preferences, bluetooth)
+    val manager = startManager()
+
+    fun startManager() = BLEManager(Context(preferences, bluetooth, application)).apply {
         setAirPodsStatusListener(object : BLEManager.AirPodsStatusListener {
             override fun onBatteryObserved(device: BLEManager.AirPodsStatus) { battery.add(device) }
             override fun onDeviceStatusChanged(device: BLEManager.AirPodsStatus, previousStatus: BLEManager.AirPodsStatus?) {
@@ -545,6 +549,60 @@ private fun silenceDismissesWithoutRearmingTheLid() = Fixture().use { f ->
     check(f.lids == listOf(true, false, true)) { "Real closed advertisement did not rearm the next opening" }
 }
 
+private fun serviceRecreationDoesNotReplayAnOpenLid() = Fixture().use { f ->
+    SystemClock.now = 2_000; f.single(seen = 2_000)
+    check(f.lids == listOf(true))
+    f.manager.stopScanning()
+    val successor = f.startManager()
+    try {
+        SystemClock.now = 3_000; f.single(seen = 3_000)
+        check(f.lids == listOf(true)) { "A new service replayed the same open lid" }
+        check(successor.getMostRecentStatus()?.lastSeen == 3_000L)
+
+        // An out-of-order reset from a superseded service cannot reopen its replacement.
+        f.manager.resetLidObservation()
+        SystemClock.now = 4_000; f.single(seen = 4_000)
+        check(f.lids == listOf(true)) { "An obsolete service reset the new service's lid" }
+
+        SystemClock.now = 5_000; f.single(seen = 5_000, lidOpen = false)
+        SystemClock.now = 6_000; f.single(seen = 6_000)
+        check(f.lids == listOf(true, false, true)) { "A new authenticated close/open was lost" }
+
+        successor.resetLidObservation()
+        SystemClock.now = 7_000; f.single(seen = 7_000)
+        check(f.lids == listOf(true, false, true, true)) { "A new real connection could not rearm its lid" }
+    } finally { successor.stopScanning() }
+}
+
+private fun recreationRetainsOnlyThePopupWatermark() = Fixture().use { f ->
+    SystemClock.now = 5_000; f.single(seen = 5_000)
+    f.manager.stopScanning()
+    val successor = f.startManager()
+    try {
+        SystemClock.now = 6_000; f.single(seen = 5_000, lidOpen = false)
+        check(f.lids == listOf(true)) { "Stale close rearmed the lid after service recreation" }
+        check(successor.getMostRecentStatus()?.lidOpen == false && f.battery.size == 2) {
+            "A retained popup watermark altered startup scan/status admission"
+        }
+        f.single(seen = 6_000)
+        check(f.lids == listOf(true)) { "Replay during recreation reopened the lid" }
+    } finally { successor.stopScanning() }
+}
+
+private fun replacementServiceDoesNotShareLidEvidenceWithAnotherIdentity() = Fixture().use { f ->
+    SystemClock.now = 5_000; f.single(seen = 5_000)
+    f.manager.stopScanning()
+    val nextKey = ByteArray(16)
+    f.values["IRK"] = Base64.getEncoder().encodeToString(nextKey)
+    f.values["IRK_owner"] = "AA:BB:CC:DD:EE:01"
+    f.values["mac_address"] = "AA:BB:CC:DD:EE:01"
+    val successor = f.startManager()
+    try {
+        SystemClock.now = 6_000; f.single(address = rotatingAddress(nextKey), seen = 4_000)
+        check(f.lids == listOf(true, true)) { "Previous selected identity suppressed a different device" }
+    } finally { successor.stopScanning() }
+}
+
 private fun changingIrkResetsOrderingForTheNewIdentity() = Fixture().use { f ->
     SystemClock.now = 10_000; f.single(seen = 10_000)
     val nextKey = ByteArray(16)
@@ -649,6 +707,9 @@ fun main() {
         "retired failure cannot stop replacement scan" to ::retiredFailureCannotStopReplacementScan,
         "timeout cleanup does not revive delayed presence" to ::timeoutCleanupDoesNotRestoreDelayedPresence,
         "silence dismisses without rearming lid" to ::silenceDismissesWithoutRearmingTheLid,
+        "service recreation does not replay an open lid" to ::serviceRecreationDoesNotReplayAnOpenLid,
+        "recreation retains only the popup watermark" to ::recreationRetainsOnlyThePopupWatermark,
+        "replacement service does not share lid evidence with another identity" to ::replacementServiceDoesNotShareLidEvidenceWithAnotherIdentity,
         "new IRK resets ordering" to ::changingIrkResetsOrderingForTheNewIdentity,
         "unchanged newer state refreshes observation time" to ::newerUnchangedStateRefreshesOnlyObservationTime,
         "newest nanosecond wins across addresses in one millisecond" to ::newestNanosecondWinsAcrossAddressesInTheSameMillisecond,
