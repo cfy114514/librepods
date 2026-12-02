@@ -12,6 +12,7 @@ private class MainQueue {
     var onMain = true
     private val pending = ArrayDeque<() -> Unit>()
     fun launch(dispatcher: Any, action: () -> Unit) { if (onMain) action() else pending.addLast(action) }
+    fun launch(action: () -> Unit) = launch(Dispatchers.Main.immediate, action)
     fun onIo(action: () -> Unit) { val before = onMain; onMain = false; try { action() } finally { onMain = before } }
     fun drain() { check(onMain); while (pending.isNotEmpty()) pending.removeFirst().invoke() }
 }
@@ -22,9 +23,21 @@ private fun Preferences.getString(key: String, fallback: Nothing?): String? = wh
     else -> fallback
 }
 private object ServiceManager { var current: AirPodsService? = null; fun getService() = current }
+private object Manifest { object permission { const val BLUETOOTH_CONNECT = "bluetooth" } }
 private class BLEManager { class Status(val lidOpen: Boolean = true); fun getMostRecentStatus() = Status() }
 private class ControlObservations(val socket: BluetoothSocket) {
-    fun close() = Unit
+    var att: BluetoothSocket? = null
+    var closes = 0
+        private set
+    fun close() { closes++ }
+}
+private class AttReader {
+    val stopped = mutableListOf<BluetoothSocket>()
+    fun stopReader(socket: BluetoothSocket) { stopped += socket }
+}
+private class AttemptCancellation {
+    var onCancel: () -> Unit = {}
+    fun cancel() = onCancel()
 }
 private object Settings { fun canDrawOverlays(service: Service) = true }
 private class Model(val connectionArtworkRes: Int? = null)
@@ -43,6 +56,8 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
 @@REQUEST@@
     val serviceScope = MainQueue()
     @@OWNERSHIP@@
+    val attManager = AttReader()
+    private val connectionAttempts = AttemptCancellation()
     private val profileRequests = PendingProfileRequests<Int, Purpose, AudioProfileRequest>(setOf(1, 2), setOf(Purpose.POLICY))
     private lateinit var connectionReceiver: BroadcastReceiver
     private lateinit var installedFilter: IntentFilter
@@ -108,6 +123,28 @@ private class AirPodsService : AudioServiceHost(listOf(1, 2)) {
 @@WATCH@@
 @@POPUP@@
 @@REVOKE@@
+@@SELECTED_PEER@@
+@@RETIRE_PEER@@
+@@EXPLICIT_RETIRE@@
+
+    fun retireChangedPeer() = retireControlForChangedPeer()
+    fun onAttemptCancellation(action: () -> Unit) { connectionAttempts.onCancel = action }
+
+    fun bindSockets(control: BluetoothSocket, att: BluetoothSocket): ControlObservations {
+        val binding = ControlObservations(control)
+        @@OWN_SOCKETS@@
+        BluetoothConnectionManager.aacpSocket = control
+        BluetoothConnectionManager.attSocket = att
+        return binding
+    }
+
+    fun ownedAtt() = @@OWNS_ATT@@
+
+    fun finishOwnedAttempt(binding: ControlObservations, att: BluetoothSocket) {
+        val socket = binding.socket
+        val attempt = CloseableResourceScope()
+@@ATTEMPT_RETIRE@@
+    }
 
     fun deliverBroadcasts() {
         check(serviceScope.onMain)
@@ -229,6 +266,79 @@ fun main() {
         check(BluetoothConnectionManager.aacpSocket == null && BluetoothConnectionManager.attSocket == null)
         service.deliverToObservers()
         check(service.observerNotices == 1)
+    }
+    if (@@EXERCISES_BINDINGS@@) {
+        scenario("ATT-only retirement preserves control ownership and emits no disconnect") { service ->
+            val control = BluetoothSocket()
+            val att = BluetoothSocket()
+            val binding = service.bindSockets(control, att)
+            service.sourceDisconnect(socket = null, att = att)
+            check(BluetoothConnectionManager.aacpSocket === control && BluetoothConnectionManager.attSocket == null)
+            check(service.ownedAtt() == null && binding.closes == 0)
+            check(service.aacpManager.resets == 0 && service.notificationResets == 0)
+
+            repeat(2) { service.sourceDisconnect(control, att) }
+            service.deliverToObservers()
+            check(binding.closes == 1 && service.observerNotices == 1 && service.aacpManager.resets == 1)
+        }
+        scenario("old service EOF notifies for its published socket and leaves successor sockets alone") { retired ->
+            val control = BluetoothSocket()
+            val att = BluetoothSocket()
+            val binding = retired.bindSockets(control, att)
+            val replacement = AirPodsService()
+            retired.sourceDisconnect(control, att)
+            retired.deliverToObservers()
+            check(BluetoothConnectionManager.aacpSocket == null && BluetoothConnectionManager.attSocket == null)
+            check(binding.closes == 1)
+            check(retired.observerNotices == 1 && retired.aacpManager.resets == 1 && retired.notificationResets == 1)
+
+            val replacementControl = BluetoothSocket()
+            val replacementAtt = BluetoothSocket()
+            val next = replacement.bindSockets(replacementControl, replacementAtt)
+            retired.finishOwnedAttempt(binding, att)
+            retired.deliverToObservers()
+            check(BluetoothConnectionManager.aacpSocket === replacementControl)
+            check(BluetoothConnectionManager.attSocket === replacementAtt && replacement.ownedAtt() === replacementAtt)
+            check(next.closes == 0 && binding.closes == 1)
+            check(retired.observerNotices == 1 && retired.aacpManager.resets == 1)
+            if (@@BOUND_ATTEMPT@@) check(retired.attManager.stopped.single() === att)
+        }
+    }
+    if (@@EXERCISES_PEER@@) {
+        scenario("obsolete peer-selection callback cannot retire the replacement service sockets") { retired ->
+            val replacement = AirPodsService()
+            val control = BluetoothSocket()
+            val att = BluetoothSocket()
+            val binding = replacement.bindSockets(control, att)
+            retired.sharedPreferences.address = "00:11:22:33:44:55"
+            retired.retireChangedPeer()
+            check(BluetoothConnectionManager.aacpSocket === control)
+            check(BluetoothConnectionManager.attSocket === att && replacement.ownedAtt() === att)
+            check(binding.closes == 0 && retired.attManager.stopped.isEmpty())
+
+            replacement.sharedPreferences.address = retired.sharedPreferences.address
+            replacement.retireChangedPeer()
+            replacement.deliverToObservers()
+            check(BluetoothConnectionManager.aacpSocket == null && BluetoothConnectionManager.attSocket == null)
+            check(binding.closes == 1 && replacement.observerNotices == 1)
+            check(replacement.attManager.stopped.single() === att)
+        }
+    }
+    if (@@EXERCISES_EXPLICIT@@) {
+        scenario("explicit disconnect rechecks service after retiring pending connection work") { retired ->
+            val replacementControl = BluetoothSocket()
+            val replacementAtt = BluetoothSocket()
+            lateinit var replacement: AirPodsService
+            retired.onAttemptCancellation {
+                replacement = AirPodsService()
+                replacement.bindSockets(replacementControl, replacementAtt)
+            }
+            retired.disconnectAirPods()
+            retired.deliverToObservers()
+            check(BluetoothConnectionManager.aacpSocket === replacementControl)
+            check(BluetoothConnectionManager.attSocket === replacementAtt && replacement.ownedAtt() === replacementAtt)
+            check(retired.observerNotices == 0 && retired.aacpManager.resets == 0)
+        }
     }
     scenario("manual request begun after delivery remains valid") { service ->
         service.sourceDisconnect()

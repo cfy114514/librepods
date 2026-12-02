@@ -15,6 +15,9 @@ internal class PendingAcquisitions<K : Any, V : Any>(keys: Set<K>) {
 
     init { require(this.keys.isNotEmpty()) }
 
+    private fun slot(ticket: Ticket<K>, active: Boolean) =
+        slots[ticket.key]?.takeIf { it.ticket == ticket && it.active == active }
+
     @Synchronized fun offer(key: K, value: V, valid: () -> Boolean): Offer<K, V>? {
         require(key in keys)
         if (!valid()) return null
@@ -31,8 +34,7 @@ internal class PendingAcquisitions<K : Any, V : Any>(keys: Set<K>) {
 
     /** Check the latest owner atomically before entering an uncancellable platform registration. */
     @Synchronized fun start(ticket: Ticket<K>, valid: (V) -> Boolean): Start<V> {
-        val slot = slots[ticket.key] ?: return Start(false)
-        if (slot.ticket != ticket || slot.started || slot.active) return Start(false)
+        val slot = slot(ticket, active = false)?.takeUnless { it.started } ?: return Start(false)
         val desired = slot.desired ?: return Start(false)
         if (!valid(desired)) {
             slots.remove(ticket.key)
@@ -43,24 +45,21 @@ internal class PendingAcquisitions<K : Any, V : Any>(keys: Set<K>) {
     }
 
     @Synchronized fun take(ticket: Ticket<K>): V? {
-        val slot = slots[ticket.key] ?: return null
-        if (slot.ticket != ticket || slot.active) return null
+        val slot = slot(ticket, active = false) ?: return null
         slot.active = true
         return slot.desired.also { slot.desired = null }
     }
 
     /** A callback that arrived before the registration returned must not be rejected afterward. */
     @Synchronized fun rejected(ticket: Ticket<K>): V? {
-        val slot = slots[ticket.key] ?: return null
-        if (slot.ticket != ticket || slot.active) return null
+        val slot = slot(ticket, active = false) ?: return null
         slots.remove(ticket.key)
         return slot.desired
     }
 
     /** Called only after the delivered platform resource has finished closing. */
     @Synchronized fun finished(ticket: Ticket<K>): Ticket<K>? {
-        val slot = slots[ticket.key] ?: return null
-        if (slot.ticket != ticket || !slot.active) return null
+        val slot = slot(ticket, active = true) ?: return null
         slots.remove(ticket.key)
         val desired = slot.desired ?: return null
         return Ticket(ticket.key, ++nextId).also { slots[ticket.key] = Slot(it, desired) }

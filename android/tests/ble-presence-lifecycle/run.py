@@ -100,14 +100,24 @@ def collect_sources(here, source, args, build):
     publication_source = between(service, "            // Publish AACP without waiting for the optional hearing-feature channel.",
                                  "            serviceResources.ensureOpen()")
     bound_socket = "val received = connectionAttempts.whileCurrent" in publication_source
+    bound_att = bound_socket and "var att: BluetoothSocket? = null" in service
+    optional_marker = "                    publish = { attached ->"
+    exercises_optional = bound_socket and optional_marker in service and "    private inline fun currentSocketPeer(" in service
+    optional_publish = (function(service, optional_marker).replace(
+        "publish =", "val publish: (BluetoothSocket) -> Boolean =", 1)
+        if exercises_optional else "val publish: (BluetoothSocket) -> Boolean = { error(\"No optional publication captured\") }")
+    owned_att = "ownedControlObservations?.att" if bound_att else "ownedAttSocket"
+    initial_att = (".apply { att = originalAtt }\n" if bound_att
+                   else "\n    private var ownedAttSocket: BluetoothSocket? = originalAtt\n")
+    attempt_end = "        fun isCurrentAttConnection(" if "        fun isCurrentAttConnection(" in service else (
+        "        try {\n            if (!connectionAttempts.isCurrent(connection)")
     publication = render((here / "PublicationRace.kt.in").read_text(), {
         "PUBLICATION": publication_source,
         "RETIRE_OBSERVATIONS": function(service, "    private fun retireControlObservations()") if bound_socket else "",
         "OWNERSHIP": (
-            "private var ownedControlObservations: ControlObservations? = ControlObservations(originalControl, 0, null, null)\n"
-            "    private var ownedAttSocket: BluetoothSocket? = originalAtt\n"
+            f"private var ownedControlObservations: ControlObservations? = ControlObservations(originalControl, 0, null, null){initial_att}"
             "    private var controlObservationGeneration = 0L\n"
-            "    private fun ownedSockets() = ownedControlObservations?.socket to ownedAttSocket"
+            f"    private fun ownedSockets() = ownedControlObservations?.socket to {owned_att}"
             if bound_socket else
             "private val ownedControlSocket = AtomicReference<BluetoothSocket?>(originalControl)\n"
             "    private val ownedAttSocket = AtomicReference<BluetoothSocket?>(originalAtt)\n"
@@ -116,6 +126,14 @@ def collect_sources(here, source, args, build):
         ),
         "BEFORE_PUBLISH": "" if bound_socket else "var packetGeneration = -1L\n        var observations: ControlObservations? = null",
         "SESSION": "received.deviceSession" if bound_socket else "packetGeneration",
+        "CURRENT_SOCKET": (function(service, "    private inline fun currentSocketPeer(") + "\n" + between(
+            service, "    internal fun isCurrentControlSocket(", "    internal fun isCurrentAttSocket(")
+            if exercises_optional else ""),
+        "CURRENT_ATTEMPT": (between(service, "        fun isCurrentConnection()", attempt_end)
+                            if exercises_optional else ""),
+        "OPTIONAL_PUBLISH": optional_publish,
+        "CAPTURE_OBSERVATIONS": "checkNotNull(ownedControlObservations)" if bound_socket else "null",
+        "EXERCISES_OPTIONAL": str(exercises_optional).lower(),
     })
     if args.save_generated:
         args.save_generated.parent.mkdir(parents=True, exist_ok=True)

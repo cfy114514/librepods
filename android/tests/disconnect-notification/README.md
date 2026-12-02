@@ -32,6 +32,9 @@ the window. The scenarios check that queued dismissal clears the retired session
 on Main and preserves a popup from a newer session, even before its socket is
 published.
 
-Static review must also verify that explicit disconnect and changed-peer retirement
-call the same cleanup under their existing socket-ownership lock and preserve the
-saved explicit-disconnect target; the executable sender fragment covers EOF cleanup.
+The host regression verifies that ATT-only retirement retains control ownership.
+EOF sends one notice while its exact control socket remains published and leaves
+any successor sockets alone. The captured attempt stops only its own ATT reader.
+The changed-peer method and the synchronous portion of explicit disconnect run
+against a replacement service. Platform profile and device operations that follow
+the explicit-disconnect lock remain outside this harness.

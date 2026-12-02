@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from regression_jvm import between, print_sources, render, run
+from regression_sources import battery_identity_source
 
 
 def collect_sources(here, source, args, build):
@@ -38,15 +39,44 @@ def collect_sources(here, source, args, build):
         legacy_end = "    fun disconnectForCD()"
         finish_end = legacy_end if legacy_end in service else "    private fun pauseConnectedProfile(profile: Int)"
         finish = between(service, "    private fun finishControlDisconnection()", finish_end)
-    ownership = ("private var ownedControlObservations: ControlObservations? = null\n"
-                 "    private var ownedAttSocket: BluetoothSocket? = null\n"
-                 "    private var controlObservationGeneration = 0L" if "private fun retireControlObservations()" in finish else
-                 "private val ownedControlObservations = AtomicReference<ControlObservations?>()")
+    bound_control = "private fun retireControlObservations()" in finish
+    bound_att = bound_control and "var att: BluetoothSocket? = null" in service
+    ownership = (
+        "private var ownedControlObservations: ControlObservations? = null\n"
+        + ("" if bound_att else "    private var ownedAttSocket: BluetoothSocket? = null\n")
+        + "    private var controlObservationGeneration = 0L"
+        if bound_control else "private val ownedControlObservations = AtomicReference<ControlObservations?>()"
+    )
+    own_sockets = ("ownedControlObservations = binding\n        binding.att = att" if bound_att else
+                   "ownedControlObservations = binding\n        ownedAttSocket = att" if bound_control else
+                   "ownedControlObservations.set(binding)")
+    owns_att = "ownedControlObservations?.att" if bound_att else "ownedAttSocket" if bound_control else "null"
+    changed_peer = "    private fun retireControlForChangedPeer()"
+    exercises_peer = changed_peer in service
+    retire_peer = (between(service, changed_peer, "    val earDetectionNotification")
+                   if exercises_peer else "private fun retireControlForChangedPeer() = Unit")
+    selected_peer = (between(service, "    private fun selectedPeer()", "    fun startHeadTracking()")
+                     if exercises_peer else "")
+    explicit_start = "    fun disconnectAirPods() {"
+    explicit_end = "        retiredAtt?.let { attManager.detachReader(it) }"
+    exercises_explicit = explicit_start in service and explicit_end in service
+    explicit_retire = (between(service, explicit_start, explicit_end) + "\n    }"
+                       if exercises_explicit else "fun disconnectAirPods() = Unit")
+    bound_attempt = "fun closeAttempt(binding: ControlObservations?" in attempt_cleanup
+    attempt_retire = (attempt_cleanup + "\n        closeAttempt(binding, notifyDisconnect = true)"
+                      if bound_attempt else "sourceDisconnect(socket, att)")
     replacements = dict(RECEIVER=receiver, FILTER=intent_filter, REGISTRATION=registration, SENDER=sender, WATCH=stale_watch,
-                        POPUP=popup, DISPATCH=dispatch, REVOKE=revoke, FINISH=finish, REQUEST=request, OWNERSHIP=ownership)
+                        POPUP=popup, DISPATCH=dispatch, REVOKE=revoke, FINISH=finish, REQUEST=request, OWNERSHIP=ownership,
+                        OWN_SOCKETS=own_sockets, OWNS_ATT=owns_att, RETIRE_PEER=retire_peer, SELECTED_PEER=selected_peer,
+                        EXPLICIT_RETIRE=explicit_retire, ATTEMPT_RETIRE=attempt_retire,
+                        EXERCISES_BINDINGS=str(bound_control).lower(), EXERCISES_PEER=str(exercises_peer).lower(),
+                        EXERCISES_EXPLICIT=str(exercises_explicit).lower(), BOUND_ATTEMPT=str(bound_attempt).lower())
     sources = [source / "services/AudioProfileOwnership.kt", source / "services/PendingProfileRequests.kt",
                source / "services/CloseableResourceScope.kt"]
-    print_sources(service_path, *sources)
+    identity_path = source / "data/BatteryHistory.kt"
+    print_sources(service_path, *sources, *([identity_path] if exercises_peer else []))
+    if exercises_peer:
+        sources.append(battery_identity_source(identity_path, build))
     sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
     generated = build / "DisconnectNotificationRegression.kt"
     generated.write_text(render((here / "DisconnectNotificationRegression.kt.in").read_text(encoding="utf-8"), replacements),

@@ -12,10 +12,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         val restorable: Boolean = false, internal val grantEpoch: Long = 0
     )
 
-    private var address: String? = null
-    private var epoch = 0L
     private var grantEpoch = 0L
-    private var ownershipLost = false
     private data class MediaState(val address: String?, val epoch: Long, val lost: Boolean) {
         fun selectedAddress(peer: String) = address?.takeIf { it.equals(peer, ignoreCase = true) }
         fun mediaAddress(peer: String) = if (lost) null else selectedAddress(peer)
@@ -52,7 +49,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     @Synchronized fun beginExplicitConnectIfCurrent(
         selection: SelectionTicket, valid: () -> Boolean = { true }, userInitiated: Boolean
     ): Ticket? {
-        if (!matches(selection.address) || epoch != selection.epoch || !valid() ||
+        if (!matches(selection.address) || mediaState.epoch != selection.epoch || !valid() ||
             (!userInitiated && hasActiveUserConnect())) return null
         // A late task must never select its old peer again.
         return beginExplicitConnect(selection.address, userInitiated)
@@ -74,11 +71,10 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     private var activeExplicit: ExplicitConnect? = null
 
     // A new epoch invalidates queued work and publishes one coherent snapshot to media callbacks.
-    private fun advanceEpoch(restoring: Boolean = false) {
-        epoch++
+    private fun advanceEpoch(restoring: Boolean = false, peer: String? = mediaState.address, lost: Boolean = mediaState.lost) {
         activeExplicit = null
         restorePending = restoring
-        mediaState = MediaState(address, epoch, ownershipLost)
+        mediaState = MediaState(peer, mediaState.epoch + 1, lost)
     }
 
     private fun hasActiveUserConnect(): Boolean = activeExplicit?.let {
@@ -86,18 +82,17 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     } == true
 
     @Synchronized fun select(peer: String?) {
-        if (address.equals(peer, ignoreCase = true)) return
-        address = peer
-        revoke()
+        if (!mediaState.address.equals(peer, ignoreCase = true)) resetOwnership(peer, lost = false)
     }
 
-    @Synchronized fun revoke(lost: Boolean = false) {
+    @Synchronized fun revoke(lost: Boolean = false) = resetOwnership(mediaState.address, lost)
+
+    private fun resetOwnership(peer: String?, lost: Boolean) {
         grantEpoch++
         pendingReleases.clear()
         released.clear()
         claimed.clear()
-        ownershipLost = lost
-        advanceEpoch()
+        advanceEpoch(peer = peer, lost = lost)
     }
 
     @Synchronized fun claim(peer: String): Boolean {
@@ -133,25 +128,22 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
 
     @Synchronized fun localProfileConnected(peer: String, profile: Int) {
         if (!matches(peer)) return
-        if (ownershipLost) {
-            ownershipLost = false
-            advanceEpoch()
-        }
+        if (mediaState.lost) advanceEpoch(lost = false)
         released.remove(profile)
         claimed.remove(profile)
     }
 
     @Synchronized fun hasReleased(peer: String): Boolean =
-        matches(peer) && !ownershipLost && released.isNotEmpty()
+        matches(peer) && !mediaState.lost && released.isNotEmpty()
 
     @Synchronized fun beginRelease(peer: String, restorable: Boolean): Ticket? {
-        if (!matches(peer) || (restorable && ownershipLost)) return null
+        if (!matches(peer) || (restorable && mediaState.lost)) return null
         advanceEpoch()
-        return Ticket(peer, epoch, Operation.RELEASE, profiles, restorable = restorable, grantEpoch = grantEpoch)
+        return Ticket(peer, mediaState.epoch, Operation.RELEASE, profiles, restorable = restorable, grantEpoch = grantEpoch)
     }
 
     @Synchronized fun beginRestore(peer: String): Ticket? {
-        if (!matches(peer) || ownershipLost || activeExplicit?.let { isCurrent(it.ticket) } == true) return null
+        if (!matches(peer) || mediaState.lost || activeExplicit?.let { isCurrent(it.ticket) } == true) return null
         // Invalidate a pending release even when it has not yet granted a restore.
         advanceEpoch(restoring = true)
         // A policy call already in flight may forbid this profile after the wearer returns.
@@ -159,7 +151,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         val pending = pendingReleases.filterValues { it.restorable && it.grantEpoch == grantEpoch }.keys
         val requested = released + claimed + pending
         if (requested.isEmpty()) return null
-        return Ticket(peer, epoch, Operation.RESTORE, requested, (released + pending).toSet(), grantEpoch = grantEpoch)
+        return Ticket(peer, mediaState.epoch, Operation.RESTORE, requested, (released + pending).toSet(), grantEpoch = grantEpoch)
     }
 
     @Synchronized fun beginExplicitConnect(peer: String): Ticket = beginExplicitConnect(peer, userInitiated = true)
@@ -167,7 +159,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     private fun beginExplicitConnect(peer: String, userInitiated: Boolean): Ticket {
         select(peer)
         revoke()
-        return Ticket(peer, epoch, Operation.EXPLICIT_CONNECT, profiles, grantEpoch = grantEpoch).also {
+        return Ticket(peer, mediaState.epoch, Operation.EXPLICIT_CONNECT, profiles, grantEpoch = grantEpoch).also {
             // Reserve every profile before dispatch; a fast first callback cannot expose
             // the remaining profile to a passive claim before it has been enqueued.
             activeExplicit = ExplicitConnect(it, userInitiated, profiles.toMutableSet())
@@ -188,7 +180,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
     }
 
     @Synchronized fun isCurrent(ticket: Ticket): Boolean =
-        matches(ticket.address) && ticket.epoch == epoch &&
+        matches(ticket.address) && ticket.epoch == mediaState.epoch &&
             (ticket.operation != Operation.EXPLICIT_CONNECT ||
                 activeExplicit?.let { it.ticket === ticket && it.pendingProfiles.isNotEmpty() } == true)
 
@@ -227,7 +219,7 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         if (inFlight) pendingReleases.remove(profile)
         val belongsToGrant = inFlight && matches(ticket.address) && ticket.grantEpoch == grantEpoch
         if ((isCurrent(ticket) || belongsToGrant) && ticket.operation == Operation.RELEASE && ticket.restorable &&
-            !ownershipLost && profile in ticket.profiles && accepted) released.add(profile)
+            !mediaState.lost && profile in ticket.profiles && accepted) released.add(profile)
     }
 
     @Synchronized fun recordRestored(ticket: Ticket, profile: Int) {
@@ -236,5 +228,5 @@ internal class AudioProfileOwnership(profiles: Set<Int>) {
         claimed.remove(profile)
     }
 
-    private fun matches(peer: String): Boolean = address?.equals(peer, ignoreCase = true) == true
+    private fun matches(peer: String): Boolean = mediaState.selectedAddress(peer) != null
 }

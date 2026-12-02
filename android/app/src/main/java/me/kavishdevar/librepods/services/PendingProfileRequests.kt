@@ -20,6 +20,9 @@ internal class PendingProfileRequests<P : Any, K : Any, V : Any>(
     @Volatile var isClosed = false
         private set
 
+    private fun slot(ticket: Ticket<P>, working: Boolean) =
+        slots[ticket.profile]?.takeIf { it.ticket == ticket && it.working == working }
+
     /** The admission predicate must be quick and side-effect free; rejection retains pending work. */
     fun offer(profile: P, purpose: K, value: V, valid: () -> Boolean = { true }): Offer<P>? {
         require(profile in profiles && purpose in purposes)
@@ -41,16 +44,14 @@ internal class PendingProfileRequests<P : Any, K : Any, V : Any>(
 
     /** Transfers the delivered values to the caller, including responsibility for completion. */
     @Synchronized fun take(ticket: Ticket<P>): List<V>? {
-        val slot = slots[ticket.profile] ?: return null
-        if (isClosed || slot.ticket != ticket || slot.working) return null
+        val slot = slot(ticket, working = false) ?: return null
         slot.working = true
         return slot.pending.values.toList().also { slot.pending.clear() }
     }
 
     /** Called after the acquired proxy has been closed, so acquisitions never overlap. */
     @Synchronized fun finished(ticket: Ticket<P>): Ticket<P>? {
-        val slot = slots[ticket.profile] ?: return null
-        if (isClosed || slot.ticket != ticket || !slot.working) return null
+        val slot = slot(ticket, working = true) ?: return null
         slots.remove(ticket.profile)
         if (slot.pending.isEmpty()) return null
         return Ticket(ticket.profile, ++nextId).also { slots[ticket.profile] = Slot(it, slot.pending) }
@@ -59,9 +60,8 @@ internal class PendingProfileRequests<P : Any, K : Any, V : Any>(
     /** A rejected acquisition has no proxy to close and must not retry indefinitely. */
     fun rejected(ticket: Ticket<P>) {
         val discarded = synchronized(this) {
-            val slot = slots[ticket.profile] ?: return
             // A callback may have taken the proxy before registration reports failure.
-            if (slot.ticket != ticket || slot.working) return
+            val slot = slot(ticket, working = false) ?: return
             slots.remove(ticket.profile)
             slot.pending.values.toList()
         }

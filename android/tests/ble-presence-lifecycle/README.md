@@ -55,6 +55,11 @@ monitor after passing the outer guard, then invalidates the source before allowi
 publication. It verifies the inner guard rejects automatic work and permits manual
 work. Thread waits are bounded. Source invalidation is controlled in this focused
 harness; the main harness separately verifies the real BLE callback/guard wiring.
+The same monitor barrier verifies that a replaced service cannot publish AACP.
+The optional ATT cases run the production publish callback and its current-socket
+checks. They switch the selected peer or install a same-peer replacement while
+the old ATT publisher waits for the monitor, then inspect both published and
+service-owned socket identities.
 
 This does not exercise Android scan timing, Binder, native socket I/O, profile
 acquisition by the framework, real coroutine thread scheduling, or notification

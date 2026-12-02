@@ -16,10 +16,19 @@ import me.kavishdevar.librepods.services.BluetoothDevice
 import me.kavishdevar.librepods.services.BluetoothSocket
 import me.kavishdevar.librepods.services.CloseableResourceScope
 import me.kavishdevar.librepods.services.ConnectionAttempts
+import me.kavishdevar.librepods.services.Context
+import me.kavishdevar.librepods.services.PackageManager
 import me.kavishdevar.librepods.services.PEER
 import me.kavishdevar.librepods.services.Preferences
 
 // Observable collaborators only. Publication order/guards below still come from production.
+private object ServiceManager {
+    @Volatile var current: AirPodsService? = null
+    fun getService() = current
+}
+private object Manifest {
+    object permission { const val BLUETOOTH_CONNECT = "bluetooth" }
+}
 private class HealthMonitor {
     class Selection(val peer: String)
     fun selection() = Selection(PEER)
@@ -29,12 +38,13 @@ private class BatterySessionLease {
     fun connect(address: String): Closeable = Closeable { }
 }
 private class ControlObservations(val socket: BluetoothSocket, val deviceSession: Long, val battery: Closeable?, val health: Any?) : Closeable {
+    @Volatile var att: BluetoothSocket? = null
     constructor(socket: BluetoothSocket, battery: Closeable?, health: Any?) : this(socket, 0, battery, health)
     override fun close() { battery?.close() }
 }
 
 /** Only collaborators are substituted; the publication body is current production source. */
-private class AirPodsService : Closeable {
+private class AirPodsService : Context(), Closeable {
     val serviceResources = CloseableResourceScope()
     val connectionAttempts = ConnectionAttempts(serviceResources)
     val sharedPreferences = Preferences()
@@ -50,6 +60,7 @@ private class AirPodsService : Closeable {
     private val manualRequest = AtomicLong()
 
     init {
+        ServiceManager.current = this
         BluetoothConnectionManager.aacpSocket = originalControl
         BluetoothConnectionManager.attSocket = originalAtt
     }
@@ -65,6 +76,7 @@ private class AirPodsService : Closeable {
     fun expireAutomaticSource() { presence.incrementAndGet() }
 
 @@RETIRE_OBSERVATIONS@@
+@@CURRENT_SOCKET@@
 
     fun publish(connection: ConnectionAttempts.Attempt, connectedSocket: BluetoothSocket): Long {
         val attempt = connection.resources
@@ -74,9 +86,19 @@ private class AirPodsService : Closeable {
         return @@SESSION@@
     }
 
-    fun assertUnpublished() {
-        check(BluetoothConnectionManager.aacpSocket === originalControl) { "Expired attempt replaced control socket" }
-        check(BluetoothConnectionManager.attSocket === originalAtt) { "Expired attempt cleared ATT socket" }
+    fun optionalPublisher(connection: ConnectionAttempts.Attempt, connectedSocket: BluetoothSocket): (BluetoothSocket) -> Boolean {
+        val attempt = connection.resources
+        val socket = connectedSocket
+        val received = @@CAPTURE_OBSERVATIONS@@
+        val isActive = true
+        val pendingAttSocket = AtomicReference<BluetoothSocket?>()
+@@CURRENT_ATTEMPT@@
+@@OPTIONAL_PUBLISH@@
+        return publish
+    }
+
+    fun assertUnpublished(requireGlobal: Boolean = true) {
+        if (requireGlobal) assertBinding(originalControl, originalAtt)
         val (control, att) = ownedSockets()
         check(control === originalControl && att === originalAtt)
         check(batteryNotification.invalidations == 0 && aacpManager.sessions == 0L && device == null) {
@@ -85,16 +107,24 @@ private class AirPodsService : Closeable {
     }
 
     fun assertPublished(socket: BluetoothSocket) {
-        check(BluetoothConnectionManager.aacpSocket === socket && BluetoothConnectionManager.attSocket == null)
-        val (control, att) = ownedSockets()
-        check(control === socket && att == null)
+        assertBinding(socket, null)
         check(batteryNotification.invalidations == 1 && aacpManager.sessions == 1L && device === socket.remoteDevice)
+    }
+
+    fun assertBinding(controlSocket: BluetoothSocket, attSocket: BluetoothSocket?) {
+        check(BluetoothConnectionManager.aacpSocket === controlSocket) { "Unexpected published control socket" }
+        check(BluetoothConnectionManager.attSocket === attSocket) { "Unexpected published ATT socket" }
+        val (control, att) = ownedSockets()
+        check(control === controlSocket && att === attSocket) { "Service ownership differs from published sockets" }
     }
 
     override fun close() {
         serviceResources.close()
-        BluetoothConnectionManager.aacpSocket = null
-        BluetoothConnectionManager.attSocket = null
+        if (ServiceManager.current === this) {
+            ServiceManager.current = null
+            BluetoothConnectionManager.aacpSocket = null
+            BluetoothConnectionManager.attSocket = null
+        }
     }
 }
 
@@ -109,35 +139,89 @@ private fun awaitSocketMonitor(worker: Thread) {
         check(worker.isAlive) { "Publisher finished before reaching the socket monitor" }
         LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1))
     }
-    error("Publisher never waited for the socket monitor after its outer validity check")
+    error("Publisher never waited for the socket monitor")
+}
+
+private fun <T> publishAcrossReplacement(publish: () -> T, replace: () -> Unit): Result<T> {
+    val result = AtomicReference<Result<T>?>()
+    val finished = CountDownLatch(1)
+    val worker = thread(start = false, isDaemon = true, name = "socket-publication-regression") {
+        try { result.set(runCatching(publish)) }
+        finally { finished.countDown() }
+    }
+    synchronized(BluetoothConnectionManager) {
+        worker.start()
+        awaitSocketMonitor(worker)
+        replace()
+    }
+    check(finished.await(5, TimeUnit.SECONDS)) { "Publisher did not finish after the socket monitor was released" }
+    return checkNotNull(result.get())
 }
 
 private fun publishAcrossExpiry(automatic: Boolean) {
     AirPodsService().use { service ->
         val connection = service.admit(automatic)
         val socket = connection.resources.track(BluetoothSocket())
-        val failure = AtomicReference<Throwable?>()
-        val finished = CountDownLatch(1)
-        val worker = thread(start = false, isDaemon = true, name = "BLE-publication-regression") {
-            try { service.publish(connection, socket) }
-            catch (error: Throwable) { failure.set(error) }
-            finally { finished.countDown() }
-        }
-        synchronized(BluetoothConnectionManager) {
-            worker.start()
-            // Observed contention proves whileCurrent's outer guard already passed.
-            awaitSocketMonitor(worker)
-            service.expireAutomaticSource()
-        }
-        check(finished.await(5, TimeUnit.SECONDS)) { "Publisher did not finish after the socket monitor was released" }
+        val result = publishAcrossReplacement({ service.publish(connection, socket) }, service::expireAutomaticSource)
         if (automatic) {
-            check(failure.get() is CancellationException) { "Expired automatic attempt published: ${failure.get()}" }
+            check(result.exceptionOrNull() is CancellationException) { "Expired automatic attempt published: $result" }
             service.assertUnpublished()
         } else {
-            check(failure.get() == null) { "BLE expiry rejected manual publication: ${failure.get()}" }
+            check(result.isSuccess) { "BLE expiry rejected manual publication: $result" }
             service.assertPublished(socket)
         }
         service.connectionAttempts.finish(connection)
+    }
+}
+
+private fun optionalPublicationAcrossPeerChange() {
+    AirPodsService().use { service ->
+        val connection = service.admit(automatic = false)
+        val control = connection.resources.track(BluetoothSocket())
+        service.publish(connection, control)
+        val publish = service.optionalPublisher(connection, control)
+        val attached = connection.resources.track(BluetoothSocket())
+        val result = publishAcrossReplacement({ publish(attached) }) {
+            service.sharedPreferences.address = "00:11:22:33:44:55"
+        }
+        check(!result.getOrThrow()) { "ATT from the old selected peer was published" }
+        service.assertBinding(control, null)
+    }
+}
+
+private fun optionalPublicationAcrossControlReplacement() {
+    AirPodsService().use { service ->
+        val old = service.admit(automatic = false)
+        val oldControl = old.resources.track(BluetoothSocket())
+        service.publish(old, oldControl)
+        service.connectionAttempts.finish(old)
+        val publish = service.optionalPublisher(old, oldControl)
+        val lateAtt = old.resources.track(BluetoothSocket())
+        val replacementControl = BluetoothSocket()
+        val replacementAtt = BluetoothSocket()
+        val result = publishAcrossReplacement({ publish(lateAtt) }) {
+            val replacement = service.admit(automatic = false)
+            service.publish(replacement, replacement.resources.track(replacementControl))
+            check(service.optionalPublisher(replacement, replacementControl)(replacement.resources.track(replacementAtt)))
+        }
+        check(!result.getOrThrow()) { "A retired control socket published ATT over its replacement" }
+        service.assertBinding(replacementControl, replacementAtt)
+    }
+}
+
+private fun primaryPublicationAcrossServiceReplacement() {
+    AirPodsService().use { retired ->
+        val attempt = retired.admit(automatic = false)
+        val lateControl = attempt.resources.track(BluetoothSocket())
+        lateinit var replacement: AirPodsService
+        val result = publishAcrossReplacement({ retired.publish(attempt, lateControl) }) {
+            replacement = AirPodsService()
+        }
+        replacement.use {
+            check(result.exceptionOrNull() is CancellationException) { "An obsolete service published primary control" }
+            retired.assertUnpublished(requireGlobal = false)
+            replacement.assertUnpublished()
+        }
     }
 }
 
@@ -164,4 +248,12 @@ fun runPublicationRaceRegressions() {
     println("PASS expiry while waiting for the socket monitor rejects automatic publication")
     publishAcrossExpiry(automatic = false)
     println("PASS expiry while waiting for the socket monitor preserves manual publication")
+    if (@@EXERCISES_OPTIONAL@@) {
+        optionalPublicationAcrossPeerChange()
+        println("PASS selected-peer replacement rejects delayed optional ATT publication")
+        optionalPublicationAcrossControlReplacement()
+        println("PASS same-peer control replacement protects the new ATT binding")
+        primaryPublicationAcrossServiceReplacement()
+        println("PASS service replacement rejects delayed primary socket publication")
+    }
 }

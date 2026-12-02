@@ -68,6 +68,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Complete AACP send frames, shared capture sessions and settings choices | 27,481 | −19.40% |
 | Shared Rust receive classification, atomic service flags and settings input | 27,404 | −19.62% |
 | Rust Transparency frames, shared BLE admission and embedded settings controls | 27,244 | −20.09% |
+| Shared AACP and ATT ownership, profile state and Hearing Aid confirmation | 27,211 | −20.19% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -192,5 +193,15 @@ A host comparison against `8b3a67e` matched all 21,196 hearing encode outputs or
 FOSS and Play Debug each passed 737 JVM tests and Android Lint. Rust passed 11 tests, and the standalone suites passed 315 scenarios. All four scene negative controls failed the intended assertions. Native and preview drawing commands matched for all 4,675 release-note outlines.
 
 This checkpoint removes another 160 nonblank production lines. The source is 6,851 lines below the original count, with 10,197 lines remaining to reach half.
+
+The AACP connection owns its optional ATT socket through the same service binding. The publication lock now orders service replacement with socket publication and explicit or peer-change retirement. A reader disconnect still notifies observers only when it removes the exact published AACP socket. Process-level profile acquisition and service-level profile requests reuse their own ticket checks, and the audio ownership state now shares the snapshot read by media callbacks.
+
+Hearing Aid owns its confirmation dialog. Its Material and Apple Liquid Glass drawing and transition bodies matched the previous source, with the same text, actions and gesture modifiers. Device pixel comparison remains outstanding.
+
+The standalone suites passed 319 scenarios. The BLE publication replay rejected a delayed optional ATT attachment after a peer change or a same-peer AACP replacement. It also rejected delayed primary publication after service replacement. The disconnect replay preserved a true EOF notice and verified that old cleanup retained neither ownership nor control over the replacement sockets. The new tests reproduced three obsolete-service publication and retirement failures against `ca609bc`. Rust passed 11 tests, and native and preview drawing commands matched for all 4,675 release-note outlines.
+
+FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature, 16 KiB ZIP alignment and four-ABI checks.
+
+This checkpoint removes another 33 nonblank production lines. The source is 6,884 lines below the original count, with 10,164 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
