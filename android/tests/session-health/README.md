@@ -95,8 +95,10 @@ mutations confined to temporary source copies:
 
 1. Remove the repository's connection-token check. The blocked callback across a
    same-peer reconnect must fail its runtime assertion.
-2. Reintroduce the mixed `Long`/`Int` fallback in the profile version check. The
-   first current query on an unobserved profile must fail its runtime assertion.
+2. Compare profile values by equality instead of identity. An equal-state
+   broadcast at the same timestamp must still retire an older query. Against a
+   checkout with numeric profile versions, the legacy mutation uses a mixed
+   `Long`/`Int` fallback to reject the first query on an unobserved profile.
 
 A compiler error is not a passing negative control. Each mutation must fail its
 named assertion. Changed source anchors stop the runner for review rather than

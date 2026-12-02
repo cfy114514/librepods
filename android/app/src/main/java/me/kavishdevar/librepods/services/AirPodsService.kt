@@ -2674,9 +2674,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
                 if (!isCurrentAttConnection(attSocket)) return@launch
                 broadcastToApp(AirPodsNotifications.AIRPODS_ATT_CONNECTED)
+                val reader = attManager.captureReader(attSocket) ?: return@launch
+                val canRead = { isActive && isCurrentAttConnection(attSocket) }
                 for (handle in ATTHandles.entries) {
-                    if (!isActive || !isCurrentAttConnection(attSocket)) break
-                    attManager.readCharacteristic(handle)
+                    if (!canRead()) break
+                    attManager.getCharacteristicIfCurrent(reader, handle, canRead, forceRefresh = true)
                 }
             }
         } catch (e: Exception) {

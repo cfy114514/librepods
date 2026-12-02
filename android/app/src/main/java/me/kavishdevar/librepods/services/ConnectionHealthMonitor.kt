@@ -11,19 +11,16 @@ import me.kavishdevar.librepods.data.connectionHealthIdentity
 
 /** Receives existing service events only. It never binds a profile, connects, or changes policy. */
 internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeable {
-    class Selection internal constructor(val peer: String, internal val generation: Long, internal val owner: Any)
-    class ControlTicket internal constructor(internal val selection: Selection, internal val id: Long)
+    class Selection internal constructor(val peer: String)
+    class ControlTicket internal constructor(internal val selection: Selection)
     class ProfileTicket internal constructor(internal val selection: Selection,
-        internal val profile: HealthAudioProfile, internal val version: Long, internal val observedAt: Long)
+        internal val profile: HealthAudioProfile, internal val previous: HealthProfileEvidence?, internal val observedAt: Long)
 
-    private val owner = Any()
     private var selected: Selection? = null
     private var generation = 0L
-    private var nextControl = 0L
     private var activeControl: ControlTicket? = null
     private var control: HealthControlEvidence? = null
     private val profiles = mutableMapOf<HealthAudioProfile, HealthProfileEvidence>()
-    private val profileVersions = mutableMapOf<HealthAudioProfile, Long>()
     private var service = HealthServiceState.STARTING
     private var closed = false
     private var bluetoothInvalidated = false
@@ -31,10 +28,7 @@ internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeabl
     @Synchronized fun selectPeer(address: String?): Selection? {
         if (closed) return null
         val peer = connectionHealthIdentity(address)
-        if (selected?.peer != peer) {
-            clearBluetoothEvidence()
-            selected = peer?.let { Selection(it, generation, owner) }
-        }
+        if (selected?.peer != peer) resetSelection(peer)
         return selected
     }
 
@@ -47,9 +41,7 @@ internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeabl
     /** Permission loss or adapter shutdown retires same-peer observations and all in-flight work. */
     @Synchronized fun invalidateBluetooth() {
         if (closed || bluetoothInvalidated) return
-        val peer = selected?.peer
-        clearBluetoothEvidence()
-        selected = peer?.let { Selection(it, generation, owner) }
+        resetSelection(selected?.peer)
         bluetoothInvalidated = true
     }
 
@@ -57,7 +49,6 @@ internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeabl
                                      observedAt: Long = clock()): Boolean {
         if (!current(selection)) return false
         if (observedAt < 0 || observedAt > clock() || observedAt < (profiles[profile]?.observedAt ?: 0L)) return false
-        profileVersions[profile] = (profileVersions[profile] ?: 0L) + 1L
         profiles[profile] = HealthProfileEvidence(state, observedAt)
         bluetoothInvalidated = false
         return true
@@ -65,17 +56,18 @@ internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeabl
 
     /** Optional piggyback on an already-owned profile query; never acquire a proxy for this. */
     @Synchronized fun beginProfileObservation(selection: Selection, profile: HealthAudioProfile): ProfileTicket? =
-        if (current(selection)) ProfileTicket(selection, profile, profileVersions[profile] ?: 0L, clock()) else null
+        if (current(selection)) ProfileTicket(selection, profile, profiles[profile], clock()) else null
 
     @Synchronized fun profileObserved(ticket: ProfileTicket, state: HealthProfileState): Boolean {
-        if (!current(ticket.selection) || ticket.version != (profileVersions[ticket.profile] ?: 0L)) return false
+        // A repeated state and timestamp still represents a new event.
+        if (!current(ticket.selection) || profiles[ticket.profile] !== ticket.previous) return false
         // The remote read can block after obtaining its result. Completion cannot renew its age.
         return profileChanged(ticket.selection, ticket.profile, state, ticket.observedAt)
     }
 
     @Synchronized fun controlOpened(selection: Selection): ControlTicket? {
         if (!current(selection)) return null
-        val ticket = ControlTicket(selection, ++nextControl)
+        val ticket = ControlTicket(selection)
         activeControl = ticket
         control = HealthControlEvidence(connected = true, changedAt = clock())
         bluetoothInvalidated = false
@@ -115,12 +107,16 @@ internal class ConnectionHealthMonitor(private val clock: () -> Long) : Closeabl
         clearBluetoothEvidence()
     }
 
-    private fun current(selection: Selection): Boolean = !closed && selection.owner === owner && selected === selection
+    private fun current(selection: Selection): Boolean = !closed && selected === selection
+
+    private fun resetSelection(peer: String?) {
+        clearBluetoothEvidence()
+        selected = peer?.let(::Selection)
+    }
 
     private fun clearBluetoothEvidence() {
         generation++
         profiles.clear()
-        profileVersions.clear()
         activeControl = null
         control = null
         bluetoothInvalidated = false

@@ -54,9 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.AppSetting
-import me.kavishdevar.librepods.presentation.components.AppInfoCard
+import me.kavishdevar.librepods.presentation.components.AppAndDeviceInfoCards
 import me.kavishdevar.librepods.presentation.components.BillingStatusNotice
-import me.kavishdevar.librepods.presentation.components.DeviceInfoCard
 import me.kavishdevar.librepods.presentation.components.InfoRow
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledSlider
@@ -130,8 +129,7 @@ fun AppSettingsScreen(
         }
 
         ContactSection(contactDraft)
-        DeviceInfoCard()
-        AppInfoCard { navigate(Screen.ReleaseNotes) }
+        AppAndDeviceInfoCards { navigate(Screen.ReleaseNotes) }
         StyledList { InfoRow(R.string.open_source_licenses) { navigate(Screen.OpenSourceLicenses) } }
     }
 }

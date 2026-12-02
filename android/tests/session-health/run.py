@@ -149,20 +149,28 @@ def main():
             raise SystemExit(result.returncode)
         connection_guard = ("expectedConnection" if b"expectedConnection: Connection" in
                             source_bytes["data/BatterySessionRepository.kt"] else "token")
+        health_source = "services/ConnectionHealthMonitor.kt"
+        evidence_guard = "if (!current(ticket.selection) || profiles[ticket.profile] !== ticket.previous) return false"
+        profile_case = "health_newer_broadcast_wins_over_old_query"
+        if evidence_guard.encode() in source_bytes[health_source]:
+            profile_mutation = ("equal_profile_evidence_accepts_stale_query", health_source,
+                                evidence_guard, evidence_guard.replace(" !== ", " != "), profile_case,
+                                "An equal state and timestamp still retire an older query")
+        else:
+            profile_mutation = ("first_profile_query_mixed_number_types", health_source,
+                                "if (!current(ticket.selection) || ticket.version != (profileVersions[ticket.profile] ?: 0L)) return false",
+                                # Keep the fallback boxed as Int even when Kotlin can infer a bare 0 as Long.
+                                "val fallbackVersion: Int = 0\n"
+                                "        val currentVersion: Any = profileVersions[ticket.profile] ?: fallbackVersion\n"
+                                "        if (!current(ticket.selection) || ticket.version != currentVersion) return false",
+                                profile_case, "Independent current calls query may complete")
         mutations = (
             ("retired_battery_connection_accepted", "data/BatterySessionRepository.kt",
              f"if (owner !== expectedOwner || connection !== {connection_guard}) return false",
              "if (owner !== expectedOwner) return false",
              "battery_inflight_callback_is_fenced_by_same_peer_reconnect",
              "Captured old token cannot record after same-address reconnect"),
-            ("first_profile_query_mixed_number_types", "services/ConnectionHealthMonitor.kt",
-             "if (!current(ticket.selection) || ticket.version != (profileVersions[ticket.profile] ?: 0L)) return false",
-             # Keep the fallback boxed as Int even when Kotlin can infer a bare 0 as Long.
-             "val fallbackVersion: Int = 0\n"
-             "        val currentVersion: Any = profileVersions[ticket.profile] ?: fallbackVersion\n"
-             "        if (!current(ticket.selection) || ticket.version != currentVersion) return false",
-             "health_newer_broadcast_wins_over_old_query",
-             "Independent current calls query may complete"),
+            profile_mutation,
         )
         for name, relative, original, replacement, case, assertion in mutations:
             content = source_bytes[relative].decode()

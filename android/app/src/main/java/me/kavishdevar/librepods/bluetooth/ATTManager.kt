@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.bluetooth
 
 import android.bluetooth.BluetoothSocket
 import android.util.Log
-import java.util.concurrent.ConcurrentHashMap
 import java.io.Closeable
 import java.util.EnumSet
 import me.kavishdevar.librepods.BuildConfig
@@ -48,7 +47,7 @@ class ATTManagerv2 {
     private class ReaderSession(val socket: BluetoothSocket) {
         val responses = AttResponseMailbox()
         // A retired reader cannot repopulate its replacement's cache.
-        val characteristics = ConcurrentHashMap<ATTHandles, ByteArray>()
+        val characteristics = mutableMapOf<ATTHandles, ByteArray>()
         val cacheLock = Any()
         val notificationVersions = LongArray(ATTHandles.entries.size)
         val enabledNotifications = EnumSet.noneOf(ATTCCCDHandles::class.java)
@@ -73,10 +72,8 @@ class ATTManagerv2 {
 
     private val notificationCallbacks = OwnedCallbackSlot<(ReaderLease, Byte, ByteArray) -> Unit>()
 
-    @JvmOverloads
-    fun startReader(expectedSocket: BluetoothSocket? = BluetoothConnectionManager.attSocket): Boolean {
+    fun startReader(socket: BluetoothSocket): Boolean {
         val previous = synchronized(readerLock) {
-            val socket = expectedSocket ?: return false
             if (socket !== BluetoothConnectionManager.attSocket || !socket.isConnected) return false
             if (activeReader?.socket === socket) return true
             // A reconnect can install the next socket before the old blocking
@@ -162,22 +159,14 @@ class ATTManagerv2 {
         writeCharacteristic(session, handle.value.toByte(), byteArrayOf(0x01), 2000, canSend)
     }
 
-    internal fun getCharacteristicIfCurrent(lease: ReaderLease, handle: ATTHandles,
-        canRead: () -> Boolean): ByteArray? = synchronized(requestLock) {
+    internal fun getCharacteristicIfCurrent(
+        lease: ReaderLease, handle: ATTHandles, canRead: () -> Boolean,
+        forceRefresh: Boolean = false, timeoutMillis: Long = 2000
+    ): ByteArray? = synchronized(requestLock) {
         val session = lease.currentSession()?.takeIf { canRead() } ?: return@synchronized null
-        getCharacteristic(session, handle, canRead)
-    }
-
-    private fun getCharacteristic(session: ReaderSession, handle: ATTHandles, canRead: () -> Boolean): ByteArray? {
-        if (!isCurrent(session) || !canRead()) return null
-        val storedValue = synchronized(session.cacheLock) { session.characteristics[handle]?.copyOf() }
-        val value = if (storedValue?.isNotEmpty() == true) storedValue else readCharacteristic(session, handle, 2000, canRead)
-        return value?.takeIf { isCurrent(session) && canRead() }
-    }
-
-    fun readCharacteristic(handle: ATTHandles, timeoutMillis: Long = 2000): ByteArray? = synchronized(requestLock) {
-        val session = activeReader?.takeIf(::isCurrent) ?: return@synchronized null
-        readCharacteristic(session, handle, timeoutMillis) { true }
+        val cached = if (forceRefresh) null else synchronized(session.cacheLock) { session.characteristics[handle]?.copyOf() }
+        val value = if (cached?.isNotEmpty() == true) cached else readCharacteristic(session, handle, timeoutMillis, canRead)
+        value?.takeIf { isCurrent(session) && canRead() }
     }
 
     private fun readCharacteristic(session: ReaderSession, handle: ATTHandles, timeoutMillis: Long,
@@ -241,11 +230,6 @@ class ATTManagerv2 {
         }
     }
 
-    fun disconnected() {
-        stopReader()
-        Log.d(TAG, "ATT disconnected")
-    }
-
     private fun cacheReply(session: ReaderSession, handle: ATTHandles, value: ByteArray, notificationVersion: Long): ByteArray? =
         synchronized(session.cacheLock) {
             if (!isCurrent(session)) return@synchronized null
@@ -307,42 +291,39 @@ class ATTManagerv2 {
         }
     }
 
+    /** Caller holds requestLock through request registration, write and reply consumption. */
     private fun sendRequest(session: ReaderSession, pdu: ByteArray, responseOpcode: Byte, timeoutMillis: Long,
-        canSend: () -> Boolean = { true }): ByteArray? =
-        synchronized(requestLock) {
-            if (Thread.currentThread().isInterrupted || !canSend()) return@synchronized null
-            val pending = synchronized(readerLock) register@{
-                if (!isCurrent(session)) return@register null
-                // Register before writing: a fast reply may arrive before await() starts.
-                session.responses.expect(responseOpcode, pdu[0])
-            } ?: return@synchronized null
-            try {
-                if (!writeCurrentPacket(pdu, { isCurrent(session) && canSend() }, { session.socket.outputStream })) {
-                    return@synchronized null
-                }
-                if (BuildConfig.DEBUG) Log.d(TAG, "sending request: ${pdu.toHexString(packetHex)}")
-                // Once sent, consume its reply even if the UI changes. ATT has no transaction ID.
-                val response = pending.await(timeoutMillis)
-                if (response == null) {
-                    // ATT replies have no transaction ID. After a timeout we cannot
-                    // safely attribute a late reply to another request of this opcode.
-                    retire(session)
-                    null
-                } else if (!isCurrent(session)) {
-                    null
-                } else if (response[0] == 0x01.toByte()) {
-                    Log.w(TAG, "ATT error response: ${response.toHexString()}")
-                    null
-                } else response
-            } catch (e: InterruptedException) {
-                retire(session)
-                Thread.currentThread().interrupt()
-                null
-            } catch (e: Exception) {
-                retire(session)
-                throw e
-            } finally {
-                session.responses.finish(pending)
-            }
+        canSend: () -> Boolean): ByteArray? {
+        if (Thread.currentThread().isInterrupted || !canSend()) return null
+        val pending = synchronized(readerLock) {
+            if (!isCurrent(session)) return null
+            // Register before writing: a fast reply may arrive before await() starts.
+            session.responses.expect(responseOpcode, pdu[0])
         }
+        return try {
+            if (!writeCurrentPacket(pdu, { isCurrent(session) && canSend() }, { session.socket.outputStream })) return null
+            if (BuildConfig.DEBUG) Log.d(TAG, "sending request: ${pdu.toHexString(packetHex)}")
+            // Once sent, consume its reply even if the UI changes. ATT has no transaction ID.
+            val response = pending.await(timeoutMillis)
+            if (response == null) {
+                // After a timeout a late reply cannot be safely attributed to the next request.
+                retire(session)
+                null
+            } else if (!isCurrent(session)) {
+                null
+            } else if (response[0] == 0x01.toByte()) {
+                Log.w(TAG, "ATT error response: ${response.toHexString()}")
+                null
+            } else response
+        } catch (e: InterruptedException) {
+            retire(session)
+            Thread.currentThread().interrupt()
+            null
+        } catch (e: Exception) {
+            retire(session)
+            throw e
+        } finally {
+            session.responses.finish(pending)
+        }
+    }
 }

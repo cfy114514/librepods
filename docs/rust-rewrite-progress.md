@@ -71,6 +71,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Shared AACP and ATT ownership, profile state and Hearing Aid confirmation | 27,211 | −20.19% |
 | Bound Rust AACP startup frames and shared device settings rows | 27,128 | −20.43% |
 | Rust ear and conversation dispatch, shared battery ownership and presentation | 27,025 | −20.74% |
+| Lease-bound ATT warm-up reads and shared connection health evidence | 26,993 | −20.83% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -227,5 +228,15 @@ The standalone suites passed 324 scenarios. The battery session and observation 
 FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both APKs passed signature and 16 KiB ZIP alignment checks. All four ABIs exported the shared AACP inspector and the battery view JNI entry point.
 
 This checkpoint removes another 103 nonblank production lines. The source is 7,070 lines below the original count, with 9,978 lines remaining to reach half.
+
+ATT startup reads and cached settings reads now use the same reader-bound request path. Startup captures one reader before its first read and keeps forcing a wire request for each characteristic. Settings keep using nonempty cache entries. Both paths retain the two-second deadline, response draining and notification-before-reply precedence. ATT settings writes use the existing binding validation.
+
+Passive connection health uses the last observation's identity to fence delayed profile queries, including when a new event repeats the same value and timestamp. App Settings and unsupported-device onboarding share the same two adjacent information cards. Their rows, order and navigation remain the same. Device pixel comparison remains outstanding.
+
+The standalone suites passed 328 scenarios, including all 12 ATT lifecycle cases. Two of the new cases reproduced the old startup read on a replacement reader using `5176b02`, including replacement on the same socket after the first startup request. The session health and observation suites rejected four isolated regressions. Rust passed 11 tests, and native and preview drawing commands matched for all 4,675 release-note outlines.
+
+FOSS and Play Debug each built and passed 737 JVM tests and Android Lint. Both debug APKs passed signature, 16 KiB ZIP alignment and four-ABI checks.
+
+This checkpoint removes another 32 nonblank production lines. The source is 7,102 lines below the original count, with 9,946 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

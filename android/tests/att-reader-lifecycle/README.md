@@ -9,7 +9,7 @@ python3 /path/to/librepods/android/tests/att-reader-lifecycle/run.py
 The Android Debug CI workflow runs this harness after the JVM unit tests.
 
 The script compiles the current production `ATTManager.kt`, `AttResponseMailbox.kt`,
-`BoundPacketWriter.kt`, and `OwnedCallbackSlot.kt` directly, then runs eight JVM
+`BoundPacketWriter.kt`, and `OwnedCallbackSlot.kt` directly, then runs twelve JVM
 assertion tests. When the source tree uses `NativeAtt.kt`, it also builds and loads
 the Rust JNI library in Cargo's offline mode. The harness runs without Gradle or
 Bluetooth hardware. Compilation output is temporary and removed when the script
@@ -26,6 +26,14 @@ location, pass
 The tests cover EOF, a read exception, EOF with a pending request, repeated stop,
 a delayed retired reader, replacement while the old socket close is blocked, and
 a detached reader finishing after the same socket receives a new reader.
+Queued startup and settings reads also wait on the exact request monitor while
+the reader is swapped. Both cases include a successor that reuses its predecessor's
+socket. A settings read returns a copy of the cached value, and a forced startup
+read bypasses and refreshes that cache. The service's extracted warm-up announces
+the connection before forcing its first read, and never retargets the later
+handles after a same-socket replacement. Old snapshots remain compilable with
+their original eager-read API and fail the two startup identity assertions if
+unbound.
 The mixed-frame case sends ten PDUs through one reusable read buffer. It verifies
 the notification handle and payload, notification precedence over a read reply,
 and delivery of write and matching ATT error replies. To compare reader work,

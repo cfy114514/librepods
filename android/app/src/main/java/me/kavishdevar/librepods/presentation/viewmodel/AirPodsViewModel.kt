@@ -307,9 +307,7 @@ class AirPodsViewModel : ViewModel() {
             onError = { Log.w("AirPodsViewModel", "ATT setting write failed", it) }) { request, current ->
             val binding = request.binding
             request.confirmed.set(owner.attManager.writeCharacteristicIfCurrent(binding.reader, request.handle, request.value, canSend = {
-                current() && !resources.isClosed && !isDemoMode && settingsVersion.get() == binding.settingsVersion &&
-                    service === owner && ServiceManager.getService() === owner &&
-                    owner.aacpManager.isCurrentDeviceSession(binding.deviceSession) && owner.isCurrentAttSocket(binding.reader.socket)
+                current() && !resources.isClosed && validAttBinding(binding)
             }))
         })
         attRefreshes = resources.track(InteractiveCommandQueue(AttRefreshKind.entries.toSet(), Dispatchers.IO,
