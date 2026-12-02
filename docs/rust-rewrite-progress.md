@@ -178,6 +178,8 @@ The service keeps its nine observed flags in one atomic snapshot. The order and 
 
 FOSS and Play Debug each passed 737 JVM tests and Android Lint. All 315 standalone lifecycle cases and eleven Rust tests passed. Native and preview drawing commands matched for 4,675 release-note outlines.
 
+The warmed Android 36 software emulator rendered the Apple-light reference home from `59484e9`. Recurring Quickstep and Android system ANR dialogs covered the reference, so the pixel comparison for the connection-health sheet remains unverified.
+
 This checkpoint removes another 77 nonblank production lines. The source is 6,691 lines below the original count, with 10,357 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
