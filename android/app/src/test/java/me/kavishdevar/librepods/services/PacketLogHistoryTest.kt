@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.services
 
 import me.kavishdevar.librepods.QueuedTestDispatcher
+import me.kavishdevar.librepods.VirtualTimeDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -63,6 +64,23 @@ class PacketLogHistoryTest {
         history.add("first"); dispatcher.drain(); assertEquals(1, errors)
         history.add("next"); dispatcher.drain(); assertEquals(listOf(setOf("first", "next")), saved)
         history.close(); dispatcher.drain()
+    }
+    @Test fun packetsInsideTheWindowArePublishedAtTheOriginalDeadline() {
+        val time = VirtualTimeDispatcher()
+        PacketLogHistory(time, { setOf("restored") }, saved::add).use { history ->
+            time.drain()
+            history.add("first")
+            time.advanceTo(999)
+            history.add("last")
+            assertEquals(setOf("restored"), history.flow.value)
+            assertTrue(saved.isEmpty())
+            time.advanceTo(1000)
+            assertEquals(listOf(linkedSetOf("restored", "first", "last")), saved)
+            assertEquals(saved.single(), history.flow.value)
+            time.advanceTo(2000)
+            assertEquals(1, saved.size)
+        }
+        time.drain()
     }
     @Test fun loadAndSaveNeverHoldTheProducerMonitor() {
         lateinit var history: PacketLogHistory

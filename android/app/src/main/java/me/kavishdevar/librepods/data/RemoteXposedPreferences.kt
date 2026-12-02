@@ -53,11 +53,10 @@ internal object RemoteXposedPreferences {
             return
         }
         try {
-            var source = entry
-            if (source?.lease?.identity !== lease.identity) {
+            val active = entry?.takeIf { it.lease.identity === lease.identity } ?: run {
                 val old = synchronized(lock) { entry.also { entry = null; _state.value = State(lease) } }
                 retire(old)
-                val prefs = lease.service.getRemotePreferences("me.kavishdevar.librepods")
+                val prefs = lease.service.getRemotePreferences(XPOSED_PREFERENCES_GROUP)
                 if (!XposedServiceHolder.isCurrent(lease)) { refresh.request(); return }
                 val next = Entry(lease, prefs)
                 next.listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -70,9 +69,8 @@ internal object RemoteXposedPreferences {
                 }
                 synchronized(lock) { entry = next }
                 prefs.registerOnSharedPreferenceChangeListener(next.listener)
-                source = next
+                next
             }
-            val active = source ?: return
             val revision = active.revision.get()
             val vendor = active.prefs.getBoolean(Key.VENDOR_ID.value, false)
             val legacy = active.prefs.getBoolean(Key.LEGACY_L2CAP.value, false)

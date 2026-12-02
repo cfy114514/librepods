@@ -21,8 +21,8 @@ internal class BatteryHistoryRepository(
 ) : Closeable {
     private data class Write(val owner: Any, val snapshot: BatteryHistorySnapshot, val force: Boolean)
     private val lock = Any()
-    private var latest = initial
     private val state = MutableStateFlow(initial)
+    private val latest get() = state.value
     val snapshots: StateFlow<BatteryHistorySnapshot> = state.asStateFlow()
     private var loaded = load == null
     private var loading: CountDownLatch? = null
@@ -69,14 +69,14 @@ internal class BatteryHistoryRepository(
                     // Keep the disk snapshot as the successful baseline, then overlay only
                     // reports from its still-current peer. A pre-load peer change discards it.
                     if (disk.address.isNotBlank()) persistence.saved(disk, elapsed())
-                    latest = when {
+                    val merged = when {
                         latest.address.isBlank() -> disk
                         canMergeInitial && latest.address == disk.address ->
                             latest.copy(readings = disk.readings + latest.readings)
                         else -> latest
                     }
                     loaded = true
-                    state.value = latest
+                    state.value = merged
                     owner?.let { if (!persistence.isSaved(latest)) enqueue(it) }
                 }
             } catch (error: Exception) {
@@ -125,7 +125,6 @@ internal class BatteryHistoryRepository(
             val updated = latest.merge(address, batteries, wallTime())
             if (updated == latest) return false
             if (!loaded && latest.address.isNotBlank() && latest.address != updated.address) canMergeInitial = false
-            latest = updated
             state.value = updated
             enqueue(token)
             true

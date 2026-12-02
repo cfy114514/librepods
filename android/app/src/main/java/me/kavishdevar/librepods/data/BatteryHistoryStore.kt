@@ -12,7 +12,6 @@ internal class BatteryHistoryStore @JvmOverloads constructor(context: Context, w
     private val lease = if (writable) repository.claim() else null
     val snapshots get() = repository.snapshots
 
-    fun read(): BatteryHistorySnapshot = repository.snapshot()
     fun snapshot(): BatteryHistorySnapshot = repository.snapshot()
     fun loadedSnapshot(): BatteryHistorySnapshot = repository.loadedSnapshot()
     fun record(address: String, batteries: List<Battery>) { lease?.record(address, batteries) }
