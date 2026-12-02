@@ -42,16 +42,12 @@ enum class ATTCCCDHandles(val value: Int) {
 }
 
 class ATTManagerv2 {
-    // Values belong to a reader, so a retired connection cannot repopulate
-    // the cache used by a replacement device/socket.
-    val characteristicList: Map<ATTHandles, ByteArray>
-        get() = activeReader?.characteristics?.mapValues { it.value.copyOf() } ?: emptyMap()
-
     private val requestLock = Any()
     private val readerLock = Any()
 
     private class ReaderSession(val socket: BluetoothSocket) {
         val responses = AttResponseMailbox()
+        // A retired reader cannot repopulate its replacement's cache.
         val characteristics = ConcurrentHashMap<ATTHandles, ByteArray>()
         val cacheLock = Any()
         val notificationVersions = LongArray(ATTHandles.entries.size)
@@ -156,29 +152,14 @@ class ATTManagerv2 {
         }
     }
 
-    fun setOnNotificationReceived(listener: ((handle: Byte, value: ByteArray) -> Unit)?) {
-        if (listener == null) notificationCallbacks.clear() else registerOnNotificationReceived(listener)
-    }
-
-    fun registerOnNotificationReceived(listener: (Byte, ByteArray) -> Unit): Closeable =
-        notificationCallbacks.register { reader, handle, value -> if (isCurrentReader(reader)) listener(handle, value) }
-
     internal fun registerReaderNotifications(listener: (ReaderLease, Byte, ByteArray) -> Unit): Closeable =
         notificationCallbacks.register(listener)
-
-    fun enableNotification(handle: ATTCCCDHandles): Boolean =
-        writeCharacteristic(handle.value.toByte(), byteArrayOf(0x01))
 
     internal fun enableNotificationIfCurrent(lease: ReaderLease, handle: ATTCCCDHandles,
         canSend: () -> Boolean): Boolean = synchronized(requestLock) {
         val session = lease.currentSession()?.takeIf { canSend() } ?: return@synchronized false
         if (synchronized(session.cacheLock) { handle in session.enabledNotifications }) return@synchronized true
         writeCharacteristic(session, handle.value.toByte(), byteArrayOf(0x01), 2000, canSend)
-    }
-
-    fun getCharacteristic(handle: ATTHandles): ByteArray? = synchronized(requestLock) {
-        val session = activeReader?.takeIf(::isCurrent) ?: return@synchronized null
-        getCharacteristic(session, handle) { true }
     }
 
     internal fun getCharacteristicIfCurrent(lease: ReaderLease, handle: ATTHandles,
@@ -220,11 +201,6 @@ class ATTManagerv2 {
         }
     }
 
-    fun writeCharacteristic(handle: ATTHandles, data: ByteArray, timeoutMillis: Long = 2000): Boolean {
-        val session = activeReader?.takeIf(::isCurrent) ?: return false
-        return writeCharacteristic(session, handle, data, timeoutMillis) { true }
-    }
-
     internal fun writeCharacteristicIfCurrent(lease: ReaderLease, handle: ATTHandles, data: ByteArray,
         canSend: () -> Boolean, timeoutMillis: Long = 2000): Boolean {
         val session = lease.currentSession()?.takeIf { canSend() } ?: return false
@@ -238,11 +214,6 @@ class ATTManagerv2 {
         val success = writeCharacteristic(session, handle.value.toByte(), value, timeoutMillis, canSend)
         if (success) cacheReply(session, handle, value, version)
         return success
-    }
-
-    fun writeCharacteristic(handle: Byte, data: ByteArray, timeoutMillis: Long = 2000): Boolean {
-        val session = activeReader?.takeIf(::isCurrent) ?: return false
-        return writeCharacteristic(session, handle, data.copyOf(), timeoutMillis) { true }
     }
 
     private fun writeCharacteristic(session: ReaderSession, handle: Byte, data: ByteArray, timeoutMillis: Long,
