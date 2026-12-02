@@ -79,6 +79,13 @@ a newer open in one BLE batch. The current batch policy admits the newer open,
 then a separately delivered close and open can display one card. Processing the
 test batch in oldest-first order reproduces the unwanted second opening.
 
+The combined service-to-window suite checks the actual attachment lifecycle for
+continued open reports and explicit Classic resets. A changed counter while the
+same manager continues to see an open lid leaves the dismissed card closed. An
+admitted selected Classic disconnect can open it once. A duplicate keeps the
+active card attached and leaves the display dismissed after its timeout. Eight
+cases pass across the API 33 and 36 fixtures.
+
 Manual follow-up should cover repeated lid openings while connected, process death
 with the lid still open, startup with Bluetooth disabled followed by enabling it,
 overlay denial and a later fresh lid transition, and dismissal while reconnecting.

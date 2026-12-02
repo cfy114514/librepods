@@ -709,4 +709,39 @@ packaging checks, including 98 JNI exports on all four ABIs and 16 KiB alignment
 All 4,675 release-note drawing outlines matched. The paired-device checks in
 `popup-behavior.md` cover Android background behavior and process restart timing.
 
+## AACP battery, conversation awareness, and saved diagnostics
+
+The 22-byte AACP battery path validates the header and decodes the three wire
+readings in one Rust call. The callback receives an independent snapshot before
+its next session check. The outer report retains its readings if a nested
+delivery reuses the thread-local scratch buffer. The host replay matched
+`f7c0f13` across 69,464 received packets and 1,000 direct decodes, including the
+raw callbacks, diagnostics, and live battery cache.
+
+Rust also projects the system headset percentage and Apple `+IPHONEACCEV` value
+from the same set of valid bud readings. A real zero percent still reaches the
+system battery broadcast. Android preserves the broadcast order and permissions.
+The two implementations matched 371,560 projection cases and 3,488 service
+broadcast traces.
+
+The AACP inspector now returns the speech phase alongside the original unsigned
+conversation level. Android applies that phase under the existing socket and
+session checks before coalescing volume work on the main thread. Both versions
+produced the same 9,564 ordered effects in 30,721 replays of the production
+service path.
+
+Restoring old packet diagnostics reads only the first 23 UTF-16 code units in
+Rust. The checked JNI replay matched 1,703,988 entries, 262,445 device names,
+and 1,024 log previews on the shared reader. On the x86 host, a typical
+unredacted entry allocated 64 bytes before the change and zero afterward. The
+median direct call took 32 ns before and 39 ns afterward. Android timing remains
+unmeasured.
+
+FOSS and Play each built and passed 817 JVM tests and Android Lint. Rust passed
+57 tests and the standalone suites passed 375 cases, with a separate SDP hook
+pass. The Release packages passed 16 KiB alignment checks and had 101 JNI
+symbols per ABI. The glass sheet suite checked backdrop recording and effect
+inputs, and all 4,675 release-note outlines matched. Rendered pixels and frame
+timing remain on the device checklist.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
