@@ -29,16 +29,35 @@ private fun CountDownLatch.awaitUninterruptibly() {
 }
 
 private class ReadControl(val reader: Thread) {
-    private val release = CountDownLatch(1)
+    private val packets = LinkedBlockingQueue<ByteArray>()
     @Volatile private var failure: IOException? = null
 
-    fun eof() { release.countDown() }
-    fun fail() { failure = IOException("synthetic ATT read failure"); release.countDown() }
-    fun read(): Int {
-        release.awaitUninterruptibly()
-        failure?.let { throw it }
-        return -1
+    fun send(vararg packet: Byte) { packets.add(packet) }
+    fun eof() { send() }
+    fun fail() { failure = IOException("synthetic ATT read failure"); eof() }
+
+    fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+        val packet = takePacket()
+        if (packet.isEmpty()) {
+            failure?.let { throw it }
+            return -1
+        }
+        check(packet.size <= length)
+        packet.copyInto(bytes, offset)
+        return packet.size
     }
+
+    private fun takePacket(): ByteArray {
+        var interrupted = false
+        try {
+            while (true) {
+                try { return packets.take() } catch (_: InterruptedException) { interrupted = true }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
+
     fun join() {
         reader.join(TimeUnit.SECONDS.toMillis(DEADLINE_SECONDS))
         check(!reader.isAlive) { "ATT reader did not finish its finally block" }
@@ -50,26 +69,29 @@ private class FakeSocket : BluetoothSocket() {
     val closeCount = AtomicInteger()
     val closeEntered = CountDownLatch(1)
     val closeRelease = CountDownLatch(1)
-    val packetWritten = CountDownLatch(1)
+    val writes = LinkedBlockingQueue<ByteArray>()
     val readEntries = LinkedBlockingQueue<ReadControl>()
     val readers = ConcurrentHashMap<Thread, ReadControl>()
     @Volatile var blockClose = false
     @Volatile var releaseReadsOnClose = true
     override val isConnected: Boolean get() = connected.get()
     override val inputStream = object : InputStream() {
-        override fun read(): Int {
+        override fun read(): Int = error("Expected a buffered socket read")
+
+        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
             val thread = Thread.currentThread()
             val control = readers[thread] ?: ReadControl(thread).also {
                 readers[thread] = it
                 readEntries.add(it)
             }
-            return control.read()
+            return control.read(bytes, offset, length)
         }
-        override fun read(bytes: ByteArray, offset: Int, length: Int): Int = read()
     }
     override val outputStream = object : OutputStream() {
-        override fun write(value: Int) { packetWritten.countDown() }
-        override fun write(bytes: ByteArray, offset: Int, length: Int) { packetWritten.countDown() }
+        override fun write(value: Int) { writes.add(byteArrayOf(value.toByte())) }
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            writes.add(bytes.copyOfRange(offset, offset + length))
+        }
     }
     override fun close() {
         closeCount.incrementAndGet()
@@ -80,6 +102,11 @@ private class FakeSocket : BluetoothSocket() {
     }
     fun enteredReader(): ReadControl = checkNotNull(readEntries.poll(DEADLINE_SECONDS, TimeUnit.SECONDS)) {
         "ATT reader did not enter InputStream.read"
+    }
+
+    fun expectWrite(vararg expected: Byte) {
+        val written = writes.poll(DEADLINE_SECONDS, TimeUnit.SECONDS)
+        check(expected.contentEquals(written)) { "Expected ATT write ${expected.toList()}, got ${written?.toList()}" }
     }
 }
 
@@ -119,7 +146,7 @@ private fun eofReleasesPendingRequest() = Fixture().use { f ->
     val reader = f.start(socket)
     val lease = checkNotNull(f.manager.captureReader(socket))
     val request = f.workers.submit<ByteArray?> { f.manager.readCharacteristic(ATTHandles.TRANSPARENCY, 30_000) }
-    socket.packetWritten.awaitRequired("ATT request write")
+    socket.expectWrite(0x0a, 0x18, 0)
     reader.eof()
     check(request.get(DEADLINE_SECONDS, TimeUnit.SECONDS) == null) { "Terminated request returned a value" }
     reader.join()
@@ -184,6 +211,49 @@ private fun detachedReaderCannotCloseSameSocketSuccessor() = Fixture().use { f -
     check(f.manager.isCurrentReader(newLease)) { "Detached reader revoked the same-socket successor" }
 }
 
+private fun socketRoutesNotificationsReadWriteAndErrorReplies() = Fixture().use { f ->
+    val socket = f.socket()
+    val reader = f.start(socket)
+    val lease = checkNotNull(f.manager.captureReader(socket))
+    val notifications = CopyOnWriteArrayList<Pair<Byte, ByteArray>>()
+    f.manager.registerReaderNotifications { source, handle, value ->
+        check(source.socket === socket && source.identity === lease.identity)
+        notifications.add(handle to value)
+    }.use {
+        val read = f.workers.submit<ByteArray?> { f.manager.readCharacteristic(ATTHandles.TRANSPARENCY, 30_000) }
+        socket.expectWrite(0x0a, 0x18, 0)
+        reader.send(0x01, 0x12, 0x18, 0, 3) // Error for another request.
+        reader.send(0x01, 0x0a) // The stale tail cannot turn this into a valid error.
+        reader.send(0x1d, 0x18, 0, 0x12)
+        reader.send(0x1b, 0x18, 1, 0x14)
+        reader.send(0x1b, 0x18)
+        reader.send(0x1b, 0x7f, 0, 0x33)
+        reader.send(0x1b, 0x18, 0, 0x42)
+        reader.send(0x0b, 0x31)
+        check(byteArrayOf(0x42).contentEquals(read.get(DEADLINE_SECONDS, TimeUnit.SECONDS))) {
+            "The newer notification must win over the read reply"
+        }
+        check(notifications.map { (handle, value) -> handle to value.toList() } ==
+            listOf(0x7f.toByte() to listOf(0x33.toByte()), 0x18.toByte() to listOf(0x42.toByte()))) {
+            "Only complete one-byte-handle notifications should dispatch owned values"
+        }
+
+        val write = f.workers.submit<Boolean> {
+            f.manager.writeCharacteristicIfCurrent(lease, ATTHandles.TRANSPARENCY, byteArrayOf(0x21), { true }, 30_000)
+        }
+        socket.expectWrite(0x12, 0x18, 0, 0x21)
+        reader.send(0x13)
+        check(write.get(DEADLINE_SECONDS, TimeUnit.SECONDS)) { "Write response did not complete the request" }
+
+        val error = f.workers.submit<ByteArray?> { f.manager.readCharacteristic(ATTHandles.TRANSPARENCY, 30_000) }
+        socket.expectWrite(0x0a, 0x18, 0)
+        reader.send(0x01, 0x0a, 0x18, 0, 3)
+        check(error.get(DEADLINE_SECONDS, TimeUnit.SECONDS) == null && f.manager.isCurrentReader(lease)) {
+            "The complete matching error must release the request without retiring the reader"
+        }
+    }
+}
+
 fun main() {
     val cases = listOf(
         "EOF without pending request closes socket" to { idleTerminationClosesSocket(false) },
@@ -192,7 +262,8 @@ fun main() {
         "stopReader is idempotent" to ::stopIsIdempotent,
         "old reader cannot close replacement socket" to ::oldReaderCannotCloseReplacement,
         "blocked old close permits replacement reader" to ::blockingCloseDoesNotPreventReplacement,
-        "detached reader cannot close same-socket successor" to ::detachedReaderCannotCloseSameSocketSuccessor
+        "detached reader cannot close same-socket successor" to ::detachedReaderCannotCloseSameSocketSuccessor,
+        "socket routes notifications and read, write, and error replies" to ::socketRoutesNotificationsReadWriteAndErrorReplies
     )
     var failures = 0
     for ((name, test) in cases) {
