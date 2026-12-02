@@ -7,6 +7,8 @@ use jni::sys::{jboolean, jbyteArray, jint};
 use std::ptr;
 
 const DESCRIPTOR: &[u8] = b"\x10\0\0\x09AccessoryService\x0a\0\0\x09devmotion6";
+const MOTION_BYTES: u8 = 58;
+const MOTION_COMMAND_BYTES: u8 = MOTION_BYTES + 4;
 
 #[derive(Clone, Copy)]
 enum Field<'a> {
@@ -75,7 +77,11 @@ fn motion(command: Field) -> Option<[i32; 6]> {
         return None;
     };
     let (id, data) = service_payload(command, 3)?;
-    if data.len() != 58 || data[0] != 1 || data[9] != 3 {
+    motion_sample(id, data)
+}
+
+fn motion_sample(id: i32, data: &[u8]) -> Option<[i32; 6]> {
+    if data.len() != usize::from(MOTION_BYTES) || data[0] != 1 || data[9] != 3 {
         return None;
     }
     let signed = |at: usize| i16::from_le_bytes([data[at], data[at + 1]]) as i32;
@@ -89,7 +95,30 @@ fn motion(command: Field) -> Option<[i32; 6]> {
     ])
 }
 
+fn motion_only(data: &[u8]) -> Option<[i32; 6]> {
+    // The capture layout varies only by the width of its 1–5-byte sequence.
+    const MIN_REPORT_BYTES: usize = MOTION_BYTES as usize + 10;
+    if !(MIN_REPORT_BYTES..=MIN_REPORT_BYTES + 4).contains(&data.len()) {
+        return None;
+    }
+    let mut fields = data.strip_prefix(&[8])?;
+    varint(&mut fields)?;
+    // A3441 capture: sequence, report flag, then one complete command with a one-byte service ID.
+    let command = fields.strip_prefix(&[0x10, 1, 0x3a, MOTION_COMMAND_BYTES, 8])?;
+    let [id @ 0..=127, 0x1a, MOTION_BYTES, sample @ ..] = command else {
+        return None;
+    };
+    motion_sample(i32::from(*id), sample)
+}
+
 fn decode(data: &[u8]) -> Option<(i32, Option<[i32; 6]>)> {
+    if let Some(sample) = motion_only(data) {
+        return Some((0, Some(sample)));
+    }
+    decode_fields(data)
+}
+
+fn decode_fields(data: &[u8]) -> Option<(i32, Option<[i32; 6]>)> {
     let mut service = 0;
     let mut command = None;
     let mut multiple_commands = false;
@@ -110,6 +139,53 @@ fn decode(data: &[u8]) -> Option<(i32, Option<[i32; 6]>)> {
         service,
         command.filter(|_| !multiple_commands).and_then(motion),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fast_motion_matches_full_field_parsing() {
+        let mut sample = [0; MOTION_BYTES as usize];
+        sample[0] = 1;
+        sample[9] = 3;
+        sample[20..22].copy_from_slice(&i16::MIN.to_le_bytes());
+        sample[22..24].copy_from_slice(&i16::MAX.to_le_bytes());
+        sample[30..32].copy_from_slice(&(-2i16).to_le_bytes());
+        for sequence in [
+            &[0x7f][..],
+            &[0x80, 1],
+            &[0x80, 0x80, 1],
+            &[0x80, 0x80, 0x80, 1],
+            &[0xff, 0xff, 0xff, 0xff, 7],
+        ] {
+            let mut report = vec![8];
+            report.extend_from_slice(sequence);
+            report.extend_from_slice(&[0x10, 1, 0x3a, 62, 8, 15, 0x1a, 58]);
+            report.extend_from_slice(&sample);
+            let expected = [15, -32768, 32767, 0, 0, -2];
+            assert_eq!(motion_only(&report), Some(expected));
+            assert_eq!(decode(&report), Some((0, Some(expected))));
+
+            for end in 0..report.len() {
+                assert_eq!(decode(&report[..end]), decode_fields(&report[..end]));
+            }
+            for offset in 0..report.len() {
+                let original = report[offset];
+                for byte in u8::MIN..=u8::MAX {
+                    report[offset] = byte;
+                    assert_eq!(decode(&report), decode_fields(&report), "{offset}: {byte}");
+                }
+                report[offset] = original;
+            }
+            let command_start = sequence.len() + 3;
+            let command = report[command_start..].to_vec();
+            report.extend_from_slice(&command);
+            assert_eq!(motion_only(&report), None);
+            assert_eq!(decode(&report), Some((0, None)));
+        }
+    }
 }
 
 const MOTION_PRESENT: i32 = 1 << 8;
