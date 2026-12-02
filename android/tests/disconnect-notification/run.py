@@ -35,7 +35,9 @@ def collect_sources(here, source, args, build):
     revoke = revoke.replace("private fun revokeAudioRestore", "fun revokeAudioRestore", 1)
     finish = ""
     if "    private fun finishControlDisconnection()" in service:
-        finish = between(service, "    private fun finishControlDisconnection()", "    fun disconnectForCD()")
+        legacy_end = "    fun disconnectForCD()"
+        finish_end = legacy_end if legacy_end in service else "    private fun pauseConnectedProfile(profile: Int)"
+        finish = between(service, "    private fun finishControlDisconnection()", finish_end)
     ownership = ("private var ownedControlObservations: ControlObservations? = null\n"
                  "    private var ownedAttSocket: BluetoothSocket? = null\n"
                  "    private var controlObservationGeneration = 0L" if "private fun retireControlObservations()" in finish else

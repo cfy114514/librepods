@@ -17,14 +17,11 @@ class AacpPacketValidationTest {
         val features = byteArrayOf(0x4d, 0, -41, 0, 0, 0, 0, 0, 0, 0)
         val allKeys = byteArrayOf(0x30, 0, 5, 0)
         val equalizer = byteArrayOf(0x29, 0, 0, -1, -1, -1, -1, -1, -1, -1)
-        assertArrayEquals(notification, manager.createRequestNotificationPacket())
-        assertArrayEquals(features, manager.createSetFeatureFlagsPacket())
-        assertArrayEquals(allKeys, manager.createRequestProximityKeysPacket(5))
         for ((payload, keyMask) in listOf(notification to 0, features to 0, allKeys to 5, equalizer to 0)) {
-            assertArrayEquals(header + payload, NativeAacp.encodeStartupRequest(payload[0], keyMask.toByte(), framed = true))
+            assertArrayEquals(header + payload, NativeAacp.encodeStartupRequest(payload[0], keyMask.toByte()))
         }
         assertArrayEquals(header + byteArrayOf(0x30, 0, 1, 0),
-            NativeAacp.encodeStartupRequest(0x30, 1, framed = true))
+            NativeAacp.encodeStartupRequest(0x30, 1))
     }
 
     @Test fun truncatedPacketsNeverReachFixedOffsetCallbacks() {
@@ -32,7 +29,7 @@ class AacpPacketValidationTest {
             0x4B to 10, 0x31 to 7, 0x0E to 13, 0x2E to 9, 0x11 to 12,
             0x1D to 7, 0x63 to 13, 0x53 to 140)
         for ((opcode, minimum) in minimums) {
-            val packet = manager.createDataPacket(byteArrayOf(opcode.toByte(), 0) + ByteArray(minimum - 6))
+            val packet = byteArrayOf(4, 0, 4, 0, opcode.toByte(), 0) + ByteArray(minimum - 6)
             for (length in 0 until minimum) {
                 assertTrue("opcode=$opcode length=$length", NativeAacp.inspectFrame(packet.copyOf(length)) < 0)
             }

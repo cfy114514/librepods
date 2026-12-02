@@ -14,7 +14,7 @@ class MediaInformationTest {
 
     @Test fun normalizedSelfIsNeverChosenAsTheTargetHost() {
         val manager = manager(self.lowercase(), other)
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, true)),
+        assertArrayEquals(RoutingFixture.PLAYING.packet(other, self),
             manager.createMediaInformationData(self.lowercase(), true))
     }
 
@@ -26,7 +26,7 @@ class MediaInformationTest {
 
     @Test fun malformedHostIsSkippedWithoutCrashingOrAddressingSelf() {
         val manager = manager("invalid", self, other.lowercase())
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, false)),
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self),
             manager.createMediaInformationData(self, false))
     }
 
@@ -35,7 +35,7 @@ class MediaInformationTest {
         val playing = manager.createMediaInformationData(self, true)!!
         val stopped = manager.createMediaInformationData(self, false)!!
         assertFalse(playing.contentEquals(stopped))
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, false)), stopped)
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self), stopped)
         manager.resetDeviceState()
         assertNull(manager.createMediaInformationData(self, true))
     }

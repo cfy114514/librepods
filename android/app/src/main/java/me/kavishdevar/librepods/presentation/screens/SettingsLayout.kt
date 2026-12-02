@@ -149,17 +149,21 @@ internal fun ScrollableSettingsPage(
 }
 
 @Composable
-internal fun ChoiceList(
-    labels: List<String>,
-    selected: (Int) -> Boolean,
-    enabled: (Int) -> Boolean = { true },
+internal fun <T> ChoiceList(
+    choices: List<T>,
+    label: @Composable (T) -> String,
+    selected: (T) -> Boolean,
+    enabled: (T) -> Boolean = { true },
     title: String? = null,
     description: String? = null,
-    onSelect: (Int) -> Unit
+    onSelect: ((T) -> Unit)?
 ) {
     StyledList(title = title, description = description) {
-        labels.forEachIndexed { index, label ->
-            StyledListItem(name = label, selected = selected(index), enabled = enabled(index), onClick = { onSelect(index) })
+        for (choice in choices) {
+            StyledListItem(
+                name = label(choice), selected = selected(choice), enabled = onSelect != null && enabled(choice),
+                onClick = onSelect?.let { select -> { select(choice) } }
+            )
         }
     }
 }

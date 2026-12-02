@@ -16,7 +16,7 @@ fun MicrophoneSettingsScreen(viewModel: AirPodsViewModel) {
     val selectedMode = state.controlStates[id]?.firstOrNull()?.toInt() ?: 0
     SettingsHost { topPadding, bottomPadding ->
         SettingsColumn(Modifier.controlChoicesSurface(), topPadding = topPadding, bottomPadding = bottomPadding) {
-            ChoiceList(microphoneLabels.map { stringResource(it) }, selected = { selectedMode == it }) {
+            ChoiceList(microphoneLabels.indices.toList(), label = { stringResource(microphoneLabels[it]) }, selected = { selectedMode == it }) {
                 viewModel.setControlCommandInt(id, it)
             }
         }

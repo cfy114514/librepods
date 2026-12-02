@@ -143,7 +143,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     _: JObject,
     identifier: jbyte,
     value: JByteArray,
-    framed: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let mut data = [0; 4];
@@ -154,8 +153,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
         packet[4] = CONTROL_COMMAND;
         packet[6] = identifier as u8;
         packet[7..].copy_from_slice(&data.map(|byte| byte as u8));
-        let start = if framed != 0 { 0 } else { HEADER.len() };
-        Ok(env.byte_array_from_slice(&packet[start..])?.into_raw())
+        Ok(env.byte_array_from_slice(&packet)?.into_raw())
     })
 }
 
@@ -177,7 +175,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     _: JObject,
     opcode: jbyte,
     key_mask: jbyte,
-    framed: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let request_keys = [REQUEST_PROXIMITY_KEYS, 0, key_mask as u8, 0];
@@ -188,9 +185,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
             ENABLE_HEADPHONE_EQ => &[ENABLE_HEADPHONE_EQ, 0, 0, 255, 255, 255, 255, 255, 255, 255],
             _ => return invalid_packet(env, "Unsupported AACP startup request"),
         };
-        if framed == 0 {
-            return Ok(env.byte_array_from_slice(payload)?.into_raw());
-        }
         let mut packet = [0; HEADER.len() + 10];
         let length = HEADER.len() + payload.len();
         packet[..HEADER.len()].copy_from_slice(&HEADER);
@@ -204,7 +198,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     env: JNIEnv,
     _: JObject,
     name: JString,
-    framed: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let java_name = env.get_string(&name)?;
@@ -220,8 +213,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
         packet[..command_start].copy_from_slice(&HEADER);
         packet[command_start..name_start].copy_from_slice(&[RENAME, 0, 1, byte_count, 0]);
         packet[name_start..end].copy_from_slice(bytes);
-        let start = if framed != 0 { 0 } else { command_start };
-        Ok(env.byte_array_from_slice(&packet[start..end])?.into_raw())
+        Ok(env.byte_array_from_slice(&packet[..end])?.into_raw())
     })
 }
 

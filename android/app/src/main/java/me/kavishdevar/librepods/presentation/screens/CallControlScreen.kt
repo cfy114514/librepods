@@ -22,9 +22,10 @@ fun CallControlScreen(viewModel: AirPodsViewModel, action: String) {
     var pressOnce by remember { mutableStateOf(muteAction != state.flippedCallControls()) }
 
     SettingsColumn(modifier = Modifier.controlChoicesSurface()) {
-        val labels = listOf(stringResource(R.string.press_once), stringResource(R.string.press_twice))
-        ChoiceList(labels, selected = { (it == 0) == pressOnce }) { index ->
-            pressOnce = index == 0
+        ChoiceList(listOf(true, false),
+            label = { stringResource(if (it) R.string.press_once else R.string.press_twice) },
+            selected = { it == pressOnce }) {
+            pressOnce = it
             val flipped = pressOnce != muteAction
             viewModel.setControlCommandValue(ControlCommandIdentifiers.CALL_MANAGEMENT_CONFIG, byteArrayOf(0, if (flipped) 2 else 3))
         }

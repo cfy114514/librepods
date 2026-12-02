@@ -36,8 +36,10 @@ def collect_sources(here, source, args, build):
                         admission_end)
     receive = between(aacp, "    private fun receiveHeadTracking(", "    fun sendNotificationRequest(")
     header = between(aacp, "        private val HEADER_BYTES =", "        data class ControlCommandStatus(")
-    data_packet = between(aacp, "    fun createDataPacket(", "    fun createControlCommandPacket(")
-    if "    fun sendStopHeadTracking()" in aacp:
+    data_packet = between(aacp, "    fun createDataPacket(", "    fun createControlCommandPacket(") if "    fun createDataPacket(" in aacp else ""
+    if "    fun createStartHeadTrackingPacket()" not in aacp:
+        packets = between(aacp, "    internal fun createFramedHeadTrackingPacket(", "    internal fun createFramedRenamePacket(")
+    elif "    fun sendStopHeadTracking()" in aacp:
         packets = between(aacp, "    fun createStartHeadTrackingPacket()", "    fun sendStopHeadTracking()")
         packets += "\n" + between(aacp, "    fun createStopHeadTrackingPacket()", "    fun sendRename(")
     else:

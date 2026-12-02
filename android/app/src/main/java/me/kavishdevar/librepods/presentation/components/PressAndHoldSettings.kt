@@ -31,13 +31,13 @@ fun PressAndHoldSettings(
     navigateToRightLongPress: () -> Unit
 ) {
     StyledList(title = stringResource(R.string.press_and_hold_airpods)) {
-        InfoRow(R.string.left, actionLabel(leftAction), navigateToLeftLongPress)
-        InfoRow(R.string.right, actionLabel(rightAction), navigateToRightLongPress)
+        InfoRow(R.string.left, stemActionLabel(leftAction), navigateToLeftLongPress)
+        InfoRow(R.string.right, stemActionLabel(rightAction), navigateToRightLongPress)
     }
 }
 
 @Composable
-private fun actionLabel(action: StemAction) = when (action) {
+internal fun stemActionLabel(action: StemAction) = when (action) {
     StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
     StemAction.DIGITAL_ASSISTANT -> stringResource(R.string.digital_assistant)
     StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)

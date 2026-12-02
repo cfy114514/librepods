@@ -14,6 +14,7 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.services.CloseableResourceScope
 import me.kavishdevar.librepods.services.DeferredRegistration
 import me.kavishdevar.librepods.services.closeResourcesOnIo
+import me.kavishdevar.librepods.services.registerPreferenceListener
 import me.kavishdevar.librepods.utils.KeyedWorkSession
 import java.util.concurrent.atomic.AtomicLong
 
@@ -58,21 +59,7 @@ class StartupSettingsViewModel(application: Application) : AndroidViewModel(appl
     private fun load(version: Long) {
         if (closed) return
         val prefs = preferences
-        if (registration == null) {
-            val callback = resources.track(DeferredRegistration {
-                prefs.unregisterOnSharedPreferenceChangeListener(listener)
-            })
-            try {
-                prefs.registerOnSharedPreferenceChangeListener(listener)
-                callback.didRegister()
-                registration = callback
-            } catch (error: Exception) {
-                runCatching { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                callback.close()
-                resources.release(callback)
-                throw error
-            }
-        }
+        if (registration == null) registration = resources.registerPreferenceListener(prefs, listener)
         if (closed) return
         // getAll waits for the SDK's initial XML load and gives one coherent map.
         val values = prefs.all.toMap()

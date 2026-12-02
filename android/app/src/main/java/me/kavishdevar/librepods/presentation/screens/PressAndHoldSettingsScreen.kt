@@ -48,6 +48,7 @@ import me.kavishdevar.librepods.presentation.components.StemShortcutSettings
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.rememberSheetPageBackdrop
+import me.kavishdevar.librepods.presentation.components.stemActionLabel
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 
 @ExperimentalHazeMaterialsApi
@@ -62,16 +63,11 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
     val sheetBackdrop = rememberSheetPageBackdrop(requested = pickerOpen, source = side)
 
     SettingsColumn(modifier = sheetBackdrop.modifier.controlChoicesSurface()) {
-        val actions = listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT)
         ChoiceList(
-            labels = listOf(
-                stringResource(R.string.noise_control), stringResource(R.string.digital_assistant),
-                stringResource(R.string.stem_shortcut_custom)
-            ),
-            selected = { actions[it] == longPressAction },
-            enabled = { actions[it] == StemAction.CYCLE_NOISE_CONTROL_MODES || state.isPremium }
-        ) {
-            val action = actions[it]
+            listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT),
+            label = { stemActionLabel(it) }, selected = { it == longPressAction },
+            enabled = { it == StemAction.CYCLE_NOISE_CONTROL_MODES || state.isPremium }
+        ) { action ->
             if (action == StemAction.CUSTOM_SHORTCUT) pickerOpen = true
             else viewModel.setLongPressAction(side.id, action)
         }

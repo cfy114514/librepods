@@ -238,7 +238,6 @@ fn setting(
     service: u8,
     enabled: bool,
     request: &[u8],
-    framed: bool,
 ) -> jni::errors::Result<jbyteArray> {
     let service_bytes = if service >= 128 { 2 } else { 1 };
     let setting_size = 10 + service_bytes;
@@ -259,9 +258,8 @@ fn setting(
     if enabled {
         rate.copy_from_slice(&[0x40, 0x9c, 0, 0]);
     }
-    let start = if framed { 0 } else { HEADER.len() };
     let end = HEADER.len() + 8 + payload_size;
-    Ok(env.byte_array_from_slice(&frame[start..end])?.into_raw())
+    Ok(env.byte_array_from_slice(&frame[..end])?.into_raw())
 }
 
 #[unsafe(no_mangle)]
@@ -272,7 +270,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
     enabled: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
-        setting(env, service as u8, enabled != 0, &[8, 1], true)
+        setting(env, service as u8, enabled != 0, &[8, 1])
     })
 }
 
@@ -282,7 +280,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
     _: JObject,
     enabled: jboolean,
     alternate: jboolean,
-    framed: jboolean,
 ) -> jbyteArray {
     let enabled = enabled != 0;
     let (service, request): (u8, &[u8]) = if alternate != 0 {
@@ -293,6 +290,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
         (78, &[8, 0x7e, 0x10, 2])
     };
     crate::jni_or(env, ptr::null_mut(), |env| {
-        setting(env, service, enabled, request, framed != 0)
+        setting(env, service, enabled, request)
     })
 }

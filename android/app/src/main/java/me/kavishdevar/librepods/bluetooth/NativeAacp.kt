@@ -15,15 +15,15 @@ internal object NativeAacp {
     /** Negative framing error, or an opcode with a battery session flag, control command or routing sender above it. */
     external fun inspectFrame(packet: ByteArray): Long
 
-    external fun encodeControlCommand(identifier: Byte, value: ByteArray, framed: Boolean): ByteArray
+    external fun encodeControlCommand(identifier: Byte, value: ByteArray): ByteArray
 
     /** Low byte is the identifier, followed by four value bytes and one length byte. */
     external fun decodeControlCommand(packet: ByteArray): Long
 
     external fun handshakePacket(): ByteArray
-    external fun encodeStartupRequest(opcode: Byte, keyMask: Byte, framed: Boolean): ByteArray
-    external fun encodeRename(name: String, framed: Boolean): ByteArray
-    external fun encodeRoutingRequest(request: Int, target: String, source: String?, framed: Boolean): ByteArray
+    external fun encodeStartupRequest(opcode: Byte, keyMask: Byte): ByteArray
+    external fun encodeRename(name: String): ByteArray
+    external fun encodeRoutingRequest(request: Int, target: String, source: String?): ByteArray
 
     /** Returns the sender address in the low six bytes and event metadata above it. */
     external fun decodeAudioSource(packet: ByteArray): Long

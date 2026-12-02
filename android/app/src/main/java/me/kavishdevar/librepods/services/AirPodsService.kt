@@ -2751,24 +2751,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         ownedControlObservations?.close()
     }
 
-    fun disconnectForCD() {
-        revokeAudioRestore(ownershipLost = true)
-        val socket = synchronized(BluetoothConnectionManager) {
-            BluetoothConnectionManager.aacpSocket.also {
-                if (it != null && ownedControlObservations?.socket === it) retireControlObservations()
-            }
-        }
-        socket?.close()
-        MediaController.pausedWhileTakingOver = false
-        Log.d(TAG, "Disconnected from AirPods, showing island.")
-        showIsland(
-            this,
-            connectedEarbudLevel(),
-            IslandType.MOVED_TO_REMOTE
-        )
-        pauseConnectedProfile(BluetoothProfile.A2DP)
-    }
-
     private fun pauseConnectedProfile(profile: Int) {
         withAudioProfile(this, profile, AudioProfileAction.PAUSE) { proxy ->
             if (proxy.connectedDevices.isNotEmpty() && isCurrentProfileAction()) MediaController.sendPause()
@@ -3003,12 +2985,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 }
             }
         }
-    }
-
-    fun connectAudio(context: Context, device: BluetoothDevice?) {
-        val target = device ?: return
-        val ticket = audioProfileOwnership.beginExplicitConnect(target.address)
-        connectAudioProfiles(context, target, ticket, socket = null, playWhenConnected = false)
     }
 
     private fun connectAudioProfiles(

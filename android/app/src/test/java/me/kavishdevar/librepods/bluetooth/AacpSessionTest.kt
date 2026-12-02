@@ -83,7 +83,7 @@ class AacpSessionTest {
         manager.setPacketCallback(Proxy.newProxyInstance(AACPManager.PacketCallback::class.java.classLoader,
             arrayOf(AACPManager.PacketCallback::class.java)) { _, _, _ -> calls.incrementAndGet(); null } as AACPManager.PacketCallback)
         for (opcode in listOf(4, 9, 6, 0x19, 0x4B, 0x31, 0x0E, 0x2E, 0x11, 0x1D, 0x63, 0x17, 0x53)) {
-            val packet = manager.createDataPacket(byteArrayOf(opcode.toByte(), 0) + ByteArray(140))
+            val packet = byteArrayOf(4, 0, 4, 0, opcode.toByte(), 0) + ByteArray(140)
             manager.receivePacket(packet, old)
         }
         assertEquals(0, calls.get())

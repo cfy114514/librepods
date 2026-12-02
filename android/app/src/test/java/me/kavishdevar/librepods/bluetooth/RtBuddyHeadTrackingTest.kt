@@ -105,7 +105,7 @@ class RtBuddyHeadTrackingTest {
         assertNull(RtBuddyHeadTracking.parse(live.copyOf() + 0)?.motion)
     }
 
-    @Test fun legacyStartAndStopPreserveEveryBareAndFramedByte() {
+    @Test fun legacyStartAndStopPreserveEveryWireByte() {
         val manager = AACPManager()
         val fixtures = listOf(
             "17 00 00 00 10 00 10 00 08 a1 02 42 0b 08 0e 10 02 1a 05 01 40 9c 00 00",
@@ -113,13 +113,8 @@ class RtBuddyHeadTrackingTest {
             "17 00 00 00 10 00 11 00 08 7e 10 02 42 0b 08 4e 10 02 1a 05 01 00 00 00 00",
             "17 00 00 00 10 00 0f 00 08 75 42 0b 08 10 10 02 1a 05 01 00 00 00 00",
         )
-        val barePackets = listOf(
-            manager.createStartHeadTrackingPacket(), manager.createAlternateStartHeadTrackingPacket(),
-            manager.createStopHeadTrackingPacket(), manager.createAlternateStopHeadTrackingPacket(),
-        )
         for ((index, fixture) in fixtures.withIndex()) {
             val expected = fixture.replace(" ", "").hexToByteArray()
-            assertArrayEquals(expected, barePackets[index])
             assertArrayEquals(byteArrayOf(4, 0, 4, 0) + expected,
                 manager.createFramedHeadTrackingPacket(enabled = index < 2, alternate = index % 2 == 1))
         }

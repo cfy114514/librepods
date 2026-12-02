@@ -7,7 +7,7 @@ internal object RtBuddyHeadTracking {
     private val decoded = ThreadLocal.withInitial { IntArray(6) }
     private external fun decodeEnvelope(frame: ByteArray, payloadSize: Int, output: IntArray): Int
     private external fun encodeSettingPacket(service: Int, enabled: Boolean): ByteArray
-    external fun legacySettingPacket(enabled: Boolean, alternate: Boolean, framed: Boolean): ByteArray
+    external fun legacySettingPacket(enabled: Boolean, alternate: Boolean): ByteArray
 
     fun complete(packet: ByteArray, size: Int = packet.size): Boolean = size in 12..packet.size &&
         AACPManager.hasExpectedHeader(packet) && packet[4] == 0x17.toByte() && packet[5] == 0.toByte() &&

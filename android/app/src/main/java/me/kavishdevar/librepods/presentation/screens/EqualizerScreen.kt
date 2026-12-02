@@ -154,9 +154,9 @@ fun EqualizerScreen(
         Spacer(modifier = Modifier.height(topPadding))
         val enabled = customEq.isEnabled()
         ChoiceList(
-            listOf(stringResource(R.string.recommended), stringResource(R.string.custom)),
-            selected = { (it == 1) == enabled }
-        ) { setCustomEqEnabled(it == 1) }
+            listOf(false, true), label = { stringResource(if (it) R.string.custom else R.string.recommended) },
+            selected = { it == enabled }, onSelect = setCustomEqEnabled
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

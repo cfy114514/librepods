@@ -74,7 +74,7 @@ def collect_sources(here, source, args, build):
         "TAKEOVER": between(service, "    fun takeOver(", "    @SuppressLint(\"MissingPermission\")\n    private fun performTakeover("),
         "CONNECT_TAKEOVER": function(service, "    private fun connectAudioForTakeover("),
         "SAVED_RECONNECT": function(service, "    fun reconnectFromSavedMac()"),
-        "CONNECT": between(service, "    fun connectAudio(context: Context, device: BluetoothDevice?)", "    fun setName(name: String)"),
+        "CONNECT": function(service, "    private fun connectAudioProfiles("),
         "PROFILE_OFFER": between(service, "    private fun withAudioProfile(", "    private fun acquireAudioProfile("),
         "PROFILE_DISPATCH": between(service, "                for (request in requests) {", "\n            }\n        } catch (_: java.util.concurrent.CancellationException)"),
         "PROFILE_FINISH": function(service, "            onFinished = {").replace("onFinished =", "val onFinished =", 1),

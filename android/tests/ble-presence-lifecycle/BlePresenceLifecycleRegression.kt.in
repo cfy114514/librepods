@@ -138,7 +138,11 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
     fun selectOther() { macAddress = OTHER; sharedPreferences.address = OTHER; audioProfileOwnership.select(OTHER) }
     fun close() { serviceResources.close() }
     fun publishControl() { BluetoothConnectionManager.aacpSocket = BluetoothSocket(BluetoothDevice(PEER)) }
-    fun queueDirect() = connectAudio(this, BluetoothDevice(PEER))
+    fun queueDirect() {
+        val target = BluetoothDevice(PEER)
+        val ticket = checkNotNull(audioProfileOwnership.beginExplicitConnectIfSelected(target.address))
+        connectAudioProfiles(this, target, ticket, socket = null, playWhenConnected = false)
+    }
     fun queueRelease() = disconnectAudio(this, BluetoothDevice(PEER))
     fun startSavedReconnect() = reconnectFromSavedMac()
     fun finishSavedReconnect() = manualContinuations.removeFirst().invoke()

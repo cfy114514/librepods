@@ -115,13 +115,14 @@ class EqStateTest {
         assertTrue(manager.eqOnMedia)
     }
 
-    @Test fun disconnectedEqEditsDoNotChangeTheDeviceCache() {
+    @Test fun disconnectedHeadphoneEqSendDoesNotChangeTheDeviceCache() {
         val previous = FloatArray(8) { 0.3f }
         manager.setHeadphoneEqState(previous, phone = false, media = true)
         val previousSocket = BluetoothConnectionManager.aacpSocket
         try {
             BluetoothConnectionManager.aacpSocket = null
-            manager.sendPhoneMediaEQ(FloatArray(8) { 0.9f }, 1, 2)
+            val packet = NativeEqualizer.encodeHeadphone(FloatArray(8) { 0.9f }, 1, 2)
+            assertFalse(manager.sendPacket(packet))
             assertArrayEquals(previous, manager.eqData, 0f)
             assertFalse(manager.eqOnPhone)
             assertTrue(manager.eqOnMedia)

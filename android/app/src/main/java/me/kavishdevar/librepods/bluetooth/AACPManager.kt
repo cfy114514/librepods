@@ -399,13 +399,8 @@ class AACPManager {
         this.callback = callback
     }
 
-    fun createDataPacket(data: ByteArray): ByteArray = HEADER_BYTES + data
-
-    fun createControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
-        NativeAacp.encodeControlCommand(identifier, data, framed = false)
-
     internal fun createFramedControlCommandPacket(identifier: Byte, data: ByteArray): ByteArray =
-        NativeAacp.encodeControlCommand(identifier, data, framed = true)
+        NativeAacp.encodeControlCommand(identifier, data)
 
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean =
         sendPacket(createFramedControlCommandPacket(identifier, value))
@@ -425,11 +420,8 @@ class AACPManager {
 
     fun sendRequestProximityKeys(type: Byte): Boolean {
         Log.d(TAG, "Requesting proximity keys of type: ${type.toString(16)}")
-        return sendPacket(NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type, framed = true))
+        return sendPacket(NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type))
     }
-
-    fun createRequestProximityKeysPacket(type: Byte): ByteArray =
-        NativeAacp.encodeStartupRequest(Opcodes.PROXIMITY_KEYS_REQ, type, framed = false)
 
     /** Dispatches a socket read and returns an owned packet only when it needs a diagnostic log. */
     internal fun receiveSocketPacket(
@@ -611,42 +603,19 @@ class AACPManager {
         }
 
     fun sendNotificationRequest(): Boolean =
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0, framed = true))
-
-    // A notification request is valid throughout the connection. All four flags are enabled.
-    fun createRequestNotificationPacket(): ByteArray =
-        NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0, framed = false)
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.REQUEST_NOTIFICATIONS, 0))
 
     fun sendSetFeatureFlagsPacket(): Boolean =
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0, framed = true))
-
-    fun createSetFeatureFlagsPacket(): ByteArray =
-        NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0, framed = false)
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.SET_FEATURE_FLAGS, 0))
 
     fun createHandshakePacket(): ByteArray = NativeAacp.handshakePacket()
 
-    fun createStartHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = false, framed = false)
-
-    fun createAlternateStartHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.legacySettingPacket(enabled = true, alternate = true, framed = false)
-
-    fun createStopHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.legacySettingPacket(enabled = false, alternate = false, framed = false)
-
-    fun createAlternateStopHeadTrackingPacket(): ByteArray =
-        RtBuddyHeadTracking.legacySettingPacket(enabled = false, alternate = true, framed = false)
-
     internal fun createFramedHeadTrackingPacket(enabled: Boolean, alternate: Boolean): ByteArray =
-        RtBuddyHeadTracking.legacySettingPacket(enabled, alternate, framed = true)
+        RtBuddyHeadTracking.legacySettingPacket(enabled, alternate)
 
-    fun createRenamePacket(name: String): ByteArray = createRenamePacket(name, framed = false)
-
-    internal fun createFramedRenamePacket(name: String): ByteArray = createRenamePacket(name, framed = true)
-
-    private fun createRenamePacket(name: String, framed: Boolean): ByteArray {
+    internal fun createFramedRenamePacket(name: String): ByteArray {
         require(me.kavishdevar.librepods.data.airPodsNameProblem(name) == null) { "Invalid AirPods name" }
-        return NativeAacp.encodeRename(name, framed)
+        return NativeAacp.encodeRename(name)
     }
 
     private val routingAddress = Regex("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
@@ -663,8 +632,8 @@ class AACPManager {
         SHOW_NEARBY_UI(4), REVERSE_TAKEOVER(5), ADD_DEVICE(6)
     }
 
-    private fun routingPacket(request: RoutingRequest, target: String, source: String? = null, framed: Boolean): ByteArray =
-        NativeAacp.encodeRoutingRequest(request.code, target, source, framed)
+    private fun routingPacket(request: RoutingRequest, target: String, source: String? = null): ByteArray =
+        NativeAacp.encodeRoutingRequest(request.code, target, source)
 
     private fun mediaRoutingRequest(streamingState: Boolean): RoutingRequest =
         if (streamingState) RoutingRequest.MEDIA_PLAYING else RoutingRequest.MEDIA_STOPPED
@@ -673,23 +642,15 @@ class AACPManager {
         if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "SELFMAC: ${selfMacAddress}, TARGETMAC: $targetMacAddress")
         Log.d(TAG, "Sending Media Information packet to $targetMacAddress")
-        return sendPacket(routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress, framed = true))
+        return sendPacket(routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress))
     }
-
-    fun createMediaInformationNewDevicePacket(
-        selfMacAddress: String,
-        targetMacAddress: String
-    ): ByteArray = routingPacket(RoutingRequest.NEW_DEVICE_MEDIA, targetMacAddress, selfMacAddress, framed = false)
-
-    fun createHijackRequestPacket(targetMacAddress: String): ByteArray =
-        routingPacket(RoutingRequest.TAKEOVER, targetMacAddress, framed = false)
 
     internal fun createMediaInformationData(selfMacAddress: String, streamingState: Boolean): ByteArray? {
         val self = me.kavishdevar.librepods.data.batteryHistoryIdentity(selfMacAddress) ?: return null
         val target = connectedDevices.asSequence()
             .mapNotNull { me.kavishdevar.librepods.data.batteryHistoryIdentity(it.mac) }
             .firstOrNull { it != self } ?: return null
-        return routingPacket(mediaRoutingRequest(streamingState), target, self, framed = true)
+        return routingPacket(mediaRoutingRequest(streamingState), target, self)
     }
 
     /** Capture one host list and preserve the established routing packet order. */
@@ -700,11 +661,11 @@ class AACPManager {
         return buildList {
             add(createFramedControlCommandPacket(ControlCommandIdentifiers.OWNS_CONNECTION.value, byteArrayOf(1)))
             targets.firstOrNull()?.let { target ->
-                add(routingPacket(RoutingRequest.MEDIA_STOPPED, target, self, framed = true))
-                if (!reverse) add(routingPacket(RoutingRequest.SHOW_NEARBY_UI, target, framed = true))
+                add(routingPacket(RoutingRequest.MEDIA_STOPPED, target, self))
+                if (!reverse) add(routingPacket(RoutingRequest.SHOW_NEARBY_UI, target))
             }
             val request = if (reverse) RoutingRequest.REVERSE_TAKEOVER else RoutingRequest.TAKEOVER
-            for (target in targets) add(routingPacket(request, target, framed = true))
+            for (target in targets) add(routingPacket(request, target))
         }
     }
 
@@ -718,25 +679,11 @@ class AACPManager {
         return current()
     }
 
-    fun createMediaInformationPacket(
-        selfMacAddress: String, targetMacAddress: String, streamingState: Boolean = true
-    ): ByteArray = routingPacket(mediaRoutingRequest(streamingState), targetMacAddress, selfMacAddress, framed = false)
-
-    fun createSmartRoutingShowUIPacket(targetMacAddress: String): ByteArray =
-        routingPacket(RoutingRequest.SHOW_NEARBY_UI, targetMacAddress, framed = false)
-
-    fun createHijackReversedPacket(targetMacAddress: String): ByteArray =
-        routingPacket(RoutingRequest.REVERSE_TAKEOVER, targetMacAddress, framed = false)
-
-
     fun sendAddTiPiDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
         if (!validRoutingAddresses(selfMacAddress, targetMacAddress)) return false
         Log.d(TAG, "Sending Add TiPi Device packet to $targetMacAddress")
-        return sendPacket(routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress, framed = true))
+        return sendPacket(routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress))
     }
-
-    fun createAddTiPiDevicePacket(selfMacAddress: String, targetMacAddress: String): ByteArray =
-        routingPacket(RoutingRequest.ADD_DEVICE, targetMacAddress, selfMacAddress, framed = false)
 
     data class ControlCommand(
         val identifier: Byte, val value: ByteArray
@@ -817,18 +764,6 @@ class AACPManager {
         }
     }
 
-    fun sendPhoneMediaEQ(eq: FloatArray, phone: Byte = 0x02.toByte(), media: Byte = 0x02.toByte()) {
-        if (eq.size != 8) throw IllegalArgumentException("EQ must be 8 floats")
-        val socket = BluetoothConnectionManager.aacpSocket ?: return
-        val generation = deviceStateGeneration
-        val ownedEq = eq.copyOf()
-        if (sendPacket(NativeEqualizer.encodeHeadphone(ownedEq, phone, media), socket)) {
-            setHeadphoneEqState(ownedEq, phone == 0x01.toByte(), media == 0x01.toByte()) {
-                isCurrentDeviceSession(generation) && socket === BluetoothConnectionManager.aacpSocket && socket.isConnected
-            }
-        }
-    }
-
     fun parseAudioSourceResponse(data: ByteArray): Pair<String, AudioSourceType> {
         val source = NativeAacp.decodeAudioSource(data)
         val typeByte = NativeAacp.senderMetadata(source)
@@ -851,7 +786,7 @@ class AACPManager {
 
     fun sendSomePacketIDontKnowWhatItIs() {
         // Enable equalizer settings on the device.
-        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.ENABLE_HEADPHONE_EQ, 0, framed = true))
+        sendPacket(NativeAacp.encodeStartupRequest(Opcodes.ENABLE_HEADPHONE_EQ, 0))
     }
 
     fun disconnected() {

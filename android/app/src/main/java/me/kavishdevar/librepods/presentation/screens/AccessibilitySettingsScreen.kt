@@ -19,7 +19,6 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,14 +51,11 @@ fun AccessibilitySettingsScreen(viewModel: AirPodsViewModel, navigateToPurchase:
         val hold = ControlCommandIdentifiers.CLICK_HOLD_INTERVAL
         val swipe = ControlCommandIdentifiers.VOLUME_SWIPE_INTERVAL
 
-        val swipeSelection = rememberSpeedSelection(swipeLabels, state.controlStates[swipe], firstValue = 1)
         SpeedChoices(
-            R.string.press_speed, R.string.press_speed_description, speedLabels,
-            rememberSpeedSelection(speedLabels, state.controlStates[press])
+            R.string.press_speed, R.string.press_speed_description, speedLabels, state.controlStates[press]
         ) { viewModel.setControlCommandByte(press, it) }
         SpeedChoices(
-            R.string.press_and_hold_duration, R.string.press_and_hold_duration_description, speedLabels,
-            rememberSpeedSelection(speedLabels, state.controlStates[hold])
+            R.string.press_and_hold_duration, R.string.press_and_hold_duration_description, speedLabels, state.controlStates[hold]
         ) { viewModel.setControlCommandByte(hold, it) }
 
         DeviceControlToggle(viewModel, state, ControlCommandIdentifiers.ONE_BUD_ANC_MODE,
@@ -105,38 +101,36 @@ fun AccessibilitySettingsScreen(viewModel: AirPodsViewModel, navigateToPurchase:
             enabled = state.isPremium
         )
 
-        if (state.capabilities.contains(Capability.SWIPE_FOR_VOLUME)) {
+        val canSwipe = Capability.SWIPE_FOR_VOLUME in state.capabilities
+        if (canSwipe) {
             DeviceControlToggle(viewModel, state, ControlCommandIdentifiers.VOLUME_SWIPE_MODE,
                 R.string.volume_control, R.string.volume_control_description)
-
-            SpeedChoices(
-                R.string.volume_swipe_speed, R.string.volume_swipe_speed_description, swipeLabels,
-                swipeSelection, firstValue = 1
-            ) { viewModel.setControlCommandByte(swipe, it) }
         }
-
+        SpeedChoices(
+            R.string.volume_swipe_speed, R.string.volume_swipe_speed_description, swipeLabels,
+            state.controlStates[swipe], firstValue = 1, visible = canSwipe
+        ) { viewModel.setControlCommandByte(swipe, it) }
     }
 }
-
-@Composable
-private fun rememberSpeedSelection(labels: List<String>, value: ByteArray?, firstValue: Int = 0): MutableState<String> =
-    remember {
-        val index = (value?.firstOrNull()?.toInt() ?: firstValue) - firstValue
-        mutableStateOf(labels.getOrNull(index) ?: labels.first())
-    }
 
 @Composable
 private fun SpeedChoices(
     title: Int,
     description: Int,
     labels: List<String>,
-    selection: MutableState<String>,
+    deviceValue: ByteArray?,
     firstValue: Int = 0,
+    visible: Boolean = true,
     onSelected: (Byte) -> Unit
 ) {
-    ChoiceList(labels, selected = { selection.value == labels[it] }, title = stringResource(title),
+    var selection by remember {
+        val index = (deviceValue?.firstOrNull()?.toInt() ?: firstValue) - firstValue
+        mutableStateOf(labels.getOrNull(index) ?: labels.first())
+    }
+    if (!visible) return
+    ChoiceList(labels.indices.toList(), label = { labels[it] }, selected = { selection == labels[it] }, title = stringResource(title),
         description = stringResource(description)) { index ->
-        selection.value = labels[index]
+        selection = labels[index]
         onSelected((firstValue + index).toByte())
     }
 }

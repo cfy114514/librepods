@@ -62,10 +62,12 @@ def main():
         print(f"Source SHA256 {hashlib.sha256(content).hexdigest()} {name}", flush=True)
     service = service_bytes.decode().replace("\r\n", "\n")
     bound_socket = "    private fun retireControlObservations()" in service
+    legacy_end = "    fun disconnectForCD()"
+    retire_end = legacy_end if legacy_end in service else "    private fun pauseConnectedProfile(profile: Int)"
     replacements = {
         "CONTROL_TYPES": between(service, "    private inner class ControlObservations(", "    private var lastBleBatteryStatus:"),
         "OBSERVATION_METHODS": between(service, "    /** No profile acquisition or reconnect: only a response from this live bound service. */", "    @SuppressLint(\"MissingPermission\")\n    internal fun isCurrentControlSocket("),
-        "RETIRE_OBSERVATIONS": between(service, "    private fun retireControlObservations()", "    fun disconnectForCD()") if bound_socket else "",
+        "RETIRE_OBSERVATIONS": between(service, "    private fun retireControlObservations()", retire_end) if bound_socket else "",
         "PUBLISH": between(service, "                    val healthSelection = connectionHealth.selection()?.takeIf { it.peer.equals(device.address, true) }", "                    this@AirPodsService.device = device"),
         "BEFORE_PUBLISH": "val packetGeneration = 0L" if bound_socket else "var observations: ControlObservations? = null",
         "CAPTURED": "binding" if bound_socket else "checkNotNull(observations)",

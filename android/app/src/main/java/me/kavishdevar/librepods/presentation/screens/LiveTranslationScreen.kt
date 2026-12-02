@@ -76,15 +76,11 @@ fun LiveTranslationScreen() {
                 onClick = if (idle && pairs.isNotEmpty()) ({ choosingSource = false }) else null)
         }
         Spacer(Modifier.height(16.dp))
-        StyledList {
-            TranslationOutput.entries.forEach { value ->
-                StyledListItem(name = stringResource(when (value) {
-                    TranslationOutput.AIRPODS -> R.string.translation_output_airpods
-                    TranslationOutput.CAPTIONS -> R.string.translation_output_captions
-                    TranslationOutput.SPEAKER -> R.string.translation_output_speaker
-                }), selected = (if (idle) output else state.output) == value, onClick = if (idle) ({ output = value }) else null)
-            }
-        }
+        ChoiceList(TranslationOutput.entries, label = { mode -> stringResource(when (mode) {
+            TranslationOutput.AIRPODS -> R.string.translation_output_airpods
+            TranslationOutput.CAPTIONS -> R.string.translation_output_captions
+            TranslationOutput.SPEAKER -> R.string.translation_output_speaker
+        }) }, selected = { (if (idle) output else state.output) == it }, onSelect = if (idle) ({ output = it }) else null)
         Spacer(Modifier.height(16.dp))
         StyledToggle(label = stringResource(R.string.live_translation), checked = state.phase in listOf(TranslationPhase.STARTING, TranslationPhase.LISTENING),
             enabled = state.phase != TranslationPhase.STOPPING && (!idle || (!loading && !discoveryError && source.isNotEmpty() && target.isNotEmpty())),

@@ -65,6 +65,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Single-call routing replies, shared observation sampling and simplified settings | 27,682 | −18.81% |
 | Connection island fix, Rust ATT routing and settings rendering | 27,674 | −18.83% |
 | Rust battery session framing, shared carousel layout and Android receiver cleanup | 27,592 | −19.07% |
+| Complete AACP send frames, shared capture sessions and settings choices | 27,481 | −19.40% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -161,5 +162,13 @@ Onboarding and Release Notes share the Material carousel frame and their centere
 FOSS and Play Debug each built and passed 736 JVM tests and Android Lint. Rust passed eleven unit tests, and the standalone lifecycle suites passed 315 cases. The release-note geometry harness matched native and preview drawing commands for 4,675 outlines.
 
 This checkpoint removes 82 more production lines. The source is 6,503 nonblank lines below the original count, with 10,545 lines remaining to reach half.
+
+Rust now emits only complete wire frames for AACP control commands, startup requests, device renames, audio routing and head tracking. The fixtures check the full frames, including the earlier encoders' payload bytes. The control decoder still accepts both bare packets and repeated headers.
+
+Live Listen and Live Translation share capture phases, lease IDs and retirement checks. Each feature supplies its own errors and publishes its own finished state. Startup settings and the camera listener share preference registration and rollback, and the settings lists reuse their existing themed rows with typed choices.
+
+Compared with `8f5836a`, all 16,898 frames in the host JNI comparison matched byte for byte. FOSS and Play Debug each passed 737 JVM tests and Android Lint. All 315 standalone lifecycle cases and eleven Rust unit tests passed. The 16 settings-choice comparisons matched row order, selection, availability and click behavior.
+
+This checkpoint removes another 111 nonblank production lines. The source is 6,614 lines below the original count, with 10,434 lines remaining to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

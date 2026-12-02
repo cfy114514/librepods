@@ -21,7 +21,6 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.LiveListenController
 import me.kavishdevar.librepods.audio.LiveListenError
 import me.kavishdevar.librepods.audio.LiveListenPhase
-import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
 import me.kavishdevar.librepods.services.LiveListenService
@@ -56,14 +55,10 @@ fun LiveListenScreen() {
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.live_listen_gain), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(8.dp))
-        StyledList {
-            listOf(0.5f, 1f, 1.5f, 2f).forEach { value ->
-                StyledListItem(name = "${value}×", selected = gain == value, onClick = {
-                    gain = value
-                    LiveListenController.gain = value
-                    preferences.edit { putFloat("live_listen_gain", value) }
-                })
-            }
+        ChoiceList(listOf(0.5f, 1f, 1.5f, 2f), label = { "${it}×" }, selected = { gain == it }) { value ->
+            gain = value
+            LiveListenController.gain = value
+            preferences.edit { putFloat("live_listen_gain", value) }
         }
         val error = if (microphone.denied) LiveListenError.PERMISSION else state.error
         if (error != null) {

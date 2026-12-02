@@ -135,13 +135,9 @@ fun BatteryHistoryScreen(showSession: Boolean = true) {
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.battery_history_expiry), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(8.dp))
-        StyledList {
-            listOf(1, 7, 30).forEach { days ->
-                StyledListItem(name = stringResource(R.string.battery_history_days, days), selected = state.days == days, onClick = {
-                    settings.edit { putInt("battery_history_days", days) }
-                    refreshOfflineWidgets(context)
-                })
-            }
+        ChoiceList(listOf(1, 7, 30), label = { stringResource(R.string.battery_history_days, it) }, selected = { state.days == it }) { days ->
+            settings.edit { putInt("battery_history_days", days) }
+            refreshOfflineWidgets(context)
         }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.battery_history_limitations), style = MaterialTheme.typography.bodySmall)

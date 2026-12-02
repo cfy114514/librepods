@@ -55,13 +55,13 @@ fun CameraControlScreen() {
     ScrollableSettingsPage {
         Text(stringResource(R.string.camera_remote_requirements), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        val actions = listOf(null, StemPressType.SINGLE_PRESS, StemPressType.LONG_PRESS)
         ChoiceList(
-            labels = listOf(R.string.off, R.string.press_once, R.string.press_and_hold_airpods).map { stringResource(it) },
-            selected = { selected == actions[it] }
-        ) { index ->
-            selected = actions[index]
-            prefs.edit { putString("camera_action", actions[index]?.name) }
+            listOf(null to R.string.off, StemPressType.SINGLE_PRESS to R.string.press_once,
+                StemPressType.LONG_PRESS to R.string.press_and_hold_airpods),
+            label = { stringResource(it.second) }, selected = { selected == it.first }
+        ) { (action, _) ->
+            selected = action
+            prefs.edit { putString("camera_action", action?.name) }
         }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.camera_control_description), style = MaterialTheme.typography.bodySmall)

@@ -1,7 +1,7 @@
 use super::{HEADER, invalid_packet};
 use jni::JNIEnv;
 use jni::objects::{JObject, JString};
-use jni::sys::{jboolean, jbyteArray, jint};
+use jni::sys::{jbyteArray, jint};
 use std::borrow::Cow;
 use std::ptr;
 
@@ -33,7 +33,6 @@ fn encode(
     request: jint,
     target: &str,
     source: &[u8],
-    framed: bool,
 ) -> Result<([u8; MAX_PACKET_SIZE], usize), &'static str> {
     let address = target_address(target).ok_or("Invalid TiPi target address")?;
     let (size, dictionary, parts): (usize, u8, &[&[u8]]) = match request {
@@ -98,12 +97,8 @@ fn encode(
     };
 
     let mut packet = [0; MAX_PACKET_SIZE];
-    let opcode_offset = if framed {
-        packet[..HEADER.len()].copy_from_slice(&HEADER);
-        HEADER.len()
-    } else {
-        0
-    };
+    let opcode_offset = HEADER.len();
+    packet[..opcode_offset].copy_from_slice(&HEADER);
     packet[opcode_offset] = SMART_ROUTING;
     let body_offset = opcode_offset + 2;
     let end = body_offset + size;
@@ -132,7 +127,6 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
     request: jint,
     target: JString,
     source: JString,
-    framed: jboolean,
 ) -> jbyteArray {
     crate::jni_or(env, ptr::null_mut(), |env| {
         let target_java = env.get_string(&target)?;
@@ -141,7 +135,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_encode
             .then(|| env.get_string(&source))
             .transpose()?;
         let source: Cow<'_, str> = source_java.as_ref().map_or(Cow::Borrowed(""), Cow::from);
-        let (packet, end) = encode(request, &target, source.as_bytes(), framed != 0)
+        let (packet, end) = encode(request, &target, source.as_bytes())
             .or_else(|message| invalid_packet(env, message))?;
         Ok(env.byte_array_from_slice(&packet[..end])?.into_raw())
     })

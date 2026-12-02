@@ -120,20 +120,7 @@ class AppListenerService: AccessibilityService() {
         if (!isCurrent()) return
         val shared = prefs
         if (preferenceRegistration == null) {
-            val registration = preferenceResources.track(DeferredRegistration {
-                shared.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
-            })
-            try {
-                shared.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
-                registration.didRegister()
-                preferenceRegistration = registration
-            } catch (error: Exception) {
-                // Unregister is safe even if a preferences implementation partially registered.
-                runCatching { shared.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener) }
-                registration.close()
-                preferenceResources.release(registration)
-                throw error
-            }
+            preferenceRegistration = preferenceResources.registerPreferenceListener(shared, preferenceChangeListener)
         }
         if (!isCurrent()) return
         val custom = shared.getString("custom_camera_package", null)

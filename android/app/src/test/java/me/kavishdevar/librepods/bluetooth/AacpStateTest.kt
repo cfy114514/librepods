@@ -167,14 +167,13 @@ class AacpStateTest {
         val identifier = 0xfe.toByte()
         val input = byteArrayOf(-1, 0, -128, 0, 3)
         val unframed = byteArrayOf(9, 0, identifier, -1, 0, -128, 0)
-        assertArrayEquals(unframed, manager.createControlCommandPacket(identifier, input))
         assertArrayEquals(header + unframed, manager.createFramedControlCommandPacket(identifier, input))
         for (packet in listOf(unframed, header + unframed, header + header + header + unframed + 5.toByte())) {
             val command = AACPManager.ControlCommand.fromByteArray(packet)
             assertEquals(identifier, command.identifier)
             assertArrayEquals(byteArrayOf(-1, 0, -128), command.value)
         }
-        val zero = manager.createControlCommandPacket(identifier, byteArrayOf())
+        val zero = manager.createFramedControlCommandPacket(identifier, byteArrayOf())
         assertArrayEquals(byteArrayOf(0), AACPManager.ControlCommand.fromByteArray(zero).value)
         assertThrows(IllegalArgumentException::class.java) {
             AACPManager.ControlCommand.fromByteArray(header + unframed.copyOf(6))
