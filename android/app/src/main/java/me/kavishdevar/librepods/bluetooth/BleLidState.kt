@@ -55,8 +55,12 @@ internal object ProcessBleLidHistory {
     private var disconnectedPeer: String? = null
     private var checkpoint: Checkpoint? = null
     private var restored: Opening? = null
+    private var loadedCheckpoint = false
+    private var resetBeforeLoad = false
 
     class Lease internal constructor() : Closeable {
+        fun prepare(openCheckpoint: () -> Checkpoint?) = ProcessBleLidHistory.prepare(this, openCheckpoint)
+
         fun observe(peer: String, irk: String?, timestampNanos: Long, lidOpen: Boolean, counter: Int): Boolean? =
             ProcessBleLidHistory.observe(this, peer, irk, timestampNanos, lidOpen, counter)
 
@@ -67,15 +71,29 @@ internal object ProcessBleLidHistory {
         override fun close() = ProcessBleLidHistory.release(this)
     }
 
-    @Synchronized fun claim(application: Any, openCheckpoint: () -> Checkpoint? = { null }): Lease {
+    @Synchronized fun claim(application: Any): Lease {
         if (this.application !== application) {
             this.application = application
             last = null
             disconnectedPeer = null
-            checkpoint = openCheckpoint()
-            restored = checkpoint?.read()
+            checkpoint = null
+            restored = null
+            loadedCheckpoint = false
+            resetBeforeLoad = false
         }
         return Lease().also { owner = it }
+    }
+
+    private fun prepare(lease: Lease, openCheckpoint: () -> Checkpoint?) {
+        synchronized(this) { if (owner !== lease || loadedCheckpoint) return }
+        val storage = openCheckpoint()
+        val saved = storage?.read()
+        synchronized(this) {
+            if (owner !== lease || loadedCheckpoint) return
+            checkpoint = storage
+            loadedCheckpoint = true
+            if (resetBeforeLoad) storage?.write(null) else restored = saved
+        }
     }
 
     @Synchronized private fun observe(
@@ -114,6 +132,7 @@ internal object ProcessBleLidHistory {
     @Synchronized private fun reset(lease: Lease, disconnectedPeer: String?): Boolean {
         if (owner !== lease || (disconnectedPeer != null && this.disconnectedPeer == disconnectedPeer)) return false
         this.disconnectedPeer = disconnectedPeer
+        if (!loadedCheckpoint) resetBeforeLoad = true
         if (restored != null || last?.lidOpen == true) checkpoint?.write(null)
         restored = null
         last?.lidOpen = null

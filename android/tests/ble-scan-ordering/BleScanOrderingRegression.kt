@@ -179,15 +179,19 @@ private fun coldRestartDoesNotReuseAnotherBootOrPeer() {
 }
 
 private fun coldRestartHonorsAnExplicitConnectionReset() {
-    val preferences = OpeningPreferences()
-    SystemClock.now = 900
-    saveColdOpening(preferences)
-    Fixture(runtimePreferences = preferences, bootCount = 3).use { successor ->
-        check(successor.manager.resetLidObservation(OWNER))
-        check(preferences.stored == null)
-        SystemClock.now = 2_000
-        successor.single(seen = 2_000, lidOpenCounter = 7)
-        check(successor.lids == listOf(true))
+    for (initiallyEnabled in listOf(false, true)) {
+        val preferences = OpeningPreferences()
+        SystemClock.now = 900
+        saveColdOpening(preferences)
+        Fixture(enabled = initiallyEnabled, runtimePreferences = preferences, bootCount = 3).use { successor ->
+            check(successor.manager.resetLidObservation(OWNER))
+            successor.adapter.isEnabled = true
+            successor.manager.startScanning()
+            check(preferences.stored == null)
+            SystemClock.now = 2_000
+            successor.single(seen = 2_000, lidOpenCounter = 7)
+            check(successor.lids == listOf(true))
+        }
     }
 }
 

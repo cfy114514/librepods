@@ -106,9 +106,7 @@ class BLEManager(private val context: Context) : Closeable {
         Log.e(TAG, "Unable to decrypt proximity data", it)
     })
     private val lidState = BleLidState()
-    private val popupLidHistory = context.applicationContext.let { application ->
-        ProcessBleLidHistory.claim(application) { PopupLidCheckpoint.open(application) }
-    }
+    private val popupLidHistory = ProcessBleLidHistory.claim(context.applicationContext)
     private val observationOrder = BleObservationOrder(STALE_DEVICE_TIMEOUT_MS)
     private val advertisementDeduplicator = BleAdvertisementDeduplicator()
 
@@ -211,6 +209,8 @@ class BLEManager(private val context: Context) : Closeable {
                 }
             }
 
+            // The service starts scans on IO. Load the last opening before a callback can arrive.
+            popupLidHistory.prepare { PopupLidCheckpoint.open(context.applicationContext) }
             synchronized(scanStateLock) {
                 if (!canStart()) return
                 mBluetoothLeScanner = scanner
