@@ -1,3 +1,4 @@
+use crate::equalizer::{HEADPHONE_FRAME_SIZE, headphone_frame_admission};
 use jni::JNIEnv;
 use jni::errors::{Error, Result as JniResult};
 use jni::objects::{JByteArray, JIntArray, JObject, JString, JValue};
@@ -70,7 +71,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             AUDIO_SOURCE | CUSTOM_EQ => 13,
             CONNECTED_DEVICES => CONNECTED_DEVICES_HEADER_SIZE,
             SMART_ROUTING_RESPONSE | HEAD_TRACKING => 12,
-            HEADPHONE_ACCOMMODATION => 140,
+            HEADPHONE_ACCOMMODATION => HEADPHONE_FRAME_SIZE,
             _ => 6,
         };
         if size < minimum {
@@ -102,6 +103,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_inspec
             STEM_PRESS => INVALID_STEM_PRESS_SIZE,
             AUDIO_SOURCE => pack_audio_source(&prefix[6..]),
             SMART_ROUTING_RESPONSE => routing_reply(env, packet, size)?,
+            HEADPHONE_ACCOMMODATION => headphone_frame_admission(size, prefix[6]) as jlong,
             HEAD_TRACKING => {
                 let declared = u16::from_le_bytes([prefix[10], prefix[11]]);
                 if prefix[5] != 0 || usize::from(declared) != size - minimum {

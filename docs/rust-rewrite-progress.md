@@ -466,4 +466,22 @@ FOSS and Play Debug each built and passed 812 JVM tests and Android Lint, includ
 16 KiB ZIP and ELF alignment checks. All four ABIs exported both new JNI methods.
 Native and preview drawing commands matched across 4,675 release-note outlines.
 
+## Headphone Accommodation frame admission
+
+The existing Rust frame inspector and the direct EQ decoder share the same exact-length
+and identifier checks. The inspector carries the result in its existing return value.
+Kotlin displays the existing diagnostics and checks session ownership before applying
+the received EQ values and notifying its observer.
+
+The host replay matched `07cbc0e` in all 42,848 scenarios. It covered every identifier,
+short, exact and oversized frames, raw floating-point bits, and session retirement during
+state publication. The before and after traces matched byte for byte, including warning
+text and callback order. Both host builds exported the same JNI interfaces.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. The Rust
+suite passed 35 tests, the standalone suites passed 352 scenarios, and the SDP hook
+fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks.
+Each of the four ABIs exported the same JNI entry points as the previous checkpoint.
+Native and preview drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

@@ -9,6 +9,8 @@ internal object NativeAacp {
     const val INVALID_HEADER = -1L
     const val SHORT_HEADER = -2L
     const val TRUNCATED_PAYLOAD = -3L
+    const val HEADPHONE_WRONG_SIZE = 1
+    const val HEADPHONE_WRONG_IDENTIFIER = 2
     const val INVALID_STEM_PRESS_SIZE = 0x10000
     const val VALID_RENAME = 0
     const val RENAME_TOO_LONG = 1

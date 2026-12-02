@@ -535,19 +535,21 @@ class AACPManager {
                 }
 
                 Opcodes.HEADPHONE_ACCOMMODATION -> {
-                    if (packet.size != 140) {
-                        Log.w(
-                            TAG,
-                            "Received HEADPHONE_ACCOMMODATION packet of unexpected size: ${packet.size}, expected 140"
-                        )
-                        return
-                    }
-                    if (packet[6] != 0x84.toByte()) {
-                        Log.w(
-                            TAG,
-                            "Received HEADPHONE_ACCOMMODATION packet with unexpected identifier: ${packet[6].toHexString()}, expected 0x84"
-                        )
-                        return
+                    when ((frame ushr 8).toInt()) {
+                        NativeAacp.HEADPHONE_WRONG_SIZE -> {
+                            Log.w(
+                                TAG,
+                                "Received HEADPHONE_ACCOMMODATION packet of unexpected size: ${packet.size}, expected 140"
+                            )
+                            return
+                        }
+                        NativeAacp.HEADPHONE_WRONG_IDENTIFIER -> {
+                            Log.w(
+                                TAG,
+                                "Received HEADPHONE_ACCOMMODATION packet with unexpected identifier: ${packet[6].toHexString()}, expected 0x84"
+                            )
+                            return
+                        }
                     }
 
                     val receivedEq = parseAndStoreHeadphoneEq(packet, current) ?: return

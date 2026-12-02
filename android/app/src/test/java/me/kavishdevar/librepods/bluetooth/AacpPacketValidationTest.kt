@@ -86,6 +86,21 @@ class AacpPacketValidationTest {
         }
     }
 
+    @Test fun headphoneFrameAdmissionKeepsLengthPrecedenceAndIdentifierClassification() {
+        val packet = ByteArray(140).apply {
+            byteArrayOf(4, 0, 4, 0, 0x53).copyInto(this)
+        }
+        for (identifier in 0..255) {
+            packet[6] = identifier.toByte()
+            assertEquals(NativeAacp.TRUNCATED_PAYLOAD, NativeAacp.inspectFrame(packet.copyOf(139)))
+            assertEquals(NativeAacp.HEADPHONE_WRONG_SIZE.toLong(), NativeAacp.inspectFrame(packet.copyOf(141)) ushr 8)
+            val expected = if (identifier == 0x84) 0 else NativeAacp.HEADPHONE_WRONG_IDENTIFIER
+            val frame = NativeAacp.inspectFrame(packet)
+            assertEquals(Opcodes.HEADPHONE_ACCOMMODATION, frame.toByte())
+            assertEquals(expected.toLong(), frame ushr 8)
+        }
+    }
+
     @Test fun validProximityKeysAndFirmwareSingleKeyReplyAreAccepted() {
         val irk = ByteArray(16) { it.toByte() }
         val enc = ByteArray(16) { (it + 16).toByte() }

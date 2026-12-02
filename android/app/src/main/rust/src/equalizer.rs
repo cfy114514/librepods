@@ -130,7 +130,25 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_decode
 const HEADPHONE_HEADER: [u8; 10] = [4, 0, 4, 0, 0x53, 0, 0x84, 0, 2, 2];
 const HEADPHONE_DATA_START: usize = HEADPHONE_HEADER.len() + 2;
 const BAND_BLOCK_SIZE: usize = 8 * size_of::<f32>();
-const HEADPHONE_FRAME_SIZE: usize = HEADPHONE_DATA_START + 4 * BAND_BLOCK_SIZE;
+pub(crate) const HEADPHONE_FRAME_SIZE: usize = HEADPHONE_DATA_START + 4 * BAND_BLOCK_SIZE;
+
+#[derive(PartialEq, Eq)]
+#[repr(u8)]
+pub(crate) enum HeadphoneFrameAdmission {
+    Valid = 0,
+    WrongSize = 1,
+    WrongIdentifier = 2,
+}
+
+pub(crate) fn headphone_frame_admission(size: usize, identifier: u8) -> HeadphoneFrameAdmission {
+    if size != HEADPHONE_FRAME_SIZE {
+        HeadphoneFrameAdmission::WrongSize
+    } else if identifier != HEADPHONE_HEADER[6] {
+        HeadphoneFrameAdmission::WrongIdentifier
+    } else {
+        HeadphoneFrameAdmission::Valid
+    }
+}
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_encodeHeadphone(
@@ -167,12 +185,12 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_decode
 ) -> jint {
     crate::jni_or(env, 0, |env| {
         let mut prefix = [0; HEADPHONE_DATA_START + BAND_BLOCK_SIZE];
-        let valid_size = env.get_array_length(&packet)? as usize == HEADPHONE_FRAME_SIZE;
-        if valid_size {
+        let size = env.get_array_length(&packet)? as usize;
+        if size == HEADPHONE_FRAME_SIZE {
             // The first block is the readback; the remaining three have unknown roles.
             env.get_byte_array_region(packet, 0, &mut prefix)?;
         }
-        if !valid_size || prefix[6] as u8 != HEADPHONE_HEADER[6] {
+        if headphone_frame_admission(size, prefix[6] as u8) != HeadphoneFrameAdmission::Valid {
             env.throw_new(
                 "java/lang/IllegalArgumentException",
                 "Invalid headphone accommodation packet",
