@@ -574,6 +574,55 @@ private fun serviceRecreationDoesNotReplayAnOpenLid() = Fixture().use { f ->
     } finally { successor.stopScanning() }
 }
 
+private fun lateCloseFromAnOverlappingManagerCannotRearmTheSuccessor() = Fixture().use { f ->
+    SystemClock.now = 2_000
+    f.single(seen = 2_000)
+    check(f.lids == listOf(true))
+
+    val oldCallback = checkNotNull(f.scanner.callback)
+    val decoding = CountDownLatch(1)
+    val resume = CountDownLatch(1)
+    f.beforeEncryptionKeyLookup = {
+        f.beforeEncryptionKeyLookup = null
+        decoding.countDown()
+        resume.await()
+    }
+    SystemClock.now = 3_000
+    val lateClose = thread(name = "retired-lid-decode", isDaemon = true) {
+        oldCallback.onScanResult(1, result(seen = 3_000, lidOpen = false))
+    }
+    var replacement: BLEManager? = null
+    try {
+        check(decoding.await(5, TimeUnit.SECONDS)) { "Old closed advertisement did not reach authenticated decode" }
+        replacement = f.startManager()
+        val replacementCallback = checkNotNull(f.scanner.callback)
+        check(replacementCallback !== oldCallback)
+
+        // Leave the old scanner registered while the replacement claims the application lease.
+        resume.countDown()
+        lateClose.join(5_000)
+        check(!lateClose.isAlive) { "Old closed advertisement did not finish decoding" }
+        check(f.lids == listOf(true)) { "Superseded scanner published a closed lid: ${f.lids}" }
+
+        f.manager.close()
+        check(f.scanner.callback === replacementCallback) { "Late cleanup stopped the replacement scanner" }
+        SystemClock.now = 4_000
+        f.single(seen = 4_000)
+        check(replacement.getMostRecentStatus()?.lastSeen == 4_000L)
+        check(f.lids == listOf(true)) { "Retired close rearmed the replacement's unchanged open lid" }
+
+        SystemClock.now = 5_000
+        f.single(seen = 5_000, lidOpen = false)
+        SystemClock.now = 6_000
+        f.single(seen = 6_000)
+        check(f.lids == listOf(true, false, true)) { "Genuine close/open was lost after service replacement" }
+    } finally {
+        resume.countDown()
+        lateClose.join(5_000)
+        replacement?.close()
+    }
+}
+
 private fun recreationRetainsOnlyThePopupWatermark() = Fixture().use { f ->
     SystemClock.now = 5_000; f.single(seen = 5_000)
     f.manager.stopScanning()
@@ -731,6 +780,7 @@ fun main() {
         "timeout cleanup does not revive delayed presence" to ::timeoutCleanupDoesNotRestoreDelayedPresence,
         "silence dismisses without rearming lid" to ::silenceDismissesWithoutRearmingTheLid,
         "service recreation does not replay an open lid" to ::serviceRecreationDoesNotReplayAnOpenLid,
+        "overlapping retired scan cannot rearm the replacement lid" to ::lateCloseFromAnOverlappingManagerCannotRearmTheSuccessor,
         "recreation retains only the popup watermark" to ::recreationRetainsOnlyThePopupWatermark,
         "recreation retains the classic disconnect boundary" to ::recreationRetainsTheClassicDisconnectBoundary,
         "replacement service does not share lid evidence with another identity" to ::replacementServiceDoesNotShareLidEvidenceWithAnotherIdentity,

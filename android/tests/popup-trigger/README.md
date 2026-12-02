@@ -13,11 +13,12 @@ and service ownership are bounded collaborators. Scan registration and platform
 callback ownership are additionally tested against full production `BLEManager` in
 `tests/ble-scan-ordering`; the full window implementation is tested separately.
 
-The 31 cases cover initial lid opening, manual/automatic dismissal, repeated lid
+The 33 cases cover initial lid opening, manual/automatic dismissal, repeated lid
 cycles, unchanged-advertisement dedup, obsolete close callbacks, failed attachment,
 constructor failure, queued permission/preference/peer/key/source/service retirement,
-BLE expiry and scanner restart during the same open lid state, explicit Classic
-disconnection, Bluetooth-disabled cold start, coalesced OFF/ON, and queued shutdown.
+BLE expiry and scanner restart during the same open lid state, duplicate Classic
+disconnection reports before and after a reported reconnection, Bluetooth-disabled
+cold start, coalesced OFF/ON, and queued shutdown.
 
 These checks do not establish Android Binder timing, overlay OEM restrictions, actual
 BLE delivery, or physical lid detection. BLE expiry dismisses the card while preserving

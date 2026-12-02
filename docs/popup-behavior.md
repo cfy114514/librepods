@@ -55,6 +55,13 @@ same record across a manager replacement and an event from the retired manager.
 All seven affected standalone suites passed 248 cases. FOSS and Play Debug each
 built and passed 812 JVM tests and Android Lint.
 
+The added overlap case completes an old manager's authenticated close after the
+successor takes ownership of popup history for the same application. The successor
+stays registered through the old manager's cleanup, suppresses a repeated open and
+accepts a new close/open cycle. The 41-case scan suite passes. Temporarily bypassing
+the owner check makes the overlap case fail when the retired manager publishes its
+late close.
+
 Manual follow-up should cover repeated lid openings while connected, process death
 with the lid still open, startup with Bluetooth disabled followed by enabling it,
 overlay denial and a later fresh lid transition, and dismissal while reconnecting.

@@ -38,6 +38,15 @@ The candidates were built from source commit `e63f6b0` as `1.0.6-airpods5.8-prev
 
 Both candidates contain the same 42 Rust JNI exports in each of the four Android ABIs. The four Rust libraries in each candidate total 2,066,876 bytes and their ELF load segments are aligned to 16 KiB. The FOSS release APK updated successfully on an isolated Android 36 x86_64 emulator. A cold start displayed the release notes and loaded the packaged Rust library.
 
+The December 3 branch build for `b8aec08` includes the bottom connection card fixes
+for BLE advertising gaps, service recreation in the same process, and repeated Classic
+disconnect reports. Android CI passed the signed FOSS build, JVM and lifecycle tests,
+and Android Lint. The downloadable APK matched the release signing fingerprint and
+both published SHA-256 checksums. It includes the required JNI exports in all four
+ABIs and passed 16 KiB ZIP and ELF alignment checks.
+[CI run](https://github.com/cfy114514/librepods/actions/runs/46934292595) ·
+[Signed FOSS artifact](https://github.com/cfy114514/librepods/actions/runs/46934292595/artifacts/15636512563)
+
 End-to-end Bluetooth checks still require an Android device paired with AirPods.
 
 Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
