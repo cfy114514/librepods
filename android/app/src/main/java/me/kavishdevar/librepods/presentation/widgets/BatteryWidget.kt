@@ -33,10 +33,9 @@ import me.kavishdevar.librepods.MainActivity
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.Battery
 import me.kavishdevar.librepods.data.BatteryHistorySnapshot
-import me.kavishdevar.librepods.data.BatteryHistoryStore
 import me.kavishdevar.librepods.data.displayBatteries
 
-class BatteryWidget : RefreshableWidget(OfflineWidgetUpdates.Kind.BATTERY, ACTION_REFRESH) {
+class BatteryWidget : RefreshableWidget(WidgetPublications.Kind.BATTERY, ACTION_REFRESH) {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         onUpdate(context, manager, intArrayOf(id))
     }
@@ -58,62 +57,71 @@ class BatteryWidget : RefreshableWidget(OfflineWidgetUpdates.Kind.BATTERY, ACTIO
             sendRefresh(context, BatteryWidget::class.java, ACTION_REFRESH)
         }
         @OptIn(ExperimentalMaterial3Api::class)
-        internal fun createViews(
-            context: Context, widgetId: Int, live: List<Battery> = emptyList(), liveAvailable: Boolean = false,
-            history: BatteryHistorySnapshot = BatteryHistoryStore(context).snapshot()
-        ): RemoteViews {
+        internal fun prepareViews(
+            context: Context, history: BatteryHistorySnapshot,
+            live: List<Battery> = emptyList(), liveAvailable: Boolean = false,
+            valid: () -> Boolean = { true }
+        ): WidgetPublications.Views {
             val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
             val showPhone = settings.getBoolean("show_phone_battery_in_widget", true)
-            val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
-            val sizing = batteryWidgetSizing(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), showPhone)
-            val batteries = displayBatteries(settings.getString("mac_address", "") ?: "", live, liveAvailable, history,
-                settings.getBoolean("show_battery_history", true), System.currentTimeMillis(),
-                settings.getInt("battery_history_days", 7).coerceIn(1, 30) * 86_400_000L)
-            val views = RemoteViews(context.packageName, R.layout.battery_widget)
+            val address = settings.getString("mac_address", "")
+            val showHistory = settings.getBoolean("show_battery_history", true)
+            val historyDays = settings.getInt("battery_history_days", 7)
+            val batteries = displayBatteries(address.orEmpty(), live, liveAvailable, history,
+                showHistory, System.currentTimeMillis(), historyDays.coerceIn(1, 30) * 86_400_000L)
+            val oldestHistory = batteries.filter { it.historical }.mapNotNull { it.observedAt }.minOrNull()
+            val phone = if (showPhone) context.getSystemService(BatteryManager::class.java) else null
+            val phoneLevel = phone?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+            val phoneCharging = phone?.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            views.setOnClickPendingIntent(R.id.battery_widget, open)
+            val manager = AppWidgetManager.getInstance(context)
             val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-            fun size(id: Int, dp: Float) {
-                views.setViewLayoutWidth(id, dp, TypedValue.COMPLEX_UNIT_DIP)
-                views.setViewLayoutHeight(id, dp, TypedValue.COMPLEX_UNIT_DIP)
-            }
+            return WidgetPublications.Views(valid = {
+                valid() && address.equals(settings.getString("mac_address", ""), ignoreCase = true) &&
+                    showPhone == settings.getBoolean("show_phone_battery_in_widget", true) &&
+                    showHistory == settings.getBoolean("show_battery_history", true) &&
+                    historyDays == settings.getInt("battery_history_days", 7)
+            }) { widgetId ->
+                val options = manager.getAppWidgetOptions(widgetId)
+                val sizing = batteryWidgetSizing(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                    options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT), showPhone)
+                val views = RemoteViews(context.packageName, R.layout.battery_widget)
+                views.setOnClickPendingIntent(R.id.battery_widget, open)
+                fun size(id: Int, dp: Float) {
+                    views.setViewLayoutWidth(id, dp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(id, dp, TypedValue.COMPLEX_UNIT_DIP)
+                }
 
-            fun show(meter: Meter, level: Int?, charging: Boolean, observedAt: Long? = null) {
-                val marker = if (observedAt != null) "*" else ""
-                val bolt = if (sizing.compact && charging) "⚡" else ""
-                val value = level?.let { "$it%$marker$bolt" } ?: "—"
-                val label = if (sizing.compact) "${context.getString(meter.shortName)}\n$value" else value
-                val name = context.getString(meter.nameRes)
-                val description = if (observedAt == null) "$name: $value" else context.getString(
-                    R.string.battery_historical_accessibility, name, level, dateFormat.format(Date(observedAt)))
-                views.setTextViewText(meter.text, label)
-                views.setTextViewTextSize(meter.text, TypedValue.COMPLEX_UNIT_SP, sizing.textSp)
-                views.setContentDescription(meter.text, description)
-                views.setProgressBar(meter.progress, 100, level ?: 0, false)
-                views.showView(meter.charging, charging && !sizing.compact)
-                size(meter.charging, if (sizing.circleDp < 90f) 16f else 20f)
+                fun show(meter: Meter, level: Int?, charging: Boolean, observedAt: Long? = null) {
+                    val marker = if (observedAt != null) "*" else ""
+                    val bolt = if (sizing.compact && charging) "⚡" else ""
+                    val value = level?.let { "$it%$marker$bolt" } ?: "—"
+                    val label = if (sizing.compact) "${context.getString(meter.shortName)}\n$value" else value
+                    val name = context.getString(meter.nameRes)
+                    val description = if (observedAt == null) "$name: $value" else context.getString(
+                        R.string.battery_historical_accessibility, name, level, dateFormat.format(Date(observedAt)))
+                    views.setTextViewText(meter.text, label)
+                    views.setTextViewTextSize(meter.text, TypedValue.COMPLEX_UNIT_SP, sizing.textSp)
+                    views.setContentDescription(meter.text, description)
+                    views.setProgressBar(meter.progress, 100, level ?: 0, false)
+                    views.showView(meter.charging, charging && !sizing.compact)
+                    size(meter.charging, if (sizing.circleDp < 90f) 16f else 20f)
+                }
+                batteries.forEachIndexed { index, battery ->
+                    show(Meter.entries[index], battery.level, battery.charging, if (battery.historical) battery.observedAt!! else null)
+                }
+                for (meter in Meter.entries) {
+                    views.showView(meter.circle, !sizing.compact)
+                    size(meter.circle, sizing.circleDp)
+                }
+                views.showView(R.id.phone_battery_widget_container, showPhone)
+                if (showPhone) show(Meter.PHONE, phoneLevel, phoneCharging)
+                views.showView(R.id.battery_history_widget_caption, oldestHistory != null)
+                if (oldestHistory != null) views.setTextViewText(R.id.battery_history_widget_caption,
+                    context.getString(R.string.battery_widget_history_caption, dateFormat.format(Date(oldestHistory))))
+                views
             }
-            batteries.forEachIndexed { index, battery ->
-                show(Meter.entries[index], battery.level, battery.charging, if (battery.historical) battery.observedAt!! else null)
-            }
-            for (meter in Meter.entries) {
-                views.showView(meter.circle, !sizing.compact)
-                size(meter.circle, sizing.circleDp)
-            }
-            views.showView(R.id.phone_battery_widget_container, showPhone)
-            if (showPhone) {
-                val manager = context.getSystemService(BatteryManager::class.java)
-                val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 }
-                val charging = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
-                show(Meter.PHONE, level, charging)
-            }
-            val oldestHistory = batteries.filter { it.historical }.mapNotNull { it.observedAt }.minOrNull()
-            views.showView(R.id.battery_history_widget_caption, oldestHistory != null)
-            if (oldestHistory != null) views.setTextViewText(R.id.battery_history_widget_caption,
-                context.getString(R.string.battery_widget_history_caption, dateFormat.format(Date(oldestHistory))))
-            return views
         }
     }
 }

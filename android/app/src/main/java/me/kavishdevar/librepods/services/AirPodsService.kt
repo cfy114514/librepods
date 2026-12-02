@@ -25,7 +25,6 @@ package me.kavishdevar.librepods.services
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Service
-import android.appwidget.AppWidgetManager
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -34,7 +33,6 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothSocket
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -57,8 +55,6 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
-import android.util.TypedValue
-import android.widget.RemoteViews
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -112,7 +108,6 @@ import me.kavishdevar.librepods.data.AirPodsBase
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.PopupWindow
-import me.kavishdevar.librepods.presentation.widgets.OfflineWidgetUpdates
 import me.kavishdevar.librepods.presentation.widgets.WidgetPublications
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
@@ -287,17 +282,17 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private val profileRequests = serviceResources.track(PendingProfileRequests<Int, AudioProfileAction, AudioProfileRequest>(
         setOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET), AudioProfileAction.entries.toSet(),
         onDiscard = { it.complete() }))
-    private val batteryWidgetUpdates = widgetUpdates(OfflineWidgetUpdates.Kind.BATTERY, "Battery", ::publishBatteryWidgetsSerial)
+    private val batteryWidgetUpdates = widgetUpdates(WidgetPublications.Kind.BATTERY, ::batteryWidgetViews)
     private val sleepTimerDeliveries = serviceResources.track(CoalescedWorkSession(
         Dispatchers.IO, windowMillis = 0,
         onError = { Log.w(TAG, "Sleep timer delivery failed", it) }, work = ::deliverSleepTimer))
-    private val noiseWidgetUpdates = widgetUpdates(OfflineWidgetUpdates.Kind.NOISE, "Noise", ::publishNoiseControlWidgetSerial)
+    private val noiseWidgetUpdates = widgetUpdates(WidgetPublications.Kind.NOISE, ::noiseWidgetViews)
 
-    private fun widgetUpdates(kind: OfflineWidgetUpdates.Kind, label: String, publish: () -> Unit) =
+    private fun widgetUpdates(kind: WidgetPublications.Kind, prepare: () -> WidgetPublications.Views) =
         serviceResources.track(CoalescedWorkSession(Dispatchers.IO,
-            onError = { Log.w(TAG, "$label widget refresh failed", it) }) {
-            WidgetPublications.offer(kind,
-                valid = { !serviceResources.isClosed && ServiceManager.getService() === this }, publish = publish)
+            onError = { Log.w(TAG, "$kind widget refresh failed", it) }) {
+            WidgetPublications.offer(this, kind,
+                valid = { !serviceResources.isClosed && ServiceManager.getService() === this }, prepare = prepare)
         })
 
     private fun <K : Any, V : Any> serialUpdates(keys: Set<K>, errorMessage: String, consume: (V) -> Unit) =
@@ -1669,11 +1664,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     }
 
     @SuppressLint("MissingPermission")
-    private fun publishBatteryWidgetsSerial() {
-        if (serviceResources.isClosed || ServiceManager.getService()?.let { it !== this } == true) return
-        val manager = AppWidgetManager.getInstance(this)
-        val ids = manager.getAppWidgetIds(ComponentName(this, BatteryWidget::class.java))
-        if (ids.isEmpty()) return
+    private fun batteryWidgetViews(): WidgetPublications.Views {
         val socket = BluetoothConnectionManager.aacpSocket
         val selectedAddress = sharedPreferences.getString("mac_address", "") ?: ""
         val aacpAvailable = checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
@@ -1683,14 +1674,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         val live = if (aacpAvailable) batteryNotification.getBattery() else status?.batteryReadings().orEmpty()
         val available = aacpAvailable || status != null
-        val history = batteryHistory.loadedSnapshot()
-        for (id in ids) {
-            if (serviceResources.isClosed || ServiceManager.getService()?.let { it !== this } == true) return
-            val views = BatteryWidget.createViews(this, id, live, available, history)
-            if (!selectedAddress.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true) ||
-                (aacpAvailable && (socket !== BluetoothConnectionManager.aacpSocket || !socket.isConnected)) ||
-                serviceResources.isClosed || ServiceManager.getService()?.let { it !== this } == true) return
-            manager.updateAppWidget(id, views)
+        return BatteryWidget.prepareViews(this, batteryHistory.loadedSnapshot(), live, available) {
+            selectedAddress.equals(sharedPreferences.getString("mac_address", ""), ignoreCase = true) &&
+                (!aacpAvailable || (socket === BluetoothConnectionManager.aacpSocket && socket.isConnected))
         }
     }
 
@@ -1727,31 +1713,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     fun updateNoiseControlWidget() { noiseWidgetUpdates.request() }
 
-    private fun publishNoiseControlWidgetSerial() {
-        if (serviceResources.isClosed || ServiceManager.getService() !== this) return
+    private fun noiseWidgetViews(): WidgetPublications.Views {
         val selected = sharedPreferences.getString("mac_address", "")
-        val manager = AppWidgetManager.getInstance(this)
-        val ids = manager.getAppWidgetIds(ComponentName(this, NoiseControlWidget::class.java))
-        if (ids.isEmpty()) return
         val modes = supportedListeningModes()
-        val views = NoiseControlWidget.createViews(this, modes)
-        val buttons = mapOf(1 to R.id.widget_off_button, 3 to R.id.widget_transparency_button,
-            4 to R.id.widget_adaptive_button, 2 to R.id.widget_anc_button)
-        modes.forEachIndexed { index, mode ->
-            val checked = ancNotification.status == mode
-            val shape = when (index) {
-                0 -> if (checked) R.drawable.widget_button_checked_shape_start else R.drawable.widget_button_shape_start
-                modes.lastIndex -> if (checked) R.drawable.widget_button_checked_shape_end else R.drawable.widget_button_shape_end
-                else -> if (checked) R.drawable.widget_button_checked_shape_middle else R.drawable.widget_button_shape_middle
-            }
-            val button = buttons.getValue(mode)
-            views.setInt(button, "setBackgroundResource", shape)
-            views.setViewLayoutMargin(button, RemoteViews.MARGIN_START, if (index == 0) 12f else 2f, TypedValue.COMPLEX_UNIT_DIP)
-            views.setViewLayoutMargin(button, RemoteViews.MARGIN_END, if (index == modes.lastIndex) 12f else 2f, TypedValue.COMPLEX_UNIT_DIP)
+        val mode = ancNotification.status
+        return WidgetPublications.Views(valid = { selected == sharedPreferences.getString("mac_address", "") }) {
+            NoiseControlWidget.createViews(this, modes, mode)
         }
-        if (serviceResources.isClosed || ServiceManager.getService() !== this ||
-            selected != sharedPreferences.getString("mac_address", "")) return
-        manager.updateAppWidget(ids, views)
     }
 
     fun isOffListeningModeEnabled(): Boolean = offListeningModeEnabled(sharedPreferences.all)

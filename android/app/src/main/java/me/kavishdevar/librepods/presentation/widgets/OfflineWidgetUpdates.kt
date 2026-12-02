@@ -1,18 +1,16 @@
 package me.kavishdevar.librepods.presentation.widgets
 
-import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import me.kavishdevar.librepods.data.BatteryHistoryStore
+import me.kavishdevar.librepods.presentation.widgets.WidgetPublications.Kind
 import me.kavishdevar.librepods.services.ServiceManager
 import me.kavishdevar.librepods.utils.CoalescedRequests
 import me.kavishdevar.librepods.utils.CoalescedWorkSession
 
 internal object OfflineWidgetUpdates {
-    enum class Kind { BATTERY, NOISE }
     private data class Input(val context: Context, val serviceVersion: Long)
     private val lock = Any()
     private val requests = CoalescedRequests<Kind, Input>(Kind.entries.toSet())
@@ -53,22 +51,12 @@ internal object OfflineWidgetUpdates {
         for (kind in Kind.entries) {
             val work = synchronized(lock) { requests.take(kind) } ?: continue
             try {
+                val context = work.value.context
                 val valid = { requests.isCurrent(work) && ServiceManager.isCurrentIdle(work.value.serviceVersion) }
-                WidgetPublications.offer(kind, valid, publish = {
-                    val context = work.value.context
-                    val manager = AppWidgetManager.getInstance(context)
-                    val provider = if (kind == Kind.BATTERY) BatteryWidget::class.java else NoiseControlWidget::class.java
-                    val ids = manager.getAppWidgetIds(ComponentName(context, provider))
-                    if (kind == Kind.BATTERY) {
-                        val history = BatteryHistoryStore(context).loadedSnapshot()
-                        for (id in ids) {
-                            if (!valid()) break
-                            val views = BatteryWidget.createViews(context, id, history = history)
-                            if (valid()) manager.updateAppWidget(id, views)
-                        }
-                    } else if (ids.isNotEmpty()) {
-                        val views = NoiseControlWidget.createViews(context, modes = emptyList())
-                        if (valid()) manager.updateAppWidget(ids, views)
+                WidgetPublications.offer(context, kind, valid, prepare = {
+                    when (kind) {
+                        Kind.BATTERY -> BatteryWidget.prepareViews(context, BatteryHistoryStore(context).loadedSnapshot())
+                        Kind.NOISE -> WidgetPublications.Views { NoiseControlWidget.createViews(context, emptyList()) }
                     }
                 }, onFinished = { complete(work) })
             } catch (error: Exception) {

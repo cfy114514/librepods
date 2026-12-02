@@ -6,10 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
-import me.kavishdevar.librepods.services.ServiceManager
 
 abstract class RefreshableWidget internal constructor(
-    private val kind: OfflineWidgetUpdates.Kind, private val refreshAction: String
+    private val kind: WidgetPublications.Kind, private val refreshAction: String
 ) : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == refreshAction) onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf())
@@ -17,12 +16,7 @@ abstract class RefreshableWidget internal constructor(
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val service = ServiceManager.getService()
-        when {
-            service == null -> OfflineWidgetUpdates.request(context, kind) { goAsync() }
-            kind == OfflineWidgetUpdates.Kind.BATTERY -> service.updateBatteryWidget()
-            else -> service.updateNoiseControlWidget()
-        }
+        OfflineWidgetUpdates.request(context, kind) { goAsync() }
     }
 }
 
