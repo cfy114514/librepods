@@ -152,6 +152,8 @@ jobs:
             2>&1 | tee build/ci-popup-trigger.log
           python3 tests/popup-service-window/run.py \
             2>&1 | tee build/ci-popup-service-window.log
+          python3 tests/glass-sheet/run.py \
+            2>&1 | tee build/ci-glass-sheet.log
 
       - name: Run Android Lint
         id: lint
