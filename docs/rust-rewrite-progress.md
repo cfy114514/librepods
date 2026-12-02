@@ -57,6 +57,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Profile registration, retired AACP sends and connection island | 25,999 | −23.75% |
 | Widget publication, Material backdrop and retired Quick Settings dialog | 25,440 | −25.38% |
 | Connected settings, camera form retirement and PCM16 fast path | 25,243 | −25.96% |
+| Live battery snapshots, TiPi routing scan and diagnostic collector | 25,196 | −26.10% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -94,4 +95,12 @@ Idle and stationary-pressed Liquid Glass buttons skip drag geometry and continue
 
 Rust reads PCM16 WAV blocks directly into its sample buffer. The new regression checks a full block, a short final block and the untouched output tail. On the Windows host JNI benchmark, 2,048-sample blocks went from 809 to 659 ns. The 1,024-sample playback block showed no clear improvement. FOSS and Play Debug each built and passed 629 JVM tests. The standalone WAV and Rust suites passed seven and eight cases respectively.
 
-Reaching half requires a further reduction of 8,196 lines. The next candidate is repeated live battery snapshot reads across the service's broadcasts, Bluetooth metadata and notifications. AirPods streaming, hearing controls for paired models, Quick Settings mode changes and Android frame timing still need a physical Android device.
+The battery state publishes one immutable list per changed reading set. BLE and AACP still preserve the last known percentages when a component becomes unavailable, and packet history still receives the original readings in wire order. The service reuses one list for broadcasts, Bluetooth metadata and the connection notification. The battery snapshot fixture covers duplicate reports, invalidation and old snapshot immutability. The BLE presence and disconnect notification harnesses passed 52 and 14 cases.
+
+Rust scans TiPi routing replies once and reads replies through 256 bytes into a stack buffer. Binary tag matching, device-type priority and independent event bits matched the reference across 2,560 generated replies. The Windows host JNI median for a synthetic 96-byte reply without tags went from 474 to 98 ns, and a 96-byte reply with all tags early went from 224 to 129 ns. Android timings remain to be measured.
+
+Liquid Glass icon buttons reuse the recorded inner-shadow layer when the outline, dimensions and radius are unchanged. Compose checks covered 160 cases, including fractional bounds and density changes. The Android 36 emulator matched the Settings back button at rest, dragged and settled in both themes. The largest mean channel difference while held was 0.0674 out of 255.
+
+The diagnostic collector shares subprocess setup and cleanup for one-shot commands and log capture. Standalone process tests verified stop, cancellation, timeout and replacement while an old capture retires. The emulator opened the troubleshooting guide, previewed a saved log, exposed Save and Share, and deleted the test entry. FOSS and Play Debug both built and passed 631 JVM tests.
+
+Reaching half requires a further reduction of 8,149 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
