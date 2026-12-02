@@ -105,8 +105,7 @@ import me.kavishdevar.librepods.data.HealthAudioProfile
 import me.kavishdevar.librepods.data.HealthProfileState
 import me.kavishdevar.librepods.data.canRecordBleBattery
 import me.kavishdevar.librepods.data.isAvailableReading
-import me.kavishdevar.librepods.data.systemHeadsetBatteryLevel
-import me.kavishdevar.librepods.data.appleHeadsetBatteryIndicator
+import me.kavishdevar.librepods.data.systemHeadsetBatteryReport
 import me.kavishdevar.librepods.data.nextListeningMode
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.data.CustomEq
@@ -1997,8 +1996,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     @SuppressLint("MissingPermission")
     private fun broadcastBatteryInformation(target: BluetoothDevice, batteryList: List<Battery>) {
         if (checkSelfPermission("android.permission.INTERACT_ACROSS_USERS") != PackageManager.PERMISSION_GRANTED) return
-        val batteryUnified = systemHeadsetBatteryLevel(batteryList) ?: return
-        val vendorIndicator = appleHeadsetBatteryIndicator(batteryUnified)
+        val report = systemHeadsetBatteryReport(batteryList)
+        val batteryUnified = report.percent ?: return
+        val vendorIndicator = report.vendorIndicator
 
         // Create arguments for vendor-specific event
         val arguments = arrayOf<Any>(
