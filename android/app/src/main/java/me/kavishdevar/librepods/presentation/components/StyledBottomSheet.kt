@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -34,7 +33,7 @@ fun StyledBottomSheet(
     onDismiss: () -> Unit,
     backdrop: LayerBackdrop,
     opaque: Boolean = false,
-    content: @Composable (innerBackdrop: LayerBackdrop, progress: Float) -> Unit
+    content: @Composable () -> Unit
 ) {
     if (!visible) return
 
@@ -67,19 +66,18 @@ fun StyledBottomSheet(
         containerColor = if (opaque) surfaceColor else Color.Transparent,
         dragHandle = {}, shape = shape, scrimColor = scrimColor, modifier = Modifier.padding(4.dp)
     ) {
-        val innerBackdrop = rememberLayerBackdrop()
         Box(
-            Modifier.fillMaxWidth().modalGlass(backdrop, innerBackdrop, shape, fill)
+            Modifier.fillMaxWidth().modalGlass(backdrop, exportedBackdrop = null, shape = shape, fill = fill)
                 .padding(top = 24.dp).padding(horizontal = 16.dp)
         ) {
-            content(innerBackdrop, progress)
+            content()
         }
     }
 }
 
-internal fun Modifier.modalGlass(backdrop: LayerBackdrop, inner: LayerBackdrop, shape: Shape, fill: Color): Modifier =
+internal fun Modifier.modalGlass(backdrop: LayerBackdrop, exportedBackdrop: LayerBackdrop?, shape: Shape, fill: Color): Modifier =
     clip(shape).drawBackdrop(
-        backdrop = backdrop, exportedBackdrop = inner, shape = { shape },
+        backdrop = backdrop, exportedBackdrop = exportedBackdrop, shape = { shape },
         effects = {
             vibrancy()
             blur(4.dp.toPx())

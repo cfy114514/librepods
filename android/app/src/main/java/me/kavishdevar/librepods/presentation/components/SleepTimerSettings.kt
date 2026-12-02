@@ -136,7 +136,7 @@ fun SleepTimerSettings(
         StyledBottomSheet(
             visible = true, onDismiss = { showSheet = false },
             backdrop = rememberLayerBackdrop(), opaque = true
-        ) { _, _ ->
+        ) {
             val duration = durationText.toIntOrNull()
             val canStart = duration != null && duration in timerMinutes && selectedMode in availableModes
 
