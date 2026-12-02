@@ -25,14 +25,6 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.EarDetectionReading
 import me.kavishdevar.librepods.bluetooth.NativeAacp
 
-enum class Enums(val value: ByteArray) {
-    NOISE_CANCELLATION(byteArrayOf(0x0d)),
-    PREFIX(byteArrayOf(0x04, 0x00, 0x04, 0x00)),
-    SETTINGS(byteArrayOf(0x09, 0x00)),
-    NOISE_CANCELLATION_PREFIX(PREFIX.value + SETTINGS.value + NOISE_CANCELLATION.value),
-    CONVERSATION_AWARENESS_RECEIVE_PREFIX(PREFIX.value + byteArrayOf(0x4b, 0x00, 0x02, 0x00)),
-}
-
 object BatteryComponent {
     const val LEFT = 4
     const val RIGHT = 2
@@ -84,8 +76,9 @@ enum class NoiseControlMode(val englishLabel: String, val labelRes: Int, val ico
     }
 }
 
-internal fun ByteArray.hasPrefix(prefix: ByteArray): Boolean =
-    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+private fun ByteArray.matchesNotification(length: Int, opcode: Byte): Boolean =
+    size == length && this[0] == 4.toByte() && this[1] == 0.toByte() &&
+        this[2] == 4.toByte() && this[3] == 0.toByte() && this[4] == opcode && this[5] == 0.toByte()
 
 class AirPodsNotifications {
     companion object {
@@ -117,12 +110,10 @@ class AirPodsNotifications {
     }
 
     class ANC {
-        private val notificationPrefix = Enums.NOISE_CANCELLATION_PREFIX.value
-
         var status: Int = 1
             private set
 
-        fun isANCData(data: ByteArray): Boolean = data.size == 11 && data.hasPrefix(notificationPrefix)
+        fun isANCData(data: ByteArray): Boolean = data.matchesNotification(11, 0x09) && data[6] == 0x0d.toByte()
 
         fun setStatus(data: ByteArray) {
             when (data.size) {
@@ -140,12 +131,12 @@ class AirPodsNotifications {
     }
 
     class BatteryNotification {
-        private val notificationPrefix = byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x04, 0x00)
+        private val packetReadings = IntArray(3 * 3)
         // Insertion order is the public widget and history order, regardless of packet order.
         private val readings = batteryComponents
             .associateWith { Battery(it, 0, BatteryStatus.DISCONNECTED) }.toMutableMap()
 
-        fun isBatteryData(data: ByteArray): Boolean = data.size == 22 && data.hasPrefix(notificationPrefix)
+        fun isBatteryData(data: ByteArray): Boolean = data.matchesNotification(22, 0x04)
 
         @Synchronized fun setBatteryDirect(
             leftLevel: Int,
@@ -177,9 +168,10 @@ class AirPodsNotifications {
 
         /** Atomically update live state and return the original readings for history. */
         @Synchronized internal fun updateFromPacket(data: ByteArray): List<Battery> {
-            val decoded = NativeAacp.batteryReadings(data) ?: return emptyList()
-            return decoded.map { packed ->
-                val reading = Battery(packed and 0xff, (packed ushr 8) and 0xff, packed ushr 16)
+            if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
+            return List(3) { index ->
+                val offset = index * 3
+                val reading = Battery(packetReadings[offset], packetReadings[offset + 1], packetReadings[offset + 2])
                 update(reading.component, reading.level) { reading }
                 reading
             }

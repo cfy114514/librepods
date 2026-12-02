@@ -25,15 +25,16 @@ class PacketNotificationsTest {
         val anc = AirPodsNotifications.ANC()
         val convo = AirPodsNotifications.ConversationalAwarenessNotification()
         val packets = listOf(
-            (byteArrayOf(4, 0, 4, 0, 4, 0) + ByteArray(16)) to battery::isBatteryData,
-            (byteArrayOf(4, 0, 4, 0, 6, 0, 0, 1)) to ear::isEarDetectionData,
-            (byteArrayOf(4, 0, 4, 0, 9, 0, 0x0D, 2, 0, 0, 0)) to anc::isANCData,
-            (byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1)) to convo::isConversationalAwarenessData
+            Triple(byteArrayOf(4, 0, 4, 0, 4, 0) + ByteArray(16), 6, battery::isBatteryData),
+            Triple(byteArrayOf(4, 0, 4, 0, 6, -1, 0, 1), 5, ear::isEarDetectionData),
+            Triple(byteArrayOf(4, 0, 4, 0, 9, 0, 0x0D, 2, 0, 0, 0), 7, anc::isANCData),
+            Triple(byteArrayOf(4, 0, 4, 0, 0x4B, 0, 2, 0, 0, 1), 8, convo::isConversationalAwarenessData)
         )
-        for ((packet, matches) in packets) {
+        for ((packet, prefixLength, matches) in packets) {
             assertTrue(matches(packet))
             for (length in packet.indices) assertFalse(matches(packet.copyOf(length)))
-            for (index in 0..4) {
+            assertFalse(matches(packet.copyOf(packet.size + 1)))
+            for (index in 0 until prefixLength) {
                 val wrong = packet.copyOf()
                 wrong[index] = (wrong[index].toInt() xor 0x80).toByte()
                 assertFalse(matches(wrong))
@@ -59,10 +60,13 @@ class PacketNotificationsTest {
         val battery = AirPodsNotifications.BatteryNotification()
         val data = byteArrayOf(4, 0, 4, 0, 4, 0, 3,
             4, 1, 69, 5, 1, -1, 1, 82, -1, 1, 4, 1, -1, 1, 1)
-        assertTrue(battery.updateFromPacket(data.copyOf(21)).isEmpty())
         val received = battery.updateFromPacket(data)
-        assertEquals(listOf(Battery(4, 69, 5), Battery(255, 82, 255), Battery(4, 255, 1)), received)
+        for (size in listOf(21, 23)) assertTrue(battery.updateFromPacket(data.copyOf(size)).isEmpty())
         assertEquals(Battery(4, 69, BatteryStatus.DISCONNECTED), battery.getBattery().first())
+        data[5] = -1
+        data[9] = 76
+        assertEquals(Battery(4, 76, 5), battery.updateFromPacket(data).first())
+        assertEquals(listOf(Battery(4, 69, 5), Battery(255, 82, 255), Battery(4, 255, 1)), received)
         val stored = BatteryHistorySnapshot().merge("11:22:33:44:55:66", received, 50)
         assertEquals(mapOf(4 to BatteryHistoryReading(69, 50)), stored.readings)
     }

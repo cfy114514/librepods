@@ -38,8 +38,8 @@ internal object NativeAacp {
     /** Returns the unsigned level or -1 for a packet outside the supported format. */
     external fun decodeConversationAwareness(packet: ByteArray): Int
 
-    /** Each reading packs unsigned component, level and status bytes, in that order. */
-    external fun batteryReadings(packet: ByteArray): IntArray?
+    /** Writes three unsigned component, level and status triples in wire order, or returns false for a wrong-sized packet. */
+    external fun decodeBatteryReadings(packet: ByteArray, readings: IntArray): Boolean
 
     /** Start and exclusive end offsets for the 11 information fields. */
     external fun informationRanges(packet: ByteArray): IntArray
