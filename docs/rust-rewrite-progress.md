@@ -621,4 +621,31 @@ checks and had the same 92 JNI exports on all four ABIs. The unsigned FOSS Relea
 passed its packaging checks. Native and preview drawing commands matched across
 4,675 release-note outlines.
 
+## Bluetooth peer identity and battery session decisions
+
+Rust validates the shared six-octet Bluetooth address and returns its canonical
+uppercase form. Kotlin retains its existing Unicode whitespace handling. A replay
+of 1,349,294 calls matched `07a09f2`, including every UTF-16 unit at every address
+position and on either edge. Canonical, already-uppercase strings reuse the input
+reference.
+
+An admitted battery report is read once for the first value and duplicate status
+of each bud. Rust returns both receipt decisions in one JNI call. Kotlin checks
+connection ownership, receipt age and ordering before reading the report and
+owns the observation queues and publication. The production replay matched both
+versions across 67,091 events and 33,968 accepted updates.
+
+Rust also classifies the display status of both connected buds in one call before
+Kotlin prepares a discharge projection. A host replay matched all 48,974 snapshots
+and all nine display states. The 44 disconnected and mismatched-device cases also
+ran without a native library.
+
+FOSS and Play Debug each built and passed 814 JVM tests and Android Lint. Rust
+passed 53 tests, the standalone suites passed 356 scenarios, and the SDP hook
+fixture passed. The BLE scan suite contains 42 cases, including reopening within
+one batch. Both Debug APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF
+alignment checks. The FOSS Release APK and Play Release bundle passed local
+packaging checks. Each ABI retained the previous 92 JNI exports and added three
+entry points. Native and preview drawing commands matched across 4,675 outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

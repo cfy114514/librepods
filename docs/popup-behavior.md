@@ -68,6 +68,11 @@ open after an advertising gap, after service recreation, and after a duplicate
 Classic disconnect following service replacement. Each failed the corresponding
 scanner assertion.
 
+The scan replay also covers an already-open lid followed by an older close and
+a newer open in one BLE batch. The current batch policy admits the newer open,
+then a separately delivered close and open can display one card. Processing the
+test batch in oldest-first order reproduces the unwanted second opening.
+
 Manual follow-up should cover repeated lid openings while connected, process death
 with the lid still open, startup with Bluetooth disabled followed by enabling it,
 overlay denial and a later fresh lid transition, and dismissal while reconnecting.
