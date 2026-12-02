@@ -18,43 +18,66 @@ internal class FossEntitlementState(private val onChanged: (BillingEntitlement) 
     private val mutable = MutableStateFlow(BillingEntitlement())
     val state = mutable.asStateFlow()
     private var revision = 0L
-    private var pendingUnlock = false
+    private var flags = 0
+    private val pendingUnlock get() = flags and NativeFossEntitlement.PENDING_UNLOCK != 0
 
     @Synchronized fun beginRead(): Long? = revision.takeUnless { pendingUnlock }
 
-    @Synchronized fun acceptRead(ticket: Long, premium: Boolean): Boolean {
-        if (pendingUnlock || ticket != revision) return false
-        publish(BillingEntitlement(ready = true, premium = premium))
-        return true
-    }
+    @Synchronized fun acceptRead(ticket: Long, premium: Boolean): Boolean =
+        transition(NativeFossEntitlement.ACCEPT_READ, ticket, premium)
 
     @Synchronized fun failRead(ticket: Long) {
-        if (!pendingUnlock && ticket == revision) publish(mutable.value.copy(failed = true))
+        transition(NativeFossEntitlement.FAIL_READ, ticket)
     }
 
     @Synchronized fun requestUnlock(): Long {
-        pendingUnlock = true
-        revision++
-        publish(BillingEntitlement(ready = true, premium = true))
+        transition(NativeFossEntitlement.REQUEST_UNLOCK)
+        // A synchronous observer may have replaced the ticket during publication.
         return revision
     }
 
     @Synchronized fun pendingUnlockTicket(): Long? = revision.takeIf { pendingUnlock }
 
     @Synchronized fun completeUnlock(ticket: Long) {
-        if (pendingUnlock && ticket == revision) {
-            pendingUnlock = false
-            revision++
-            publish(mutable.value.copy(failed = false))
-        }
+        transition(NativeFossEntitlement.COMPLETE_UNLOCK, ticket)
     }
 
     @Synchronized fun failUnlock(ticket: Long) {
-        if (pendingUnlock && ticket == revision) publish(mutable.value.copy(failed = true))
+        transition(NativeFossEntitlement.FAIL_UNLOCK, ticket)
     }
 
-    private fun publish(value: BillingEntitlement) {
+    private fun transition(event: Int, ticket: Long = 0L, premium: Boolean = false): Boolean {
+        val next = NativeFossEntitlement.transition(flags, event, revision, ticket, premium)
+        flags = next and NativeFossEntitlement.STATE_MASK
+        if (next and NativeFossEntitlement.ADVANCE_REVISION != 0) revision++
+        if (next and NativeFossEntitlement.PUBLISH == 0) return false
+        val value = BillingEntitlement(
+            ready = next and NativeFossEntitlement.READY != 0,
+            premium = next and NativeFossEntitlement.PREMIUM != 0,
+            failed = next and NativeFossEntitlement.FAILED != 0,
+        )
         mutable.value = value
         onChanged(value)
+        return true
     }
+}
+
+private object NativeFossEntitlement {
+    init { System.loadLibrary("librepods_core") }
+
+    const val ACCEPT_READ = 0
+    const val FAIL_READ = 1
+    const val REQUEST_UNLOCK = 2
+    const val COMPLETE_UNLOCK = 3
+    const val FAIL_UNLOCK = 4
+
+    const val READY = 1
+    const val PREMIUM = 2
+    const val FAILED = 4
+    const val PENDING_UNLOCK = 8
+    const val STATE_MASK = READY or PREMIUM or FAILED or PENDING_UNLOCK
+    const val ADVANCE_REVISION = 16
+    const val PUBLISH = 32
+
+    external fun transition(flags: Int, event: Int, revision: Long, ticket: Long, premium: Boolean): Int
 }

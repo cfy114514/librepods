@@ -436,4 +436,14 @@ Rust also tracks the order of the two pending stem-shortcut sides, selects and r
 
 FOSS and Play Debug each built and passed 808 JVM tests and Android Lint. The combined Rust suite passed 32 tests. Both APKs passed signature, ZIP integrity and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the new reconnect and dispatch entries.
 
+## Playback callbacks and FOSS entitlement transitions
+
+Rust decides whether to retry a pending play, suppress a callback caused by the app's own controls, or request audio ownership. The replay window is 2.5 seconds and the self-action window is 800 milliseconds. Android publishes playback flags, pairs media-key events, and reports audio state before the ordinary takeover decision. Recovery from a pause for another device updates the playback flags before checking for a takeover already in progress.
+
+The playback replay matched `0a17880` across 5,268 scenarios and 106,078 ordered events with the production media controller and simulated Android audio interfaces. It compared full state and event traces, including both timing boundaries, nullable configuration, calls and exceptions, deferred callbacks, and a replacement owner during a query or key dispatch.
+
+Rust admits FOSS reads and unlock results against the current ticket and computes the entitlement update. Kotlin synchronizes transitions, publishes `StateFlow` and calls observers synchronously. The host replay matched `0a17880` for 240,000 operations and 53,015 callbacks, including equal-state publications, reentrant observers, callback exceptions and signed revision wrap. Both implementations passed the eight focused tests.
+
+FOSS and Play Debug each built and passed 811 JVM tests and Android Lint. The Rust suite passed 35 tests, the standalone suites passed 346 scenarios, and the SDP hook fixture passed. Native and preview drawing commands matched across 4,675 release-note outlines. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks. All four ABIs exported the three new JNI entries.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

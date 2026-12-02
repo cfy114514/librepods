@@ -68,4 +68,22 @@ class FossEntitlementStateTest {
         state.completeUnlock(unlock)
         assertEquals(listOf(true, true), values)
     }
+
+    @Test fun reentrantUnlockObservesPublishedTicketAndStillEmitsEqualState() {
+        lateinit var state: FossEntitlementState
+        val callbacks = mutableListOf<Pair<Long?, BillingEntitlement>>()
+        var nestedTicket: Long? = null
+        state = FossEntitlementState { value ->
+            assertEquals(value, state.state.value)
+            assertNull(state.beginRead())
+            callbacks += state.pendingUnlockTicket() to value
+            if (callbacks.size == 1) nestedTicket = state.requestUnlock()
+        }
+
+        val ticket = state.requestUnlock()
+        val premium = BillingEntitlement(ready = true, premium = true)
+        assertEquals(listOf(1L to premium, 2L to premium), callbacks)
+        assertEquals(ticket, nestedTicket)
+        assertEquals(ticket, state.pendingUnlockTicket())
+    }
 }

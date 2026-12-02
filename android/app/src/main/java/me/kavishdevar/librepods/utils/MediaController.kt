@@ -65,7 +65,6 @@ object MediaController {
     var pausedForOtherDevice = false
 
     private var lastSelfActionAt: Long = 0L
-    private const val SELF_ACTION_IGNORE_MS = 800L
     private const val PLAYBACK_DEBOUNCE_MS = 300L
     private var lastKnownIsMusicActive: Boolean? = null
 
@@ -226,19 +225,21 @@ object MediaController {
         val now = SystemClock.uptimeMillis()
         if (BuildConfig.DEBUG) Log.d("MediaController", "Playback config changed, iPausedTheMedia: $iPausedTheMedia, isActive: $isActive, pausedForOtherDevice: $pausedForOtherDevice, lastKnownIsMusicActive: $lastKnownIsMusicActive")
 
-        if (!isActive && replayRequestedAt?.let { now - it < 2500L } == true) {
-            if (BuildConfig.DEBUG) Log.d("MediaController", "Music paused shortly after play with replay; retrying play")
-            replayRequestedAt = null
-            // This callback runs on Main with the state monitor; enqueue only.
-            replayCommands.offer(Unit, Runnable { playFor(session, false, false) { session.isActive } })
-            lastKnownIsMusicActive = true
-            return
-        }
-
-        if (now - lastSelfActionAt < SELF_ACTION_IGNORE_MS) {
-            if (BuildConfig.DEBUG) Log.d("MediaController", "Ignoring playback callback because it's likely caused by our own action (${now - lastSelfActionAt}ms since last self-action)")
-            lastKnownIsMusicActive = isActive
-            return
+        val replayAt = replayRequestedAt
+        when (NativeMediaPlayback.callbackTiming(now, isActive, replayAt != null, replayAt ?: 0L, lastSelfActionAt)) {
+            NativeMediaPlayback.RETRY_REPLAY -> {
+                if (BuildConfig.DEBUG) Log.d("MediaController", "Music paused shortly after play with replay; retrying play")
+                replayRequestedAt = null
+                // This callback runs on Main with the state monitor; enqueue only.
+                replayCommands.offer(Unit, Runnable { playFor(session, false, false) { session.isActive } })
+                lastKnownIsMusicActive = true
+                return
+            }
+            NativeMediaPlayback.SUPPRESS_SELF -> {
+                if (BuildConfig.DEBUG) Log.d("MediaController", "Ignoring playback callback because it's likely caused by our own action (${now - lastSelfActionAt}ms since last self-action)")
+                lastKnownIsMusicActive = isActive
+                return
+            }
         }
 
         val hasNewMusicOrMovie = musicOrMovie == true
@@ -250,7 +251,11 @@ object MediaController {
 
             if (isActive) {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Detected play while pausedForOtherDevice; attempting to take over")
-                if (!recentlyLostOwnership && hasNewMusicOrMovie) {
+                // Recover playback flags before checking whether a takeover is already in flight.
+                if (NativeMediaPlayback.takeoverDecision(
+                        isActive, hasNewMusicOrMovie, takingOver = false, previouslyActive = false,
+                        recentlyLostOwnership = recentlyLostOwnership
+                    ) == NativeMediaPlayback.TAKE_OVER) {
                     pausedForOtherDevice = false
                     userPlayedTheMedia = true
                     if (!pausedWhileTakingOver) {
@@ -276,11 +281,15 @@ object MediaController {
         }
 
         if (BuildConfig.DEBUG) Log.d("MediaController", "pausedWhileTakingOver: $pausedWhileTakingOver")
-        if (!pausedWhileTakingOver && isActive && hasNewMusicOrMovie && lastKnownIsMusicActive != true) {
-            if (!recentlyLostOwnership) {
+        when (NativeMediaPlayback.takeoverDecision(
+            isActive, hasNewMusicOrMovie, pausedWhileTakingOver, lastKnownIsMusicActive == true,
+            recentlyLostOwnership
+        )) {
+            NativeMediaPlayback.TAKE_OVER -> {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Music/movie is active and not pausedWhileTakingOver; requesting takeOver")
                 ServiceManager.getService()?.takeOver("music")
-            } else {
+            }
+            NativeMediaPlayback.BLOCKED_BY_LOSS -> {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Skipping take-over due to recent ownership loss")
             }
         }
@@ -421,4 +430,22 @@ object MediaController {
         if (playback?.session?.owner !== owner) return
         conversationVolumeLease?.stop(resumeMedia)
     }
+}
+
+private object NativeMediaPlayback {
+    init { System.loadLibrary("librepods_core") }
+
+    const val RETRY_REPLAY = 1
+    const val SUPPRESS_SELF = 2
+    const val TAKE_OVER = 1
+    const val BLOCKED_BY_LOSS = 2
+
+    external fun callbackTiming(
+        now: Long, active: Boolean, hasReplay: Boolean, replayAt: Long, lastSelfActionAt: Long
+    ): Int
+
+    external fun takeoverDecision(
+        active: Boolean, hasMedia: Boolean, takingOver: Boolean, previouslyActive: Boolean,
+        recentlyLostOwnership: Boolean
+    ): Int
 }
