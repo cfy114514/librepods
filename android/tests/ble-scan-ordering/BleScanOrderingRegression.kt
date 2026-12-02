@@ -197,6 +197,27 @@ private fun newestRotatingAddressWinsTheWholeBatch() = Fixture().use { f ->
     check(f.lids == listOf(false, true))
 }
 
+private fun reopeningWithinABatchDoesNotReplayAnOpenLid() = Fixture().use { f ->
+    val nextAddress = rotatingAddress()
+    SystemClock.now = 1_000; f.single(seen = 1_000)
+    check(f.lids == listOf(true))
+
+    SystemClock.now = 1_400
+    // The close is fresh and newer than the initial open, but older than the rotating address's open.
+    f.scanner.callback!!.onBatchScanResults(listOf(
+        result(ADDRESS, 1_175, lidOpen = false),
+        result(nextAddress, 1_325)))
+    check(f.lids == listOf(true)) { "The older close in the same batch replayed the open lid: ${f.lids}" }
+    val latest = checkNotNull(f.manager.getMostRecentStatus())
+    check(latest.lidOpen && latest.address == nextAddress && latest.lastSeen == 1_325L)
+    check(f.battery.map { it.lastSeen } == listOf(1_000L, 1_325L))
+
+    SystemClock.now = 1_600; f.single(seen = 1_600, lidOpen = false)
+    check(f.lids == listOf(true, false))
+    SystemClock.now = 1_800; f.single(address = nextAddress, seen = 1_800)
+    check(f.lids == listOf(true, false, true)) { "Separately delivered close and open did not rearm exactly once" }
+}
+
 private fun disconnectedTransitionSurvivesAddressRotation() = Fixture().use { f ->
     val nextAddress = rotatingAddress()
     SystemClock.now = 1_000; f.single(seen = 1_000, state = 4)
@@ -753,6 +774,7 @@ fun main() {
     val cases = listOf(
         "older same-address result cannot replace state" to ::olderSameAddressCannotChangeStatus,
         "newest rotating address wins the whole batch" to ::newestRotatingAddressWinsTheWholeBatch,
+        "reopening within a batch does not replay an open lid" to ::reopeningWithinABatchDoesNotReplayAnOpenLid,
         "disconnected transition survives address rotation" to ::disconnectedTransitionSurvivesAddressRotation,
         "first observation and unchanged rotation do not emit state changes" to ::firstObservationAndUnchangedRotationDoNotEmitStateChanges,
         "known address transitions use the latest identity state" to ::knownAddressTransitionsUseTheLatestIdentityState,
