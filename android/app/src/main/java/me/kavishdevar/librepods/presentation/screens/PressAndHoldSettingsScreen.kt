@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.NoiseControlMode
@@ -44,11 +43,11 @@ import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandId
 import me.kavishdevar.librepods.data.StemAction
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.presentation.components.ListItemOrientation
+import me.kavishdevar.librepods.presentation.components.LocalSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.components.StemShortcutSettings
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.components.rememberSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 
 @ExperimentalHazeMaterialsApi
@@ -60,10 +59,9 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
     val side = StemShortcutSide.fromString(name) ?: StemShortcutSide.RIGHT
     val longPressAction = if (side == StemShortcutSide.LEFT) state.leftAction else state.rightAction
     var pickerOpen by remember(side) { mutableStateOf(false) }
-    val backdrop = rememberLayerBackdrop()
-    val pageBackdrop = if (LocalDesignSystem.current == DesignSystem.Apple) Modifier.layerBackdrop(backdrop) else Modifier
+    val sheetBackdrop = rememberSheetPageBackdrop(requested = pickerOpen, source = side)
 
-    SettingsColumn(modifier = pageBackdrop.controlChoicesSurface()) {
+    SettingsColumn(modifier = sheetBackdrop.modifier.controlChoicesSurface()) {
         val actions = listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT)
         ChoiceList(
             labels = listOf(
@@ -78,16 +76,18 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
             else viewModel.setLongPressAction(side.id, action)
         }
 
-        StemShortcutSettings(
-            side = side,
-            active = longPressAction == StemAction.CUSTOM_SHORTCUT,
-            enabled = state.isPremium,
-            pickerOpen = pickerOpen,
-            onOpenPicker = { pickerOpen = true },
-            onDismissPicker = { pickerOpen = false },
-            onActivate = { viewModel.setLongPressAction(side.id, StemAction.CUSTOM_SHORTCUT) },
-            backdrop = backdrop,
-        )
+        CompositionLocalProvider(LocalSheetPageBackdrop provides sheetBackdrop) {
+            StemShortcutSettings(
+                side = side,
+                active = longPressAction == StemAction.CUSTOM_SHORTCUT,
+                enabled = state.isPremium,
+                pickerOpen = pickerOpen,
+                onOpenPicker = { pickerOpen = true },
+                onDismissPicker = { pickerOpen = false },
+                onActivate = { viewModel.setLongPressAction(side.id, StemAction.CUSTOM_SHORTCUT) },
+                backdrop = sheetBackdrop.layer,
+            )
+        }
         if (longPressAction == StemAction.DIGITAL_ASSISTANT) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.stem_shortcut_assistant_behavior),

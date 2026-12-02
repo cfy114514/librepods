@@ -12,17 +12,26 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -30,6 +39,35 @@ import com.kyant.backdrop.effects.vibrancy
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 
+internal val LocalSheetPageBackdrop = compositionLocalOf<SheetPageBackdrop?> { null }
+
+internal class SheetPageBackdrop(
+    val layer: LayerBackdrop,
+    val mountedSheets: MutableIntState,
+    private val recording: Boolean,
+) {
+    private val recorded = mutableStateOf(false)
+    val ready get() = !recording || recorded.value
+
+    val modifier = if (recording) {
+        Modifier.drawWithContent {
+            drawContent()
+            // The inner layerBackdrop has finished recording when drawContent returns.
+            if (!recorded.value && size.width > 0f && size.height > 0f) recorded.value = true
+        }.layerBackdrop(layer)
+    } else {
+        Modifier
+    }
+}
+
+@Composable
+internal fun rememberSheetPageBackdrop(requested: Boolean, source: Any): SheetPageBackdrop {
+    val layer = rememberLayerBackdrop()
+    val mountedSheets = remember { mutableIntStateOf(0) }
+    val recording = LocalDesignSystem.current == DesignSystem.Apple &&
+        (requested || mountedSheets.intValue > 0)
+    return remember(layer, recording, source) { SheetPageBackdrop(layer, mountedSheets, recording) }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +80,19 @@ fun StyledBottomSheet(
     content: @Composable () -> Unit
 ) {
     if (!visible) return
+
+    val page = LocalSheetPageBackdrop.current?.takeIf { it.layer === backdrop }
+    if (page != null) {
+        var mounted by remember { mutableStateOf(false) }
+        // A replacement page source needs a fresh recording for new sheets.
+        if (!page.ready && !mounted) return
+        // Keep recording until the dialog has been removed by ModalBottomSheet's disposal.
+        DisposableEffect(page.mountedSheets) {
+            mounted = true
+            page.mountedSheets.intValue++
+            onDispose { page.mountedSheets.intValue-- }
+        }
+    }
 
     val isDarkTheme = isSystemInDarkTheme()
     val allowDismiss by rememberUpdatedState(dismissEnabled)

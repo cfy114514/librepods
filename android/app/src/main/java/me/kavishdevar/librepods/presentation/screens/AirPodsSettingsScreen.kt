@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -81,7 +82,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
@@ -99,6 +99,7 @@ import me.kavishdevar.librepods.presentation.components.BatterySessionCard
 import me.kavishdevar.librepods.presentation.components.BatteryView
 import me.kavishdevar.librepods.presentation.components.CallControlSettings
 import me.kavishdevar.librepods.presentation.components.InfoRow
+import me.kavishdevar.librepods.presentation.components.LocalSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.components.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard
@@ -111,6 +112,7 @@ import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
 import me.kavishdevar.librepods.presentation.components.ToggleOption
+import me.kavishdevar.librepods.presentation.components.rememberSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsUiState
@@ -158,13 +160,15 @@ private fun AirPodsSettingsScreen(
     val context = LocalContext.current
     val sharedPreferences = remember(context) { context.getSharedPreferences("settings", MODE_PRIVATE) }
     val material = LocalDesignSystem.current == DesignSystem.Material
-    val backdrop = rememberLayerBackdrop()
-    val pageBackdrop = if (material) Modifier else Modifier.layerBackdrop(backdrop)
     var showScenes by remember(device) { mutableStateOf(false) }
     var showHealth by remember(state.selectedPeerVersion, state.serviceBindingId, state.isLocallyConnected) {
         mutableStateOf(false)
     }
     val insights = device?.takeIf { it.deviceInsightsEnabled }
+    val sheetBackdrop = rememberSheetPageBackdrop(
+        requested = (showScenes && device != null) || (showHealth && insights != null),
+        source = state.isLocallyConnected,
+    )
     val openDiagnostics = if (BuildConfig.PLAY_BUILD) null else ({
         showHealth = false
         navigate(Screen.Troubleshooting)
@@ -179,7 +183,7 @@ private fun AirPodsSettingsScreen(
         val listeningMode = state.controlStates[ControlCommandIdentifiers.LISTENING_MODE]?.firstOrNull()?.toInt()
 
         LazyColumn(
-            modifier = pageBackdrop
+            modifier = sheetBackdrop.modifier
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .padding(horizontal = 16.dp)
         ) {
@@ -396,29 +400,33 @@ private fun AirPodsSettingsScreen(
     } else {
         DisconnectedSettings(
             state.connectionSuccessful, bottomPadding, sharedPreferences, device, navigate,
-            onOpenHealth = if (insights != null) ({ showHealth = true }) else null, modifier = pageBackdrop,
+            onOpenHealth = if (insights != null) ({ showHealth = true }) else null,
+            modifier = sheetBackdrop.modifier,
         )
     }
 
-    if (showScenes && device != null) {
-        ScenePresetsDialog(
-            state.capabilities, state.isPremium, state.canApplyScenePresets, sceneApplication,
-            onApply = device::applyScenePreset, onDismiss = { showScenes = false }, backdrop = backdrop,
-        )
-    }
+    CompositionLocalProvider(LocalSheetPageBackdrop provides sheetBackdrop) {
+        if (showScenes && device != null) {
+            ScenePresetsDialog(
+                state.capabilities, state.isPremium, state.canApplyScenePresets, sceneApplication,
+                onApply = device::applyScenePreset, onDismiss = { showScenes = false },
+                backdrop = sheetBackdrop.layer,
+            )
+        }
 
-    if (showHealth && insights != null) {
-        StyledBottomSheet(visible = true, onDismiss = { showHealth = false }, backdrop = backdrop, opaque = material) {
-            Column(Modifier.heightIn(max = 560.dp)) {
-                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    ObservedConnectionHealthCard(
-                        state.selectedPeer ?: sharedPreferences.getString("mac_address", null),
-                        state.selectedPeerVersion, state.serviceBindingId, insights::captureConnectionHealth,
-                        onOpenDiagnostics = openDiagnostics,
-                    )
-                }
-                TextButton(onClick = { showHealth = false }, modifier = Modifier.align(Alignment.End)) {
-                    Text(stringResource(android.R.string.ok))
+        if (showHealth && insights != null) {
+            StyledBottomSheet(visible = true, onDismiss = { showHealth = false }, backdrop = sheetBackdrop.layer, opaque = material) {
+                Column(Modifier.heightIn(max = 560.dp)) {
+                    Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        ObservedConnectionHealthCard(
+                            state.selectedPeer ?: sharedPreferences.getString("mac_address", null),
+                            state.selectedPeerVersion, state.serviceBindingId, insights::captureConnectionHealth,
+                            onOpenDiagnostics = openDiagnostics,
+                        )
+                    }
+                    TextButton(onClick = { showHealth = false }, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(android.R.string.ok))
+                    }
                 }
             }
         }
