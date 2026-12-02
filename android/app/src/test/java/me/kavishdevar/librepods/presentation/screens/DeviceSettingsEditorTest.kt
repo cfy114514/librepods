@@ -1,6 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens
 
-import me.kavishdevar.librepods.data.HearingAidSettings
+import me.kavishdevar.librepods.data.HearingSettings
 import me.kavishdevar.librepods.data.encodeHearingAidSettings
 import me.kavishdevar.librepods.data.parseHearingAidSettingsResponse
 import org.junit.Assert.*
@@ -82,13 +82,12 @@ class DeviceSettingsEditorTest {
         val callbacks = mutableListOf<() -> Unit>()
         val packets = mutableListOf<ByteArray>()
         val source = ByteArray(104)
-        val original = HearingAidSettings(
-            FloatArray(8) { 0.25f }, FloatArray(8) { -0.5f },
-            0.4f, 0.8f, 0f, 0f, false, false, 0f, 0f, 0.4f, 0.4f, 0f
-        )
-        val latest = original.copy(leftEQ = FloatArray(8) { 0.33333f })
+        val form = HearingForm(gain = 0.4f, balance = 0.4f, tone = 0f, ownVoice = 0f,
+            leftEq = FloatArray(8) { 0.25f }, rightEq = FloatArray(8) { -0.5f })
+        val original = form.settings(HearingPage.Adjustments)
+        val latest = original.copy(left = original.left.copy(eq = FloatArray(8) { 0.33333f }))
         var displayed = latest
-        val editor = DeviceSettingsEditor<HearingAidSettings>(
+        val editor = DeviceSettingsEditor<HearingSettings>(
             schedule = { _, action ->
                 callbacks += action
                 val cancel: () -> Unit = {}
@@ -100,18 +99,41 @@ class DeviceSettingsEditorTest {
         editor.userEdited(original)
         editor.userEdited(latest)
         val echo = parseHearingAidSettingsResponse(
-            encodeHearingAidSettings(source, original.copy(leftEQ = FloatArray(8) { 0.33f }))!!
+            encodeHearingAidSettings(source, original.copy(left = original.left.copy(eq = FloatArray(8) { 0.33f })))!!
         )!!
         // The protocol derives average gain from the two sides, changing 0.4 to 0.6.
+        assertEquals(0.4f, form.gain, 0f)
         assertEquals(0.6f, echo.netAmplification, 0.00001f)
         assertFalse(editor.applyDeviceUpdate { displayed = echo })
         callbacks.forEach { it() }
         assertEquals(latest, displayed)
         assertEquals(1, packets.size)
         val sent = parseHearingAidSettingsResponse(packets.single())!!
-        assertArrayEquals(latest.leftEQ, sent.leftEQ, 0f)
-        assertArrayEquals(latest.rightEQ, sent.rightEQ, 0f)
-        assertEquals(latest.leftAmplification, sent.leftAmplification, 0f)
-        assertEquals(latest.rightAmplification, sent.rightAmplification, 0f)
+        assertArrayEquals(latest.left.eq, sent.left.eq, 0f)
+        assertArrayEquals(latest.right.eq, sent.right.eq, 0f)
+        assertEquals(latest.left.amplification, sent.left.amplification, 0f)
+        assertEquals(latest.right.amplification, sent.right.amplification, 0f)
+    }
+
+    @Test fun hearingPagesKeepTheirChannelAndVoicePolicies() {
+        val form = HearingForm(gain = 0.25f, balance = -0.125f, deviceLeftGain = 0.1f, deviceRightGain = 0.2f,
+            leftEq = FloatArray(8) { 2f }, rightEq = FloatArray(8) { 3f }, ownVoice = 0.75f, enabled = true)
+        val adjustments = form.settings(HearingPage.Adjustments)
+        assertEquals(0.375f, adjustments.left.amplification, 0f)
+        assertEquals(0.25f, adjustments.right.amplification, 0f)
+        assertSame(form.rightEq, adjustments.right.eq)
+        assertEquals(0.75f, adjustments.ownVoiceAmplification!!, 0f)
+
+        val hearingTest = form.settings(HearingPage.Test)
+        assertEquals(form.deviceLeftGain, hearingTest.left.amplification, 0f)
+        assertEquals(form.deviceRightGain, hearingTest.right.amplification, 0f)
+        assertSame(form.rightEq, hearingTest.right.eq)
+
+        val transparency = form.settings(HearingPage.Transparency)
+        assertTrue(transparency.enabled)
+        assertEquals(adjustments.left, transparency.left)
+        assertEquals(adjustments.right.amplification, transparency.right.amplification, 0f)
+        assertSame(form.leftEq, transparency.right.eq)
+        assertNull(transparency.ownVoiceAmplification)
     }
 }

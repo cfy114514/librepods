@@ -150,7 +150,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_decode(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_write(
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_writeFrame(
     mut env: JNIEnv,
     _object: JObject,
     frame: JByteArray,
@@ -158,7 +158,14 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_write(
     enabled: jboolean,
     left: JFloatArray,
     right: JFloatArray,
-    controls: JFloatArray,
+    left_amplification: f32,
+    left_tone: f32,
+    left_boost: jboolean,
+    left_noise: f32,
+    right_amplification: f32,
+    right_tone: f32,
+    right_boost: jboolean,
+    right_noise: f32,
     has_voice: jboolean,
     voice: f32,
 ) {
@@ -172,10 +179,8 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_write(
         .map_err(|e| e.throw(env))?;
         let mut left_values = [0f32; 2 * BANDS];
         let mut right_values = [0f32; 2 * BANDS];
-        let mut tuning = [0f32; 8];
         env.get_float_array_region(&left, 0, &mut left_values[..left_len])?;
         env.get_float_array_region(&right, 0, &mut right_values[..right_len])?;
-        env.get_float_array_region(&controls, 0, &mut tuning)?;
 
         let (mut bytes, length) = read_frame(env, &frame)?;
         write(
@@ -184,7 +189,16 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeHearing_write(
             enabled != 0,
             &left_values[..left_len],
             &right_values[..right_len],
-            &tuning,
+            &[
+                left_amplification,
+                left_tone,
+                f32::from(left_boost != 0),
+                left_noise,
+                right_amplification,
+                right_tone,
+                f32::from(right_boost != 0),
+                right_noise,
+            ],
             (has_voice != 0).then_some(voice),
         )
         .map_err(|e| e.throw(env))?;

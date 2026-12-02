@@ -9,8 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.ATTHandles
-import me.kavishdevar.librepods.data.HearingAidSettings
-import me.kavishdevar.librepods.data.TransparencySettings
+import me.kavishdevar.librepods.data.HearingChannel
+import me.kavishdevar.librepods.data.HearingSettings
 import me.kavishdevar.librepods.data.encodeHearingAidSettings
 import me.kavishdevar.librepods.data.encodeTransparencySettings
 import me.kavishdevar.librepods.data.parseHearingAidSettingsResponse
@@ -34,27 +34,22 @@ internal data class HearingForm(
     val enabled: Boolean = false,
     val initialized: Boolean = false
 ) : Serializable {
-    private val leftGain get() = gain + if (balance < 0f) -balance else 0f
-    private val rightGain get() = gain + if (balance > 0f) balance else 0f
+    private companion object {
+        // Keep drafts saved by rememberSaveable readable across the packet model change.
+        private const val serialVersionUID = -7065737695561194551L
+    }
 
-    fun hearingAid(preserveEarGains: Boolean) = HearingAidSettings(
-        leftEQ = leftEq, rightEQ = rightEq,
-        leftAmplification = if (preserveEarGains) deviceLeftGain else leftGain,
-        rightAmplification = if (preserveEarGains) deviceRightGain else rightGain,
-        leftTone = tone, rightTone = tone, leftConversationBoost = boost, rightConversationBoost = boost,
-        leftAmbientNoiseReduction = noise, rightAmbientNoiseReduction = noise,
-        netAmplification = if (preserveEarGains) deviceLeftGain + deviceRightGain / 2 else gain,
-        balance = if (preserveEarGains) 0.5f + (deviceRightGain - deviceLeftGain) / 2 else balance,
-        ownVoiceAmplification = ownVoice
-    )
-
-    fun transparency() = TransparencySettings(
-        enabled = enabled, leftEQ = leftEq, rightEQ = leftEq,
-        leftAmplification = leftGain, rightAmplification = rightGain,
-        leftTone = tone, rightTone = tone, leftConversationBoost = boost, rightConversationBoost = boost,
-        leftAmbientNoiseReduction = noise, rightAmbientNoiseReduction = noise,
-        netAmplification = gain, balance = balance
-    )
+    fun settings(page: HearingPage): HearingSettings {
+        val transparency = page == HearingPage.Transparency
+        val preserveEarGains = page == HearingPage.Test
+        val leftGain = if (preserveEarGains) deviceLeftGain else gain + if (balance < 0f) -balance else 0f
+        val rightGain = if (preserveEarGains) deviceRightGain else gain + if (balance > 0f) balance else 0f
+        return HearingSettings(
+            left = HearingChannel(leftEq, leftGain, tone, boost, noise),
+            right = HearingChannel(if (transparency) leftEq else rightEq, rightGain, tone, boost, noise),
+            enabled = transparency && enabled, ownVoiceAmplification = if (transparency) null else ownVoice
+        )
+    }
 }
 
 internal enum class HearingPage(val handle: ATTHandles) {
@@ -84,35 +79,36 @@ internal fun rememberHearingDraft(
 ): HearingDraft {
     val source = read()
     val state = rememberSaveable { mutableStateOf(HearingForm()) }
+    val transparency = page == HearingPage.Transparency
     val editor = rememberDeviceSettingsEditor<Pair<ByteArray, HearingForm>> { (original, form) ->
-        val bytes = when (page) {
-            HearingPage.Transparency -> encodeTransparencySettings(form.transparency())
-            else -> encodeHearingAidSettings(original, form.hearingAid(preserveEarGains = page == HearingPage.Test))
-        }
+        val settings = form.settings(page)
+        val bytes = if (transparency) encodeTransparencySettings(settings) else encodeHearingAidSettings(original, settings)
         if (bytes != null) write(page.handle, bytes)
     }
     LaunchedEffect(source) {
         val current = read()
-        if (page == HearingPage.Transparency) {
-            val p = parseTransparencySettingsResponse(current) ?: return@LaunchedEffect
-            editor.applyDeviceUpdate {
+        val p = if (transparency) parseTransparencySettingsResponse(current) else parseHearingAidSettingsResponse(current)
+        if (p == null) {
+            if (page == HearingPage.Test) Log.w("UpdateHearingTestScreen", "Failed to parse hearing aid settings from notification")
+            return@LaunchedEffect
+        }
+        editor.applyDeviceUpdate {
+            val left = p.left
+            state.value = if (transparency) {
                 Log.d("TransparencySettings", "Initial transparency settings: $p")
-                state.value = HearingForm(p.netAmplification, p.balance, p.leftTone, p.leftAmbientNoiseReduction,
-                    p.leftConversationBoost, p.leftEQ, enabled = p.enabled, initialized = true)
+                HearingForm(p.netAmplification, p.balance, left.tone, left.noiseReduction,
+                    left.conversationBoost, left.eq, enabled = p.enabled, initialized = true)
+            } else {
+                HearingForm(p.netAmplification, p.balance, left.tone, left.noiseReduction,
+                    left.conversationBoost, left.eq, p.right.eq, left.amplification, p.right.amplification,
+                    ownVoice = checkNotNull(p.ownVoiceAmplification), initialized = true)
             }
-        } else {
-            val p = parseHearingAidSettingsResponse(current)
-            if (p != null) editor.applyDeviceUpdate {
-                state.value = HearingForm(p.netAmplification, p.balance, p.leftTone, p.leftAmbientNoiseReduction,
-                    p.leftConversationBoost, p.leftEQ, p.rightEQ, p.leftAmplification, p.rightAmplification,
-                    ownVoice = p.ownVoiceAmplification, initialized = true)
-                if (page == HearingPage.Test) Log.d("UpdateHearingTestScreen", "Updated hearing aid settings from notification")
-            } else if (page == HearingPage.Test) Log.w("UpdateHearingTestScreen", "Failed to parse hearing aid settings from notification")
+            if (page == HearingPage.Test) Log.d("UpdateHearingTestScreen", "Updated hearing aid settings from notification")
         }
     }
     return HearingDraft(state) { form ->
         // Hearing-aid writes preserve the current packet's header and trailing fields.
-        val original = if (page == HearingPage.Transparency) source else read().copyOf()
+        val original = if (transparency) source else read().copyOf()
         editor.userEdited(original to form)
     }
 }

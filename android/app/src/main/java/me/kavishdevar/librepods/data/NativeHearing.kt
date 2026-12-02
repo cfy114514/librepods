@@ -5,19 +5,24 @@ internal object NativeHearing {
 
     external fun decode(frame: ByteArray, hearingAid: Boolean): FloatArray?
 
-    private external fun write(
+    private external fun writeFrame(
         frame: ByteArray, hearingAid: Boolean, enabled: Boolean, leftEQ: FloatArray, rightEQ: FloatArray,
-        controls: FloatArray, hasVoice: Boolean, voice: Float
+        leftAmplification: Float, leftTone: Float, leftBoost: Boolean, leftNoise: Float,
+        rightAmplification: Float, rightTone: Float, rightBoost: Boolean, rightNoise: Float,
+        hasVoice: Boolean, voice: Float
     )
 
-    fun encode(source: ByteArray?, settings: StereoHearingSettings, enabled: Boolean, voice: Float?): ByteArray {
+    fun encode(source: ByteArray?, settings: HearingSettings): ByteArray {
+        val hearingAid = source != null
+        val voice = if (hearingAid) checkNotNull(settings.ownVoiceAmplification) else settings.ownVoiceAmplification
         val frame = source?.copyOf() ?: ByteArray(if (voice == null) 100 else 104)
         with(settings) {
-            val controls = floatArrayOf(
-                leftAmplification, leftTone, if (leftConversationBoost) 1f else 0f, leftAmbientNoiseReduction,
-                rightAmplification, rightTone, if (rightConversationBoost) 1f else 0f, rightAmbientNoiseReduction
+            writeFrame(
+                frame, hearingAid, !hearingAid && enabled, left.eq, right.eq,
+                left.amplification, left.tone, left.conversationBoost, left.noiseReduction,
+                right.amplification, right.tone, right.conversationBoost, right.noiseReduction,
+                voice != null, voice ?: 0f
             )
-            write(frame, source != null, enabled, leftEQ, rightEQ, controls, voice != null, voice ?: 0f)
         }
         return frame
     }
