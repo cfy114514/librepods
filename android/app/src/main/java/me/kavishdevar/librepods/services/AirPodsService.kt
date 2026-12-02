@@ -137,7 +137,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import me.kavishdevar.librepods.bluetooth.shouldConnectAtt
-import kotlin.reflect.KProperty1
 import kotlin.reflect.KMutableProperty1
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -228,19 +227,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         var rightLongPressAction: StemAction = StemAction.defaultActions[StemPressType.LONG_PRESS]!!,
 
         var cameraAction: StemPressType? = null,
-
-        // AirPods device information
-        var airpodsName: String = "",
-        var airpodsModelNumber: String = "",
-        var airpodsManufacturer: String = "",
-        var airpodsSerialNumber: String = "",
-        var airpodsLeftSerialNumber: String = "",
-        var airpodsRightSerialNumber: String = "",
-        var airpodsVersion1: String = "",
-        var airpodsVersion2: String = "",
-        var airpodsVersion3: String = "",
-        var airpodsHardwareRevision: String = "",
-        var airpodsUpdaterIdentifier: String = "",
 
         // phone's mac, needed for tipi
         var selfMacAddress: String = ""
@@ -950,7 +936,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     reversed = reversed, otherDeviceName = name)
             }
 
-            override fun onDeviceInformationReceived(deviceInformation: AACPManager.Companion.AirPodsInformation) {
+            override fun onDeviceInformationReceived(deviceInformation: AirPodsInformation) {
                 val peer = currentPacketPeer() ?: return
                 Log.d(
                     "AirPodsParser",
@@ -964,11 +950,16 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                         putString("name", deviceInformation.name)
                         putString("airpods_model_number", deviceInformation.modelNumber)
                         putString("airpods_model_address", peer)
-                        for (field in deviceInformationFields) putString(field.key, field.value.get(deviceInformation))
+                        putString("airpods_manufacturer", deviceInformation.manufacturer)
+                        putString("airpods_serial_number", deviceInformation.serialNumber)
+                        putString("airpods_left_serial_number", deviceInformation.leftSerialNumber)
+                        putString("airpods_right_serial_number", deviceInformation.rightSerialNumber)
+                        putString("airpods_version1", deviceInformation.version1)
+                        putString("airpods_version2", deviceInformation.version2)
+                        putString("airpods_version3", deviceInformation.version3)
+                        putString("airpods_hardware_revision", deviceInformation.hardwareRevision)
+                        putString("airpods_updater_identifier", deviceInformation.updaterIdentifier)
                     }
-                    config.airpodsName = deviceInformation.name
-                    config.airpodsModelNumber = deviceInformation.modelNumber
-                    for (field in deviceInformationFields) field.config.set(config, field.value.get(deviceInformation))
                     refreshCachedInformation()
                     device
                 }
@@ -1362,21 +1353,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    private data class InformationField(
-        val key: String, val config: KMutableProperty1<ServiceConfig, String>, val value: KProperty1<AirPodsInformation, String>
-    )
-    private val deviceInformationFields = listOf(
-        InformationField("airpods_manufacturer", ServiceConfig::airpodsManufacturer, AirPodsInformation::manufacturer),
-        InformationField("airpods_serial_number", ServiceConfig::airpodsSerialNumber, AirPodsInformation::serialNumber),
-        InformationField("airpods_left_serial_number", ServiceConfig::airpodsLeftSerialNumber, AirPodsInformation::leftSerialNumber),
-        InformationField("airpods_right_serial_number", ServiceConfig::airpodsRightSerialNumber, AirPodsInformation::rightSerialNumber),
-        InformationField("airpods_version1", ServiceConfig::airpodsVersion1, AirPodsInformation::version1),
-        InformationField("airpods_version2", ServiceConfig::airpodsVersion2, AirPodsInformation::version2),
-        InformationField("airpods_version3", ServiceConfig::airpodsVersion3, AirPodsInformation::version3),
-        InformationField("airpods_hardware_revision", ServiceConfig::airpodsHardwareRevision, AirPodsInformation::hardwareRevision),
-        InformationField("airpods_updater_identifier", ServiceConfig::airpodsUpdaterIdentifier, AirPodsInformation::updaterIdentifier),
-    )
-
     // Load and observe the same keys. A few older takeover settings have different
     // defaults at startup and when a previously saved preference is removed.
     private data class FlagSetting(
@@ -1427,9 +1403,6 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             }
         }
         put("camera_action") { config, prefs, _ -> config.cameraAction = cameraActionFromString(prefs.getString("camera_action", null)) }
-        text("airpods_name", ServiceConfig::airpodsName)
-        text("airpods_model_number", ServiceConfig::airpodsModelNumber)
-        for (field in deviceInformationFields) text(field.key, field.config)
         text("self_mac_address", ServiceConfig::selfMacAddress)
     }
 
