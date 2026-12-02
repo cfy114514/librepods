@@ -193,9 +193,133 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_p
     })
 }
 
+// BatterySessionPartState ordinals from the JVM snapshot.
+const PART_CHARGING: jint = 2;
+const PART_UNAVAILABLE: jint = 3;
+const PART_CLOCK_CHANGED: jint = 4;
+
+// Nonzero values match BatterySessionEstimateState ordinals on the JVM.
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+#[repr(i32)]
+enum DisplayAdmission {
+    Project = 0,
+    Waiting = 1,
+    Charging = 2,
+    Unavailable = 3,
+    Stale = 4,
+    ClockChanged = 5,
+}
+
+fn admit_side(
+    now: i64,
+    max_gap: i64,
+    part_state: jint,
+    received: Option<i64>,
+    has_level: bool,
+) -> DisplayAdmission {
+    if now < 0 || received.is_some_and(|time| time < 0 || time > now) {
+        return DisplayAdmission::ClockChanged;
+    }
+    let Some(received) = received else {
+        return if part_state == PART_CLOCK_CHANGED {
+            DisplayAdmission::ClockChanged
+        } else {
+            DisplayAdmission::Waiting
+        };
+    };
+    if now - received > max_gap {
+        DisplayAdmission::Stale
+    } else if part_state == PART_UNAVAILABLE {
+        DisplayAdmission::Unavailable
+    } else if !has_level {
+        DisplayAdmission::Waiting
+    } else if part_state == PART_CHARGING {
+        DisplayAdmission::Charging
+    } else {
+        DisplayAdmission::Project
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_admitSides(
+    _: JNIEnv,
+    _: JObject,
+    now: jlong,
+    max_gap: jlong,
+    left_state: jint,
+    left_received: jlong,
+    left_has_receipt: jboolean,
+    left_has_level: jboolean,
+    right_state: jint,
+    right_received: jlong,
+    right_has_receipt: jboolean,
+    right_has_level: jboolean,
+) -> jint {
+    let left = admit_side(
+        now,
+        max_gap,
+        left_state,
+        (left_has_receipt != JNI_FALSE).then_some(left_received),
+        left_has_level != JNI_FALSE,
+    );
+    let right = admit_side(
+        now,
+        max_gap,
+        right_state,
+        (right_has_receipt != JNI_FALSE).then_some(right_received),
+        right_has_level != JNI_FALSE,
+    );
+    left as jint | ((right as jint) << 4)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_timestamps_never_alias_negative_or_future_timestamps() {
+        use DisplayAdmission::*;
+        let gap = 300_000;
+        assert_eq!(
+            admit_side(-1, gap, PART_CHARGING, None, false),
+            ClockChanged
+        );
+        assert_eq!(admit_side(0, gap, PART_UNAVAILABLE, None, true), Waiting);
+        assert_eq!(
+            admit_side(0, gap, PART_CLOCK_CHANGED, None, true),
+            ClockChanged
+        );
+        assert_eq!(
+            admit_side(0, gap, PART_UNAVAILABLE, Some(i64::MIN), true),
+            ClockChanged
+        );
+        assert_eq!(
+            admit_side(0, gap, PART_UNAVAILABLE, Some(1), true),
+            ClockChanged
+        );
+    }
+
+    #[test]
+    fn stale_readings_precede_part_status_and_age_at_the_limit_is_valid() {
+        use DisplayAdmission::*;
+        let gap = 300_000;
+        let now = i64::MAX;
+        let fresh = Some(now - gap);
+        assert_eq!(
+            admit_side(now, gap, PART_UNAVAILABLE, Some(0), false),
+            Stale
+        );
+        assert_eq!(
+            admit_side(now, gap, PART_UNAVAILABLE, fresh, false),
+            Unavailable
+        );
+        assert_eq!(admit_side(now, gap, PART_CHARGING, fresh, false), Waiting);
+        assert_eq!(admit_side(now, gap, PART_CHARGING, fresh, true), Charging);
+        assert_eq!(
+            admit_side(now, gap, PART_CLOCK_CHANGED, fresh, true),
+            Project
+        );
+    }
 
     #[test]
     fn allows_exactly_twelve_hours_and_rejects_longer_projections() {

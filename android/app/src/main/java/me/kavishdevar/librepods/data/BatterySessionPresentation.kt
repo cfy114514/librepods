@@ -24,27 +24,35 @@ internal fun batterySessionPresentation(
     address: String, snapshot: BatterySessionSnapshot, elapsedNowMs: Long
 ): BatterySessionPresentation {
     val connected = snapshot.connected && batteryHistoryIdentity(address) == snapshot.address
+    val left = snapshot.left
+    val right = snapshot.right
+    if (!connected) return BatterySessionPresentation(
+        BatterySessionSidePresentation(left.component, BatterySessionEstimateState.DISCONNECTED),
+        BatterySessionSidePresentation(right.component, BatterySessionEstimateState.DISCONNECTED)
+    )
+    val leftReceipt = left.lastReceivedAtElapsedMs
+    val rightReceipt = right.lastReceivedAtElapsedMs
+    val admission = NativeBatterySession.admitSides(
+        elapsedNowMs, BATTERY_SESSION_MAX_GAP_MS,
+        left.state.ordinal, leftReceipt ?: 0, leftReceipt != null, left.level != null,
+        right.state.ordinal, rightReceipt ?: 0, rightReceipt != null, right.level != null
+    )
     return BatterySessionPresentation(
-        presentBatterySessionSide(snapshot.left, connected, elapsedNowMs),
-        presentBatterySessionSide(snapshot.right, connected, elapsedNowMs)
+        presentBatterySessionSide(left, elapsedNowMs, admission and NativeBatterySession.SIDE_MASK),
+        presentBatterySessionSide(right, elapsedNowMs, admission ushr NativeBatterySession.SIDE_BITS)
     )
 }
 
 private fun presentBatterySessionSide(
-    series: BatterySessionSeries, connected: Boolean, now: Long
+    series: BatterySessionSeries, now: Long, admission: Int
 ): BatterySessionSidePresentation {
-    fun empty(state: BatterySessionEstimateState) = BatterySessionSidePresentation(series.component, state)
-    if (!connected) return empty(BatterySessionEstimateState.DISCONNECTED)
-    val lastReceived = series.lastReceivedAtElapsedMs
-    if (now < 0 || (lastReceived != null && (lastReceived < 0 || lastReceived > now)))
-        return empty(BatterySessionEstimateState.CLOCK_CHANGED)
-    if (lastReceived == null) return empty(if (series.state == BatterySessionPartState.CLOCK_CHANGED)
-        BatterySessionEstimateState.CLOCK_CHANGED else BatterySessionEstimateState.WAITING)
-    if (now - lastReceived > BATTERY_SESSION_MAX_GAP_MS) return empty(BatterySessionEstimateState.STALE)
-    if (series.state == BatterySessionPartState.UNAVAILABLE) return empty(BatterySessionEstimateState.UNAVAILABLE)
-    val level = series.level ?: return empty(BatterySessionEstimateState.WAITING)
-    if (series.state == BatterySessionPartState.CHARGING)
-        return BatterySessionSidePresentation(series.component, BatterySessionEstimateState.CHARGING, level)
+    if (admission != NativeBatterySession.PROJECT) {
+        val state = BatterySessionEstimateState.entries[admission]
+        return BatterySessionSidePresentation(series.component, state,
+            series.level.takeIf { state == BatterySessionEstimateState.CHARGING })
+    }
+    val lastReceived = requireNotNull(series.lastReceivedAtElapsedMs)
+    val level = requireNotNull(series.level)
 
     val retained = series.observations
     val observations = LongArray(retained.size * 2)
@@ -74,8 +82,18 @@ private fun presentBatterySessionSide(
 private object NativeBatterySession {
     init { System.loadLibrary("librepods_core") }
 
+    const val PROJECT = 0
+    const val SIDE_BITS = 4
+    const val SIDE_MASK = (1 shl SIDE_BITS) - 1
     const val COLLECTING = -1
     const val INSUFFICIENT_DRAIN = -2
+
+    /** Packed left then right admission. Nonzero results are BatterySessionEstimateState ordinals. */
+    external fun admitSides(
+        now: Long, maxGap: Long,
+        leftState: Int, leftReceipt: Long, leftHasReceipt: Boolean, leftHasLevel: Boolean,
+        rightState: Int, rightReceipt: Long, rightHasReceipt: Boolean, rightHasLevel: Boolean
+    ): Int
 
     /** Observed minutes in the low word, endpoint flag in bit 32, signed outcome in the upper bits. */
     external fun projectDischarge(
