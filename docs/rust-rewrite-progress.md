@@ -59,6 +59,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Connected settings, camera form retirement and PCM16 fast path | 25,243 | −25.96% |
 | Live battery snapshots, TiPi routing scan and diagnostic collector | 25,196 | −26.10% |
 | Direct AACP settings state, live audio command handling and sleep timer rendering | 25,136 | −26.28% |
+| Shared hearing model, device information and hidden Apple toolbar rendering | 25,018 | −26.62% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -112,4 +113,10 @@ Rust directly decodes the captured motion-only envelope with one to five sequenc
 
 The Sleep Timer sheet no longer records an unused backdrop layer. The Android 36 emulator tested Apple light and dark duration adjustment, target selection, Back and swipe dismissal. At the same settled scroll position, all four app-content captures matched the previous build pixel for pixel. FOSS and Play Debug each built and passed 631 JVM tests.
 
-Reaching half requires a further reduction of 8,089 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
+Hearing Aid and Transparency share a stereo model, while their editors retain each page's channel and voice rules. JNI passes the channel controls directly to Rust without a temporary JVM array. The encoding and editor fixtures cover both Transparency lengths, optional voice, Hearing Aid header and tail preservation, and raw float bits. A draft saved by the previous build restored with the same values. The combined hearing slice removes 106 nonblank lines.
+
+Device settings derive model information, firmware and serials from one owned device record. The service publishes changed cache values, and the ViewModel checks the selected peer against the same record it displays. The navigation header observes its title and play state independently of other device state. On Android 36, all 12 device settings, About and firmware captures matched across four Apple and Material appearances. The demo paused and resumed head tracking from the toolbar in Apple light and Material dark.
+
+The Apple scaffold skips its full-page Haze capture while the toolbar is fully hidden and keeps capture during the transition. The Android 36 emulator navigated to Release Notes, swiped to the next card and returned in both themes. The first card and returned Settings content matched pixel for pixel, including a quick Back during entry.
+
+FOSS and Play Debug each built and passed 633 JVM tests. The Rust suite passed nine tests, and the standalone BLE lifecycle regression passed 52 cases. Reaching half requires a further reduction of 7,971 lines. AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still need device verification.
