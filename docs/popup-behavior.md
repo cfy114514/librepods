@@ -80,3 +80,13 @@ Missing identity keys, absent BLE advertisements, disabled permissions/settings 
 manufacturer background restrictions can still prevent a popup. Restoring a permission or
 setting does not replay an old lid opening, and a scan failure does not trigger an
 unbounded automatic retry.
+
+To verify the reported background replay, use a phone paired to the selected
+AirPods. Enable the bottom popup setting and overlay permission, keep the same
+Classic connection, and put LibrePods in the background with the case closed.
+Open it once and wait for the bottom card to disappear. Leave the lid open for
+another 30–60 seconds, then bring LibrePods to the foreground and back to the
+background with the lid still open. The opening should produce one bottom card
+in total. A separate physical close and reopening should produce one more bottom
+card. Record the bottom card with the case and earbud artwork separately from any
+top island.
