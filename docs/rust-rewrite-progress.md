@@ -568,4 +568,24 @@ fixture passed. Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment
 checks. The 92 JNI symbols matched the previous build on all four ABIs. Native and
 preview drawing commands matched across 4,675 release-note outlines.
 
+## AACP proximity response metadata
+
+The Rust parser requests the seven-byte frame header and the four-byte header of
+each entry. It returns the positions of accepted entries in the same packed format.
+Kotlin copies the key bytes at those positions and handles device ownership and
+preference updates. Rust tests assert the read ranges, error precedence, and the
+complete-entry behavior for older firmware.
+
+The baseline and candidate matched for 326,505 synthetic packets through the real
+JNI and Kotlin parsers. The comparison covered returned positions, entry order,
+copied bytes, and exception types and messages. Both versions passed the 19 focused
+AACP JVM tests.
+
+FOSS and Play Debug each built and passed 813 JVM tests and Android Lint. Rust
+passed 46 tests, the standalone suites passed 353 scenarios, and the SDP hook
+fixture passed. The 41 BLE scan cases include the overlapping service handoff.
+Both APKs passed signature, ZIP and 16 KiB ZIP and ELF alignment checks, and the
+92 JNI symbols matched the previous build on all four ABIs. Native and preview
+drawing commands matched across 4,675 release-note outlines.
+
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.

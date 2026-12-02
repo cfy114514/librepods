@@ -8,6 +8,7 @@ use jni::sys::{
 use std::ptr;
 
 mod diagnostics;
+mod proximity;
 mod routing;
 
 pub(crate) const HEADER: [u8; 4] = [4, 0, 4, 0];
@@ -623,47 +624,13 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_proxim
 ) -> jlong {
     crate::jni_or(env, 0, |env| {
         let size = env.get_array_length(&packet)? as usize;
-        let mut frame = [0; 7];
-        if size < frame.len() {
-            return invalid_packet(env, "Invalid proximity keys header");
+        match proximity::key_offsets(size, |offset, bytes| {
+            env.get_byte_array_region(&packet, offset as jint, bytes)
+        }) {
+            Ok(offsets) => Ok(offsets),
+            Err(proximity::Error::Read(error)) => Err(error),
+            Err(proximity::Error::Malformed(message)) => invalid_packet(env, message),
         }
-        env.get_byte_array_region(&packet, 0, &mut frame)?;
-        if !has_header(&frame) || frame[4] as u8 != PROXIMITY_KEYS_RESPONSE {
-            return invalid_packet(env, "Invalid proximity keys header");
-        }
-
-        let mut keys = [0i32; 2];
-        let mut offset = frame.len();
-        let mut entry = [0; 4];
-        for _ in 0..frame[6] as u8 {
-            // Firmware 9A348 may overstate the count but ends at a complete key.
-            if offset == size && keys[0] != 0 {
-                break;
-            }
-            if size - offset < entry.len() {
-                return invalid_packet(env, "Truncated proximity key header");
-            }
-            // Read metadata only. The key bytes stay in the caller's array.
-            env.get_byte_array_region(&packet, offset as jint, &mut entry)?;
-            let key_type = entry[0];
-            let length = usize::from(entry[2] as u8);
-            offset += entry.len();
-            if length > size - offset {
-                return invalid_packet(env, "Truncated proximity key value");
-            }
-            if matches!(key_type, 1 | 4) {
-                if length != 16 {
-                    return invalid_packet(env, "Invalid proximity key length");
-                }
-                // The sign identifies the key type. A replacement keeps its first slot.
-                let start = offset as i32;
-                let key = if key_type == 1 { start } else { -start };
-                let slot = usize::from(keys[0] != 0 && keys[0].signum() != key.signum());
-                keys[slot] = key;
-            }
-            offset += length;
-        }
-        Ok(i64::from(keys[0] as u32) | (i64::from(keys[1]) << 32))
     })
 }
 
