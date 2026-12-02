@@ -214,14 +214,40 @@ class AacpPacketValidationTest {
         val both = flags("Android\u0000iPad\u0000SetOwnershipToFalse\u0000ReverseBannerTapped\u0000ShowNearbyUI")
         assertEquals("iPad", NativeAacp.routingDeviceType(both))
         assertEquals(7, both and 7)
-        for (name in listOf("iPad", "Mac", "iPhone", "Linux", "Android")) {
+        val names = listOf("iPad", "Mac", "iPhone", "Linux", "Android")
+        for ((priority, name) in names.withIndex()) {
             assertEquals(name, NativeAacp.routingDeviceType(flags(name)))
+            for (other in names.drop(priority + 1)) {
+                assertEquals(name, NativeAacp.routingDeviceType(flags("$name\u0000$other")))
+                assertEquals(name, NativeAacp.routingDeviceType(flags("$other\u0000$name")))
+            }
         }
         assertEquals(NativeAacp.SET_OWNERSHIP_TO_FALSE, flags("SetOwnershipToFalse"))
         assertEquals(NativeAacp.REVERSE_BANNER_TAPPED, flags("ReverseBannerTapped"))
         assertEquals(NativeAacp.SHOW_NEARBY_UI, flags("ShowNearbyUI"))
         assertEquals(0, flags("setOwnershipToFalse\u0000ShowNearby"))
         assertNull(NativeAacp.routingDeviceType(0))
+    }
+
+    @Test fun binaryRoutingReplyKeepsPrefixMatchesAndTagsAtTheBufferBoundary() {
+        // The parser scans all bytes, including the address, and accepts exact ASCII tags in binary data.
+        val header = byteArrayOf(4, 0, 4, 0, 0x11, 0) + "Linux!".encodeToByteArray()
+        val tags = "Android\u0000iPhone\u0000Mac\u0000ShowNearbyUI\u0000ReverseBannerTapped".encodeToByteArray()
+        val prefixOnly = NativeAacp.decodeRoutingReply(header)
+        assertEquals("21:78:75:6E:69:4C", NativeAacp.senderAddress(prefixOnly))
+        assertEquals("Linux", NativeAacp.routingDeviceType(NativeAacp.senderMetadata(prefixOnly).toInt()))
+        assertThrows(IllegalArgumentException::class.java) { NativeAacp.decodeRoutingReply(header.copyOf(11)) }
+
+        for (size in listOf(255, 256, 257, 1024)) {
+            val packet = header + ByteArray(size - header.size - tags.size) { -1 } + tags
+            val reply = NativeAacp.decodeRoutingReply(packet)
+            val flags = NativeAacp.senderMetadata(reply).toInt()
+            assertEquals("21:78:75:6E:69:4C", NativeAacp.senderAddress(reply))
+            assertEquals("Mac", NativeAacp.routingDeviceType(flags))
+            assertEquals(NativeAacp.SHOW_NEARBY_UI or NativeAacp.REVERSE_BANNER_TAPPED, flags and 7)
+            val truncatedTag = NativeAacp.decodeRoutingReply(packet.copyOf(size - 1))
+            assertEquals(NativeAacp.SHOW_NEARBY_UI, NativeAacp.senderMetadata(truncatedTag).toInt() and 7)
+        }
     }
 
     @Test fun audioSourceKeepsAddressByteOrderAndUnsignedOctets() {

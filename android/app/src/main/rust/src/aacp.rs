@@ -26,7 +26,6 @@ const CONVERSATION_AWARENESS: u8 = 0x4b;
 const SET_FEATURE_FLAGS: u8 = 0x4d;
 const HEADPHONE_ACCOMMODATION: u8 = 0x53;
 pub(crate) const CUSTOM_EQ: u8 = 0x63;
-const ROUTING_DEVICE_TYPES: &[&[u8]] = &[b"iPad", b"Mac", b"iPhone", b"Linux", b"Android"];
 
 const INVALID_HEADER: jlong = -1;
 const SHORT_HEADER: jlong = -2;
@@ -222,16 +221,33 @@ fn pack_sender(address_le: [u8; 6], metadata: u8) -> jlong {
 }
 
 fn routing_flags(packet: &[u8]) -> u8 {
-    // These ASCII tags remain recognizable inside binary packets, including invalid UTF-8.
-    let contains = |tag: &[u8]| packet.windows(tag.len()).any(|bytes| bytes == tag);
-    let device_type = ROUTING_DEVICE_TYPES
-        .iter()
-        .position(|tag| contains(tag))
-        .map_or(0, |index| index as u8 + 1);
-    (device_type << 3)
-        | u8::from(contains(b"SetOwnershipToFalse"))
-        | (u8::from(contains(b"ReverseBannerTapped")) << 1)
-        | (u8::from(contains(b"ShowNearbyUI")) << 2)
+    const NO_DEVICE_TYPE: u8 = 6;
+    let mut device_type = NO_DEVICE_TYPE;
+    let mut events = 0;
+    for (offset, &first) in packet.iter().enumerate() {
+        // Type priority is independent of where its ASCII tag occurs in the binary reply.
+        let tail = &packet[offset..];
+        match first {
+            b'i' if tail.starts_with(b"iPad") => device_type = 1,
+            b'M' if device_type > 2 && tail.starts_with(b"Mac") => device_type = 2,
+            b'i' if device_type > 3 && tail.starts_with(b"iPhone") => device_type = 3,
+            b'L' if device_type > 4 && tail.starts_with(b"Linux") => device_type = 4,
+            b'A' if device_type > 5 && tail.starts_with(b"Android") => device_type = 5,
+            b'S' if tail.starts_with(b"SetOwnershipToFalse") => events |= 1,
+            b'R' if tail.starts_with(b"ReverseBannerTapped") => events |= 2,
+            b'S' if tail.starts_with(b"ShowNearbyUI") => events |= 4,
+            _ => continue,
+        }
+        if device_type == 1 && events == 7 {
+            break;
+        }
+    }
+    let device_type = if device_type == NO_DEVICE_TYPE {
+        0
+    } else {
+        device_type
+    };
+    (device_type << 3) | events
 }
 
 #[unsafe(no_mangle)]
@@ -241,11 +257,23 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_NativeAacp_decode
     packet: JByteArray,
 ) -> jlong {
     crate::jni_or(env, 0, |env| {
-        let packet = env.convert_byte_array(packet)?;
-        let Some(address) = packet.get(6..).and_then(|data| data.first_chunk::<6>()) else {
+        let size = env.get_array_length(&packet)? as usize;
+        if size < 12 {
             return invalid_packet(env, "Truncated smart routing response");
+        }
+        let mut stack = [0u8; 256];
+        let oversized;
+        let packet = if let Some(data) = stack.get_mut(..size) {
+            // SAFETY: i8 and u8 have the same size and alignment, and all bit patterns are valid.
+            let bytes = unsafe { std::slice::from_raw_parts_mut(data.as_mut_ptr().cast(), size) };
+            env.get_byte_array_region(packet, 0, bytes)?;
+            &*data
+        } else {
+            oversized = env.convert_byte_array(packet)?;
+            &oversized[..]
         };
-        Ok(pack_sender(*address, routing_flags(&packet)))
+        let address = packet[6..].first_chunk().expect("checked reply length");
+        Ok(pack_sender(*address, routing_flags(packet)))
     })
 }
 
