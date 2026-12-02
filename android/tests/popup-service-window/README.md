@@ -18,6 +18,13 @@ Further open reports must not attach another card. A separate close and reopenin
 must attach exactly one more. Each case checks removal of the window, battery
 receiver, timer and animations.
 
+The Classic reset replay passes an admitted selected-peer disconnection through
+production popup reset and attaches one more card for the still-open lid. Repeated
+opens alone, an updated counter alone for an open lid, and duplicate disconnects
+leave the current or dismissed card unchanged. A separate close and open can still
+attach the next card. The broadcast's peer and transport checks are covered in
+`android/tests/popup-trigger`.
+
 The fixture does not exercise real Bluetooth discovery or Classic connectivity,
 Android task visibility, platform service binding, overlay policy or rendered
 pixels. The corresponding paired-device check remains in

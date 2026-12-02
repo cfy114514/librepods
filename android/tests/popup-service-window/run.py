@@ -21,11 +21,12 @@ def collect_sources(here, source, args, build):
     timeout, = re.findall(r"(?m)^        private const val LID_CLOSE_TIMEOUT_MS = (\d+)L$", ble)
     substitutions = {
         "SERVICE_FIELDS": between(service, "    var popupShown = false", "    private fun updatePopupPreference("),
-        "SERVICE_POPUP": between(service, "    private fun dismissPopup()", "    private fun launchOverlay("),
+        "SERVICE_POPUP": between(service, "    private fun resetPopupLid(", "    private fun launchOverlay("),
         "SERVICE_LID": between(service, "        override fun onLidStateChanged(", "        override fun onDeviceDisappeared(")
         .replace("override fun ", "fun "),
         "LID_REDUCE": between(ble, "                val popupPeer =", "\n            }\n\n            if (!isCurrent()) return"),
         "LID_CALLBACK": between(ble, "                if (lidChanged && isCurrent()) {", "\n\n                if (previousStatus != null)"),
+        "BLE_RESET": between(ble, "    internal fun resetLidObservation(", "    internal fun classicConnected("),
         "BLE_EXPIRY": between(ble, "    private fun checkLidStateTimeout()", "    private fun parseProximityMessage("),
         "LID_TIMEOUT_MS": timeout,
         "ACTIVITY_OBSERVER": between(activity, "        val observer = object : DefaultLifecycleObserver {",

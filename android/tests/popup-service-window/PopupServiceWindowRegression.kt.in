@@ -73,6 +73,7 @@ private class LidListener(val onLidStateChanged: (Boolean) -> Unit, val onLidAdv
 /** Supplies already-admitted synthetic reports from one identity and one scanner lease. */
 private class LidSource(private val airPodsStatusListener: LidListener) : AutoCloseable {
     private val sharedPreferences = Preferences()
+    private val scanStateLock = Any()
     private val popupLidHistory = ProcessBleLidHistory.claim(Any())
     private val lidState = BleLidState()
     private var timestamp = 0L
@@ -81,8 +82,9 @@ private class LidSource(private val airPodsStatusListener: LidListener) : AutoCl
 
     fun getMostRecentStatus() = status
 
-    fun advertisement(open: Boolean) {
-        if (open && status?.lidOpen != true) lidOpenCounter = (lidOpenCounter + 1) and 7
+    fun advertisement(open: Boolean, reportedCounter: Int? = null) {
+        if (reportedCounter != null) lidOpenCounter = reportedCounter
+        else if (open && status?.lidOpen != true) lidOpenCounter = (lidOpenCounter + 1) and 7
         val lidOpenBit = if (open) 1L shl 27 else 0L
         val fields = BleStatusFields((lidOpenCounter.toLong() shl 28) or lidOpenBit)
         val parsedStatus = LidStatus(fields.lidOpen)
@@ -100,6 +102,8 @@ private class LidSource(private val airPodsStatusListener: LidListener) : AutoCl
     fun expire() = checkLidStateTimeout()
     override fun close() = popupLidHistory.close()
 
+@@BLE_RESET@@
+
 @@BLE_EXPIRY@@
 }
 
@@ -108,7 +112,9 @@ private class AirPodsService : Service(), AutoCloseable {
     private val serviceScope = ServiceScope()
     private val sharedPreferences = Preferences()
     private val bleScanningRequested = true
-    private val bleManager = LidSource(LidListener(::onLidStateChanged, ::onLidAdvertisementsExpired))
+    private lateinit var bleManager: LidSource
+
+    init { bleManager = LidSource(LidListener(::onLidStateChanged, ::onLidAdvertisementsExpired)) }
     private class SelectedDevice(val model: AirPodsBase)
     private val airpodsInstance: SelectedDevice? = SelectedDevice(AirPods4())
     private val batteryNotification = AirPodsNotifications.BatteryNotification().apply {
@@ -123,7 +129,8 @@ private class AirPodsService : Service(), AutoCloseable {
     }
 
     fun requestConnectionNotificationRefresh() { notificationRefreshes++ }
-    fun advertisement(open: Boolean) = deliver { bleManager.advertisement(open) }
+    fun advertisement(open: Boolean, counter: Int? = null) = deliver { bleManager.advertisement(open, counter) }
+    fun selectedClassicDisconnect() = deliver { resetPopupLid(PEER) }
     fun expire() = deliver { bleManager.expire() }
 
     private fun deliver(action: () -> Unit) {
@@ -252,6 +259,54 @@ private fun replay(dismissal: Dismissal) {
     }
 }
 
+private fun replayClassicDisconnect() {
+    Handler.reset()
+    ViewPropertyAnimator.reset()
+    AirPodsService().use { service ->
+        ServiceManager.current = service
+        val context = service.applicationContext
+        val windowManager = context.windowManager
+        fun dismissByTimer() {
+            ViewPropertyAnimator.finishAll()
+            Handler.advanceBy(WINDOW_TIMEOUT_MS)
+            ViewPropertyAnimator.finishAll()
+            check(!service.popupShown && windowManager.attached.isEmpty())
+        }
+
+        service.advertisement(true, counter = 5)
+        check(windowManager.addCalls == 1 && windowManager.attached.size == 1)
+        dismissByTimer()
+        service.advertisement(true, counter = 5)
+        service.advertisement(true, counter = 6)
+        check(windowManager.addCalls == 1) { "The still-open lid attached again without a link reset" }
+
+        service.selectedClassicDisconnect()
+        service.advertisement(true, counter = 6)
+        check(windowManager.addCalls == 2 && windowManager.attached.size == 1) {
+            "An admitted Classic disconnection must permit one new bottom card"
+        }
+        val current = windowManager.attached.single()
+        service.selectedClassicDisconnect()
+        service.advertisement(true, counter = 6)
+        check(windowManager.addCalls == 2 && windowManager.attached.single() === current) {
+            "A duplicate Classic disconnection retired or reattached the bottom card"
+        }
+        dismissByTimer()
+        service.selectedClassicDisconnect()
+        service.advertisement(true, counter = 6)
+        check(windowManager.addCalls == 2 && windowManager.attached.isEmpty()) {
+            "A duplicate Classic disconnection attached a dismissed bottom card"
+        }
+
+        service.advertisement(false, counter = 6)
+        service.advertisement(true, counter = 7)
+        check(windowManager.addCalls == 3 && windowManager.attached.size == 1)
+        dismissByTimer()
+        check(windowManager.removeCalls == 3 && context.receivers.isEmpty() && Handler.pending.isEmpty())
+        ServiceManager.current = null
+    }
+}
+
 fun main() {
     for (sdk in listOf(33, 36)) {
         Build.VERSION.SDK_INT = sdk
@@ -259,6 +314,8 @@ fun main() {
             replay(dismissal)
             println("PASS API $sdk ${dismissal.name}: background opening, same-lid return and genuine reopening")
         }
+        replayClassicDisconnect()
+        println("PASS API $sdk: Classic reset permits one reattachment and duplicates leave the window intact")
     }
-    println("6 popup service-to-window scenarios, 0 failures")
+    println("8 popup service-to-window scenarios, 0 failures")
 }
