@@ -42,7 +42,7 @@ End-to-end Bluetooth checks still require an Android device paired with AirPods.
 
 Use the Android Studio JBR at `C:\Program Files\Android\Android Studio\jbr` if Java is absent from `PATH`.
 
-The overnight work window ends on 2026-12-02 at 08:00 Asia/Shanghai.
+The overnight work window ended on 2026-12-02 at 08:00 Asia/Shanghai.
 
 ## Source reduction and Liquid Glass
 
@@ -63,6 +63,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Connected-device decoding, Adaptive Audio rendering and shared history workers (`b907780`) | 25,014 | −26.63% |
 | Scene presets, stem shortcuts, battery sessions and connection health merged into the Rust branch | 27,834 | −18.36% |
 | Single-call routing replies, shared observation sampling and simplified settings | 27,682 | −18.81% |
+| Connection island fix, Rust ATT routing and settings rendering | 27,674 | −18.83% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -144,6 +145,14 @@ The troubleshooting list and log preview matched the previous build pixel for pi
 
 FOSS and Play Debug built and each passed 734 JVM tests. The Rust suite passed eleven tests. The standalone scene and session-health suites passed 41 and 32 scenarios respectively.
 
-This round removed 152 nonblank production lines. A further 10,635 lines must be removed to reach half of the original source.
+The “Connected” island remembers whether it has been shown for the selected AirPods' Bluetooth Classic link. The previous APK reopened the island after its timeout in an Android 36 background replay. The fixed APK ignored five repeated broadcasts after the timeout and showed the next island after the adapter was turned off and back on. The island harness passed 28 cases, including a selected-device Classic disconnection and a replaced control socket.
+
+The ATT reader routes frames in Rust before asking the pending-response mailbox to match a reply. In the same ten-frame replay, mailbox lookups went from ten to four. Notification callbacks still use owned values and preserve the original handle and response matching. The standalone reader and Rust tests passed eight and eleven cases respectively.
+
+The discharge estimator retains the current discharge segment for each bud. A 25,445-observation comparison matched the previous display and estimates. Head tracking shares the applied request with startup and retry handling. FOSS and Play Debug each passed 736 JVM tests. The half-step PCM gain path matched the previous output across all 65,536 input samples at eight gain settings in a desktop JVM comparison.
+
+Apple settings record the page backdrop while a sheet needs it. On Android 36, the Connection Health, Scene Presets and stem picker captures matched the earlier Apple light content outside the system bars. The health refresh and picker save also passed in Material dark. The Apple light purchase and license screens matched before and after the unused page backdrop was removed. Equalizer drag and reset worked in the Apple light demo.
+
+This checkpoint is 6,421 nonblank lines below the original source. A further 10,627 lines must be removed to reach half.
 
 AirPods streaming, hearing controls for paired models, Quick Settings mode changes, Android frame timing and rooted Bluetooth diagnostic capture still require device verification.
