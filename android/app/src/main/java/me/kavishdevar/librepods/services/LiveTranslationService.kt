@@ -82,13 +82,9 @@ class LiveTranslationService : LiveAudioService(feature) {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val id = intent.audioSessionId()
-        if (!acknowledge(startId, id, sessions::find, sessions::finish) { sessions.stop(it, TranslationError.PERMISSION) }) return START_NOT_STICKY
-        if (intent?.action == feature.stopAction) {
-            if (id == lease?.id) requestStop()
-            if (lease == null) stopSelf(startId)
-            return START_NOT_STICKY
-        }
+        val id = acknowledgeCommand(intent, startId, sessions::find, sessions::finish,
+            permissionFailure = { sessions.stop(it, TranslationError.PERMISSION) },
+            leaseId = { lease?.id }, stop = { requestStop() }) ?: return START_NOT_STICKY
         val session = sessions.find(id)
         if (intent?.action != feature.startAction || session == null || !session.active) {
             if (lease == null) {
@@ -399,10 +395,7 @@ class LiveTranslationService : LiveAudioService(feature) {
             }, finish = { sessions.finish(session) })
         }
 
-        fun stop(context: Context) = context.onAudioServiceMain {
-            val sessions = LiveTranslationController.sessions
-            val session = sessions.stop() ?: return@onAudioServiceMain
-            feature.stop(context, session) { sessions.finish(session) }
-        }
+        fun stop(context: Context) = feature.stop(context,
+            { LiveTranslationController.sessions.stop() }, { LiveTranslationController.sessions.finish(it) })
     }
 }

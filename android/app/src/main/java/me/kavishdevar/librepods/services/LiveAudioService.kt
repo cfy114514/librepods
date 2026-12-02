@@ -64,16 +64,15 @@ internal enum class LiveAudioFeature(
         finish()
     }
 
-    fun stop(context: Context, session: Any, finish: () -> Unit) {
-        if (microphoneOwnership.cancelPending(session)) finish()
+    fun <T : Any> stop(context: Context, stopSession: () -> T?, finish: (T) -> Unit) = context.onAudioServiceMain {
+        val session = stopSession() ?: return@onAudioServiceMain
+        if (microphoneOwnership.cancelPending(session)) finish(session)
         else context.stopService(Intent(context, service))
     }
 
     fun intent(context: Context, action: String, id: Long): Intent =
         Intent(context, service).setAction(action).putExtra("session", id)
 }
-
-internal fun Intent?.audioSessionId() = this?.getLongExtra("session", -1) ?: -1L
 
 abstract class LiveAudioService internal constructor(private val feature: LiveAudioFeature) : Service() {
     protected val mainHandler = Handler(Looper.getMainLooper())
@@ -134,22 +133,30 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
     protected val bootstrapOnly get() = state == State.STARTING
 
     /** Even a cancelled pending start must acknowledge Android's foreground-service deadline. */
-    protected fun <T : Any> acknowledge(startId: Int, id: Long, find: (Long) -> T?, finish: (T) -> Unit,
-        permissionFailure: (T) -> Unit): Boolean {
-        if (state != State.STOPPED) return true
-        return try {
-            showForeground(id, null)
-            true
-        } catch (error: Exception) {
-            val session = find(id)
-            if (session != null && microphoneOwnership.cancelPending(session)) {
-                permissionFailure(session)
-                finish(session)
+    protected fun <T : Any> acknowledgeCommand(
+        intent: Intent?, startId: Int, find: (Long) -> T?, finish: (T) -> Unit,
+        permissionFailure: (T) -> Unit, leaseId: () -> Long?, stop: () -> Unit
+    ): Long? {
+        val id = intent?.getLongExtra("session", -1) ?: -1L
+        if (state == State.STOPPED) {
+            try {
+                showForeground(id, null)
+            } catch (error: Exception) {
+                val session = find(id)
+                if (session != null && microphoneOwnership.cancelPending(session)) {
+                    permissionFailure(session)
+                    finish(session)
+                }
+                Log.w(feature.service.simpleName, "Could not acknowledge foreground start", error)
+                stopSelf(startId)
+                return null
             }
-            Log.w(feature.service.simpleName, "Could not acknowledge foreground start", error)
-            stopSelf(startId)
-            false
         }
+        if (intent?.action != feature.stopAction) return id
+        if (id == leaseId()) stop()
+        // Stop can clear the lease synchronously.
+        if (leaseId() == null) stopSelf(startId)
+        return null
     }
 
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

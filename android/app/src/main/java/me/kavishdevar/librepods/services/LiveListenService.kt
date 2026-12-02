@@ -36,19 +36,12 @@ class LiveListenService : LiveAudioService(feature) {
     override fun routeLost() = stopWithError(LiveListenError.ROUTE_CHANGED)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // A queued foreground start still needs acknowledgment after cancellation.
-        val id = intent.audioSessionId()
-        if (!acknowledge(startId, id, sessions::find, sessions::finish) { it.stop(LiveListenError.PERMISSION) }) return START_NOT_STICKY
-        if (intent?.action == feature.stopAction) {
-            // Ignore a delayed action from an earlier notification/session.
-            if (id == lease?.id) {
-                sessions.stop()
-                worker?.interrupt()
-                stopSelf()
-            }
-            if (lease == null) stopSelf(startId)
-            return START_NOT_STICKY
-        }
+        val id = acknowledgeCommand(intent, startId, sessions::find, sessions::finish,
+            permissionFailure = { it.stop(LiveListenError.PERMISSION) }, leaseId = { lease?.id }) {
+            sessions.stop()
+            worker?.interrupt()
+            stopSelf()
+        } ?: return START_NOT_STICKY
         val session = sessions.find(id)
         if (intent?.action != feature.startAction || session == null || !session.active) {
             session?.let { if (microphoneOwnership.cancelPending(it)) sessions.finish(it) }
@@ -228,10 +221,7 @@ class LiveListenService : LiveAudioService(feature) {
             }, finish = { sessions.finish(session) })
         }
 
-        fun stop(context: Context) = context.onAudioServiceMain {
-            val sessions = LiveListenController.sessions
-            val session = sessions.stop() ?: return@onAudioServiceMain
-            feature.stop(context, session) { sessions.finish(session) }
-        }
+        fun stop(context: Context) = feature.stop(context,
+            { LiveListenController.sessions.stop() }, { LiveListenController.sessions.finish(it) })
     }
 }

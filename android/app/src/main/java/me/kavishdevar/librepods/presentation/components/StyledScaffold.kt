@@ -53,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,13 +92,19 @@ fun StyledScaffold(
     val isDarkTheme = isSystemInDarkTheme()
     val apple = appleColors(isDarkTheme)
     val hazeState = rememberHazeState(blurEnabled = true)
+    val material = LocalDesignSystem.current == DesignSystem.Material
+    val containerColor = MaterialTheme.colorScheme.surfaceContainer
+    val contentBox: @Composable (Modifier) -> Unit = { bodyModifier ->
+        Box(bodyModifier) { content() }
+    }
 
-    when (LocalDesignSystem.current) {
-        DesignSystem.Material -> {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
+    // Recreate the scaffold subtree when switching design systems.
+    key(material) {
+        Scaffold(
+            containerColor = containerColor,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (material) {
                     AnimatedVisibility(
                         visible = visible,
                         enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
@@ -141,38 +148,31 @@ fun StyledScaffold(
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                             },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor)
                         )
                     }
-                },
-            ) { paddingValues ->
-                Box(
-                    modifier = modifier
+                }
+            },
+        ) { paddingValues ->
+            if (material) {
+                contentBox(
+                    modifier
                         .then(if (visible) Modifier.padding(paddingValues) else Modifier)
                         .fillMaxSize()
                         .hazeSource(hazeState)
-                ) {
-                    content()
-                }
-            }
-        }
-        DesignSystem.Apple -> {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                // The Android window supplies the physical screen corners.
-                snackbarHost = { SnackbarHost(snackbarHostState) }
-            ) { paddingValues ->
+                )
+            } else {
                 val topPadding = paddingValues.calculateTopPadding()
                 val startPadding = paddingValues.calculateLeftPadding(LocalLayoutDirection.current)
                 val endPadding = paddingValues.calculateRightPadding(LocalLayoutDirection.current)
 
+                // The Android window supplies the physical screen corners.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(start = startPadding, end = endPadding)
                 ) {
                     val backdrop = rememberLayerBackdrop()
-                    val bgColor = MaterialTheme.colorScheme.surfaceContainer
                     val appear = fadeIn() + scaleIn(initialScale = 0f, animationSpec = tween())
                     val disappear = fadeOut() + scaleOut(targetScale = 0.5f, animationSpec = tween(100))
                     AnimatedVisibility(
@@ -203,7 +203,7 @@ fun StyledScaffold(
                             modifier = Modifier.hazeEffect(
                                 state = hazeState,
                             ) {
-                                backgroundColor = bgColor
+                                backgroundColor = containerColor
                                 tints = listOf(
                                     HazeTint(
                                         apple.surfaceContainer.copy(alpha = if (isDarkTheme) 0.55f else 0.85f)
@@ -247,13 +247,7 @@ fun StyledScaffold(
                         }
                     }
 
-                    Box(
-                        modifier = modifier
-                            .hazeSource(hazeState)
-                            .fillMaxSize()
-                    ) {
-                        content()
-                    }
+                    contentBox(modifier.hazeSource(hazeState).fillMaxSize())
                 }
             }
         }

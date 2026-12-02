@@ -53,6 +53,7 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 | Before the Rust rewrite (`801b5ad`) | 34,095 | |
 | Overnight checkpoint (`302a16d`) | 26,992 | −20.83% |
 | Battery, glass buttons and retired Android utilities | 26,236 | −23.05% |
+| Connection cleanup, live audio, headset metadata and shared scaffold | 26,082 | −23.50% |
 | Half of the original source | ≤17,047 | −50% |
 
 - Rust writes all three AACP battery readings into a buffer owned by the notification handler. Repeated and unknown components still reach history in wire order. The JNI method uses the same buffer across calls.
@@ -60,4 +61,10 @@ Count nonblank lines in tracked first-party Android production Kotlin, Java, Rus
 - Liquid Glass buttons create their touch highlight shader on the first press, reuse the inner-shadow blur and skip drawing a fully transparent inner shadow. The call, press-and-hold and microphone pages share their scroll layout.
 - Both debug APKs built and passed 639 JVM tests each. On an Android 36 x86_64 emulator, the Apple-style Settings and Troubleshooting buttons responded to touch and returned to the start screen in light and dark mode. The sampled idle screen and return button regions matched the earlier build pixel for pixel. The largest mean channel difference in sampled pressed regions was 0.172 out of 255. These comparisons cover the tested emulator screens.
 
-The next large reduction is the connection ownership and retirement code in `AirPodsService`. Consolidate the repeated socket cleanup and timeout paths while preserving optional ATT failure handling, queued reconnects and stale-reader rejection. Reaching half of the baseline requires a further reduction of 9,189 lines. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.
+Socket retirement now shares one identity-checked publication step. The primary AACP and optional ATT deadlines still own different resource scopes. Live Listen and Live Translation share foreground acknowledgement and stop dispatch. The Bluetooth metadata table supplies all 17 existing IDs and generates the writer's allowed set.
+
+Rust validates the inner head-tracking envelope during the existing JNI call. The compiled Kotlin dispatch constructs one motion sample without a report wrapper and still delivers discovery before it evaluates whether to deliver motion. The head-tracking stop and discovery harness passed 26 cases and the disconnect notification harness passed 14, including late cleanup after both sockets have been replaced. FOSS and Play each passed 639 JVM tests.
+
+Apple and Material share one scaffold. In Android 36 emulator comparisons, the home and settings screens matched pixel for pixel below the status bar in both light and dark mode. Settings navigation and back worked in all four configurations. The Apple header continued to blur content while scrolling. The manual scrolls landed at slightly different positions in the two builds.
+
+The next reduction target is the Bluetooth profile acquisition and queued reconnect code in `AirPodsService`, with separate A2DP and HEADSET ownership and deadlines. The remaining gap to half is 9,035 lines. AirPods streaming, connected-device settings pages and frame timing remain to be verified on a physical Android device.
