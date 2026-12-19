@@ -131,6 +131,24 @@ private fun invalidAndRetiredPacketsCannotPublishReports() {
     }
 }
 
+private fun callbackFailureDoesNotRetireAacpSession() {
+    val aacp = manager()
+    var controlCommands = 0
+    val callback = AACPManager.PacketCallback::class.java
+    aacp.setPacketCallback(Proxy.newProxyInstance(callback.classLoader, arrayOf(callback)) { _, method, _ ->
+        if (method.name == "onUnknownPacketReceived") throw IllegalStateException("synthetic callback failure")
+        if (method.name == "onControlCommandReceived") controlCommands++
+        null
+    } as AACPManager.PacketCallback)
+
+    aacp.receivePacket(byteArrayOf(4, 0, 4, 0, 0x7f, 0))
+    aacp.receivePacket(controlReport(value = 1))
+
+    expect(controlCommands == 1, "A callback failure must not block the next AACP packet")
+    expect(aacp.getControlCommandStatus(Identifier.LISTENING_MODE)?.value?.first() == 1.toByte(),
+        "The next packet must still update the current session")
+}
+
 private fun socketRoutingReplyUpdatesDeviceBeforeCallbacksAndIgnoresUnusedBytes() {
     val aacp = manager()
     val session = aacp.captureDeviceSession()
@@ -294,6 +312,7 @@ private fun aacpIntegrationCases(): List<IntegrationCase> = listOf(
     "outgoing_cache_and_listeners_never_become_reports" to ::outgoingCacheAndListenersNeverBecomeReports,
     "observer_values_and_registrations_are_independent" to ::observerValuesAndRegistrationsAreIndependent,
     "invalid_and_retired_packets_cannot_publish_reports" to ::invalidAndRetiredPacketsCannotPublishReports,
+    "callback_failure_does_not_retire_aacp_session" to ::callbackFailureDoesNotRetireAacpSession,
     "socket_routing_reply_updates_device_before_callbacks_and_ignores_unused_bytes" to
         ::socketRoutingReplyUpdatesDeviceBeforeCallbacksAndIgnoresUnusedBytes,
     "report_stamp_precedes_reentrant_send" to ::reportStampPrecedesOrdinaryListenerReentrantSend,

@@ -19,7 +19,10 @@ import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
 fun CallControlScreen(viewModel: AirPodsViewModel, action: String) {
     val state by viewModel.uiState.collectAsState()
     val muteAction = action == stringResource(R.string.mute_unmute)
-    var pressOnce by remember { mutableStateOf(muteAction != state.flippedCallControls()) }
+    val devicePressOnce = state.flippedCallControls()
+    var pressOnce by remember(muteAction, devicePressOnce) {
+        mutableStateOf(muteAction != devicePressOnce)
+    }
 
     SettingsColumn(modifier = Modifier.controlChoicesSurface()) {
         ChoiceList(listOf(true, false),

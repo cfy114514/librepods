@@ -106,7 +106,10 @@ fun HearingAidScreen(viewModel: AirPodsViewModel, onNavigateHearingAidAdjustment
         }
         LaunchedEffect(enabled, userEdited) {
             if (!userEdited) return@LaunchedEffect
-            if (enabled) showDialog.value = true else send(2)
+            if (enabled) showDialog.value = true else {
+                send(2)
+                userEdited = false
+            }
         }
         val hearingAid = stringResource(R.string.hearing_aid)
         StyledList(title = hearingAid, description = stringResource(R.string.hearing_aid_description)) {
@@ -123,6 +126,7 @@ fun HearingAidScreen(viewModel: AirPodsViewModel, onNavigateHearingAidAdjustment
             showDialog.value = false
             send(1)
             enabled = true
+            userEdited = false
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     if (state.hearingAidData.isEmpty()) {

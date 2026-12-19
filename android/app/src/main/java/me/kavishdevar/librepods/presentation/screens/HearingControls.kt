@@ -78,7 +78,7 @@ internal fun rememberHearingDraft(
     write: (ATTHandles, ByteArray) -> Unit
 ): HearingDraft {
     val source = read()
-    val state = rememberSaveable { mutableStateOf(HearingForm()) }
+    val state = rememberSaveable(page) { mutableStateOf(HearingForm()) }
     val transparency = page == HearingPage.Transparency
     val editor = rememberDeviceSettingsEditor<Pair<ByteArray, HearingForm>> { (original, form) ->
         val settings = form.settings(page)
@@ -89,6 +89,8 @@ internal fun rememberHearingDraft(
         val current = read()
         val p = if (transparency) parseTransparencySettingsResponse(current) else parseHearingAidSettingsResponse(current)
         if (p == null) {
+            editor.discard()
+            state.value = HearingForm()
             if (page == HearingPage.Test) Log.w("UpdateHearingTestScreen", "Failed to parse hearing aid settings from notification")
             return@LaunchedEffect
         }

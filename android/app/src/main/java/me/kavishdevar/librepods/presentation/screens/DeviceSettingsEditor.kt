@@ -48,6 +48,14 @@ internal class DeviceSettingsEditor<T : Any>(
         cancelScheduled = null
         write(value)
     }
+
+    fun discard() {
+        pending = null
+        editedAt = null
+        generation++
+        cancelScheduled?.invoke()
+        cancelScheduled = null
+    }
 }
 
 @Composable

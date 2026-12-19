@@ -442,25 +442,29 @@ class AACPManager {
         val current = { isCurrentDeviceSession(generation) && canReceive() }
         fun receiver() = if (current()) callback else null
         if (!current()) return
-        val decodedBattery = if (packet.size == NativeAacp.BATTERY_INFO_SIZE && packet[4] == Opcodes.BATTERY_INFO) {
-            batteryWireSlots.get()
-        } else null
-        val frame = if (decodedBattery == null) NativeAacp.inspectFrame(packet)
-            else NativeAacp.inspectBatteryFrame(packet, decodedBattery)
-        if (frame in NativeAacp.TRUNCATED_PAYLOAD..NativeAacp.INVALID_HEADER) {
-            val message = when (frame) {
-                NativeAacp.INVALID_HEADER ->
-                    "Received packet does not start with expected header: ${aacpDiagnosticPayload(packet, packetHex)}"
-                NativeAacp.SHORT_HEADER ->
-                    "Received packet too short: ${aacpDiagnosticPayload(packet, packetHex)}"
-                NativeAacp.TRUNCATED_PAYLOAD -> "Truncated opcode ${packet[4]}: ${packet.size} bytes"
-                else -> "Invalid AACP frame"
-            }
-            Log.w(TAG, message)
-            return
-        }
-
         try {
+            // A malformed frame or a callback failure must stay inside this packet
+            // boundary. The socket reader owns the connection and would otherwise
+            // interpret one bad packet as a transport failure.
+            val decodedBattery = if (packet.size == NativeAacp.BATTERY_INFO_SIZE &&
+                packet.getOrNull(4) == Opcodes.BATTERY_INFO
+            ) batteryWireSlots.get() else null
+            val frame = if (decodedBattery == null) NativeAacp.inspectFrame(packet)
+                else NativeAacp.inspectBatteryFrame(packet, decodedBattery)
+            if (frame in NativeAacp.TRUNCATED_PAYLOAD..NativeAacp.INVALID_HEADER) {
+                val message = when (frame) {
+                    NativeAacp.INVALID_HEADER ->
+                        "Received packet does not start with expected header: ${aacpDiagnosticPayload(packet, packetHex)}"
+                    NativeAacp.SHORT_HEADER ->
+                        "Received packet too short: ${aacpDiagnosticPayload(packet, packetHex)}"
+                    NativeAacp.TRUNCATED_PAYLOAD ->
+                        "Truncated opcode ${packet.getOrNull(4)?.toString() ?: "<missing>"}: ${packet.size} bytes"
+                    else -> "Invalid AACP frame"
+                }
+                Log.w(TAG, message)
+                return
+            }
+
             when (val wireOpcode = frame.toByte()) {
                 Opcodes.BATTERY_INFO -> {
                     // Snapshot before the session guard or the receiver can reenter the parser.
@@ -595,8 +599,17 @@ class AACPManager {
                 }
             }
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Invalid AACP packet for opcode ${packet[4]}", e)
+            val opcode = packet.getOrNull(4)?.toString() ?: "<missing>"
+            logPacketFailure("Invalid AACP packet for opcode $opcode", e)
+        } catch (e: Exception) {
+            val opcode = packet.getOrNull(4)?.toHexString() ?: "<missing>"
+            logPacketFailure("Failed to process AACP packet opcode=$opcode size=${packet.size}", e)
         }
+    }
+
+    private fun logPacketFailure(message: String, error: Exception) {
+        runCatching { Log.w(TAG, message, error) }
+            .onFailure { System.err.println("$message: ${error.message}") }
     }
 
     /** Returns true when this frame contains a motion sample, even if its service is filtered. */

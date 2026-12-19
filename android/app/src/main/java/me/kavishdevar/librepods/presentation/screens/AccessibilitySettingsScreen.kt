@@ -25,9 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.data.Capability
@@ -128,14 +130,32 @@ private fun SpeedChoices(
     ) ?: labels.first()
     var selection by remember { mutableStateOf(deviceSelection) }
     var userEdited by remember { mutableStateOf(false) }
+    var pendingSelection by remember { mutableStateOf<String?>(null) }
+    val latestDeviceSelection by rememberUpdatedState(deviceSelection)
     LaunchedEffect(deviceValue?.firstOrNull(), firstValue, labels) {
-        if (!userEdited) selection = deviceSelection
+        if (pendingSelection == deviceSelection) {
+            pendingSelection = null
+            userEdited = false
+            selection = latestDeviceSelection
+        } else if (!userEdited) {
+            selection = deviceSelection
+        }
+    }
+    LaunchedEffect(pendingSelection) {
+        val pending = pendingSelection ?: return@LaunchedEffect
+        delay(2500)
+        if (pendingSelection == pending) {
+            pendingSelection = null
+            userEdited = false
+            selection = latestDeviceSelection
+        }
     }
     if (!visible) return
     ChoiceList(labels.indices.toList(), label = { labels[it] }, selected = { selection == labels[it] }, title = stringResource(title),
         description = stringResource(description)) { index ->
         userEdited = true
         selection = labels[index]
+        pendingSelection = labels[index]
         onSelected((firstValue + index).toByte())
     }
 }

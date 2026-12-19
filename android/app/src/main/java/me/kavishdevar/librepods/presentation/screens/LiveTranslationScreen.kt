@@ -113,9 +113,11 @@ fun LiveTranslationScreen() {
         })
         StyledListItem(name = stringResource(R.string.translation_voice_settings), onClick = {
             runCatching { context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+                .onFailure { discoveryError = true }
         })
         StyledListItem(name = stringResource(R.string.translation_tts_settings), onClick = {
             runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                .onFailure { discoveryError = true }
         })
         StyledListItem(name = stringResource(R.string.translation_refresh), onClick = { refresh++ })
         if (state.partial.isNotEmpty()) {

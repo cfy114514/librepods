@@ -86,6 +86,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.EqualizerScale
 import me.kavishdevar.librepods.data.NativeEqualizer
@@ -145,6 +146,7 @@ fun EqualizerScreen(
 
         LaunchedEffect(offsets) {
             snapshotFlow { offsets.map { it.floatValue } }
+                .drop(1)
                 .debounce(100.milliseconds)
                 .collect { (low, mid, high) ->
                     setCustomEq(scale.level(low, maxOffset), scale.level(mid, maxOffset), scale.level(high, maxOffset))

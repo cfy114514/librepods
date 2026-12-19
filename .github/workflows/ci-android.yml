@@ -82,6 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${RELEASE_KEYSTORE_BASE64:-}" || -z "${RELEASE_STORE_PASSWORD:-}" || -z "${RELEASE_KEY_ALIAS:-}" || -z "${RELEASE_KEY_PASSWORD:-}" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF_NAME}" == "main" ]]; then
+              echo "::error::Release signing secrets are required for a main push."
+              exit 1
+            fi
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "Release signing secrets are not configured; skipping signed Release APK."
             exit 0

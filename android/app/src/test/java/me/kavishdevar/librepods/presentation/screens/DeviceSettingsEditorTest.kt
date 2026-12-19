@@ -55,6 +55,14 @@ class DeviceSettingsEditorTest {
         assertEquals(listOf(2), fixture.writes)
     }
 
+    @Test fun discardDropsAQueuedEditAndSettlingWindow() {
+        fixture.editor.userEdited(7)
+        fixture.editor.discard()
+        fixture.scheduled.forEach { it() }
+        assertTrue(fixture.writes.isEmpty())
+        assertTrue(fixture.editor.applyDeviceUpdate { })
+    }
+
     @Test fun delayedOrNormalizedEchoCannotReplaceNewerUserDraft() {
         var displayed = 2
         fixture.editor.userEdited(1)

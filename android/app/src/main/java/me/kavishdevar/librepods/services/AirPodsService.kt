@@ -219,6 +219,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     private lateinit var telephonyManager: TelephonyManager
     private lateinit var phoneStateListener: TelephonyCallback
+    private var telephonyCallbackRegistered = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val serviceResources = CloseableResourceScope(closeResources = ::closeResourcesOnIo)
     private enum class AudioProfileAction { DISCOVER, SDP, ATTACH, PAUSE, POLICY }
@@ -630,6 +631,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         if (checkSelfPermission("android.permission.READ_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
             telephonyManager.registerTelephonyCallback(mainExecutor, phoneStateListener)
+            telephonyCallbackRegistered = true
         }
 
         updatePhoneBatteryReceiver()
@@ -3172,8 +3174,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             BatteryWidget.requestRefresh(this)
             NoiseControlWidget.requestRefresh(this)
         }
-        if (checkSelfPermission("android.permission.READ_PHONE_STATE") == PackageManager.PERMISSION_GRANTED) {
-            telephonyManager.unregisterTelephonyCallback(phoneStateListener)
+        if (telephonyCallbackRegistered) {
+            runCatching { telephonyManager.unregisterTelephonyCallback(phoneStateListener) }
+            telephonyCallbackRegistered = false
         }
 //        isConnectedLocally = false
 //        CrossDevice.isAvailable = true

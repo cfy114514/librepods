@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,8 +56,26 @@ fun AdaptiveStrengthScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -
             mutableFloatStateOf(deviceValue)
         }
         var userEdited by remember { mutableStateOf(false) }
+        var pendingDeviceValue by remember { mutableStateOf<Int?>(null) }
+        val latestDeviceValue by rememberUpdatedState(deviceValue)
         LaunchedEffect(deviceValue) {
-            if (!userEdited) sliderValue.floatValue = deviceValue
+            val actualWireValue = (100f - deviceValue).toInt()
+            if (pendingDeviceValue == actualWireValue) {
+                pendingDeviceValue = null
+                userEdited = false
+                sliderValue.floatValue = latestDeviceValue
+            } else if (!userEdited) {
+                sliderValue.floatValue = deviceValue
+            }
+        }
+        LaunchedEffect(pendingDeviceValue) {
+            val pending = pendingDeviceValue ?: return@LaunchedEffect
+            delay(2500)
+            if (pendingDeviceValue == pending) {
+                pendingDeviceValue = null
+                userEdited = false
+                sliderValue.floatValue = latestDeviceValue
+            }
         }
         var job by remember { mutableStateOf<Job?>(null) }
         val scope = rememberCoroutineScope()
@@ -65,6 +84,7 @@ fun AdaptiveStrengthScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -
             value = sliderValue.floatValue,
             onValueChange = {
                 userEdited = true
+                pendingDeviceValue = (100f - it).toInt()
                 sliderValue.floatValue = it
                 job?.cancel()
                 job = scope.launch {

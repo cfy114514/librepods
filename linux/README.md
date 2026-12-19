@@ -110,6 +110,13 @@ A native Linux application to control your AirPods, with support for:
 
 ## Troubleshooting
 
+### Bluetooth connection retries
+
+LibrePods retries a failed AirPods Bluetooth connection automatically. The
+**Bluetooth Retry Attempts** setting controls how many retries are made after
+the first connection attempt fails. Each new connection starts with a fresh
+retry budget, and a successful connection clears the previous retry history.
+
 ### Media Controls (Play/Pause/Skip) Not Working
 
 If tap gestures on your AirPods aren't working for media control, you need to enable AVRCP support. The solution depends on your audio stack:
