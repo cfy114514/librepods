@@ -46,7 +46,7 @@ def collect_sources(here, source, args, build):
     ownership_path = args.ownership_source or source / "AudioProfileOwnership.kt"
     sources = [ownership_path, args.queue_source or source / "PendingProfileRequests.kt",
                source / "ConnectionAttempts.kt", source / "CloseableResourceScope.kt", source / "HeadTrackingSession.kt"]
-    service = service_path.read_text()
+    service = service_path.read_text(encoding="utf-8")
     if "planTakeoverRequest(" in service:
         sources.append(source / "TakeoverPlan.kt")
     deadline_marker = "    private val audioConnectDeadline = serviceResources.track(AudioConnectDeadline(audioProfileOwnership, serviceScope))"
@@ -98,7 +98,7 @@ def collect_sources(here, source, args, build):
     sources.extend(ble_manager_sources(source.parent, here.parent))
     print_sources(service_path, identity_path, *sources)
     sources.extend(sorted((here.parent / "service-fixtures").glob("*.kt")))
-    content = render((here / "BlePresenceLifecycleRegression.kt.in").read_text(), replacements)
+    content = render((here / "BlePresenceLifecycleRegression.kt.in").read_text(encoding="utf-8"), replacements)
     publication_source = between(service, "            // Publish AACP without waiting for the optional hearing-feature channel.",
                                  "            serviceResources.ensureOpen()")
     bound_socket = "val received = connectionAttempts.whileCurrent" in publication_source
@@ -113,7 +113,7 @@ def collect_sources(here, source, args, build):
                    else "\n    private var ownedAttSocket: BluetoothSocket? = originalAtt\n")
     attempt_end = "        fun isCurrentAttConnection(" if "        fun isCurrentAttConnection(" in service else (
         "        try {\n            if (!connectionAttempts.isCurrent(connection)")
-    publication = render((here / "PublicationRace.kt.in").read_text(), {
+    publication = render((here / "PublicationRace.kt.in").read_text(encoding="utf-8"), {
         "PUBLICATION": publication_source,
         "RETIRE_OBSERVATIONS": function(service, "    private fun retireControlObservations()") if bound_socket else "",
         "OWNERSHIP": (
@@ -139,12 +139,12 @@ def collect_sources(here, source, args, build):
     })
     if args.save_generated:
         args.save_generated.parent.mkdir(parents=True, exist_ok=True)
-        args.save_generated.write_text(content)
-        args.save_generated.with_name(args.save_generated.stem + ".publication.kt").write_text(publication)
+        args.save_generated.write_text(content, encoding="utf-8")
+        args.save_generated.with_name(args.save_generated.stem + ".publication.kt").write_text(publication, encoding="utf-8")
     generated = build / "BlePresenceLifecycleRegression.kt"
-    generated.write_text(content)
+    generated.write_text(content, encoding="utf-8")
     publication_file = build / "PublicationRace.kt"
-    publication_file.write_text(publication)
+    publication_file.write_text(publication, encoding="utf-8")
     return [*sources, battery_identity_source(identity_path, build), generated, publication_file]
 
 

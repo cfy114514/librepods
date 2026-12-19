@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,8 +47,16 @@ fun AdaptiveStrengthScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -
         spacing = 16.dp
     ) {
         PremiumPrompt(!state.isPremium, navigateToPurchase)
+        val deviceValue = 100f - (
+            state.controlStates[AACPManager.Companion.ControlCommandIdentifiers.AUTO_ANC_STRENGTH]
+                ?.getOrNull(0)?.toFloat() ?: 50f
+            )
         val sliderValue = remember {
-            mutableFloatStateOf(100f - (state.controlStates[AACPManager.Companion.ControlCommandIdentifiers.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toFloat() ?: 50f))
+            mutableFloatStateOf(deviceValue)
+        }
+        var userEdited by remember { mutableStateOf(false) }
+        LaunchedEffect(deviceValue) {
+            if (!userEdited) sliderValue.floatValue = deviceValue
         }
         var job by remember { mutableStateOf<Job?>(null) }
         val scope = rememberCoroutineScope()
@@ -55,6 +64,7 @@ fun AdaptiveStrengthScreen(viewModel: AirPodsViewModel, navigateToPurchase: () -
             label = stringResource(R.string.customize_adaptive_audio),
             value = sliderValue.floatValue,
             onValueChange = {
+                userEdited = true
                 sliderValue.floatValue = it
                 job?.cancel()
                 job = scope.launch {

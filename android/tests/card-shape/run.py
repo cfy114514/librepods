@@ -8,10 +8,10 @@ from regression_jvm import render, run
 
 
 def sources(here, source, args, build):
-    screen = (source / "presentation/screens/ReleaseNotesScreen.kt").read_text()
+    screen = (source / "presentation/screens/ReleaseNotesScreen.kt").read_text(encoding="utf-8")
     paths = screen[screen.index("fun createTopWavyRectPath("):]
     check = build / "CardShapeRegression.kt"
-    check.write_text(render((here / "CardShapeRegression.kt.in").read_text(), {"PATH_FUNCTIONS": paths}))
+    check.write_text(render((here / "CardShapeRegression.kt.in").read_text(encoding="utf-8"), {"PATH_FUNCTIONS": paths}), encoding="utf-8")
     return [check, here / "Path.kt"]
 
 

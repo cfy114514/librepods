@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -191,7 +192,7 @@ private fun DeviceNameInput(inputState: TextFieldState, focusRequester: FocusReq
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 Text(
-                                    "", modifier = Modifier.offset(y = yOffset),
+                                    "", modifier = Modifier.offset { IntOffset(0, yOffset.roundToPx()) },
                                     style = style.copy(fontWeight = FontWeight.Light, color = textColor.copy(alpha = 0.8f))
                                 )
                                 innerTextField()

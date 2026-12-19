@@ -32,7 +32,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -104,16 +104,18 @@ import me.kavishdevar.librepods.presentation.theme.sfProFamily
 import me.kavishdevar.librepods.utils.LogCollector
 import java.io.File
 import java.io.IOException
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.annotation.StringRes
 
-private enum class LogStep(val instruction: String) {
-    CHECK_MODULE("First, let's ensure Xposed module is properly configured. Tap the button below to check Xposed scope settings."),
-    DISCONNECT("Please put your AirPods in the case and close it, so they disconnect completely."),
-    PREPARING("Preparing to collect logs... Please wait."),
-    COLLECTING("Now, open the AirPods case and connect your AirPods. Logs are being collected. Connection will be detected automatically, or you can manually stop logging when you're done."),
-    FINISHED("Log collection complete! You can now save or share the logs.");
+private enum class LogStep(@StringRes val instructionRes: Int) {
+    CHECK_MODULE(R.string.troubleshooting_check_module_instruction),
+    DISCONNECT(R.string.troubleshooting_disconnect_instruction),
+    PREPARING(R.string.troubleshooting_preparing_instruction),
+    COLLECTING(R.string.troubleshooting_collecting_instruction),
+    FINISHED(R.string.troubleshooting_finished_instruction);
 
     val collecting: Boolean get() = this == PREPARING || this == COLLECTING
 }
@@ -122,6 +124,7 @@ private enum class LogStep(val instruction: String) {
 @Composable
 fun TroubleshootingScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -138,11 +141,11 @@ fun TroubleshootingScreen() {
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
-    val isDarkTheme = isSystemInDarkTheme()
-    val backgroundColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val textColor = if (isDarkTheme) Color.White else Color.Black
-    val accentColor = if (isDarkTheme) Color(0xFF007AFF) else Color(0xFF3C6DF5)
-    val buttonBgColor = if (isDarkTheme) Color(0xFF333333) else Color(0xFFDDDDDD)
+    val colors = MaterialTheme.colorScheme
+    val backgroundColor = colors.surface
+    val textColor = colors.onSurface
+    val accentColor = colors.primary
+    val buttonBgColor = colors.secondaryContainer
 
     val buttonColors = ButtonDefaults.buttonColors(containerColor = buttonBgColor, contentColor = textColor)
     val card = Modifier.fillMaxWidth().background(backgroundColor, RoundedCornerShape(28.dp))
@@ -171,9 +174,9 @@ fun TroubleshootingScreen() {
                     val source = File(export ?: throw IOException("No log file selected"))
                     val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot open destination")
                     output.use { target -> source.inputStream().use { it.copyTo(target) } }
-                    "Log saved successfully"
+                    resources.getString(R.string.log_save_success)
                 } catch (e: Exception) {
-                    "Failed to save log: ${e.localizedMessage}"
+                    resources.getString(R.string.log_save_failed, e.localizedMessage.orEmpty())
                 }
             }
             toast(message)
@@ -209,13 +212,13 @@ fun TroubleshootingScreen() {
                 savedLogs.add(0, file)
                 if (collectionAttempt == attempt) {
                     collectedLog = file
-                    toast("Log saved: ${file.name}")
+                    toast(resources.getString(R.string.log_saved, file.name))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (collectionAttempt == attempt) {
-                    toast("Error collecting logs: ${e.message}")
+                    toast(resources.getString(R.string.log_collection_error, e.message.orEmpty()))
                     step = LogStep.CHECK_MODULE
                 }
             } finally {
@@ -234,7 +237,7 @@ fun TroubleshootingScreen() {
             delay(500)
             if (collectionAttempt == attempt) {
                 step = LogStep.FINISHED
-                toast("Log collection stopped")
+                toast(resources.getString(R.string.log_collection_stopped))
             }
         }
     }
@@ -280,7 +283,7 @@ fun TroubleshootingScreen() {
                     LogHeading(R.string.troubleshooting_steps, textColor, FontWeight.Light, bottom = 2.dp)
                     Column(card.padding(16.dp)) {
                         Text(
-                            text = step.instruction,
+                            text = stringResource(step.instructionRes),
                             fontSize = 16.sp,
                             color = textColor,
                             lineHeight = 22.sp
@@ -289,14 +292,14 @@ fun TroubleshootingScreen() {
                         Spacer(modifier = Modifier.height(16.dp))
 
                         when (step) {
-                            LogStep.CHECK_MODULE -> LogButton("Open Xposed Settings", buttonColors) {
+                            LogStep.CHECK_MODULE -> LogButton(stringResource(R.string.open_xposed_settings), buttonColors) {
                                 coroutineScope.launch {
                                     logCollector.openXposedSettings()
                                     delay(2000)
                                     step = LogStep.DISCONNECT
                                 }
                             }
-                            LogStep.DISCONNECT -> LogButton("Continue", buttonColors, onClick = ::startCollection)
+                            LogStep.DISCONNECT -> LogButton(stringResource(R.string.continue_button), buttonColors, onClick = ::startCollection)
 
                             LogStep.PREPARING, LogStep.COLLECTING -> {
                                 CollectionProgress(step, accentColor, textColor, buttonColors, ::stopCollection)
@@ -305,7 +308,7 @@ fun TroubleshootingScreen() {
                             LogStep.FINISHED -> {
                                 LogActions(buttonColors, { collectedLog?.let { shareLog(context, it) } }, { save(collectedLog) })
                                 Spacer(Modifier.height(16.dp))
-                                LogButton("Done", buttonColors) {
+                                LogButton(stringResource(R.string.done), buttonColors) {
                                     step = LogStep.CHECK_MODULE
                                     showTroubleshootingSteps = false
                                 }
@@ -321,9 +324,15 @@ fun TroubleshootingScreen() {
                         val deleted = withContext(Dispatchers.IO) { files.filter(File::delete) }
                         savedLogs.removeAll(deleted.toSet())
                         toast(when {
-                            files.size == 1 -> if (deleted.isEmpty()) "Failed to delete log file" else "Log file deleted"
-                            deleted.isEmpty() -> "Failed to delete log files"
-                            else -> "Deleted ${deleted.size} log files"
+                            files.size == 1 -> if (deleted.isEmpty()) {
+                                resources.getString(R.string.failed_to_delete_log_file)
+                            } else {
+                                resources.getString(R.string.log_file_deleted)
+                            }
+                            deleted.isEmpty() -> resources.getString(R.string.failed_to_delete_log_files)
+                            else -> resources.getQuantityString(
+                                R.plurals.log_files_deleted, deleted.size, deleted.size
+                            )
                         })
                     }
                 }
@@ -334,7 +343,7 @@ fun TroubleshootingScreen() {
             ModalBottomSheet(
                 onDismissRequest = { previewLog = null },
                 sheetState = sheetState,
-                containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
+                containerColor = colors.surface,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 tonalElevation = 8.dp
             ) {
@@ -345,7 +354,7 @@ fun TroubleshootingScreen() {
                         try {
                             readLogPreview(file)
                         } catch (e: IOException) {
-                            LogPreview(listOf("Error loading log content: ${e.message}"))
+                            LogPreview(listOf(resources.getString(R.string.log_preview_error, e.message.orEmpty())))
                         }
                     }
                 }
@@ -374,16 +383,16 @@ private fun shareLog(context: Context, file: File) {
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share log file"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_log_file)))
 }
 
 @Composable
 private fun SavedLogList(
-    files: List<File>, card: Modifier, textColor: Color,
+    files: List<File>, modifier: Modifier, textColor: Color,
     onOpen: (File) -> Unit, onDeleteAll: () -> Unit, onDelete: (File) -> Unit
 ) {
     if (files.isEmpty()) {
-        Column(card.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.no_logs_found), fontSize = 16.sp, color = textColor)
         }
         return
@@ -391,12 +400,15 @@ private fun SavedLogList(
 
     val row = Modifier.fillMaxWidth().padding(vertical = 8.dp)
     val errorColor = MaterialTheme.colorScheme.error
-    Column(card.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(row, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Total Logs: ${files.size}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = textColor)
+            Text(
+                stringResource(R.string.total_logs, files.size),
+                fontSize = 16.sp, fontWeight = FontWeight.Medium, color = textColor
+            )
             if (files.size > 1) {
                 TextButton(onDeleteAll, colors = ButtonDefaults.textButtonColors(contentColor = errorColor)) {
-                    Text("Delete All")
+                    Text(stringResource(R.string.delete_all))
                 }
             }
         }
@@ -404,7 +416,7 @@ private fun SavedLogList(
             Row(row.clickable { onOpen(file) }, verticalAlignment = Alignment.CenterVertically) {
                 LogFileDetails(file, textColor, Modifier.weight(1f))
                 Box(Modifier.clickable { onDelete(file) }.padding(8.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = errorColor)
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = errorColor)
                 }
             }
         }
@@ -437,10 +449,13 @@ private fun CollectionProgress(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(color = accent)
         Spacer(Modifier.height(8.dp))
-        Text(if (step == LogStep.PREPARING) "Preparing..." else "Collecting logs...", fontSize = 14.sp, color = text)
+        Text(
+            stringResource(if (step == LogStep.PREPARING) R.string.preparing else R.string.collecting_logs),
+            fontSize = 14.sp, color = text
+        )
         if (step == LogStep.COLLECTING) {
             Spacer(Modifier.height(16.dp))
-            LogButton("Stop Collection", buttons, onClick = stop)
+            LogButton(stringResource(R.string.stop_collection), buttons, onClick = stop)
         }
     }
 }
@@ -454,7 +469,7 @@ private fun LogPreviewContent(preview: LogPreview?, accent: Color, textColor: Co
     }
     if (preview.isTruncated) {
         Text(
-            "Showing a shortened preview of recent log entries. Save or share for the complete log.",
+            stringResource(R.string.log_preview_truncated),
             color = textColor.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)
         )
     }
@@ -486,7 +501,7 @@ private fun LogActions(colors: ButtonColors, share: () -> Unit, save: () -> Unit
 
 @Composable
 private fun LogExportButton(onClick: () -> Unit, colors: ButtonColors, modifier: Modifier, sharing: Boolean) {
-    val label = if (sharing) "Share" else "Save"
+    val label = stringResource(if (sharing) R.string.share else R.string.save)
     Button(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(10.dp), colors = colors) {
         if (sharing) Icon(Icons.Default.Share, contentDescription = label)
         else Icon(painterResource(R.drawable.ic_save), contentDescription = label)
@@ -500,22 +515,27 @@ private fun ConfirmLogDeletion(count: Int, dismiss: () -> Unit, delete: () -> Un
     val single = count == 1
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(if (single) "Delete Log File" else "Delete All Logs") },
+        title = { Text(stringResource(if (single) R.string.delete_log_file_title else R.string.delete_all_logs_title)) },
         text = {
-            Text(if (single) "Are you sure you want to delete this log file? This action cannot be undone."
-                else "Are you sure you want to delete all log files? This action cannot be undone and will remove $count log files.")
+            Text(
+                if (single) stringResource(R.string.delete_log_file_confirmation)
+                else stringResource(R.string.delete_all_logs_confirmation, count)
+            )
         },
         confirmButton = {
             TextButton(onClick = {
                 delete()
                 dismiss()
-            }) { Text(if (single) "Delete" else "Delete All", color = MaterialTheme.colorScheme.error) }
+            }) {
+                Text(stringResource(if (single) R.string.delete else R.string.delete_all), color = MaterialTheme.colorScheme.error)
+            }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } }
     )
 }
 
-private fun formatLogDate(timestamp: Long): String = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.US).format(Date(timestamp))
+private fun formatLogDate(timestamp: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(Date(timestamp))
 
 @Composable
 private fun LogButton(label: String, colors: ButtonColors, enabled: Boolean = true, onClick: () -> Unit) {

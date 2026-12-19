@@ -141,53 +141,6 @@ fn decode_fields(data: &[u8]) -> Option<(i32, Option<[i32; 6]>)> {
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fast_motion_matches_full_field_parsing() {
-        let mut sample = [0; MOTION_BYTES as usize];
-        sample[0] = 1;
-        sample[9] = 3;
-        sample[20..22].copy_from_slice(&i16::MIN.to_le_bytes());
-        sample[22..24].copy_from_slice(&i16::MAX.to_le_bytes());
-        sample[30..32].copy_from_slice(&(-2i16).to_le_bytes());
-        for sequence in [
-            &[0x7f][..],
-            &[0x80, 1],
-            &[0x80, 0x80, 1],
-            &[0x80, 0x80, 0x80, 1],
-            &[0xff, 0xff, 0xff, 0xff, 7],
-        ] {
-            let mut report = vec![8];
-            report.extend_from_slice(sequence);
-            report.extend_from_slice(&[0x10, 1, 0x3a, 62, 8, 15, 0x1a, 58]);
-            report.extend_from_slice(&sample);
-            let expected = [15, -32768, 32767, 0, 0, -2];
-            assert_eq!(motion_only(&report), Some(expected));
-            assert_eq!(decode(&report), Some((0, Some(expected))));
-
-            for end in 0..report.len() {
-                assert_eq!(decode(&report[..end]), decode_fields(&report[..end]));
-            }
-            for offset in 0..report.len() {
-                let original = report[offset];
-                for byte in u8::MIN..=u8::MAX {
-                    report[offset] = byte;
-                    assert_eq!(decode(&report), decode_fields(&report), "{offset}: {byte}");
-                }
-                report[offset] = original;
-            }
-            let command_start = sequence.len() + 3;
-            let command = report[command_start..].to_vec();
-            report.extend_from_slice(&command);
-            assert_eq!(motion_only(&report), None);
-            assert_eq!(decode(&report), Some((0, None)));
-        }
-    }
-}
-
 const MOTION_PRESENT: i32 = 1 << 8;
 
 // The low byte carries the discovered service, bit 8 marks motion, and -1 rejects the envelope.
@@ -292,4 +245,51 @@ pub extern "system" fn Java_me_kavishdevar_librepods_bluetooth_RtBuddyHeadTracki
     crate::jni_or(env, ptr::null_mut(), |env| {
         setting(env, service, enabled, request)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fast_motion_matches_full_field_parsing() {
+        let mut sample = [0; MOTION_BYTES as usize];
+        sample[0] = 1;
+        sample[9] = 3;
+        sample[20..22].copy_from_slice(&i16::MIN.to_le_bytes());
+        sample[22..24].copy_from_slice(&i16::MAX.to_le_bytes());
+        sample[30..32].copy_from_slice(&(-2i16).to_le_bytes());
+        for sequence in [
+            &[0x7f][..],
+            &[0x80, 1],
+            &[0x80, 0x80, 1],
+            &[0x80, 0x80, 0x80, 1],
+            &[0xff, 0xff, 0xff, 0xff, 7],
+        ] {
+            let mut report = vec![8];
+            report.extend_from_slice(sequence);
+            report.extend_from_slice(&[0x10, 1, 0x3a, 62, 8, 15, 0x1a, 58]);
+            report.extend_from_slice(&sample);
+            let expected = [15, -32768, 32767, 0, 0, -2];
+            assert_eq!(motion_only(&report), Some(expected));
+            assert_eq!(decode(&report), Some((0, Some(expected))));
+
+            for end in 0..report.len() {
+                assert_eq!(decode(&report[..end]), decode_fields(&report[..end]));
+            }
+            for offset in 0..report.len() {
+                let original = report[offset];
+                for byte in u8::MIN..=u8::MAX {
+                    report[offset] = byte;
+                    assert_eq!(decode(&report), decode_fields(&report), "{offset}: {byte}");
+                }
+                report[offset] = original;
+            }
+            let command_start = sequence.len() + 3;
+            let command = report[command_start..].to_vec();
+            report.extend_from_slice(&command);
+            assert_eq!(motion_only(&report), None);
+            assert_eq!(decode(&report), Some((0, None)));
+        }
+    }
 }

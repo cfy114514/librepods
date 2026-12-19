@@ -123,13 +123,18 @@ private fun SpeedChoices(
     visible: Boolean = true,
     onSelected: (Byte) -> Unit
 ) {
-    var selection by remember {
-        val index = (deviceValue?.firstOrNull()?.toInt() ?: firstValue) - firstValue
-        mutableStateOf(labels.getOrNull(index) ?: labels.first())
+    val deviceSelection = labels.getOrNull(
+        (deviceValue?.firstOrNull()?.toInt() ?: firstValue) - firstValue
+    ) ?: labels.first()
+    var selection by remember { mutableStateOf(deviceSelection) }
+    var userEdited by remember { mutableStateOf(false) }
+    LaunchedEffect(deviceValue?.firstOrNull(), firstValue, labels) {
+        if (!userEdited) selection = deviceSelection
     }
     if (!visible) return
     ChoiceList(labels.indices.toList(), label = { labels[it] }, selected = { selection == labels[it] }, title = stringResource(title),
         description = stringResource(description)) { index ->
+        userEdited = true
         selection = labels[index]
         onSelected((firstValue + index).toByte())
     }

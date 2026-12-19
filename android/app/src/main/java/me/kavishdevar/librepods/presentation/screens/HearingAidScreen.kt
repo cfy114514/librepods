@@ -87,29 +87,33 @@ fun HearingAidScreen(viewModel: AirPodsViewModel, onNavigateHearingAidAdjustment
     val state by viewModel.uiState.collectAsState()
     val backdrop = rememberLayerBackdrop()
     val showDialog = remember { mutableStateOf(false) }
-    var initialLoad by remember { mutableStateOf(true) }
     val aid = ControlCommandIdentifiers.HEARING_AID
     val assist = ControlCommandIdentifiers.HEARING_ASSIST_CONFIG
+    val deviceEnabled = state.controlStates[aid]?.getOrNull(1) == 1.toByte() &&
+        state.controlStates[assist]?.getOrNull(0) == 1.toByte()
     var enabled by remember {
-        mutableStateOf(state.controlStates[aid]?.getOrNull(1) == 1.toByte() &&
-            state.controlStates[assist]?.getOrNull(0) == 1.toByte())
+        mutableStateOf(deviceEnabled)
     }
+    var userEdited by remember { mutableStateOf(false) }
     fun send(mode: Byte) {
         viewModel.setControlCommandValue(aid, byteArrayOf(1, mode))
         viewModel.setControlCommandByte(assist, mode)
     }
 
     ScrollableSettingsPage(spacing = 12.dp, modifier = Modifier.layerBackdrop(backdrop)) {
-        LaunchedEffect(enabled) {
-            when {
-                initialLoad -> initialLoad = false
-                enabled -> showDialog.value = true
-                else -> send(2)
-            }
+        LaunchedEffect(deviceEnabled) {
+            if (!userEdited) enabled = deviceEnabled
+        }
+        LaunchedEffect(enabled, userEdited) {
+            if (!userEdited) return@LaunchedEffect
+            if (enabled) showDialog.value = true else send(2)
         }
         val hearingAid = stringResource(R.string.hearing_aid)
         StyledList(title = hearingAid, description = stringResource(R.string.hearing_aid_description)) {
-            StyledToggle(label = hearingAid, checked = enabled, onCheckedChange = { enabled = it })
+            StyledToggle(label = hearingAid, checked = enabled, onCheckedChange = {
+                userEdited = true
+                enabled = it
+            })
             StyledListItem(name = stringResource(R.string.adjustments), onClick = onNavigateHearingAidAdjustments)
         }
         StyledListItem(name = stringResource(R.string.update_hearing_test), onClick = onNavigateHearingTest)
@@ -136,7 +140,7 @@ fun HearingAidScreen(viewModel: AirPodsViewModel, onNavigateHearingAidAdjustment
                 }
             }
         },
-        onDismiss = { enabled = false; showDialog.value = false },
+        onDismiss = { userEdited = true; enabled = false; showDialog.value = false },
         backdrop = backdrop
     )
 }

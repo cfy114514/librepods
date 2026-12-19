@@ -74,7 +74,7 @@ def main():
     }
     battery_types = between(production.pop("data/Packets.kt").decode(), "object BatteryComponent {", "enum class NoiseControlMode")
     production["data/BatteryTypes.kt"] = ("package me.kavishdevar.librepods.data\nimport android.os.Parcelable\nimport kotlinx.parcelize.Parcelize\n" + battery_types).encode()
-    template = (here / "ObservationReadRegression.kt.in").read_text()
+    template = (here / "ObservationReadRegression.kt.in").read_text(encoding="utf-8")
     native_options = []
 
     def compile_and_run(methods, build, case=None, capture=False):

@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.AndroidUiModes.UI_MODE_NIGHT_YES
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.Wallpapers.GREEN_DOMINATED_EXAMPLE
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardShape
@@ -69,7 +71,7 @@ fun StyledList(
 
 @Composable
 internal fun SettingsCard(
-    title: String?, material: Boolean, radius: Dp, modifier: Modifier = Modifier.fillMaxWidth(),
+    title: String?, material: Boolean, radius: Dp, modifier: Modifier = Modifier,
     headingPadding: Dp = 12.dp, highlight: Boolean = false, content: @Composable () -> Unit,
 ) {
     ListHeading(title, material, headingPadding)
@@ -79,7 +81,7 @@ internal fun SettingsCard(
         highlight -> MaterialTheme.colorScheme.primaryContainer
         else -> Color.Transparent
     }
-    Column(modifier.background(fill, shape).clip(shape)) { content() }
+    Column(modifier.fillMaxWidth().background(fill, shape).clip(shape)) { content() }
 }
 
 @Composable
@@ -100,7 +102,8 @@ internal fun ListHeading(title: String?, material: Boolean, bottom: Dp = 12.dp) 
     ) {
         Text(
             title, style = MaterialTheme.typography.labelSmallEmphasized,
-            color = if (material) colors.primary else colors.sectionHeader
+            color = if (material) colors.primary else colors.sectionHeader,
+            modifier = Modifier.semantics { heading() }
         )
     }
 }

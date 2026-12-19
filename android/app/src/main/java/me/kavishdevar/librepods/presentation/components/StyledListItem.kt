@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -105,13 +106,19 @@ private fun LinkRow(
         }
     }
     val action = when {
-        selected != null -> Modifier.selectable(selected, enabled = enabled && onClick != null, onClick = click)
-        onClick != null -> Modifier.clickable(enabled = enabled, onClick = click)
+        selected != null -> Modifier.selectable(
+            selected,
+            enabled = enabled && onClick != null,
+            role = Role.RadioButton,
+            onClick = click
+        )
+        onClick != null -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = click)
         !enabled -> Modifier.semantics { disabled() }
         else -> Modifier
     }
+    val displayEnabled = enabled || onClick == null
     SettingsRow(
-        label, description, material, index, count, enabled || onClick == null, action,
+        label, description, material, index, count, displayEnabled, action,
         modifier = modifier, height = minHeight, leading = leading,
         inlineDescription = !material && orientation == ListItemOrientation.Horizontal
     ) {

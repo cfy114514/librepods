@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -57,7 +58,7 @@ internal fun BatterySessionCard(address: String, modifier: Modifier = Modifier) 
     val observer = remember(address, lifecycle) { BatterySessionObserver(address) }
     val empty = remember(address) { batterySessionPresentation(address, BatterySessionSnapshot(), 0) }
     var state by remember(observer) { mutableStateOf(empty) }
-    ObserveSamples(observer, lifecycle, BATTERY_SESSION_DISPLAY_INTERVAL_MS, onStop = { state = empty },
+    observeSamples(observer, lifecycle, BATTERY_SESSION_DISPLAY_INTERVAL_MS, onStop = { state = empty },
         read = { runCatching { ServiceManager.getService()?.deviceObservationAvailable() == true }.getOrDefault(false) }) { clock ->
         observer.presentations(BatterySessionStore.snapshots, clock, SystemClock::elapsedRealtime)
             .flowOn(Dispatchers.Default).collect { state = it }
@@ -75,7 +76,7 @@ internal fun BatterySessionCard(address: String, modifier: Modifier = Modifier) 
 }
 
 @Composable
-internal fun <T> ObserveSamples(
+internal fun <T> observeSamples(
     observer: ObservationSampler<T>, lifecycle: Lifecycle, intervalMillis: Long, enabled: Boolean = true,
     onStop: () -> Unit, read: () -> T, display: suspend (Flow<Long>) -> Unit,
 ): () -> Unit {
@@ -120,31 +121,33 @@ internal fun <T> ObserveSamples(
 private fun BatterySessionSide(side: BatterySessionSidePresentation) {
     val name = stringResource(if (side.component == BatteryComponent.LEFT) R.string.left else R.string.right)
     val level = side.level?.let { stringResource(R.string.battery_session_level, it) }
-    Text(if (level == null) name else "$name · $level", style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(4.dp))
-    val message = when (side.state) {
-        BatterySessionEstimateState.DISCONNECTED -> stringResource(R.string.battery_session_disconnected)
-        BatterySessionEstimateState.WAITING -> stringResource(R.string.battery_session_waiting)
-        BatterySessionEstimateState.CHARGING -> stringResource(R.string.battery_session_charging)
-        BatterySessionEstimateState.UNAVAILABLE -> stringResource(R.string.battery_session_unavailable)
-        BatterySessionEstimateState.STALE -> stringResource(R.string.battery_session_stale)
-        BatterySessionEstimateState.CLOCK_CHANGED -> stringResource(R.string.battery_session_clock_changed)
-        BatterySessionEstimateState.COLLECTING -> stringResource(R.string.battery_session_collecting)
-        BatterySessionEstimateState.INSUFFICIENT_DRAIN -> stringResource(R.string.battery_session_insufficient_drain)
-        BatterySessionEstimateState.ROUGH_ESTIMATE -> {
-            val minutes = requireNotNull(side.roughRemainingMinutes)
-            if (minutes == 0) stringResource(R.string.battery_session_rough_under_five)
-            else stringResource(R.string.battery_session_rough_minutes, minutes)
-        }
-    }
-    Text(message, style = MaterialTheme.typography.bodyMedium)
-    if (side.points.size >= 2 && side.observedMinutes > 0) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(if (level == null) name else "$name · $level", style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.battery_session_trend, side.points.first().level,
-            side.points.last().level, side.observedMinutes),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        BatterySessionPlot(side)
+        val message = when (side.state) {
+            BatterySessionEstimateState.DISCONNECTED -> stringResource(R.string.battery_session_disconnected)
+            BatterySessionEstimateState.WAITING -> stringResource(R.string.battery_session_waiting)
+            BatterySessionEstimateState.CHARGING -> stringResource(R.string.battery_session_charging)
+            BatterySessionEstimateState.UNAVAILABLE -> stringResource(R.string.battery_session_unavailable)
+            BatterySessionEstimateState.STALE -> stringResource(R.string.battery_session_stale)
+            BatterySessionEstimateState.CLOCK_CHANGED -> stringResource(R.string.battery_session_clock_changed)
+            BatterySessionEstimateState.COLLECTING -> stringResource(R.string.battery_session_collecting)
+            BatterySessionEstimateState.INSUFFICIENT_DRAIN -> stringResource(R.string.battery_session_insufficient_drain)
+            BatterySessionEstimateState.ROUGH_ESTIMATE -> {
+                val minutes = requireNotNull(side.roughRemainingMinutes)
+                if (minutes == 0) stringResource(R.string.battery_session_rough_under_five)
+                else stringResource(R.string.battery_session_rough_minutes, minutes)
+            }
+        }
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        if (side.points.size >= 2 && side.observedMinutes > 0) {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.battery_session_trend, side.points.first().level,
+                side.points.last().level, side.observedMinutes),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            BatterySessionPlot(side)
+        }
     }
 }
 

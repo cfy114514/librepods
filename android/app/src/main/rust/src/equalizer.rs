@@ -166,10 +166,13 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeEqualizer_encode
         packet[HEADPHONE_HEADER.len()..HEADPHONE_DATA_START]
             .copy_from_slice(&[phone as u8, media as u8]);
         let mut block = [0; BAND_BLOCK_SIZE];
-        for (bytes, gain) in block.chunks_exact_mut(4).zip(gains) {
+        for (bytes, gain) in block.as_chunks_mut::<4>().0.iter_mut().zip(gains) {
             bytes.copy_from_slice(&gain.to_le_bytes());
         }
-        for destination in packet[HEADPHONE_DATA_START..].chunks_exact_mut(BAND_BLOCK_SIZE) {
+        for destination in packet[HEADPHONE_DATA_START..]
+            .as_chunks_mut::<BAND_BLOCK_SIZE>()
+            .0
+        {
             destination.copy_from_slice(&block);
         }
         Ok(env.byte_array_from_slice(&packet)?.into_raw())

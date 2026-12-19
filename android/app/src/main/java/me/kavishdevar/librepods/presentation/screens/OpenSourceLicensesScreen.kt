@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
@@ -35,8 +36,9 @@ fun OpenSourceLicensesScreen() {
         spacing = 16.dp
     ) {
         val context = LocalContext.current
+        val resources = LocalResources.current
         val libraries by produceLibraries {
-            context.resources.openRawResource(R.raw.aboutlibraries)
+            resources.openRawResource(R.raw.aboutlibraries)
                 .bufferedReader()
                 .use { it.readText() }
         }

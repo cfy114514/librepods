@@ -33,7 +33,7 @@ def main():
     snapshot = {name: (root / name).read_bytes() for name in names}
     service_name = "services/AirPodsService.kt"
     snapshot[service_name] = (root / service_name).read_bytes()
-    template = (here / "StemService.kt.in").read_text()
+    template = (here / "StemService.kt.in").read_text(encoding="utf-8")
     for name, data in snapshot.items():
         print(f"Source SHA256 {hashlib.sha256(data).hexdigest()} {name}", flush=True)
     jars = [*lib.glob("kotlin-stdlib-*.jar"), *lib.glob("annotations-*.jar"),
@@ -45,7 +45,7 @@ def main():
         sources = []
         for name, data in sources_snapshot.items():
             if name == service_name:
-                text = data.decode()
+                text = data.decode("utf-8")
                 def between(start, end):
                     if text.count(start) != 1 or text.count(end) != 1 or text.index(start) >= text.index(end):
                         parser.error(f"Stem service source boundary changed: {start.strip()}")
@@ -58,11 +58,11 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             sources.append(target)
-        resources = sorted(set(re.findall(r"R\.string\.(\w+)", b"\n".join(sources_snapshot[name] for name in names).decode())))
+        resources = sorted(set(re.findall(r"R\.string\.(\w+)", b"\n".join(sources_snapshot[name] for name in names).decode("utf-8"))))
         resource = build / "R.kt"
         resource.write_text("package me.kavishdevar.librepods\nobject R { object string {\n" +
                             "\n".join(f"const val {name} = {i}" for i, name in enumerate(resources, 1)) +
-                            "\n}; object drawable { const val airpods = 100 } }\n")
+                            "\n}; object drawable { const val airpods = 100 } }\n", encoding="utf-8")
         sources.append(resource)
         for name, data in harness.items():
             target = build / "harness" / name
@@ -113,7 +113,7 @@ def main():
              "service_handoff_preserves_socket_receipt_age"),
         )
         for name, path, original, replacement, case in mutations:
-            source = snapshot[path].decode()
+            source = snapshot[path].decode("utf-8")
             if source.count(original) != (2 if name == "missing_launch_revalidation" else 1):
                 parser.error(f"Negative-control anchor changed: {name}; no production sources were edited")
             broken = dict(snapshot)

@@ -140,7 +140,7 @@ mod tests {
                 let accepted = if index % 3 == 2 {
                     byte == b':'
                 } else {
-                    matches!(byte, b'0'..=b'9' | b'A'..=b'F' | b'a'..=b'f')
+                    byte.is_ascii_hexdigit()
                 };
                 assert_eq!(canonical_address(&input), accepted.then_some(expected));
             }

@@ -5,7 +5,7 @@ import tempfile
 temporary = tempfile.TemporaryDirectory()
 root = Path(temporary.name)
 cpp = Path(__file__).resolve().parents[1] / 'app/src/main/cpp'
-src = (cpp / 'l2c_fcr_hook.cpp').read_text()
+src = (cpp / 'l2c_fcr_hook.cpp').read_text(encoding='utf-8')
 fn=src.split('tBTA_STATUS fake_BTA_DmSetLocalDiRecord',1)[1].split('static bool decompressXZ',1)[0]
 harness=r'''
 #include <atomic>
@@ -42,7 +42,7 @@ int main(){
  std::printf("%d failures\n",failures);return failures?1:0;
 }
 '''
-(root/'sdp-regression.cpp').write_text(harness)
+(root/'sdp-regression.cpp').write_text(harness, encoding='utf-8')
 subprocess.run([os.environ.get('CXX', 'c++'),'-std=c++17','-I',str(cpp),str(root/'sdp-regression.cpp'),'-o',str(root/'sdp-regression.exe')],check=True)
 result=subprocess.run([str(root/'sdp-regression.exe')],capture_output=True,text=True)
 print(result.stdout);raise SystemExit(result.returncode)

@@ -14,9 +14,9 @@ def ble_manager_sources(source, tests):
 
 
 def battery_identity_source(path, build):
-    declaration = between(path.read_text(), "internal fun batteryHistoryIdentity(", "internal fun canRecordBleBattery(")
+    declaration = between(path.read_text(encoding="utf-8"), "internal fun batteryHistoryIdentity(", "internal fun canRecordBleBattery(")
     generated = build / "Identity.kt"
-    generated.write_text("package me.kavishdevar.librepods.data\n\n" + declaration + "\n")
+    generated.write_text("package me.kavishdevar.librepods.data\n\n" + declaration + "\n", encoding="utf-8")
     return generated
 
 

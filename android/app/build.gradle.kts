@@ -2,7 +2,7 @@ import java.util.Properties
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
-val appVersionName = "1.0.6-airpods5.8-preview.1"
+val appVersionName = "1.0.6-airpods5.8-preview.2"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -56,7 +56,7 @@ android {
     defaultConfig {
         applicationId = "me.kavishdevar.librepods"
         targetSdk = 37
-        versionCode = 71
+        versionCode = 72
         versionName = appVersionName
     }
     buildTypes {

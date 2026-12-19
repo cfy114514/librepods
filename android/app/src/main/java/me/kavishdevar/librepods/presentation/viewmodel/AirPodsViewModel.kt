@@ -380,7 +380,6 @@ class AirPodsViewModel : ViewModel() {
             headPreviewStatusJob = null
         }
         clearObservers()
-        super.onCleared()
     }
 
     private fun clearObservers() {

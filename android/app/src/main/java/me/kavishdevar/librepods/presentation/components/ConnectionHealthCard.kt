@@ -56,8 +56,8 @@ fun ObservedConnectionHealthCard(
     selectionVersion: Long,
     serviceBindingId: Long,
     readService: () -> ConnectionHealthSnapshot?,
-    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onOpenDiagnostics: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -69,7 +69,7 @@ fun ObservedConnectionHealthCard(
     var failedAction by remember(observer) { mutableStateOf(false) }
     var lastRefresh by remember(observer) { mutableStateOf(-1_000L) }
 
-    val refresh = ObserveSamples(observer, lifecycle, 5_000L, enabled = !preview, onStop = { report = empty }, read = {
+    val refresh = observeSamples(observer, lifecycle, 5_000L, enabled = !preview, onStop = { report = empty }, read = {
         val platform = readConnectionHealthPlatform(context)
         runCatching { readService() }.getOrNull() to platform
     }) { clock ->
@@ -98,9 +98,9 @@ fun ConnectionHealthCard(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onAction: (ConnectionHealthAction) -> Unit,
+    modifier: Modifier = Modifier,
     diagnosticsAvailable: Boolean = false,
     actionFailed: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val shape = if (LocalDesignSystem.current == DesignSystem.Material) RoundedCornerShape(24.dp) else AppleSettingsCardShape
     Surface(modifier.fillMaxWidth(), shape = shape, color = MaterialTheme.colorScheme.surface) {
@@ -110,7 +110,10 @@ fun ConnectionHealthCard(
             Text(stringResource(R.string.connection_health_scope), style = MaterialTheme.typography.bodySmall)
             report.rows.forEachIndexed { index, row ->
                 if (index > 0) HorizontalDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    Modifier.semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(healthTitle(row.kind)), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(healthStatus(row.status)), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,

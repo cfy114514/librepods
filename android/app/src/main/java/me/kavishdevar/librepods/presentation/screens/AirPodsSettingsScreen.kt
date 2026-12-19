@@ -253,7 +253,7 @@ private fun AirPodsSettingsScreen(
                 val flipped = state.flippedCallControls()
                 val pressOnce = stringResource(R.string.press_once)
                 val pressTwice = stringResource(R.string.press_twice)
-                val (muteAction, hangUpAction) = remember {
+                val (muteAction, hangUpAction) = remember(flipped, pressOnce, pressTwice) {
                     if (flipped) pressTwice to pressOnce else pressOnce to pressTwice
                 }
                 val mute = stringResource(R.string.mute_unmute)

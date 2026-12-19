@@ -174,10 +174,10 @@ def main():
         test_sources = android_root / "app/src/test/java/me/kavishdevar/librepods"
         for name in ("QueuedTestDispatcher.kt", "VirtualTimeDispatcher.kt"):
             harness_bytes[Path(name)] = (test_sources / name).read_bytes()
-    service_template = (here / "InteractiveService.kt.in").read_text()
-    startup_template = (here / "StartupIntegration.kt.in").read_text()
-    tipi_template = (here / "TiPiIntegration.kt.in").read_text()
-    proximity_template = (here / "ProximityOwnershipIntegration.kt.in").read_text()
+    service_template = (here / "InteractiveService.kt.in").read_text(encoding="utf-8")
+    startup_template = (here / "StartupIntegration.kt.in").read_text(encoding="utf-8")
+    tipi_template = (here / "TiPiIntegration.kt.in").read_text(encoding="utf-8")
+    proximity_template = (here / "ProximityOwnershipIntegration.kt.in").read_text(encoding="utf-8")
     tipi_fixtures = (here.parents[1] / "app/src/test/resources/tipi-routing-packets.txt").read_bytes()
     revision = subprocess.run(["git", "-C", str(android_root), "rev-parse", "HEAD"],
                               text=True, capture_output=True)
@@ -226,13 +226,13 @@ def main():
         proximity_source.write_bytes(extracted_proximity_owner(snapshot, proximity_template))
         sources.append(proximity_source)
         resources = re.findall(r"R\.(drawable|string)\.(\w+)",
-                               (snapshot["data/AirPods.kt"] + snapshot["data/Packets.kt"]).decode())
+                               (snapshot["data/AirPods.kt"] + snapshot["data/Packets.kt"]).decode("utf-8"))
         resource_stub = build / "R.kt"
         resource_stub.write_text("package me.kavishdevar.librepods\nobject R {\n" + "".join(
             f"object {kind} {{\n" +
             "\n".join(f"const val {name} = {index}" for index, name in
                       enumerate(sorted({name for group, name in resources if group == kind}), 1)) + "\n}\n"
-            for kind in ("drawable", "string")) + "}\n")
+            for kind in ("drawable", "string")) + "}\n", encoding="utf-8")
         sources.append(resource_stub)
         for relative, data in harness_bytes.items():
             target = build / "harness" / relative
@@ -301,7 +301,7 @@ def main():
             if options.case and options.case != case:
                 continue
             is_native = relative == native_feedback
-            text = (rust_root / relative).read_text() if is_native else source_bytes[relative].decode().replace("\r\n", "\n")
+            text = (rust_root / relative).read_text(encoding="utf-8") if is_native else source_bytes[relative].decode("utf-8").replace("\r\n", "\n")
             if text.count(original) != 1:
                 parser.error(f"Negative-control anchor changed in {relative}; review mutation {name}. No production files were edited.")
             changed = text.replace(original, replacement, 1)
@@ -312,7 +312,7 @@ def main():
             if is_native:
                 rust_copy = mutation_build / "rust"
                 shutil.copytree(rust_root, rust_copy, ignore=shutil.ignore_patterns("target"))
-                (rust_copy / relative).write_text(changed)
+                (rust_copy / relative).write_text(changed, encoding="utf-8")
                 mutation_target = mutation_build / "cargo-target"
                 build_native(rust_copy, mutation_target)
             else:

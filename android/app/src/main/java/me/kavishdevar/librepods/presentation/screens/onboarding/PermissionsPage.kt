@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -43,6 +44,7 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.google.accompanist.permissions.rememberPermissionState
 import me.kavishdevar.librepods.presentation.MaterialIcons
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.ListItemOrientation
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListScope
@@ -55,7 +57,7 @@ fun PermissionsPage(
     onForward: () -> Unit
 ) {
 
-    var grantingAll = false
+    var grantingAll by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     var canDrawOverlays by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -109,29 +111,47 @@ fun PermissionsPage(
     }
 
     OnboardingPage(Modifier.padding(16.dp).fillMaxSize(), spacing = 12.dp) {
-        StyledList(title = "Required Permissions") {
+        StyledList(title = stringResource(R.string.required_permissions)) {
             PermissionOption(
-                "Bluetooth", "Required to communicate with AirPods", bluetoothPermissionsState.allPermissionsGranted,
-                MaterialIcons.bluetooth, "bluetooth", individually(bluetoothPermissionsState::launchMultiplePermissionRequest)
+                stringResource(R.string.bluetooth_permission),
+                stringResource(R.string.bluetooth_permission_description),
+                bluetoothPermissionsState.allPermissionsGranted,
+                MaterialIcons.bluetooth,
+                stringResource(R.string.bluetooth_permission),
+                individually(bluetoothPermissionsState::launchMultiplePermissionRequest)
             )
         }
-        StyledList(title = "Optional Permissions") {
+        StyledList(title = stringResource(R.string.optional_permissions)) {
             PermissionOption(
-                "Notifications", "Show battery status", notificationPermissionState.status.isGranted,
-                MaterialIcons.notifications, "notifications", individually(notificationPermissionState::launchPermissionRequest)
+                stringResource(R.string.notifications_permission),
+                stringResource(R.string.notifications_permission_description),
+                notificationPermissionState.status.isGranted,
+                MaterialIcons.notifications,
+                stringResource(R.string.notifications_permission),
+                individually(notificationPermissionState::launchPermissionRequest)
             )
             PermissionOption(
-                "Phone", "Respond to phone calls with head gestures", phonePermissionState.allPermissionsGranted,
-                MaterialIcons.call, "bluetooth", individually(phonePermissionState::launchMultiplePermissionRequest)
+                stringResource(R.string.phone_permission),
+                stringResource(R.string.phone_permission_description),
+                phonePermissionState.allPermissionsGranted,
+                MaterialIcons.call,
+                stringResource(R.string.phone_permission),
+                individually(phonePermissionState::launchMultiplePermissionRequest)
             )
         }
 
         StyledListItem(
-            name = "Display over other apps",
+            name = stringResource(R.string.display_over_other_apps),
             onClick = if (canDrawOverlays) null else individually(::openOverlaySettings),
-            description = "Show popups when AirPods are nearby or audio switches to them.",
+            description = stringResource(R.string.display_over_other_apps_description),
             orientation = ListItemOrientation.Vertical,
-            leadingContent = { PermissionIcon(canDrawOverlays, MaterialIcons.stack, "bluetooth") }
+            leadingContent = {
+                PermissionIcon(
+                    canDrawOverlays,
+                    MaterialIcons.stack,
+                    stringResource(R.string.display_over_other_apps)
+                )
+            }
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -140,7 +160,7 @@ fun PermissionsPage(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PermissionArrow(Icons.AutoMirrored.Default.ArrowBack, "backward", onClick = onBackward)
+            PermissionArrow(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.back), onClick = onBackward)
             Button(
                 onClick = {
                     grantingAll = true
@@ -153,11 +173,11 @@ fun PermissionsPage(
                 enabled = !bluetoothPermissionsState.allPermissionsGranted || !notificationPermissionState.status.isGranted || !phonePermissionState.allPermissionsGranted || !canDrawOverlays
             ) {
                 Text(
-                    text = "Grant all",
+                    text = stringResource(R.string.grant_all),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
-            PermissionArrow(Icons.AutoMirrored.Default.ArrowForward, "forward",
+            PermissionArrow(Icons.AutoMirrored.Default.ArrowForward, stringResource(R.string.next),
                 enabled = bluetoothPermissionsState.allPermissionsGranted, onClick = onForward)
         }
     }

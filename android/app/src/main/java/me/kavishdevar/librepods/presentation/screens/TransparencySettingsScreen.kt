@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +51,7 @@ fun TransparencySettingsScreen(viewModel: AirPodsViewModel) {
         repeat(8) { index ->
             val band = stringResource(R.string.band_label, index + 1)
             val value = draft.value.leftEq[index]
-            val level = String.format("%.2f", value)
+            val level = String.format(LocalLocale.current.platformLocale, "%.2f", value)
             Text("$band · $level", style = MaterialTheme.typography.bodyMedium)
             Slider(value = value, onValueChange = { draft.editBand(left = true, index, it) },
                 valueRange = 0f..100f, modifier = Modifier.fillMaxWidth().semantics {
