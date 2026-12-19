@@ -5,9 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentGestureExtremesTest {
+    private val history = RecentGestureExtremes(4)
+
     @Test
     fun longSessionRetainsOnlyRecentExtremesInMovementOrder() {
-        val history = RecentGestureExtremes(4)
         repeat(100_000) { index ->
             history.add(if (index % 2 == 0) 700.0 else -800.0)
             assertTrue("History must stay bounded throughout a session", history.size <= 4)
@@ -20,7 +21,6 @@ class RecentGestureExtremesTest {
 
     @Test
     fun switchingBetweenFastAndSlowScoringUsesTheSameChronologicalTail() {
-        val history = RecentGestureExtremes(4)
         val reference = mutableListOf<Double>()
         repeat(240) { index ->
             val value = (index + 500.0) * if (index % 2 == 0) 1 else -1
@@ -33,7 +33,6 @@ class RecentGestureExtremesTest {
 
     @Test
     fun newSessionDoesNotScorePreviousMovements() {
-        val history = RecentGestureExtremes(4)
         listOf(700.0, -800.0, 900.0, -1000.0).forEach(history::add)
         history.clear()
         history.add(600.0)

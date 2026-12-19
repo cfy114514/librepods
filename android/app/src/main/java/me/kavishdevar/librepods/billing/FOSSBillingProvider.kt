@@ -48,14 +48,7 @@ class FOSSBillingProvider(context: Context): BillingProvider {
     private val entitlementState = FossEntitlementState { if (it.ready) _isPremium.value = it.premium }
     internal val entitlement = entitlementState.state
     private enum class WorkKind { READ, UNLOCK }
-    private data class Work(val kind: WorkKind, val ticket: Long = 0)
-    private val worker = KeyedWorkSession<WorkKind, Work>(WorkKind.entries.toSet(), Dispatchers.IO,
-        consume = { work ->
-            when (work.kind) {
-                WorkKind.READ -> readEntitlement()
-                WorkKind.UNLOCK -> persistUnlock(work.ticket)
-            }
-        })
+    private val worker = KeyedWorkSession<WorkKind, () -> Unit>(WorkKind.entries.toSet(), Dispatchers.IO) { it() }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var purchaseJob: Job? = null
@@ -77,19 +70,15 @@ class FOSSBillingProvider(context: Context): BillingProvider {
         }
     }
 
-    override fun queryPurchases() {
-        val pending = entitlementState.pendingUnlockTicket()
-        if (pending == null) worker.offer(WorkKind.READ, Work(WorkKind.READ))
-        else worker.offer(WorkKind.UNLOCK, Work(WorkKind.UNLOCK, pending))
-    }
+    override fun queryPurchases() = enqueue(entitlementState.pendingUnlockTicket())
 
-    override fun restorePurchases() {
-        unlock()
-    }
+    override fun restorePurchases() = unlock()
 
-    private fun unlock() {
-        val ticket = entitlementState.requestUnlock()
-        worker.offer(WorkKind.UNLOCK, Work(WorkKind.UNLOCK, ticket))
+    private fun unlock() = enqueue(entitlementState.requestUnlock())
+
+    private fun enqueue(ticket: Long?) {
+        if (ticket == null) worker.offer(WorkKind.READ, ::readEntitlement)
+        else worker.offer(WorkKind.UNLOCK) { persistUnlock(ticket) }
     }
 
     private fun readEntitlement() {

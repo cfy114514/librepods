@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -38,53 +39,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.tooling.preview.Devices.PIXEL_9_PRO_XL
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
 
 val sfProFamily = FontFamily(Font(R.font.sf_pro))
 
+private fun TextStyle.apple(size: TextUnit = fontSize, height: TextUnit = lineHeight, weight: FontWeight? = fontWeight) =
+    copy(fontFamily = sfProFamily, fontSize = size, lineHeight = height, fontWeight = weight)
+
 val AppleTypography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = sfProFamily),
-        displayMedium = displayMedium.copy(fontFamily = sfProFamily),
-        displaySmall = displaySmall.copy(fontFamily = sfProFamily),
-
-        headlineLarge = headlineLarge.copy(fontFamily = sfProFamily),
-        headlineMedium = headlineMedium.copy(fontFamily = sfProFamily),
-        headlineSmall = headlineSmall.copy(fontFamily = sfProFamily),
-
-        titleLarge = titleLarge.copy(fontFamily = sfProFamily),
-        titleMedium = titleMedium.copy(fontFamily = sfProFamily),
-        titleSmall = titleSmall.copy(fontFamily = sfProFamily),
-
-        bodyLarge = bodyLarge.copy(fontFamily = sfProFamily),
-        bodyMedium = bodyMedium.copy(
-            fontFamily = sfProFamily,
-            fontSize = 16.sp
-        ),
-        bodySmall = bodySmall.copy(
-            fontFamily = sfProFamily,
-            fontSize = 14.sp,
-            lineHeight = 18.sp
-        ),
-
-        labelLarge = labelLarge.copy(fontFamily = sfProFamily),
-
-        labelMedium = labelMedium.copy(
-            fontFamily = sfProFamily,
-            fontSize = 16.sp,
-        ),
-        labelMediumEmphasized = labelMediumEmphasized.copy(
-            fontFamily = sfProFamily,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        ),
-        labelSmallEmphasized = labelSmallEmphasized.copy(
-            fontFamily = sfProFamily,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
-        )
+        displayLarge = displayLarge.apple(),
+        displayMedium = displayMedium.apple(),
+        displaySmall = displaySmall.apple(),
+        headlineLarge = headlineLarge.apple(),
+        headlineMedium = headlineMedium.apple(),
+        headlineSmall = headlineSmall.apple(),
+        titleLarge = titleLarge.apple(),
+        titleMedium = titleMedium.apple(),
+        titleSmall = titleSmall.apple(),
+        bodyLarge = bodyLarge.apple(),
+        bodyMedium = bodyMedium.apple(16.sp),
+        bodySmall = bodySmall.apple(14.sp, height = 18.sp),
+        labelLarge = labelLarge.apple(),
+        labelMedium = labelMedium.apple(16.sp),
+        labelMediumEmphasized = labelMediumEmphasized.apple(16.sp, weight = FontWeight.Bold),
+        labelSmallEmphasized = labelSmallEmphasized.apple(14.sp, weight = FontWeight.Bold)
     )
 }
 
@@ -153,151 +135,35 @@ val labelEmphasized = robotoFlex(
 )
 
 
+private fun TextStyle.sized(family: FontFamily, size: Int, height: Int) =
+    copy(fontFamily = family, fontSize = size.sp, lineHeight = height.sp)
+
 val MaterialTypography = Typography().run {
     copy(
-        titleSmall = titleSmall.copy(
-            fontFamily = display,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
-        ),
-
-        titleMedium = titleMedium.copy(
-            fontFamily = display,
-            fontSize = 28.sp,
-            lineHeight = 32.sp,
-        ),
-
-        titleLarge = titleLarge.copy(
-            fontFamily = display,
-            fontSize = 32.sp,
-            lineHeight = 36.sp,
-        ),
-
-        titleSmallEmphasized = titleSmallEmphasized.copy(
-            fontFamily = display,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
-        ),
-
-        titleMediumEmphasized = titleMediumEmphasized.copy(
-            fontFamily = displayEmphasized,
-            fontSize = 28.sp,
-            lineHeight = 32.sp,
-        ),
-
-        titleLargeEmphasized = titleLargeEmphasized.copy(
-            fontFamily = displayEmphasized,
-            fontSize = 32.sp,
-            lineHeight = 36.sp,
-        ),
-
-        displaySmall = displaySmall.copy(
-            fontFamily = display,
-            fontSize = 32.sp,
-            lineHeight = 36.sp,
-        ),
-
-        displayMedium = displayMedium.copy(
-            fontFamily = display,
-            fontSize = 36.sp,
-            lineHeight = 40.sp,
-        ),
-
-        displayLarge = displayLarge.copy(
-            fontFamily = display,
-            fontSize = 40.sp,
-            lineHeight = 44.sp,
-        ),
-
-        displaySmallEmphasized = displaySmallEmphasized.copy(
-            fontFamily = displayEmphasized,
-            fontSize = 38.sp,
-            lineHeight = 42.sp,
-        ),
-
-        displayMediumEmphasized = displayMediumEmphasized.copy(
-            fontFamily = displayEmphasized,
-            fontSize = 42.sp,
-            lineHeight = 48.sp,
-        ),
-
-        displayLargeEmphasized = displayLargeEmphasized.copy(
-            fontFamily = displayEmphasized,
-            fontSize = 48.sp,
-            lineHeight = 52.sp,
-        ),
-
-        bodySmall = bodySmall.copy(
-            fontFamily = body,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        ),
-
-        bodyMedium = bodyMedium.copy(
-            fontFamily = body,
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-        ),
-
-        bodyLarge = bodyLarge.copy(
-            fontFamily = body,
-            fontSize = 18.sp,
-            lineHeight = 28.sp,
-        ),
-
-        bodySmallEmphasized = bodySmallEmphasized.copy(
-            fontFamily = bodyEmphasized,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-        ),
-
-        bodyMediumEmphasized = bodyMediumEmphasized.copy(
-            fontFamily = bodyEmphasized,
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-        ),
-
-        bodyLargeEmphasized = bodyLargeEmphasized.copy(
-            fontFamily = bodyEmphasized,
-            fontSize = 18.sp,
-            lineHeight = 28.sp,
-        ),
-
-        labelSmall = labelSmall.copy(
-            fontFamily = label,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-        ),
-
-        labelMedium = labelMedium.copy(
-            fontFamily = label,
-            fontSize = 16.sp,
-            lineHeight = 20.sp,
-        ),
-
-        labelLarge = labelLarge.copy(
-            fontFamily = label,
-            fontSize = 18.sp,
-            lineHeight = 22.sp,
-        ),
-
-        labelSmallEmphasized = labelSmallEmphasized.copy(
-            fontFamily = labelEmphasized,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-        ),
-
-        labelMediumEmphasized = labelMediumEmphasized.copy(
-            fontFamily = labelEmphasized,
-            fontSize = 16.sp,
-            lineHeight = 20.sp,
-        ),
-
-        labelLargeEmphasized = labelLargeEmphasized.copy(
-            fontFamily = labelEmphasized,
-            fontSize = 18.sp,
-            lineHeight = 22.sp,
-        ),
+        titleSmall = titleSmall.sized(display, 24, 30),
+        titleMedium = titleMedium.sized(display, 28, 32),
+        titleLarge = titleLarge.sized(display, 32, 36),
+        titleSmallEmphasized = titleSmallEmphasized.sized(display, 24, 30),
+        titleMediumEmphasized = titleMediumEmphasized.sized(displayEmphasized, 28, 32),
+        titleLargeEmphasized = titleLargeEmphasized.sized(displayEmphasized, 32, 36),
+        displaySmall = displaySmall.sized(display, 32, 36),
+        displayMedium = displayMedium.sized(display, 36, 40),
+        displayLarge = displayLarge.sized(display, 40, 44),
+        displaySmallEmphasized = displaySmallEmphasized.sized(displayEmphasized, 38, 42),
+        displayMediumEmphasized = displayMediumEmphasized.sized(displayEmphasized, 42, 48),
+        displayLargeEmphasized = displayLargeEmphasized.sized(displayEmphasized, 48, 52),
+        bodySmall = bodySmall.sized(body, 14, 20),
+        bodyMedium = bodyMedium.sized(body, 16, 24),
+        bodyLarge = bodyLarge.sized(body, 18, 28),
+        bodySmallEmphasized = bodySmallEmphasized.sized(bodyEmphasized, 14, 20),
+        bodyMediumEmphasized = bodyMediumEmphasized.sized(bodyEmphasized, 16, 24),
+        bodyLargeEmphasized = bodyLargeEmphasized.sized(bodyEmphasized, 18, 28),
+        labelSmall = labelSmall.sized(label, 14, 18),
+        labelMedium = labelMedium.sized(label, 16, 20),
+        labelLarge = labelLarge.sized(label, 18, 22),
+        labelSmallEmphasized = labelSmallEmphasized.sized(labelEmphasized, 14, 18),
+        labelMediumEmphasized = labelMediumEmphasized.sized(labelEmphasized, 16, 20),
+        labelLargeEmphasized = labelLargeEmphasized.sized(labelEmphasized, 18, 22),
     )
 }
 
@@ -308,7 +174,8 @@ val MaterialTypography = Typography().run {
 )
 @Composable
 private fun TypographyPreview() {
-    LibrePodsTheme (m3eEnabled = true) {
+    LibrePodsTheme(m3eEnabled = true) {
+        val typography = MaterialTheme.typography
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -318,99 +185,28 @@ private fun TypographyPreview() {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    "Display Large",
-                    style = MaterialTheme.typography.displayLarge
-                )
-
-                Text(
-                    "Display Large Emphasized",
-                    style = MaterialTheme.typography.displayLargeEmphasized
-                )
-
-                Text(
-                    "Display Medium",
-                    style = MaterialTheme.typography.displayMedium
-                )
-
-                Text(
-                    "Display Medium Emphasized",
-                    style = MaterialTheme.typography.displayMediumEmphasized
-                )
-
-                Text(
-                    "Display Small",
-                    style = MaterialTheme.typography.displaySmall
-                )
-
-                Text(
-                    "Display Small Emphasized",
-                    style = MaterialTheme.typography.displaySmallEmphasized
-                )
-
+                Text("Display Large", style = typography.displayLarge)
+                Text("Display Large Emphasized", style = typography.displayLargeEmphasized)
+                Text("Display Medium", style = typography.displayMedium)
+                Text("Display Medium Emphasized", style = typography.displayMediumEmphasized)
+                Text("Display Small", style = typography.displaySmall)
+                Text("Display Small Emphasized", style = typography.displaySmallEmphasized)
                 HorizontalDivider()
 
-                Text(
-                    "Body Large",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-
-                Text(
-                    "Body Large Emphasized",
-                    style = MaterialTheme.typography.bodyLargeEmphasized
-                )
-
-                Text(
-                    "Body Medium",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Text(
-                    "Body Medium Emphasized",
-                    style = MaterialTheme.typography.bodyMediumEmphasized
-                )
-
-                Text(
-                    "Body Small",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Text(
-                    "Body Small Emphasized",
-                    style = MaterialTheme.typography.bodySmallEmphasized
-                )
-
+                Text("Body Large", style = typography.bodyLarge)
+                Text("Body Large Emphasized", style = typography.bodyLargeEmphasized)
+                Text("Body Medium", style = typography.bodyMedium)
+                Text("Body Medium Emphasized", style = typography.bodyMediumEmphasized)
+                Text("Body Small", style = typography.bodySmall)
+                Text("Body Small Emphasized", style = typography.bodySmallEmphasized)
                 HorizontalDivider()
 
-                Text(
-                    "Label Large",
-                    style = MaterialTheme.typography.labelLarge
-                )
-
-                Text(
-                    "Label Large Emphasized",
-                    style = MaterialTheme.typography.labelLargeEmphasized
-                )
-
-                Text(
-                    "Label Medium",
-                    style = MaterialTheme.typography.labelMedium
-                )
-
-                Text(
-                    "Label Medium Emphasized",
-                    style = MaterialTheme.typography.labelMediumEmphasized
-                )
-
-                Text(
-                    "Label Small",
-                    style = MaterialTheme.typography.labelSmall
-                )
-
-                Text(
-                    "Label Small Emphasized",
-                    style = MaterialTheme.typography.labelSmallEmphasized
-                )
+                Text("Label Large", style = typography.labelLarge)
+                Text("Label Large Emphasized", style = typography.labelLargeEmphasized)
+                Text("Label Medium", style = typography.labelMedium)
+                Text("Label Medium Emphasized", style = typography.labelMediumEmphasized)
+                Text("Label Small", style = typography.labelSmall)
+                Text("Label Small Emphasized", style = typography.labelSmallEmphasized)
             }
         }
     }

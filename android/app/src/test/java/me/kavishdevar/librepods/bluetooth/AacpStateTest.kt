@@ -1,19 +1,19 @@
 package me.kavishdevar.librepods.bluetooth
 
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AacpStateTest {
+    private val manager = AACPManager()
+
     @Test fun callerAndSnapshotMutationsCannotCorruptStoredDeviceState() {
-        val manager = AACPManager()
         val id = ControlCommandIdentifiers.LISTENING_MODE
         val sent = byteArrayOf(2)
         manager.setControlCommandStatusValue(id, sent)
@@ -23,7 +23,6 @@ class AacpStateTest {
         assertArrayEquals(byteArrayOf(2), manager.getControlCommandStatus(id)!!.value)
     }
     @Test fun changingCommandsKeepOnlyTheLatestValueForEachIdentifier() {
-        val manager = AACPManager()
         val identifiers = ControlCommandIdentifiers.entries
         repeat(10_000) { index ->
             val identifier = identifiers[index % identifiers.size]
@@ -37,15 +36,12 @@ class AacpStateTest {
     }
 
     @Test fun replacingStatePreservesNotificationsIncludingRepeatedValues() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.OWNS_CONNECTION
         val received = mutableListOf<Byte>()
-        manager.registerControlCommandListener(identifier, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                received.add(controlCommand.value[0])
-                assertArrayEquals(controlCommand.value, manager.getControlCommandStatus(identifier)?.value)
-            }
-        })
+        manager.observeCommand(identifier) { controlCommand ->
+            received.add(controlCommand.value[0])
+            assertArrayEquals(controlCommand.value, manager.getControlCommandStatus(identifier)?.value)
+        }
 
         manager.setControlCommandStatusValue(identifier, byteArrayOf(1))
         assertTrue(manager.owns)
@@ -59,42 +55,38 @@ class AacpStateTest {
     }
 
     @Test fun eachParsedControlPacketNotifiesOnceWithItsStoredNormalizedValue() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.LISTENING_MODE
         val received = mutableListOf<AACPManager.ControlCommand>()
-        manager.registerControlCommandListener(identifier, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                received.add(controlCommand)
-                assertArrayEquals(controlCommand.value, manager.getControlCommandStatus(identifier)?.value)
-            }
-        })
+        manager.observeCommand(identifier) { controlCommand ->
+            received.add(controlCommand)
+            assertArrayEquals(controlCommand.value, manager.getControlCommandStatus(identifier)?.value)
+        }
 
-        listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(2), byteArrayOf(0)).forEachIndexed { index, value ->
-            val packet = manager.createDataPacket(manager.createControlCommandPacket(identifier.value, value))
-            val parsed = manager.parseAndStoreControlCommand(packet)
-            assertArrayEquals(value, parsed?.value)
+        val values = listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(2), byteArrayOf(0),
+            byteArrayOf(-1, 0, -128, 0), byteArrayOf(0, 0, 0, -1))
+        values.forEachIndexed { index, value ->
+            val packet = manager.controlPacket(identifier.value, value)
+            val parsed = manager.storeControlPacket(if (index >= 4) packet + ByteArray(20) else packet)
+            assertEquals(AACPManager.ControlCommand.fromByteArray(packet), parsed)
             assertEquals(index + 1, received.size)
             assertEquals(parsed, received.last())
             assertEquals(1, manager.controlCommandStatusList.size)
         }
 
-        val unknownPacket = manager.createDataPacket(manager.createControlCommandPacket(0x7F, byteArrayOf(1)))
-        assertNull(manager.parseAndStoreControlCommand(unknownPacket))
-        assertEquals(4, received.size)
+        val unknownPacket = manager.controlPacket(0x7F, byteArrayOf(1))
+        assertNull(manager.storeControlPacket(unknownPacket))
+        assertEquals(values.size, received.size)
     }
 
     @Test fun aListenerCanUpdateACommandWithoutLeavingDuplicateState() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.LISTENING_MODE
         val received = mutableListOf<Byte>()
-        manager.registerControlCommandListener(identifier, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                received.add(controlCommand.value[0])
-                if (controlCommand.value[0] == 1.toByte()) {
-                    manager.setControlCommandStatusValue(identifier, byteArrayOf(2))
-                }
+        manager.observeCommand(identifier) { controlCommand ->
+            received.add(controlCommand.value[0])
+            if (controlCommand.value[0] == 1.toByte()) {
+                manager.setControlCommandStatusValue(identifier, byteArrayOf(2))
             }
-        })
+        }
         manager.setControlCommandStatusValue(identifier, byteArrayOf(1))
         assertEquals(listOf<Byte>(1, 2), received)
         assertEquals(1, manager.controlCommandStatusList.size)
@@ -102,46 +94,28 @@ class AacpStateTest {
     }
 
     @Test fun simultaneousSendAndReceiveUpdatesCannotAppendDuplicateStates() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.LISTENING_MODE
         val received = AtomicInteger()
-        manager.registerControlCommandListener(identifier, object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                received.incrementAndGet()
+        manager.observeCommand(identifier) { received.incrementAndGet() }
+        runConcurrentWorkers(4, task = { worker ->
+            repeat(2_500) { index ->
+                manager.setControlCommandStatusValue(identifier, byteArrayOf((index + worker).toByte()))
             }
-        })
-        val executor = Executors.newFixedThreadPool(4)
-        try {
-            val work = List(4) { worker ->
-                executor.submit {
-                    repeat(2_500) { index ->
-                        manager.setControlCommandStatusValue(identifier, byteArrayOf((index + worker).toByte()))
-                    }
-                }
-            }
-            work.forEach { it.get(5, TimeUnit.SECONDS) }
+        }) {
             manager.setControlCommandStatusValue(identifier, byteArrayOf(42))
             assertEquals(10_001, received.get())
             assertEquals(1, manager.controlCommandStatusList.size)
             assertArrayEquals(byteArrayOf(42), manager.getControlCommandStatus(identifier)?.value)
-        } finally {
-            executor.shutdownNow()
         }
     }
 
     @Test fun reconnectKeepsAnExistingObserverWithoutAddingDuplicateCallbacks() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.OWNS_CONNECTION
         val received = mutableListOf<Byte>()
-        val observer = object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                received.add(controlCommand.value[0])
-            }
-        }
-        manager.registerControlCommandListener(identifier, observer)
+        val observer = manager.observeCommand(identifier) { received.add(it.value[0]) }
         fun receive(value: Byte) {
-            manager.parseAndStoreControlCommand(
-                manager.createDataPacket(manager.createControlCommandPacket(identifier.value, byteArrayOf(value)))
+            manager.storeControlPacket(
+                manager.controlPacket(identifier.value, byteArrayOf(value))
             )
         }
 
@@ -160,23 +134,14 @@ class AacpStateTest {
     }
 
     @Test fun observerCanUnregisterDuringNotificationWithoutSkippingOtherObservers() {
-        val manager = AACPManager()
         val identifier = ControlCommandIdentifiers.LISTENING_MODE
         var firstCount = 0
         var secondCount = 0
-        val first = object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                firstCount++
-                manager.unregisterControlCommandListener(identifier, this)
-            }
+        manager.observeCommand(identifier) {
+            firstCount++
+            manager.unregisterControlCommandListener(identifier, this)
         }
-        val second = object : AACPManager.ControlCommandListener {
-            override fun onControlCommandReceived(controlCommand: AACPManager.ControlCommand) {
-                secondCount++
-            }
-        }
-        manager.registerControlCommandListener(identifier, first)
-        manager.registerControlCommandListener(identifier, second)
+        manager.observeCommand(identifier) { secondCount++ }
         manager.setControlCommandStatusValue(identifier, byteArrayOf(1))
         manager.setControlCommandStatusValue(identifier, byteArrayOf(2))
         assertEquals(1, firstCount)
@@ -194,6 +159,27 @@ class AacpStateTest {
             val corrupted = header.copyOf()
             corrupted[index] = 0x7F
             assertFalse(AACPManager.hasExpectedHeader(corrupted))
+        }
+    }
+
+    @Test fun controlCodecKeepsFramingValueWidthAndZeroTrimming() {
+        val header = byteArrayOf(4, 0, 4, 0)
+        val identifier = 0xfe.toByte()
+        val input = byteArrayOf(-1, 0, -128, 0, 3)
+        val unframed = byteArrayOf(9, 0, identifier, -1, 0, -128, 0)
+        assertArrayEquals(header + unframed, manager.createFramedControlCommandPacket(identifier, input))
+        for (packet in listOf(unframed, header + unframed, header + header + header + unframed + 5.toByte())) {
+            val command = AACPManager.ControlCommand.fromByteArray(packet)
+            assertEquals(identifier, command.identifier)
+            assertArrayEquals(byteArrayOf(-1, 0, -128), command.value)
+        }
+        val zero = manager.createFramedControlCommandPacket(identifier, byteArrayOf())
+        assertArrayEquals(byteArrayOf(0), AACPManager.ControlCommand.fromByteArray(zero).value)
+        assertThrows(IllegalArgumentException::class.java) {
+            AACPManager.ControlCommand.fromByteArray(header + unframed.copyOf(6))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AACPManager.ControlCommand.fromByteArray(unframed.copyOf().apply { this[0] = 8 })
         }
     }
 }

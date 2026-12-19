@@ -14,7 +14,7 @@ internal class CameraRemoteCommand(
         val process = launch()
         try {
             val buffer = ByteArray(256)
-            val line = StringBuilder()
+            var readiness = 0
             val deadline = nowMillis() + 3000
             var ready = false
             while (!ready && allowed() && !Thread.currentThread().isInterrupted && nowMillis() < deadline) {
@@ -22,16 +22,8 @@ internal class CameraRemoteCommand(
                 if (available > 0) {
                     val count = process.inputStream.read(buffer, 0, minOf(available, buffer.size))
                     if (count < 0) return false
-                    for (index in 0 until count) {
-                        val value = buffer[index].toInt().toChar()
-                        if (value == '\n') {
-                            if (line.toString().trim() == "LibrePodsCameraReady") ready = true
-                            line.setLength(0)
-                        } else {
-                            if (line.length == 256) line.setLength(0)
-                            line.append(value)
-                        }
-                    }
+                    readiness = NativeCameraShortcut.scanReadiness(readiness, buffer, count)
+                    ready = readiness and NativeCameraShortcut.READY != 0
                 } else if (!process.isAlive) return false
                 else idle()
             }
@@ -47,4 +39,12 @@ internal class CameraRemoteCommand(
             process.destroy()
         }
     }
+}
+
+internal object NativeCameraShortcut {
+    init { System.loadLibrary("librepods_core") }
+
+    const val READY = 1 shl 15
+    external fun scanReadiness(previous: Int, buffer: ByteArray, count: Int): Int
+    external fun validPackage(name: String): Boolean
 }

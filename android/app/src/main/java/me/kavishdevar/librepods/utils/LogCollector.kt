@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.utils
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -29,189 +30,111 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-class LogCollector(private val context: Context) {
+internal class LogCollector(private val context: Context) {
+    private class Collection(var process: Process? = null)
+
     private val collectionLock = Any()
-    @Volatile private var activeCollection: Any? = null
-    private var logProcess: Process? = null
+    @Volatile private var activeCollection: Collection? = null
 
-    suspend fun openXposedSettings(context: Context) {
-        withContext(Dispatchers.IO) {
-            val command = if (android.os.Build.VERSION.SDK_INT >= 29) {
-                "am broadcast -a android.telephony.action.SECRET_CODE -d android_secret_code://5776733 android"
-            } else {
-                "am broadcast -a android.provider.Telephony.SECRET_CODE -d android_secret_code://5776733 android"
-            }
+    suspend fun openXposedSettings() =
+        executeRootCommand("am broadcast -a android.telephony.action.SECRET_CODE -d android_secret_code://5776733 android")
 
-            executeRootCommand(command)
-        }
+    suspend fun prepareCollection() {
+        executeRootCommand("logcat -c")
+        addLogMarker { "<LogCollector:Start> [$it] Beginning connection test" }
+        executeRootCommand("killall com.android.bluetooth")
     }
 
-    suspend fun clearLogs() {
-        withContext(Dispatchers.IO) {
-            executeRootCommand("logcat -c")
+    suspend fun markManualStop() = addLogMarker { "<LogCollector:Custom:Manual stop requested by user> [$it]" }
+
+    private suspend fun packageUid(packageName: String): String? = executeRootCommand(
+        "dumpsys package $packageName | grep -m 1 \"uid=\" | sed -E 's/.*uid=([0-9]+).*/\\1/'"
+    ).trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+
+    suspend fun startLogCollection(fileName: String, connectionDetected: () -> Unit): File = withContext(Dispatchers.IO) {
+        val session = synchronized(collectionLock) {
+            check(activeCollection == null) { "Log collection is already running" }
+            Collection().also { activeCollection = it }
         }
-    }
-
-    suspend fun killBluetoothService() {
-        withContext(Dispatchers.IO) {
-            executeRootCommand("killall com.android.bluetooth")
-        }
-    }
-
-    private suspend fun getBluetoothUID(): String? {
-        val pkgs = listOf("com.android.bluetooth", "com.google.android.bluetooth")
-        for (pkg in pkgs) {
-            val uid = executeRootCommand(
-                "dumpsys package $pkg | grep -m 1 \"uid=\" | sed -E 's/.*uid=([0-9]+).*/\\1/'"
-            ).trim()
-            if (uid.isNotEmpty() && uid.all(Char::isDigit)) return uid
-        }
-        return null
-    }
-
-    private suspend fun getPackageUIDs(): Pair<String?, String?> {
-        return withContext(Dispatchers.IO) {
-            val btUid = getBluetoothUID()
-            val appUid = executeRootCommand("dumpsys package me.kavishdevar.librepods | grep -m 1 \"uid=\" | sed -E 's/.*uid=([0-9]+).*/\\1/'")
-                .trim()
-                .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-
-            Pair(btUid, appUid)
-        }
-    }
-
-    suspend fun startLogCollection(fileName: String, connectionDetectedCallback: () -> Unit): File {
-        return withContext(Dispatchers.IO) {
-            val session = Any()
-            synchronized(collectionLock) {
-                check(activeCollection == null) { "Log collection is already running" }
-                activeCollection = session
-            }
-            var process: Process? = null
-            try {
-                val (btUid, appUid) = getPackageUIDs()
-
-                val uidFilter = buildString {
-                    if (!btUid.isNullOrEmpty() && !appUid.isNullOrEmpty()) {
-                        append("$btUid,$appUid")
-                    } else if (!btUid.isNullOrEmpty()) {
-                        append(btUid)
-                    } else if (!appUid.isNullOrEmpty()) {
-                        append(appUid)
-                    }
-                }
-
-                val command = if (uidFilter.isNotEmpty()) {
-                    "logcat --uid=$uidFilter -v threadtime"
-                } else {
-                    "logcat -v threadtime"
-                }
-
-                val logsDir = File(context.filesDir, "logs")
-                check(logsDir.isDirectory || logsDir.mkdirs()) { "Cannot create log directory" }
-                // A stopped reader may still be finishing as a new session starts.
-                // Never let two sessions truncate or write the same log file.
-                val file = File.createTempFile(fileName.removeSuffix(".txt") + "_", ".txt", logsDir)
-                file.bufferedWriter().use { output ->
-                    if (activeCollection === session) {
-                        val startedProcess = ProcessBuilder("su", "-c", command)
-                            .redirectErrorStream(true).start()
-                        process = startedProcess
+        try {
+            val bluetoothUid = packageUid("com.android.bluetooth") ?: packageUid("com.google.android.bluetooth")
+            val uidFilter = listOfNotNull(bluetoothUid, packageUid("me.kavishdevar.librepods")).joinToString(",")
+            val command = if (uidFilter.isEmpty()) "logcat -v threadtime" else "logcat --uid=$uidFilter -v threadtime"
+            val logsDir = File(context.filesDir, "logs")
+            check(logsDir.isDirectory || logsDir.mkdirs()) { "Cannot create log directory" }
+            // A stopped reader may still be finishing as a new session starts.
+            val file = File.createTempFile(fileName.removeSuffix(".txt") + "_", ".txt", logsDir)
+            file.bufferedWriter().use { output ->
+                if (activeCollection === session) {
+                    withRootProcess(command) { process ->
                         synchronized(collectionLock) {
-                            if (activeCollection === session) logProcess = startedProcess
-                            else startedProcess.destroy()
-                        }
-                        // Cancellation must close the pipe even while readLine() is blocked.
-                        val cancellationWatcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
-                            try {
-                                awaitCancellation()
-                            } finally {
-                                startedProcess.destroy()
-                            }
+                            if (activeCollection === session) session.process = process
+                            else process.destroy()
                         }
                         try {
-                            startedProcess.inputStream.bufferedReader().use { reader ->
-                                streamDiagnosticLog(reader, output, { activeCollection === session }, connectionDetectedCallback)
+                            process.inputStream.bufferedReader().use { reader ->
+                                streamDiagnosticLog(reader, output, { activeCollection === session }, connectionDetected)
                             }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
                             currentCoroutineContext().ensureActive()
-                            if (activeCollection === session) output.append("Error collecting logs: ${e.message}\n")
-                        } finally {
-                            cancellationWatcher.cancel()
-                            startedProcess.destroy()
+                            if (activeCollection === session) output.append("Error collecting logs: ${error.message}\n")
                         }
                     }
                 }
-                file
-            } finally {
-                process?.destroy()
-                synchronized(collectionLock) {
-                    if (activeCollection === session) {
-                        activeCollection = null
-                        logProcess = null
-                    }
-                }
+            }
+            file
+        } finally {
+            synchronized(collectionLock) {
+                if (activeCollection === session) activeCollection = null
             }
         }
     }
 
     fun stopLogCollection() {
         val process = synchronized(collectionLock) {
-            activeCollection = null
-            logProcess.also { logProcess = null }
+            activeCollection.also { activeCollection = null }?.process
         }
         process?.destroy()
     }
 
-    suspend fun addLogMarker(markerType: LogMarkerType, details: String = "") {
-        withContext(Dispatchers.IO) {
-            val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
-                .format(java.util.Date())
+    private suspend fun addLogMarker(marker: (String) -> String) = withContext(Dispatchers.IO) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
+        executeRootCommand("log -t AirPodsService \"${marker(timestamp)}\"")
+    }
 
-            val marker = when (markerType) {
-                LogMarkerType.START -> "<LogCollector:Start> [$timestamp] Beginning connection test"
-                LogMarkerType.SUCCESS -> "<LogCollector:Complete:Success> [$timestamp] Connection test completed successfully"
-                LogMarkerType.FAILURE -> "<LogCollector:Complete:Failed> [$timestamp] Connection test failed"
-                LogMarkerType.CUSTOM -> "<LogCollector:Custom:$details> [$timestamp]"
-            }
-
-            val command = "log -t AirPodsService \"$marker\""
-            executeRootCommand(command)
+    private suspend fun executeRootCommand(command: String): String = withContext(Dispatchers.IO) {
+        try {
+            withRootProcess(command, timeoutMillis = 15_000) { it.inputStream.bufferedReader().use { reader -> reader.readText() } }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            error.printStackTrace()
+            ""
         }
     }
 
-    enum class LogMarkerType {
-        START,
-        SUCCESS,
-        FAILURE,
-        CUSTOM
-    }
-
-    private suspend fun executeRootCommand(command: String): String {
-        return withContext(Dispatchers.IO) {
-            var process: Process? = null
-            try {
-                val startedProcess = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-                process = startedProcess
-                val deadline = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
-                    try { delay(15_000) } finally { startedProcess.destroy() }
-                }
+    private inline fun <T> CoroutineScope.withRootProcess(
+        command: String, timeoutMillis: Long? = null, read: (Process) -> T
+    ): T {
+        val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+        // Closing the process unblocks a pipe read on timeout or coroutine cancellation.
+        return try {
+            val closer = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    startedProcess.inputStream.bufferedReader().use { it.readText() }
+                    if (timeoutMillis == null) awaitCancellation() else delay(timeoutMillis)
                 } finally {
-                    deadline.cancel()
+                    process.destroy()
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.printStackTrace()
-                ""
-            } finally {
-                process?.destroy()
             }
+            try { read(process) } finally { closer.cancel() }
+        } finally {
+            process.destroy()
         }
     }
 }

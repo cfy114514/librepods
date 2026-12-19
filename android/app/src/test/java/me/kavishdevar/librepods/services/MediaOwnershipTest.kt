@@ -8,7 +8,7 @@ import org.junit.Test
 
 class MediaOwnershipTest {
     private val peer = "AA:BB:CC:DD:EE:FF"
-    private fun state() = AudioProfileOwnership(setOf(2)).apply { select(peer) }
+    private val state = AudioProfileOwnership(setOf(2)).apply { select(peer) }
 
     @Test fun captureRequiresSelectedPeerAndDoesNotGrantReconnect() {
         val state = AudioProfileOwnership(setOf(2))
@@ -22,7 +22,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun ownershipLossRejectsOldAndNewRequestsUntilLocalProfileReturns() {
-        val state = state()
         val old = state.captureMedia(peer)!!
         state.revoke(true)
         assertFalse(state.isCurrentMedia(old))
@@ -35,7 +34,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun disconnectAndReturningToSamePeerCannotReviveOldRequests() {
-        val state = state()
         val old = state.captureMedia(peer)!!
         state.socketClosed()
         assertFalse(state.isCurrentMedia(old))
@@ -47,7 +45,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun releaseAndEmptyRestoreInvalidatePendingMediaWithoutGrantingAudio() {
-        val state = state()
         val old = state.captureMedia(peer)!!
         state.beginRelease(peer, true)
         assertFalse(state.isCurrentMedia(old))
@@ -61,7 +58,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun cancelledClaimsAndNewExplicitConnectInvalidateOldRequests() {
-        val state = state()
         state.claim(peer)
         val claim = state.captureMedia(peer)!!
         state.cancelClaim()
@@ -72,7 +68,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun unchangedSelectionAndRejectedOperationsPreserveMediaEpoch() {
-        val state = state()
         val ticket = state.captureMedia(peer)!!
         state.select(peer.lowercase())
         state.cancelClaim()
@@ -82,7 +77,6 @@ class MediaOwnershipTest {
     }
 
     @Test fun mediaReadsDoNotWaitForBlockedBluetoothProfileTransaction() {
-        val state = state()
         val profile = state.beginExplicitConnect(peer)
         val media = state.captureMedia(peer)!!
         val entered = CountDownLatch(1)

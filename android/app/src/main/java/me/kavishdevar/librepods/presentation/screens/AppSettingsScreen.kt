@@ -18,646 +18,237 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.presentation.components.AppInfoCard
-import me.kavishdevar.librepods.presentation.components.DeviceInfoCard
-import me.kavishdevar.librepods.presentation.components.StyledBottomSheet
-import me.kavishdevar.librepods.presentation.components.StyledButton
-import me.kavishdevar.librepods.presentation.components.StyledIconButton
-import me.kavishdevar.librepods.presentation.components.StyledInputField
+import me.kavishdevar.librepods.data.AppSetting
+import me.kavishdevar.librepods.presentation.components.AppAndDeviceInfoCards
+import me.kavishdevar.librepods.presentation.components.BillingStatusNotice
+import me.kavishdevar.librepods.presentation.components.InfoRow
 import me.kavishdevar.librepods.presentation.components.StyledList
-import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledSlider
 import me.kavishdevar.librepods.presentation.components.StyledToggle
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
-import me.kavishdevar.librepods.presentation.theme.MaterialTypography
+import me.kavishdevar.librepods.presentation.components.ToggleOption
+import me.kavishdevar.librepods.presentation.navigation.Screen
+import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.utils.XposedState
-import java.util.concurrent.TimeUnit
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsScreen(
     viewModel: AppSettingsViewModel = viewModel(),
-    navigateToPurchase: () -> Unit,
-    navigateToTroubleshooting: () -> Unit,
-    navigateToOpenSourceLicenses: () -> Unit,
-    navigateToReleaseNotesScreen: () -> Unit,
-    navigateToBatteryHistory: () -> Unit = {},
-    navigateToLiveTranslation: () -> Unit = {}
+    navigate: (Screen) -> Unit,
+    navigateToPurchase: () -> Unit
 ) {
-    val context = LocalContext.current
-    val scrollState = rememberScrollState()
     val state by viewModel.uiState.collectAsState()
-
-    val backdrop = rememberLayerBackdrop()
-
-    val contactBottomSheet = remember { mutableStateOf(false) }
-    val subjectState = remember { TextFieldState() }
-    val descriptionState = remember { TextFieldState() }
-    val subjectFocusRequester = remember { FocusRequester() }
-    val descriptionFocusRequester = remember { FocusRequester() }
-
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val topPadding = if (m3eEnabled) 16.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp
-    val bottomPadding = if (m3eEnabled) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
-
+    val context = LocalContext.current
+    val scroll = rememberScrollState()
+    val contactDraft = remember { ContactDraft() }
+    val connected = state.flag(AppSetting.CONNECTION)
     if (!state.localSettingsReady) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 24.dp, vertical = topPadding),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(stringResource(if (state.localSettingsError) R.string.local_settings_error else R.string.local_settings_loading),
-                color = if (state.localSettingsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center)
-            if (state.localSettingsError) TextButton(onClick = viewModel::refreshLocalSettings) {
-                Text(stringResource(R.string.startup_settings_retry))
-            }
+        Column(Modifier.settingsSurface().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            LocalSettingsStatus(state.localSettingsError, viewModel::refreshLocalSettings)
         }
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .layerBackdrop(backdrop)
-            .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp)
-    ) {
-        Spacer(modifier = Modifier.height(topPadding))
-
-        val isDarkTheme = isSystemInDarkTheme()
-
-        if (state.localSettingsError) {
-            Text(stringResource(R.string.local_settings_error), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = viewModel::refreshLocalSettings) { Text(stringResource(R.string.startup_settings_retry)) }
-        }
-
-        me.kavishdevar.librepods.presentation.components.BillingStatusNotice(
-            state.billingReady, state.billingError, viewModel::refreshBilling)
-        if (state.billingReady && !state.isPremium && state.connectionSuccessful) {
-            StyledButton(
-                onClick = navigateToPurchase,
-                backdrop = rememberLayerBackdrop(),
-                modifier = Modifier.fillMaxWidth(),
-                maxScale = 0.05f,
-                surfaceColor = MaterialTheme.colorScheme.primary
-            ) {
-                Text(
-                    stringResource(R.string.unlock_advanced_features),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-        if (state.timeUntilFOSSPremiumExpiry > 0L) {
-            Box(
-                modifier = Modifier
-                    .background(Color(0xFF32829B), RoundedCornerShape(28.dp))
-                    .clip(RoundedCornerShape(28.dp))
-                    .clickable {
-                        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = "mailto:".toUri()
-                            putExtra(Intent.EXTRA_EMAIL, arrayOf("billing@kavish.xyz"))
-                            putExtra(Intent.EXTRA_SUBJECT, "LibrePods Play billing error")
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Please enter your GitHub username to restore your premium access:\n\nGitHub username: "
-                            )
-                        }
-                        context.startActivity(emailIntent)
-                    }
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.play_foss_premium_banner, maxOf(1, TimeUnit.MILLISECONDS.toDays(state.timeUntilFOSSPremiumExpiry).toInt())
-                    ),
-                    modifier = Modifier
-                        .padding(16.dp),
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        fontFamily = FontFamily(Font(R.font.sf_pro))
-                    )
-                )
+    @Composable fun Flags(group: FlagGroup, enabled: Boolean = state.isPremium) {
+        StyledList(title = stringResource(group.title)) {
+            for (row in group.rows) {
+                ToggleOption(row.label, state.flag(row.key), { viewModel.setFlag(row.key, it) }, row.description, enabled)
             }
         }
+    }
 
-        StyledToggle(
-            title = stringResource(R.string.appearance),
-            label = stringResource(R.string.use_material3e),
-            checked = state.m3eEnabled,
-            onCheckedChange = viewModel::setm3eEnabled,
-            enabled = state.isPremium
-        )
+    SettingsColumn(Modifier.settingsSurface().verticalScroll(scroll), spacing = 12.dp, topPadding = settingsTopPadding(16.dp)) {
+        if (state.localSettingsError) LocalSettingsStatus(true, viewModel::refreshLocalSettings)
+        BillingStatusNotice(state.billingReady, state.billingError, viewModel::refreshBilling)
+        PremiumPrompt(state.billingReady && !state.isPremium && connected, navigateToPurchase)
+        PremiumExpiryBanner(state.timeUntilFOSSPremiumExpiry)
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Flags(FlagGroup.Appearance)
         StyledList {
-            StyledListItem(name = stringResource(R.string.battery_history), onClick = navigateToBatteryHistory)
-            StyledListItem(name = stringResource(R.string.live_translation), onClick = navigateToLiveTranslation)
+            InfoRow(R.string.battery_history) { navigate(Screen.BatteryHistory) }
+            InfoRow(R.string.live_translation) { navigate(Screen.LiveTranslation) }
         }
-
-        if (state.connectionSuccessful) {
-            StyledToggle(
-                title = stringResource(R.string.widget),
-                label = stringResource(R.string.show_phone_battery_in_widget),
-                description = stringResource(R.string.show_phone_battery_in_widget_description),
-                checked = state.showPhoneBatteryInWidget,
-                onCheckedChange = viewModel::setShowPhoneBatteryInWidget,
-                enabled = state.isPremium
-            )
-
-            StyledList(title = stringResource(R.string.popup_animations)) {
-                StyledToggle(
-                    label = stringResource(R.string.show_bottom_sheet_popup),
-                    description = stringResource(R.string.show_bottom_sheet_popup_description),
-                    checked = state.showBottomSheetPopup,
-                    onCheckedChange = viewModel::setShowBottomSheetPopup,
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.show_island_popup),
-                    description = stringResource(R.string.show_island_popup_description),
-                    checked = state.showIslandPopup,
-                    onCheckedChange = viewModel::setShowIslandPopup,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            StyledList (title = stringResource(R.string.conversational_awareness)) {
-                StyledToggle(
-                    label = stringResource(R.string.conversational_awareness_pause_music),
-                    description = stringResource(R.string.conversational_awareness_pause_music_description),
-                    checked = state.conversationalAwarenessPauseMusicEnabled,
-                    onCheckedChange = viewModel::setConversationalAwarenessPauseMusicEnabled,
-                    enabled = state.isPremium
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.relative_conversational_awareness_volume),
-                    description = stringResource(R.string.relative_conversational_awareness_volume_description),
-                    checked = state.relativeConversationalAwarenessVolumeEnabled,
-                    onCheckedChange = viewModel::setRelativeConversationalAwarenessVolumeEnabled,
-                    enabled = state.isPremium,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            val conversationalAwarenessVolume = state.conversationalAwarenessVolume
-
+        if (connected) {
+            Flags(FlagGroup.Widget)
+            Flags(FlagGroup.Popups, enabled = true)
+            Flags(FlagGroup.Conversation)
             StyledSlider(
                 label = stringResource(R.string.conversational_awareness_volume),
-                value = conversationalAwarenessVolume,
-                valueRange = 10f..85f,
-                snapPoints = listOf(44f),
-                startLabel = "10%",
-                endLabel = "85%",
-                onValueChange = { newValue ->
-                    viewModel.setConversationalAwarenessVolume(
-                        newValue
-                    )
-                },
-                independent = true,
-                enabled = state.isPremium
+                value = state.conversationalAwarenessVolume, onValueChange = viewModel::setConversationalAwarenessVolume,
+                valueRange = 10f..85f, snapPoints = listOf(44f), startLabel = "10%", endLabel = "85%",
+                independent = true, enabled = state.isPremium
             )
-
-//            if (!BuildConfig.PLAY_BUILD) {
-//                Spacer(modifier = Modifier.height(16.dp))
-//
-//                StyledListItem(
-//                    to = "",
-//                    titleRes = stringResource(R.string.camera_control),
-//                    name = stringResource(R.string.set_custom_camera_package),
-//                    navController = navController,
-//                    onClick = {
-//                        if (state.isPremium) viewModel.setShowCameraDialog(true)
-//                    },
-//                    independent = true,
-//                    descriptionRes = stringResource(R.string.camera_control_app_description)
-//                )
-//            }
-
-            Spacer(modifier = Modifier.height(16.dp))
             if (context.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") == PackageManager.PERMISSION_GRANTED) {
-                StyledToggle(
-                    title = stringResource(R.string.ear_detection),
-                    label = stringResource(R.string.disconnect_when_not_wearing),
-                    description = stringResource(R.string.disconnect_when_not_wearing_description),
-                    checked = state.disconnectWhenNotWearing,
-                    onCheckedChange = viewModel::setDisconnectWhenNotWearing,
-                    enabled = state.isPremium
-                )
+                Flags(FlagGroup.EarDetection)
             }
-
-            StyledList(title = stringResource(R.string.takeover_airpods_state)) {
-                StyledToggle(
-                    label = stringResource(R.string.takeover_disconnected),
-                    description = stringResource(R.string.takeover_disconnected_desc),
-                    checked = state.takeoverWhenDisconnected,
-                    onCheckedChange = viewModel::setTakeoverWhenDisconnected,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_idle),
-                    description = stringResource(R.string.takeover_idle_desc),
-                    checked = state.takeoverWhenIdle,
-                    onCheckedChange = viewModel::setTakeoverWhenIdle,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_music),
-                    description = stringResource(R.string.takeover_music_desc),
-                    checked = state.takeoverWhenMusic,
-                    onCheckedChange = viewModel::setTakeoverWhenMusic,
-                    enabled = state.isPremium
-                )
-
-                StyledToggle(
-                    label = stringResource(R.string.takeover_call),
-                    description = stringResource(R.string.takeover_call_desc),
-                    checked = state.takeoverWhenCall,
-                    onCheckedChange = viewModel::setTakeoverWhenCall,
-                    enabled = state.isPremium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            StyledList(title = stringResource(R.string.takeover_phone_state)) {
-                StyledToggle(
-                    label = stringResource(R.string.takeover_ringing_call),
-                    description = stringResource(R.string.takeover_ringing_call_desc),
-                    checked = state.takeoverWhenRingingCall,
-                    onCheckedChange = viewModel::setTakeoverWhenRingingCall,
-                    enabled = state.isPremium
-                )
-                StyledToggle(
-                    label = stringResource(R.string.takeover_media_start),
-                    description = stringResource(R.string.takeover_media_start_desc),
-                    checked = state.takeoverWhenMediaStart,
-                    onCheckedChange = viewModel::setTakeoverWhenMediaStart,
-                    enabled = state.isPremium
-                )
-            }
-
-            StyledToggle(
-                title = stringResource(R.string.advanced_options), // shouldn't be here, but okay
-                label = stringResource(R.string.use_alternate_head_tracking_packets),
-                description = stringResource(R.string.use_alternate_head_tracking_packets_description),
-                checked = state.useAlternateHeadTrackingPackets,
-                onCheckedChange = viewModel::setUseAlternateHeadTrackingPackets,
-                enabled = state.isPremium
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            Flags(FlagGroup.TakeoverAirPods)
+            Flags(FlagGroup.TakeoverPhone)
+            Flags(FlagGroup.Advanced)
         } else {
-            Box(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 16.dp, bottom = 2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.customizations_unavailable),
-                    style = MaterialTypography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                )
-            }
+            Text(stringResource(R.string.customizations_unavailable), color = MaterialTheme.colorScheme.primary)
         }
-
-        if (XposedState.isAvailable && XposedState.bluetoothScopeEnabled) {
-            val restartBluetoothText = stringResource(R.string.found_offset_restart_bluetooth)
-            if (!state.xposedPreferencesReady) {
-                Text(
-                    text = stringResource(if (state.xposedPreferencesError) R.string.xposed_preferences_unavailable else R.string.xposed_preferences_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-                if (state.xposedPreferencesError) {
-                    TextButton(onClick = viewModel::refreshXposedPreferences) {
-                        Text(stringResource(R.string.retry_xposed_preferences))
-                    }
-                }
-            }
-            StyledToggle(
-                label = stringResource(R.string.act_as_an_apple_device) + " (${
-                    stringResource(
-                        R.string.requires_xposed
-                    )
-                })",
-                description = stringResource(R.string.apple_identity_model_description),
-                checked = state.vendorIdHook,
-                enabled = state.xposedPreferencesReady,
-                onCheckedChange = { enabled ->
-                    if (viewModel.setVendorIdHook(enabled)) Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
-                }
-            )
-            if (Build.VERSION.SDK_INT >= 37) {
-                Spacer(modifier = Modifier.height(16.dp))
-                StyledToggle(
-                    label = stringResource(R.string.force_legacy_l2cap_workaround),
-                    description = stringResource(R.string.force_legacy_l2cap_workaround_description),
-                    checked = state.forceLegacyL2capWorkaround,
-                    enabled = state.xposedPreferencesReady,
-                    onCheckedChange = { enabled ->
-                        if (viewModel.setForceLegacyL2capWorkaround(enabled)) Toast.makeText(context, restartBluetoothText, Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-        }
-
+        if (XposedState.isAvailable && XposedState.bluetoothScopeEnabled) XposedOptions(state, viewModel)
         if (!BuildConfig.PLAY_BUILD) {
-            Spacer(modifier = Modifier.height(16.dp))
-            StyledList {
-                StyledListItem(
-                    name = stringResource(R.string.troubleshooting),
-                    onClick = navigateToTroubleshooting,
-                )
-            }
+            StyledList { InfoRow(R.string.troubleshooting) { navigate(Screen.Troubleshooting) } }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        ContactSection(contactDraft)
+        AppAndDeviceInfoCards { navigate(Screen.ReleaseNotes) }
+        StyledList { InfoRow(R.string.open_source_licenses) { navigate(Screen.OpenSourceLicenses) } }
+    }
+}
 
-        StyledList(title = stringResource(R.string.contact)) {
-            StyledListItem(
-                name = stringResource(R.string.email),
-                onClick = { contactBottomSheet.value = true },
-            )
+private class Flag(val key: AppSetting, val label: Int, val description: Int? = null)
 
-            StyledListItem(
-                name = stringResource(R.string.discord),
-                onClick = {
-                    val intent =
-                        Intent(Intent.ACTION_VIEW, "https://discord.gg/Ts4wupXcmc".toUri())
-                    context.startActivity(intent)
-                },
-            )
+private enum class FlagGroup(val title: Int, vararg val rows: Flag) {
+    Appearance(R.string.appearance, Flag(AppSetting.MATERIAL, R.string.use_material3e)),
+    Widget(R.string.widget, Flag(AppSetting.PHONE_BATTERY, R.string.show_phone_battery_in_widget, R.string.show_phone_battery_in_widget_description)),
+    Popups(R.string.popup_animations,
+        Flag(AppSetting.BOTTOM_POPUP, R.string.show_bottom_sheet_popup, R.string.show_bottom_sheet_popup_description),
+        Flag(AppSetting.ISLAND_POPUP, R.string.show_island_popup, R.string.show_island_popup_description)),
+    Conversation(R.string.conversational_awareness,
+        Flag(AppSetting.PAUSE_CONVERSATION, R.string.conversational_awareness_pause_music, R.string.conversational_awareness_pause_music_description),
+        Flag(AppSetting.RELATIVE_VOLUME, R.string.relative_conversational_awareness_volume, R.string.relative_conversational_awareness_volume_description)),
+    EarDetection(R.string.ear_detection,
+        Flag(AppSetting.DISCONNECT_UNWORN, R.string.disconnect_when_not_wearing, R.string.disconnect_when_not_wearing_description)),
+    TakeoverAirPods(R.string.takeover_airpods_state,
+        Flag(AppSetting.TAKEOVER_DISCONNECTED, R.string.takeover_disconnected, R.string.takeover_disconnected_desc),
+        Flag(AppSetting.TAKEOVER_IDLE, R.string.takeover_idle, R.string.takeover_idle_desc),
+        Flag(AppSetting.TAKEOVER_MUSIC, R.string.takeover_music, R.string.takeover_music_desc),
+        Flag(AppSetting.TAKEOVER_CALL, R.string.takeover_call, R.string.takeover_call_desc)),
+    TakeoverPhone(R.string.takeover_phone_state,
+        Flag(AppSetting.TAKEOVER_RINGING, R.string.takeover_ringing_call, R.string.takeover_ringing_call_desc),
+        Flag(AppSetting.TAKEOVER_MEDIA, R.string.takeover_media_start, R.string.takeover_media_start_desc)),
+    Advanced(R.string.advanced_options, Flag(AppSetting.ALTERNATE_HEAD, R.string.use_alternate_head_tracking_packets,
+        R.string.use_alternate_head_tracking_packets_description))
+}
 
-            StyledListItem(
-                name = stringResource(R.string.github_issues),
-                onClick = {
-                    val appVersion =
-                        Uri.encode("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                    val device = Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}")
-                    val androidVersion = Uri.encode("${Build.ID} (${Build.DISPLAY})")
-                    val appSource = Uri.encode(
-                        when {
-                            BuildConfig.PLAY_BUILD -> "Play"
-                            else -> "GitHub"
-                        }
-                    )
-                    val url = "https://github.com/kavishdevar/librepods/issues/new" +
-                        "?template=01-bug-report-android.yml" +
-                        "&app-source=$appSource" +
-                        "&app-version=$appVersion" +
-                        "&device=$device" +
-                        "&android-version=$androidVersion"
+@Composable
+private fun LocalSettingsStatus(failed: Boolean, retry: () -> Unit) {
+    Text(stringResource(if (failed) R.string.local_settings_error else R.string.local_settings_loading),
+        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    if (failed) TextButton(onClick = retry) { Text(stringResource(R.string.startup_settings_retry)) }
+}
 
-                    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-                    context.startActivity(intent)
-                },
-            )
+@Composable
+private fun XposedOptions(state: AppSettingsUiState, viewModel: AppSettingsViewModel) {
+    val context = LocalContext.current
+    val restart = stringResource(R.string.found_offset_restart_bluetooth)
+    if (!state.xposedPreferencesReady) {
+        Text(stringResource(if (state.xposedPreferencesError) R.string.xposed_preferences_unavailable else R.string.xposed_preferences_loading))
+        if (state.xposedPreferencesError) TextButton(onClick = viewModel::refreshXposedPreferences) {
+            Text(stringResource(R.string.retry_xposed_preferences))
         }
-
-        Spacer(modifier = Modifier.height(20.dp))
-        DeviceInfoCard()
-        Spacer(modifier = Modifier.height(16.dp))
-        AppInfoCard(navigateToReleaseNotesScreen)
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        StyledListItem(
-            name = stringResource(R.string.open_source_licenses),
-            onClick = navigateToOpenSourceLicenses,
-        )
-
-        Spacer(modifier = Modifier.height(bottomPadding))
-
-        if (state.showCameraDialog) {
-            AlertDialog(onDismissRequest = { viewModel.setShowCameraDialog(false) }, title = {
-                Text(
-                    stringResource(R.string.set_custom_camera_package),
-                    fontFamily = FontFamily(Font(R.font.sf_pro)),
-                    fontWeight = FontWeight.Medium
-                )
-            }, text = {
-                Column {
-                    Text(
-                        stringResource(R.string.enter_custom_camera_package),
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    OutlinedTextField(
-                        value = state.cameraPackageValue,
-                        onValueChange = {
-                            viewModel.setCameraPackageValue(it)
-                            viewModel.setCameraPackageError(null)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = state.cameraPackageError != null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            capitalization = KeyboardCapitalization.None
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = if (isDarkTheme) Color(0xFF007AFF) else Color(
-                                0xFF3C6DF5
-                            ),
-                            unfocusedBorderColor = if (isDarkTheme) Color.Gray else Color.LightGray
-                        ),
-                        supportingText = {
-                            if (state.cameraPackageError != null) {
-                                Text(
-                                    state.cameraPackageError ?: "",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        },
-                        label = { Text(stringResource(R.string.custom_camera_package)) })
-                }
-            }, confirmButton = {
-                val successText = stringResource(R.string.custom_camera_package_set_success)
-                TextButton(
-                    onClick = {
-                        viewModel.saveCameraPackage()
-                        Toast.makeText(context, successText, Toast.LENGTH_SHORT).show()
-                    }) {
-                    Text(
-                        "Save",
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }, dismissButton = {
-                TextButton(
-                    onClick = { viewModel.setShowCameraDialog(false) }) {
-                    Text(
-                        "Cancel",
-                        fontFamily = FontFamily(Font(R.font.sf_pro)),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+    }
+    @Composable fun Option(label: String, description: Int, checked: Boolean, write: (Boolean) -> Boolean) {
+        StyledToggle(label = label, description = stringResource(description), checked = checked,
+            enabled = state.xposedPreferencesReady, onCheckedChange = {
+                if (write(it)) Toast.makeText(context, restart, Toast.LENGTH_SHORT).show()
             })
+    }
+    Option("${stringResource(R.string.act_as_an_apple_device)} (${stringResource(R.string.requires_xposed)})",
+        R.string.apple_identity_model_description, state.vendorIdHook, viewModel::setVendorIdHook)
+    if (Build.VERSION.SDK_INT >= 37) {
+        Option(stringResource(R.string.force_legacy_l2cap_workaround), R.string.force_legacy_l2cap_workaround_description,
+            state.forceLegacyL2capWorkaround, viewModel::setForceLegacyL2capWorkaround)
+    }
+}
+
+@Composable
+private fun FormDialog(title: Int, confirm: Int, dismiss: () -> Unit, submit: () -> Unit,
+    enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss, title = { Text(stringResource(title)) },
+        text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), content = content) },
+        confirmButton = { TextButton(onClick = submit, enabled = enabled) { Text(stringResource(confirm)) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } }
+    )
+}
+
+private class ContactDraft {
+    var open by mutableStateOf(false)
+    val subject = TextFieldState()
+    val issue = TextFieldState()
+}
+
+@Composable
+private fun ContactSection(draft: ContactDraft) {
+    val subject = draft.subject
+    val issue = draft.issue
+    val context = LocalContext.current
+    StyledList(title = stringResource(R.string.contact)) {
+        InfoRow(R.string.email) { draft.open = true }
+        InfoRow(R.string.discord) { context.startActivity(Intent(Intent.ACTION_VIEW, "https://discord.gg/Ts4wupXcmc".toUri())) }
+        InfoRow(R.string.github_issues) { context.openBugReport() }
+    }
+    if (draft.open) {
+        FormDialog(R.string.describe_your_issue, R.string.email, { draft.open = false }, {
+            draft.open = false
+            context.composeSupportEmail("contact@kavish.xyz", "LibrePods: ${subject.text}", "${issue.text}\n\n${supportDetails()}")
+            subject.clearText()
+            issue.clearText()
+        }, enabled = subject.text.isNotEmpty() && issue.text.isNotEmpty()) {
+            OutlinedTextField(subject, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.subject)) },
+                lineLimits = TextFieldLineLimits.SingleLine)
+            OutlinedTextField(issue, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.describe_your_issue)) },
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3))
         }
     }
+}
 
-    StyledBottomSheet(
-        visible = contactBottomSheet.value,
-        onDismiss = { contactBottomSheet.value = false },
-        backdrop = backdrop
-    ) { innerBackdrop, progress ->
-        val animatedPadding = lerp(16.dp, 2.dp, progress)
+private fun Context.openBugReport() {
+    val uri = "https://github.com/kavishdevar/librepods/issues/new".toUri().buildUpon()
+        .appendQueryParameter("template", "01-bug-report-android.yml")
+        .appendQueryParameter("app-source", if (BuildConfig.PLAY_BUILD) "Play" else "GitHub")
+        .appendQueryParameter("app-version", "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        .appendQueryParameter("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+        .appendQueryParameter("android-version", "${Build.ID} (${Build.DISPLAY})")
+        .build()
+    startActivity(Intent(Intent.ACTION_VIEW, uri))
+}
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = animatedPadding)
-                .padding(bottom = 16.dp),
-        ) {
-           Row(
-               modifier = Modifier
-                   .fillMaxWidth()
-                   .padding(bottom = 16.dp),
-               horizontalArrangement = Arrangement.SpaceBetween,
-               verticalAlignment = Alignment.CenterVertically
-           ) {
-               StyledIconButton(
-                   icon = "\uDBC0\uDD84",
-                   backdrop = innerBackdrop,
-                   onClick = { contactBottomSheet.value = false }
-               )
-               Text (
-                   text = stringResource(R.string.describe_your_issue),
-                   style = TextStyle(
-                       fontSize = 18.sp,
-                       fontFamily = FontFamily(Font(R.font.sf_pro)),
-                       fontWeight = FontWeight.Bold,
-                       textAlign = TextAlign.Center,
-                       color = if (isSystemInDarkTheme()) Color.White else Color.Black
-                   )
-               )
-               StyledIconButton(
-                   icon = "\uDBC0\uDE1F",
-                   backdrop = innerBackdrop,
-                   surfaceColor = if (isSystemInDarkTheme()) Color(0xFF0091FF) else Color(0xFF0088FF),
-                   iconTint = if (subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty()) Color.White else Color.Gray,
-                   enabled = subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty(),
-                   onClick = {
-                       contactBottomSheet.value = false
-                       val intent = Intent(Intent.ACTION_SENDTO).apply {
-                           data = "mailto:".toUri()
-                           putExtra(Intent.EXTRA_EMAIL, arrayOf("contact@kavish.xyz"))
-                           putExtra(Intent.EXTRA_SUBJECT, "LibrePods: ${subjectState.text}")
-                           putExtra(
-                               Intent.EXTRA_TEXT,
-                               "${descriptionState.text}" +
-                                   "\n\n----------" +
-                                   "\nPhone details:" +
-                                   "\nMANUFACTURER: ${Build.MANUFACTURER}" +
-                                   "\nMODEL: ${Build.MODEL} (${Build.PRODUCT})" +
-                                   "\nDISPLAY_VERSION: ${Build.DISPLAY}" +
-                                   "\nID: ${Build.ID} (SDK ${Build.VERSION.SDK_INT_FULL})" +
-                                   "\nXposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}" +
-                                   "\n\nApp details:" +
-                                   "\nVERSION: ${BuildConfig.VERSION_NAME}" +
-                                   "\nVERSION_CODE: ${BuildConfig.VERSION_CODE}" +
-                                   "\nFLAVOR: ${BuildConfig.FLAVOR}" +
-                                   "\nBUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
-                           )
-                       }
-                       context.startActivity(intent)
-                       subjectState.clearText()
-                       descriptionState.clearText()
-                   }
-               )
-           }
-
-           Spacer(modifier = Modifier.height(8.dp))
-
-           StyledInputField(
-               inputState = subjectState,
-               focusRequester = subjectFocusRequester,
-               placeholder = stringResource(R.string.subject),
-               forceApple = true
-           )
-
-           Spacer(modifier = Modifier.height(12.dp))
-
-           StyledInputField(
-               inputState = descriptionState,
-               focusRequester = descriptionFocusRequester,
-               placeholder = stringResource(R.string.describe_your_issue),
-               singleLine = false,
-               forceApple = true
-           )
-        }
-    }
+private fun supportDetails(): String {
+    return listOf(
+        "----------", "Phone details:", "MANUFACTURER: ${Build.MANUFACTURER}",
+        "MODEL: ${Build.MODEL} (${Build.PRODUCT})", "DISPLAY_VERSION: ${Build.DISPLAY}",
+        "ID: ${Build.ID} (SDK ${Build.VERSION.SDK_INT_FULL})", "Xposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}",
+        "", "App details:", "VERSION: ${BuildConfig.VERSION_NAME}", "VERSION_CODE: ${BuildConfig.VERSION_CODE}",
+        "FLAVOR: ${BuildConfig.FLAVOR}", "BUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
+    ).joinToString("\n")
 }

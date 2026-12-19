@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.lang.reflect.Proxy
 
+internal data class RtBuddyReport(val discoveredService: Int?, val motion: HeadTrackingMotion?)
+
+internal fun RtBuddyHeadTracking.parse(packet: ByteArray): RtBuddyReport? {
+    if (!complete(packet)) return null
+    var report: RtBuddyReport? = null
+    decodeComplete(packet, packet.size) { service, motion ->
+        report = RtBuddyReport(service.takeIf { it != 0 }, motion)
+    }
+    return report
+}
+
 class RtBuddyHeadTrackingTest {
     // Actual A3441 USB capture, sequence 127, command service 15 / 58-byte devmotion6 report.
     private val live = "04 00 04 00 17 00 00 00 10 00 44 00 08 7f 10 01 3a 3e 08 0f 1a 3a 01 80 ed 93 5e 12 01 00 00 03 00 83 1f 76 07 46 00 00 00 00 73 ae c0 42 7c fa 92 00 4c 00 fe ff ab 84 00 e5 73 0e e4 ff 21 00 19 00 43 02 f2 02 62 01 14 e8 84 3c a1 02 00 00"
@@ -44,9 +55,34 @@ class RtBuddyHeadTrackingTest {
         assertEquals(expected, RtBuddyHeadTracking.parse(sequence16384)?.motion)
     }
 
+    @Test fun socketReadReusesItsBufferForMotionAndKeepsAnOwnedCopyForDiagnostics() {
+        val manager = AACPManager()
+        val samples = mutableListOf<HeadTrackingMotion>()
+        manager.observe(motion = { samples.add(it) })
+        val session = manager.beginDeviceSession()
+        val buffer = ByteArray(1024) { 0x7f }
+        val discover = frame(descriptor(14))
+        discover.copyInto(buffer)
+        val diagnostic = manager.receiveSocketPacket(buffer, discover.size, session) { true }
+        assertEquals(14, manager.headTrackingService)
+
+        val sequence = byteArrayOf(8, 0x80.toByte(), 0x80.toByte(), 1)
+        val payload = sequence + motionPacket(14).copyOfRange(14, live.size)
+        val padded = byteArrayOf(0x52, 80) + ByteArray(80) + payload
+        for (packet in listOf(frame(padded), frame(payload))) {
+            packet.copyInto(buffer)
+            assertNull(manager.receiveSocketPacket(buffer, packet.size, session) { true })
+        }
+        assertArrayEquals(discover, diagnostic)
+        assertEquals(List(2) { HeadTrackingMotion(14, -20877, 17088, -1412, 76, -2) }, samples)
+
+        assertNull(manager.receiveSocketPacket(buffer, frame(payload).size, session) { false })
+        assertEquals(2, samples.size)
+    }
+
     @Test fun acknowledgementsAndDescriptorsNeverBecomeMotion() {
         val ack = frame(byteArrayOf(8, 1, 0x10, 1, 0x4a, 2, 8, 15))
-        assertTrue(hasCompleteAacpPayload(ack))
+        assertEquals(0x17L, NativeAacp.inspectFrame(ack))
         assertNull(RtBuddyHeadTracking.parse(ack)?.motion)
         for (id in listOf(6, 15, 16)) {
             val packet = frame(byteArrayOf(8, 1, 0x10, 1) + descriptor(id))
@@ -58,10 +94,30 @@ class RtBuddyHeadTrackingTest {
 
     @Test fun malformedOuterAndNestedLengthsAndUnexpectedReportFormatsAreRejected() {
         for (length in live.indices) assertNull(RtBuddyHeadTracking.parse(live.copyOf(length))?.motion)
+        for (index in 6..9) {
+            val invalidEnvelope = live.copyOf().apply { this[index] = (this[index].toInt() xor 1).toByte() }
+            assertTrue(RtBuddyHeadTracking.complete(invalidEnvelope))
+            assertNull(RtBuddyHeadTracking.parse(invalidEnvelope))
+        }
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[10] = 1 })?.motion)
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[21] = 0x7f })?.motion)
         assertNull(RtBuddyHeadTracking.parse(live.copyOf().apply { this[31] = 2 })?.motion)
         assertNull(RtBuddyHeadTracking.parse(live.copyOf() + 0)?.motion)
+    }
+
+    @Test fun legacyStartAndStopPreserveEveryWireByte() {
+        val manager = AACPManager()
+        val fixtures = listOf(
+            "17 00 00 00 10 00 10 00 08 a1 02 42 0b 08 0e 10 02 1a 05 01 40 9c 00 00",
+            "17 00 00 00 10 00 0f 00 08 73 42 0b 08 10 10 02 1a 05 01 40 9c 00 00",
+            "17 00 00 00 10 00 11 00 08 7e 10 02 42 0b 08 4e 10 02 1a 05 01 00 00 00 00",
+            "17 00 00 00 10 00 0f 00 08 75 42 0b 08 10 10 02 1a 05 01 00 00 00 00",
+        )
+        for ((index, fixture) in fixtures.withIndex()) {
+            val expected = fixture.replace(" ", "").hexToByteArray()
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0) + expected,
+                manager.createFramedHeadTrackingPacket(enabled = index < 2, alternate = index % 2 == 1))
+        }
     }
 
     @Test fun dynamicallyDiscoveredStartAndStopUseTheSameServiceAndValidEnvelope() {
@@ -73,6 +129,10 @@ class RtBuddyHeadTrackingTest {
             assertArrayEquals(start.copyOfRange(0, start.size - 4), stop.copyOfRange(0, stop.size - 4))
             assertArrayEquals(byteArrayOf(0, 0, 0, 0), stop.takeLast(4).toByteArray())
         }
+        assertArrayEquals(
+            "0400040017000000100010000801420c08ff0110021a0501409c0000".hexToByteArray(),
+            RtBuddyHeadTracking.settingPacket(255, true),
+        )
         val manager = AACPManager()
         assertNull(manager.headTrackingService)
         manager.resetDeviceState()

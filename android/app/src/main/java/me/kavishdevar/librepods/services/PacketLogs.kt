@@ -12,7 +12,10 @@ internal object PacketLogs {
         history?.let { return it }
         val preferences = context.applicationContext.getSharedPreferences("packet_logs", Context.MODE_PRIVATE)
         return PacketLogHistory(Dispatchers.IO,
-            load = { preferences.getStringSet("packet_log", emptySet())?.toSet().orEmpty() },
+            load = {
+                preferences.getStringSet("packet_log", emptySet())
+                    ?.mapTo(linkedSetOf()) { PacketLogFormatter.redactStoredEntry(it) }.orEmpty()
+            },
             save = { snapshot -> preferences.edit {
                 if (snapshot.isEmpty()) remove("packet_log") else putStringSet("packet_log", snapshot)
             } }, onError = { Log.w("PacketLogs", "Packet history persistence failed", it) }).also { history = it }

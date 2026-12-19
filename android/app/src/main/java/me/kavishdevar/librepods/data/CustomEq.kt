@@ -1,7 +1,5 @@
 package me.kavishdevar.librepods.data
 
-import me.kavishdevar.librepods.bluetooth.AACPManager
-
 enum class CustomEqBand { LOW, MID, HIGH }
 
 data class CustomEq(val state: Int, val low: Int, val mid: Int, val high: Int) {
@@ -10,14 +8,11 @@ data class CustomEq(val state: Int, val low: Int, val mid: Int, val high: Int) {
         return state == 2
     }
 
-    fun toPacket(): ByteArray {
-        return byteArrayOf(
-            AACPManager.Companion.Opcodes.CUSTOM_EQ, 0x00,
-            0x05, 0x00, // length (LE)
-            0x01, state.toByte(),
-            low.toByte(), mid.toByte(), high.toByte()
-        )
-    }
+    fun toPacket(): ByteArray =
+        NativeEqualizer.encode(state, low, mid, high, framed = false)
+
+    internal fun toFramedPacket(): ByteArray =
+        NativeEqualizer.encode(state, low, mid, high, framed = true)
 
     init {
         require(low in 0..100) { "low must be between 0 and 100, was $low" }

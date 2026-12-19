@@ -9,10 +9,9 @@ import org.junit.Test
 class TakeoverSelectionTest {
     private val first = "AA:BB:CC:DD:EE:FF"
     private val second = "11:22:33:44:55:66"
-    private fun state() = AudioProfileOwnership(setOf(2)).apply { select(first) }
+    private val state = AudioProfileOwnership(setOf(2)).apply { select(first) }
 
     @Test fun explicitConnectCanReclaimLostAudioButSelectionAloneCannot() {
-        val state = state()
         state.revoke(true)
         val selection = state.captureSelection(first.lowercase())!!
         assertNull(state.captureMedia(first))
@@ -23,7 +22,6 @@ class TakeoverSelectionTest {
     }
 
     @Test fun oldQueuedActionCannotReselectPreviousPeer() {
-        val state = state()
         val selection = state.captureSelection(first)!!
         state.select(second)
         val current = state.captureMedia(second)!!
@@ -34,7 +32,6 @@ class TakeoverSelectionTest {
     }
 
     @Test fun returningToSamePeerAndReplacingProfileEpochDoNotReviveSelection() {
-        val state = state()
         val selection = state.captureSelection(first)!!
         state.select(second)
         state.select(first)
@@ -45,7 +42,6 @@ class TakeoverSelectionTest {
     }
 
     @Test fun rejectedConnectionGuardPreservesLostOwnershipAndCanBeRetriedExplicitly() {
-        val state = state()
         state.revoke(true)
         val selection = state.captureSelection(first)!!
         assertNull(state.beginExplicitConnectIfCurrent(selection) { false })
@@ -54,7 +50,6 @@ class TakeoverSelectionTest {
     }
 
     @Test fun alreadyStaleSelectionDoesNotInvokeTransportGuard() {
-        val state = state()
         val selection = state.captureSelection(first)!!
         state.socketClosed()
         var called = false
@@ -64,7 +59,6 @@ class TakeoverSelectionTest {
     }
 
     @Test fun captureDoesNotWaitForBlockedProfileTransaction() {
-        val state = state()
         val ticket = state.beginExplicitConnect(first)
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)

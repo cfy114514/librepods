@@ -12,6 +12,8 @@ SHA-256 hashes and fails when extraction markers are missing or ambiguous. Use
 `--service-source`, `--ownership-source`, `--queue-source`, and (when applicable)
 `--deadline-source` to replay immutable older sources;
 `--save-generated /path/to/Regression.kt` retains both extracted Kotlin files.
+When the source uses the Rust BLE decoder, the runner builds the host JNI
+library offline with the pinned Rust toolchain and cached Cargo dependencies.
 
 The main harness compiles the actual service BLE listener, presence/presentation
 helpers, notification update, takeover admission/guards, explicit audio connection
@@ -20,8 +22,9 @@ completion, revocation, stale-watch cleanup, and control retirement. Method bodi
 and synchronization annotations are unchanged; the extracted operation completion
 callback is assigned to a local variable for invocation. It also compiles the actual
 `AudioProfileOwnership`, `PendingProfileRequests`, and `AudioConnectDeadline` classes.
-Android collaborators are small JVM fakes; profile policy and connect calls still
-go through the production reflection path and real pending-request dispatch loop.
+BLE state, battery address matching, head-tracking tickets, and service resource ownership use production Kotlin.
+The service and publication harnesses share their JVM Bluetooth, socket, and preference substitutes.
+Profile policy and connect calls go through the production reflection path and real pending-request dispatch loop.
 
 Cases place BLE disappearance before selection, between selection and ticket,
 between ticket and profile offer, after offer, and during policy execution. They
@@ -52,8 +55,21 @@ monitor after passing the outer guard, then invalidates the source before allowi
 publication. It verifies the inner guard rejects automatic work and permits manual
 work. Thread waits are bounded. Source invalidation is controlled in this focused
 harness; the main harness separately verifies the real BLE callback/guard wiring.
+The same monitor barrier verifies that a replaced service cannot publish AACP.
+The optional ATT cases run the production publish callback and its current-socket
+checks. They switch the selected peer or install a same-peer replacement while
+the old ATT publisher waits for the monitor, then inspect both published and
+service-owned socket identities.
 
 This does not exercise Android scan timing, Binder, native socket I/O, profile
 acquisition by the framework, real coroutine thread scheduling, or notification
 rendering. The saved reconnect's control-attempt completion is supplied by the
 harness. Connection-attempt and pending-acquisition bookkeeping have separate unit tests.
+
+Adapter-stop integration also extracts the real `ACTION_STATE_CHANGED` branch
+and checks that it precedes device extraction, since adapter broadcasts have no
+device extra.
+Stopping scanning retires socketless BLE automatic sources and speculative claims;
+explicit audio requests and a live control source retain their existing semantics.
+Four cases cover those boundaries. A snapshot without adapter retirement should
+fail the two automatic-source cases.

@@ -30,4 +30,23 @@ class TemporaryPremiumPolicyTest {
         assertEquals(mapOf(AppSetting.PREMIUM_EXPIRY to null, AppSetting.FOSS_UPGRADED to null), play.changes)
         assertTrue(temporaryPremiumPlan(values(), true, true, 1000).changes.isEmpty())
     }
+
+    @Test fun absentDeviceMigrationAndNegativePaidExpiryKeepTheirDistinctOutcomes() {
+        assertNull(temporaryPremiumMigration(0L, false, 1L))
+        assertNull(temporaryPremiumMigration(-1L, false, 1L))
+        val paid = temporaryPremiumPlan(values(-1L, true), false, true, 1L)
+        assertEquals(0L, paid.remainingMillis)
+        assertEquals(mapOf(AppSetting.PREMIUM_EXPIRY to null), paid.changes)
+    }
+
+    @Test fun deadlineCalculationsPreserveSignedLongWraparound() {
+        val duration = 28L * 24 * 60 * 60 * 1000
+        val existing = requireNotNull(temporaryPremiumMigration(Long.MAX_VALUE, false, Long.MIN_VALUE))
+        assertEquals(-1L, existing.remainingMillis)
+        assertTrue(existing.changes.isEmpty())
+
+        val fresh = requireNotNull(temporaryPremiumMigration(0L, true, Long.MAX_VALUE))
+        assertEquals(duration, fresh.remainingMillis)
+        assertEquals(Long.MIN_VALUE + duration - 1, fresh.changes[AppSetting.PREMIUM_EXPIRY])
+    }
 }

@@ -36,11 +36,17 @@ object BluetoothCryptography {
      * @return true if the address is verified as an RPA matching the IRK
      */
     fun verifyRPA(addr: String, irk: ByteArray): Boolean {
-        val rpa = addr.split(":").map { it.toInt(16).toByte() }.reversed().toByteArray()
-        val prand = rpa.copyOfRange(3, 6)
-        val hash = rpa.copyOfRange(0, 3)
-        val computedHash = ah(irk, prand)
-        return hash.contentEquals(computedHash)
+        val nativeKey = irk.size == 16 || irk.size == 24 || irk.size == 32
+        if (nativeKey && addr.length == 17) {
+            val matched = NativeBluetoothRpa.matchesAddress(addr, irk)
+            if (matched >= 0) return matched != 0
+        }
+        // The public helper also accepts the legacy numeric octet spellings.
+        val reversed = addr.split(":").map { it.toInt(16).toByte() }.reversed().toByteArray()
+        val rpa = if (reversed.size == 6) reversed else reversed.copyOfRange(0, 6)
+        return if (nativeKey) NativeBluetoothRpa.matches(rpa, irk)
+        // The platform provider supplies the legacy exception for an unsupported key size.
+        else rpa.copyOfRange(0, 3).contentEquals(ah(irk, rpa.copyOfRange(3, 6)))
     }
 
     /**
@@ -73,4 +79,13 @@ object BluetoothCryptography {
         val encrypted = e(k, rPadded)
         return encrypted.copyOfRange(0, 3)
     }
+}
+
+private object NativeBluetoothRpa {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun matches(address: ByteArray, irk: ByteArray): Boolean
+
+    /** Returns a match or mismatch, with -1 requesting the legacy address parser. */
+    external fun matchesAddress(address: String, irk: ByteArray): Int
 }

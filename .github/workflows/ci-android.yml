@@ -82,6 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${RELEASE_KEYSTORE_BASE64:-}" || -z "${RELEASE_STORE_PASSWORD:-}" || -z "${RELEASE_KEY_ALIAS:-}" || -z "${RELEASE_KEY_PASSWORD:-}" ]]; then
+            if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF_NAME}" == "main" ]]; then
+              echo "::error::Release signing secrets are required for a main push."
+              exit 1
+            fi
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "Release signing secrets are not configured; skipping signed Release APK."
             exit 0
@@ -136,6 +140,24 @@ jobs:
             2>&1 | tee build/ci-ble-presence.log
           python3 tests/ble-scan-ordering/run.py \
             2>&1 | tee build/ci-ble-scan-ordering.log
+          python3 tests/scene-feedback/run.py \
+            2>&1 | tee build/ci-scene-feedback.log
+          python3 tests/session-health/run.py \
+            2>&1 | tee build/ci-session-health.log
+          python3 tests/stem-dispatch/run.py \
+            2>&1 | tee build/ci-stem-dispatch.log
+          python3 tests/observation-read/run.py \
+            2>&1 | tee build/ci-observation-read.log
+          python3 tests/popup-window/run.py \
+            2>&1 | tee build/ci-popup-window.log
+          python3 tests/island-receiver/run.py \
+            2>&1 | tee build/ci-island-receiver.log
+          python3 tests/popup-trigger/run.py \
+            2>&1 | tee build/ci-popup-trigger.log
+          python3 tests/popup-service-window/run.py \
+            2>&1 | tee build/ci-popup-service-window.log
+          python3 tests/glass-sheet/run.py \
+            2>&1 | tee build/ci-glass-sheet.log
 
       - name: Run Android Lint
         id: lint

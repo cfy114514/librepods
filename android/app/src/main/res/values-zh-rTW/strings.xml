@@ -51,9 +51,6 @@
     <string name="head_tracking">頭部追蹤</string>
     <string name="head_gestures_details">點頭接聽來電，搖頭拒接。</string>
     <string name="general_settings_header">一般</string>
-    <string name="qs_click_behavior_title">快速設定方塊動作</string>
-    <string name="qs_click_behavior_dialog_desc">輕觸時顯示聽覺模式對話方塊。</string>
-    <string name="qs_click_behavior_cycle_desc">輕觸時循環切換模式。</string>
     <string name="developer_options_header">開發人員</string>
     <string name="more_settings_title">開啟 AirPods 設定</string>
     <string name="more_settings_subtitle">管理 AirPods 功能與偏好設定</string>

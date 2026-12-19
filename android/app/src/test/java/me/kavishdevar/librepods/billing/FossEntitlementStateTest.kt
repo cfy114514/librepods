@@ -4,8 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FossEntitlementStateTest {
+    private val state = FossEntitlementState()
+
     @Test fun unknownIsNotConfirmedDenialAndSuccessfulReadBecomesReady() {
-        val state = FossEntitlementState()
         assertEquals(BillingEntitlement(), state.state.value)
         assertTrue(state.acceptRead(state.beginRead()!!, false))
         assertEquals(BillingEntitlement(ready = true), state.state.value)
@@ -13,7 +14,6 @@ class FossEntitlementStateTest {
         assertEquals(BillingEntitlement(ready = true, premium = true), state.state.value)
     }
     @Test fun heldOldDenialCannotOverwriteExplicitRestore() {
-        val state = FossEntitlementState()
         val read = state.beginRead()!!
         val unlock = state.requestUnlock()
         assertNull(state.beginRead())
@@ -26,20 +26,17 @@ class FossEntitlementStateTest {
         assertTrue(state.acceptRead(state.beginRead()!!, true))
     }
     @Test fun failedFirstReadRemainsUnknownAndRetryCanRecover() {
-        val state = FossEntitlementState()
         state.failRead(state.beginRead()!!)
         assertEquals(BillingEntitlement(failed = true), state.state.value)
         state.acceptRead(state.beginRead()!!, true)
         assertEquals(BillingEntitlement(ready = true, premium = true), state.state.value)
     }
     @Test fun failedRefreshRetainsLastKnownEntitlement() {
-        val state = FossEntitlementState()
         state.acceptRead(state.beginRead()!!, true)
         state.failRead(state.beginRead()!!)
         assertEquals(BillingEntitlement(ready = true, premium = true, failed = true), state.state.value)
     }
     @Test fun failedPersistenceStaysPendingAndCanRetryWithoutDowngrade() {
-        val state = FossEntitlementState()
         val ticket = state.requestUnlock()
         state.failUnlock(ticket)
         assertEquals(ticket, state.pendingUnlockTicket())
@@ -50,7 +47,6 @@ class FossEntitlementStateTest {
         assertEquals(BillingEntitlement(ready = true, premium = true), state.state.value)
     }
     @Test fun oldWriteCompletionCannotClearNewerRestoreOrItsError() {
-        val state = FossEntitlementState()
         val old = state.requestUnlock()
         val current = state.requestUnlock()
         state.failUnlock(current)
@@ -71,5 +67,23 @@ class FossEntitlementStateTest {
         state.acceptRead(read, false)
         state.completeUnlock(unlock)
         assertEquals(listOf(true, true), values)
+    }
+
+    @Test fun reentrantUnlockObservesPublishedTicketAndStillEmitsEqualState() {
+        lateinit var state: FossEntitlementState
+        val callbacks = mutableListOf<Pair<Long?, BillingEntitlement>>()
+        var nestedTicket: Long? = null
+        state = FossEntitlementState { value ->
+            assertEquals(value, state.state.value)
+            assertNull(state.beginRead())
+            callbacks += state.pendingUnlockTicket() to value
+            if (callbacks.size == 1) nestedTicket = state.requestUnlock()
+        }
+
+        val ticket = state.requestUnlock()
+        val premium = BillingEntitlement(ready = true, premium = true)
+        assertEquals(listOf(1L to premium, 2L to premium), callbacks)
+        assertEquals(ticket, nestedTicket)
+        assertEquals(ticket, state.pendingUnlockTicket())
     }
 }

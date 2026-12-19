@@ -6,8 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BleScanLifecycleTest {
+    private val deduplicator = BleAdvertisementDeduplicator()
+    private val scheduled = mutableListOf<Runnable>()
+    private var runs = 0
+
+    private fun maintenance(maintain: () -> Unit = { runs++ }) = BleMaintenanceTask(
+        schedule = scheduled::add,
+        cancel = { callback -> scheduled.removeAll { it === callback } },
+        maintain = maintain
+    )
+
     @Test fun duplicateAddressesAreIgnoredOnlyWithinOneBatch() {
-        val deduplicator = BleAdvertisementDeduplicator()
         repeat(100) {
             deduplicator.inBatch {
                 assertFalse(deduplicator.wasProcessed("AirPods"))
@@ -20,7 +29,6 @@ class BleScanLifecycleTest {
     }
 
     @Test fun individualAdvertisementsNeverLeaveAnAddressBlocked() {
-        val deduplicator = BleAdvertisementDeduplicator()
         repeat(10_000) {
             assertFalse(deduplicator.wasProcessed("AirPods"))
             deduplicator.markProcessed("AirPods")
@@ -28,7 +36,6 @@ class BleScanLifecycleTest {
     }
 
     @Test fun aFailedBatchReleasesItsAddresses() {
-        val deduplicator = BleAdvertisementDeduplicator()
         try {
             deduplicator.inBatch {
                 deduplicator.markProcessed("AirPods")
@@ -41,13 +48,7 @@ class BleScanLifecycleTest {
     }
 
     @Test fun restartingScanningDoesNotMultiplyMaintenanceLoops() {
-        val scheduled = mutableListOf<Runnable>()
-        var runs = 0
-        val task = BleMaintenanceTask(
-            schedule = { scheduled.add(it) },
-            cancel = { callback -> scheduled.removeAll { it === callback } },
-            maintain = { runs++ }
-        )
+        val task = maintenance()
         repeat(100) { task.start() }
         assertEquals(1, scheduled.size)
         repeat(100) {
@@ -64,13 +65,7 @@ class BleScanLifecycleTest {
     }
 
     @Test fun callbackDispatchedBeforeRestartCannotCreateASecondLoop() {
-        val scheduled = mutableListOf<Runnable>()
-        var runs = 0
-        val task = BleMaintenanceTask(
-            schedule = { scheduled.add(it) },
-            cancel = { callback -> scheduled.removeAll { it === callback } },
-            maintain = { runs++ }
-        )
+        val task = maintenance()
         task.start()
         val oldDispatchedCallback = scheduled.removeAt(0)
         task.start()
@@ -82,29 +77,20 @@ class BleScanLifecycleTest {
         assertEquals(1, scheduled.size)
     }
 
-    @Test fun aListenerRestartDuringMaintenanceStillLeavesOneCallback() {
-        val scheduled = mutableListOf<Runnable>()
+    private fun runMaintenanceWith(action: (BleMaintenanceTask) -> Unit) {
         lateinit var task: BleMaintenanceTask
-        task = BleMaintenanceTask(
-            schedule = { scheduled.add(it) },
-            cancel = { callback -> scheduled.removeAll { it === callback } },
-            maintain = { task.start() }
-        )
+        task = maintenance { action(task) }
         task.start()
         scheduled.removeAt(0).run()
+    }
+
+    @Test fun aListenerRestartDuringMaintenanceStillLeavesOneCallback() {
+        runMaintenanceWith(BleMaintenanceTask::start)
         assertEquals(1, scheduled.size)
     }
 
     @Test fun aListenerStopDuringMaintenancePreventsRescheduling() {
-        val scheduled = mutableListOf<Runnable>()
-        lateinit var task: BleMaintenanceTask
-        task = BleMaintenanceTask(
-            schedule = { scheduled.add(it) },
-            cancel = { callback -> scheduled.removeAll { it === callback } },
-            maintain = { task.stop() }
-        )
-        task.start()
-        scheduled.removeAt(0).run()
+        runMaintenanceWith(BleMaintenanceTask::stop)
         assertTrue(scheduled.isEmpty())
     }
 }

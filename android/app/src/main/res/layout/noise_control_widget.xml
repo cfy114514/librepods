@@ -1,143 +1,71 @@
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    style="@style/Widget.LibrePods.AppWidget.Container"
     android:id="@+id/noise_control_widget"
+    style="@style/Widget.LibrePods.AppWidget.Container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:theme="@style/Theme.LibrePods.AppWidgetContainer"
     tools:ignore="ContentDescription,NestedWeights">
-
     <LinearLayout
         android:id="@android:id/background"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
         android:orientation="horizontal">
-
         <LinearLayout
             android:id="@+id/widget_off_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            style="@style/NoiseWidgetButton"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_shape_start"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-
+            android:background="@drawable/widget_button_shape_start">
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:src="@drawable/noise_cancellation"
-                android:tint="@color/white" />
-
+                style="@style/NoiseWidgetIcon"
+                android:src="@drawable/noise_cancellation" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
-                android:text="@string/off"
-                android:textColor="@color/white"
-                android:textSize="12sp" />
+                style="@style/NoiseWidgetLabel"
+                android:text="@string/off" />
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/widget_transparency_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            style="@style/NoiseWidgetButton"
             android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_shape_middle"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-
+            android:background="@drawable/widget_button_shape_middle">
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:src="@drawable/transparency"
-                android:tint="@color/white" />
-
+                style="@style/NoiseWidgetIcon"
+                android:src="@drawable/transparency" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
+                style="@style/NoiseWidgetLabel"
                 android:text="@string/transparency"
-                android:textColor="@color/white"
-                android:textSize="12sp"
                 tools:ignore="NestedWeights" />
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/widget_adaptive_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            style="@style/NoiseWidgetButton"
             android:layout_marginStart="2dp"
             android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_shape_middle"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-
+            android:background="@drawable/widget_button_shape_middle">
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                style="@style/NoiseWidgetIcon"
                 android:src="@drawable/adaptive"
-                android:textSize="12sp"
-                android:tint="@color/white" />
-
+                android:textSize="12sp" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
+                style="@style/NoiseWidgetLabel"
                 android:text="@string/adaptive"
-                android:textColor="@color/white"
-                android:textSize="12sp"
                 tools:ignore="NestedWeights" />
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/widget_anc_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            style="@style/NoiseWidgetButton"
             android:layout_marginStart="2dp"
             android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_button_shape_end"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical">
-
+            android:background="@drawable/widget_button_shape_end">
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:src="@drawable/noise_cancellation"
-                android:tint="@color/white" />
-
+                style="@style/NoiseWidgetIcon"
+                android:src="@drawable/noise_cancellation" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
+                style="@style/NoiseWidgetLabel"
                 android:text="@string/noise_cancellation"
-                android:textColor="@color/white"
-                android:textSize="12sp"
                 tools:ignore="NestedWeights" />
         </LinearLayout>
     </LinearLayout>

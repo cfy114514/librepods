@@ -51,9 +51,6 @@
     <string name="head_tracking">Seguimiento de Cabeza</string>
     <string name="head_gestures_details">Asiente para contestar y niega para rechazar.</string>
     <string name="general_settings_header">General</string>
-    <string name="qs_click_behavior_title">Acción del botón de Ajustes Rápidos</string>
-    <string name="qs_click_behavior_dialog_desc">Mostrar diálogo de control de ruido al tocar.</string>
-    <string name="qs_click_behavior_cycle_desc">Alternar modos al tocar.</string>
     <string name="developer_options_header">Desarrollador</string>
     <string name="more_settings_title">Abrir Ajustes de AirPods</string>
     <string name="more_settings_subtitle">Gestionar funciones y preferencias</string>

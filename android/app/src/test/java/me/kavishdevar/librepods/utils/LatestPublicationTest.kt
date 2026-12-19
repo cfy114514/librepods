@@ -1,18 +1,14 @@
 package me.kavishdevar.librepods.utils
 
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
 class LatestPublicationTest {
-    private class Dispatcher : CoroutineDispatcher() {
-        val queued = ArrayDeque<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { queued.addLast(block) }
-        fun drain() { var left = 1000; while (queued.isNotEmpty()) { check(left-- > 0); queued.removeFirst().run() } }
-    }
+    private val dispatcher = QueuedTestDispatcher()
+
     @Test fun floodKeepsOnlyLatestValueAndUnchangedSuccessDoesNotRepublish() {
-        val dispatcher = Dispatcher(); val calls = mutableListOf<Int>()
+        val calls = mutableListOf<Int>()
         val publisher = LatestPublication<Int>(dispatcher, { v, _ -> calls += v; true }, {})
         val owner = publisher.claim()
         repeat(100_000) { owner.offer(it) { true } }; dispatcher.drain()
@@ -21,7 +17,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun replacedOwnerCannotPublishClearOrCloseNewOwner() {
-        val dispatcher = Dispatcher(); val calls = mutableListOf<Int>(); var clears = 0
+        val calls = mutableListOf<Int>(); var clears = 0
         val publisher = LatestPublication<Int>(dispatcher, { v, _ -> calls += v; true }, { clears++ })
         val old = publisher.claim(); old.offer(1) { true }
         val current = publisher.claim(); current.offer(2) { true }; old.close()
@@ -31,7 +27,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun valueAlreadyInFlightIsFollowedByLatestReplacement() {
-        val dispatcher = Dispatcher(); val calls = mutableListOf<Int>(); var oldCurrent = true
+        val calls = mutableListOf<Int>(); var oldCurrent = true
         lateinit var owner: LatestPublication.Lease<Int>
         val publisher = LatestPublication<Int>(dispatcher, { v, current ->
             calls += v
@@ -43,7 +39,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun closingDuringPublicationSchedulesCleanupAfterItReturns() {
-        val dispatcher = Dispatcher(); val events = mutableListOf<String>()
+        val events = mutableListOf<String>()
         lateinit var owner: LatestPublication.Lease<Int>
         val publisher = LatestPublication<Int>(dispatcher, { _, current -> events += "show"; owner.close(); assertFalse(current()); true }, { events += "clear" })
         owner = publisher.claim(); owner.offer(1) { true }; dispatcher.drain()
@@ -51,7 +47,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun rejectionExceptionAndInvalidSourceDoNotPopulateSuccessCache() {
-        val dispatcher = Dispatcher(); var calls = 0; var errors = 0
+        var calls = 0; var errors = 0
         val publisher = LatestPublication<Int>(dispatcher, { _, _ -> calls++; if (calls == 1) error("rejected"); calls > 2 }, {}, { errors++ })
         val owner = publisher.claim()
         owner.offer(1) { false }; dispatcher.drain(); assertEquals(0, calls)
@@ -61,7 +57,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun clearRetainsLeaseAndForcesSameValueToPublishAfterReconnect() {
-        val dispatcher = Dispatcher(); var calls = 0; var clears = 0
+        var calls = 0; var clears = 0
         val publisher = LatestPublication<Int>(dispatcher, { _, _ -> calls++; true }, { clears++ })
         val owner = publisher.claim(); owner.offer(1) { true }; dispatcher.drain()
         repeat(500) { assertTrue(owner.clear()) }; dispatcher.drain(); assertEquals(1, clears)
@@ -69,7 +65,7 @@ class LatestPublicationTest {
         publisher.close(); dispatcher.drain()
     }
     @Test fun sourceExpiringInsidePlatformWriteIsClearedWithoutTouchingNewerOwner() {
-        val dispatcher = Dispatcher(); val events = mutableListOf<String>(); var valid = true
+        val events = mutableListOf<String>(); var valid = true
         val publisher = LatestPublication<Int>(dispatcher, { _, _ -> events += "show"; valid = false; false }, { events += "clear" })
         val owner = publisher.claim(); owner.offer(1) { valid }; dispatcher.drain()
         assertEquals(listOf("show", "clear"), events)

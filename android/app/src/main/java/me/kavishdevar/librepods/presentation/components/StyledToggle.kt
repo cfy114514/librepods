@@ -16,58 +16,48 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.presentation.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import me.kavishdevar.librepods.R
+import kotlin.math.abs
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.AppleSettingsCardShape
 import me.kavishdevar.librepods.presentation.theme.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
-import me.kavishdevar.librepods.presentation.theme.sectionHeader
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Composable
 fun StyledToggle(
@@ -79,63 +69,13 @@ fun StyledToggle(
     onCheckedChange: (Boolean) -> Unit,
     header: Boolean = false
 ) {
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val containerShape = if (m3eEnabled) RoundedCornerShape(if (header) 64.dp else 16.dp) else AppleSettingsCardShape
-    Column(modifier = Modifier.padding(vertical = 12.dp)) {
-        title?.let {
-            Box(
-                modifier = Modifier
-                    .background(if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
-            ) {
-                Text(
-                    text = it,
-                    color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.labelSmallEmphasized
-                )
-            }
+    val material = LocalDesignSystem.current == DesignSystem.Material
+    Column(Modifier.padding(vertical = 12.dp)) {
+        SettingsCard(title, material, radius = if (header) 64.dp else 16.dp, highlight = header) {
+            ToggleRow(label, description.takeIf { material }, checked, enabled, onCheckedChange, 0, 1, header)
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (m3eEnabled) if (header) MaterialTheme.colorScheme.primaryContainer else Color.Transparent else MaterialTheme.colorScheme.surface,
-                    containerShape
-                )
-                .clip(containerShape)
-        ) {
-            if (m3eEnabled) {
-                StyledToggleContent(
-                    label = label,
-                    description = description,
-                    checked = checked,
-                    enabled = enabled,
-                    onCheckedChange = onCheckedChange,
-                    index = 0,
-                    count = 1,
-                    header = header
-                )
-            } else {
-                StyledToggleContent(
-                    label = label,
-                    checked = checked,
-                    enabled = enabled,
-                    onCheckedChange = onCheckedChange,
-                    index = 0,
-                    count = 1
-                )
-            }
-        }
-        if (description != null && !m3eEnabled) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = description, style = TextStyle(
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground.copy(0.6f),
-                    fontFamily = FontFamily(Font(R.font.sf_pro)),
-                ), modifier = Modifier.padding(horizontal = 16.dp)
-            )
+        if (!material && description != null) {
+            Text(description, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -149,241 +89,127 @@ fun StyledListScope.StyledToggle(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     item { index, count ->
-        StyledToggleContent(
-            label = label,
-            description = description,
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-            index = index,
-            count = count
-        )
+        ToggleRow(label, description, checked, enabled, onCheckedChange, index, count)
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StyledToggleContent(
-    label: String,
-    description: String? = null,
-    checked: Boolean = false,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit,
-    index: Int,
-    count: Int,
-    header: Boolean = false
+internal fun StyledListScope.ToggleOption(
+    @StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit,
+    @StringRes description: Int? = null, enabled: Boolean = true
 ) {
-    val currentChecked by rememberUpdatedState(checked)
+    StyledToggle(
+        label = stringResource(label), description = description?.let { stringResource(it) },
+        checked = checked, enabled = enabled, onCheckedChange = onChange
+    )
+}
 
-    val isDarkTheme = isSystemInDarkTheme()
-    val textColor = if (isDarkTheme) Color.White else Color.Black
-
+@Composable
+private fun ToggleRow(
+    label: String, description: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit,
+    index: Int, count: Int, header: Boolean = false
+) {
+    val material = LocalDesignSystem.current == DesignSystem.Material
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-
-    if (m3eEnabled) {
-        val defaultShape = when {
-            count == 1 -> RoundedCornerShape(24.dp)
-
-            index == 0 -> RoundedCornerShape(
-                topStart = 24.dp,
-                topEnd = 24.dp,
-                bottomStart = 8.dp,
-                bottomEnd = 8.dp
-            )
-
-            index == count - 1 -> RoundedCornerShape(
-                topStart = 8.dp,
-                topEnd = 8.dp,
-                bottomStart = 24.dp,
-                bottomEnd = 24.dp
-            )
-
-            else -> RoundedCornerShape(8.dp)
+    val toggle = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) {
+        if (enabled) {
+            if (!material) haptics.toggleChanged(it)
+            onChange(it)
         }
-        Column {
-            SegmentedListItem(
-                shapes = ListItemDefaults.shapes().copy(
-                    shape = defaultShape,
-                    pressedShape = RoundedCornerShape(24.dp),
-                    selectedShape = RoundedCornerShape(24.dp),
-                    hoveredShape = RoundedCornerShape(24.dp),
-                ),
-                onClick = { onCheckedChange(!currentChecked) },
-                trailingContent = {
-                    Switch(
-                        checked = currentChecked,
-                        onCheckedChange = onCheckedChange,
-                        modifier = Modifier.padding(end = if (header) 8.dp else 0.dp),
-                        enabled = enabled
-                    )
-                },
-                supportingContent = description?.let {
-                    {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier
-                                .padding(top = if (header) 2.dp else 4.dp, bottom = if (header) 8.dp else 4.dp)
-                                .padding(horizontal = if (header) 8.dp else 0.dp),
-                            color = if (header && enabled) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified
-                        )
-                    }
-                },
-                content = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMediumEmphasized,
-                        modifier = Modifier
-                            .padding(
-                                top = if (header) 8.dp else 4.dp,
-                                bottom = if (header) 2.dp else 4.dp
-                            )
-                            .padding(horizontal = if (header) 8.dp else 0.dp),
-                        color = if (header && enabled) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified
-                    )
-                },
-                enabled = enabled,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.heightIn(min = 64.dp),
-                colors = if (header) ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ListItemDefaults.segmentedColors()
-            )
-            if (index+1 != count) {
-                Spacer(modifier = Modifier.height(2.dp))
-            }
+    }
+    SettingsRow(label, description, material, index, count, enabled, toggle, header = header) {
+        if (material) Switch(checked, onCheckedChange = null, enabled = enabled)
+        else AppleSwitch(checked, enabled, onChange)
+    }
+}
+
+@Composable
+private fun AppleSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val active by rememberUpdatedState(enabled)
+    val dark = isSystemInDarkTheme()
+    val haptics = LocalHapticFeedback.current
+    var initial by remember { mutableStateOf(true) }
+    LaunchedEffect(checked) {
+        if (!initial) haptics.toggleChanged(checked)
+        initial = false
+    }
+    val fill by animateColorAsState(when {
+        enabled && checked -> Color(0xFF34C759)
+        !dark -> Color(0xFFD1D1D6)
+        enabled || checked -> Color(0xFF5B5B5E)
+        else -> Color(0x805B5B5E)
+    }, label = "Switch track")
+    val settled by animateFloatAsState(if (checked) 1f else 0f, label = "Switch thumb")
+    var dragging by remember { mutableStateOf(false) }
+    var position by remember { mutableFloatStateOf(0f) }
+    var travel by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableFloatStateOf(0f) }
+    val drag = rememberDraggableState { delta ->
+        if (active && width > 0f) {
+            val previous = position
+            position = (position + delta / width).coerceIn(-0.3f, 1.3f)
+            travel += abs(delta)
+            val next = position >= 0.5f
+            if (next != checked) onChange(next)
+            if ((previous >= 0.5f) != next) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
-    } else {
-        val isPressed = remember { mutableStateOf(false) }
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        shape = RoundedCornerShape(28.dp),
-                        color = if (isPressed.value) Color(0xFFE0E0E0) else Color.Transparent
-                    )
-                    .padding(16.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                isPressed.value = true
-                                tryAwaitRelease()
-                                isPressed.value = false
-                            }
-                        )
-                    }
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) {
-                        if (enabled) {
-                            scope.launch { haptics.performHapticFeedback(if (!currentChecked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }
-                            onCheckedChange(!currentChecked)
-                        }
-                    },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 4.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = textColor,
-                    )
+    }
+    // The labelled row supplies the keyboard and accessibility action for an embedded switch.
+    Box(
+        Modifier.size(64.dp, 48.dp).draggable(
+            drag, Orientation.Horizontal, enabled = enabled, startDragImmediately = true,
+            onDragStarted = {
+                position = settled
+                travel = 0f
+                dragging = true
+            },
+            onDragStopped = {
+                dragging = false
+                if (active) onChange(if (travel < 10f) !checked else position >= 0.5f)
+            }),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(64.dp, 32.dp).onSizeChanged { width = it.width.toFloat() }) {
+            val radius = size.height / 2
+            drawRoundRect(fill, cornerRadius = CornerRadius(radius))
+            val fraction = if (dragging) position.coerceIn(0f, 1f) else settled
+            val center = Offset(radius + fraction * (size.width - size.height), radius)
+            drawCircle(Color.White, (radius - 2.dp.toPx()).coerceAtLeast(0f), center)
+        }
+    }
+}
 
-                    if (description != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = textColor.copy(0.8f)
-                        )
-                    }
-                }
-
-                StyledSwitch(
-                    checked = checked,
-                    enabled = enabled,
-                    onCheckedChange = {
-                        if (enabled) {
-                            onCheckedChange(it)
-                        }
-                    }
-                )
-            }
-            if (index+1 != count) {
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = Color(0x40888888),
-                    modifier = Modifier
-                        .padding(start = 12.dp,end = 12.dp)
-                )
-            }
+@Composable
+private fun TogglePreview(material: Boolean, list: Boolean) {
+    var checked by remember { mutableStateOf(false) }
+    val description = "This is an example description for the styled toggle."
+    LibrePodsTheme(m3eEnabled = material) {
+        if (list) StyledList {
+            StyledToggle(
+                label = "Apple Styled List", description = if (material) null else description,
+                checked = checked, onCheckedChange = { checked = !checked }
+            )
+        } else {
+            StyledToggle(
+                label = if (material) "Material" else "Apple", description = description,
+                checked = checked, onCheckedChange = { checked = !checked }
+            )
         }
     }
 }
 
 @Preview(name = "List", group = "Apple")
 @Composable
-fun StyledToggleAppleListPreview() {
-    val checked = remember { mutableStateOf(false) }
-    LibrePodsTheme(m3eEnabled = false) {
-        StyledList {
-            StyledToggle(
-                label = "Apple Styled List",
-                description = "This is an example description for the styled toggle.",
-                checked = checked.value,
-                onCheckedChange = { checked.value = !checked.value }
-            )
-        }
-    }
-}
+fun StyledToggleAppleListPreview() = TogglePreview(material = false, list = true)
 
 @Preview(name = "Normal", group = "Apple")
 @Composable
-fun StyledToggleApplePreview() {
-    val checked = remember { mutableStateOf(false) }
-    LibrePodsTheme(m3eEnabled = false) {
-        StyledToggle(
-            label = "Apple",
-            description = "This is an example description for the styled toggle.",
-            checked = checked.value,
-            onCheckedChange = { checked.value = !checked.value }
-        )
-    }
-}
+fun StyledToggleApplePreview() = TogglePreview(material = false, list = false)
 
 @Preview(name = "List", group = "Apple")
 @Composable
-fun StyledToggleM3EListPreview() {
-    val checked = remember { mutableStateOf(false) }
-    LibrePodsTheme(m3eEnabled = true) {
-        StyledList {
-            StyledToggle(
-                label = "Apple Styled List",
-//                description = "This is an example description for the styled toggle.",
-                checked = checked.value,
-                onCheckedChange = { checked.value = !checked.value }
-            )
-        }
-    }
-}
+fun StyledToggleM3EListPreview() = TogglePreview(material = true, list = true)
 
 @Preview(name = "Normal", group = "Material")
 @Composable
-fun StyledToggleM3EPreview() {
-    val checked = remember { mutableStateOf(false) }
-    LibrePodsTheme(m3eEnabled = true) {
-        StyledToggle(
-            label = "Material",
-            description = "This is an example description for the styled toggle.",
-            checked = checked.value,
-            onCheckedChange = { checked.value = !checked.value }
-        )
-    }
-}
+fun StyledToggleM3EPreview() = TogglePreview(material = true, list = false)

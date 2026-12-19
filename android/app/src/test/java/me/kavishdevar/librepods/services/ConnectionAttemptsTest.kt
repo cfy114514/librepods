@@ -15,9 +15,10 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ConnectionAttemptsTest {
+    private val owner = CloseableResourceScope()
+    private val attempts = ConnectionAttempts(owner)
+
     @Test fun disconnectBeforeQueuedWorkerStartsRejectsItsSocket() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val queued = attempts.begin()!!
         var closes = 0
 
@@ -33,8 +34,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun disconnectUnblocksConnectAndRejectsLatePublication() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val connecting = attempts.begin()!!
         val entered = CountDownLatch(1)
         val closed = CountDownLatch(1)
@@ -62,8 +61,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun reconnectStartsBeforeCancelledWorkerFinishes() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val old = attempts.begin()!!
         assertNull(attempts.begin())
 
@@ -103,8 +100,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun finishedConnectionKeepsItsReaderUntilOwnerCloses() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val connected = attempts.begin()!!
         var closes = 0
         connected.resources.track(Closeable { closes++ })
@@ -121,8 +116,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun serviceShutdownRejectsQueuedPublicationAndNewAdmission() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val queued = attempts.begin()!!
         owner.close()
 
@@ -135,8 +128,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun queuedConnectRechecksThePreferenceBeforePublication() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val enabled = AtomicBoolean(true)
         val queued = attempts.begin { enabled.get() }!!
         assertTrue(attempts.isCurrent(queued))
@@ -151,8 +142,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun oldTakeoverCannotEnterAfterItsRequestWasRevoked() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val requests = AtomicLong()
         val oldRequest = requests.get()
         val current = { requests.get() == oldRequest }
@@ -167,8 +156,6 @@ class ConnectionAttemptsTest {
     }
 
     @Test fun transportFailureKeepsManualRoutingUntilTheUserRequestIsRevoked() {
-        val owner = CloseableResourceScope()
-        val attempts = ConnectionAttempts(owner)
         val requests = AtomicLong()
         val manualRequest = requests.get()
         val connection = attempts.begin { requests.get() == manualRequest }!!

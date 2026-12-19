@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.services
 
 import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.StemPressType
+import me.kavishdevar.librepods.utils.NativeCameraShortcut
 
 internal val defaultCameraPackages = setOf(
     "com.google.android.GoogleCamera", "com.sec.android.app.camera", "com.android.camera",
@@ -33,10 +34,8 @@ internal class CameraForegroundState(private val defaults: Set<String> = default
     }
 }
 
-private val cameraPackagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
-
 internal fun validCameraPackage(value: String): Boolean =
-    value.length <= 255 && value.matches(cameraPackagePattern)
+    value.length <= 255 && NativeCameraShortcut.validPackage(value)
 
 internal fun cameraActionFromString(value: String?): StemPressType? =
     StemPressType.entries.firstOrNull {

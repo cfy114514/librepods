@@ -18,12 +18,12 @@
 
 package me.kavishdevar.librepods.presentation.screens
 
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,7 +32,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +56,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,26 +73,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,120 +100,147 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 import me.kavishdevar.librepods.utils.LogCollector
 import java.io.File
 import java.io.IOException
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.annotation.StringRes
 
-@Composable
-fun CustomIconButton(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
-    }
+private enum class LogStep(@StringRes val instructionRes: Int) {
+    CHECK_MODULE(R.string.troubleshooting_check_module_instruction),
+    DISCONNECT(R.string.troubleshooting_disconnect_instruction),
+    PREPARING(R.string.troubleshooting_preparing_instruction),
+    COLLECTING(R.string.troubleshooting_collecting_instruction),
+    FINISHED(R.string.troubleshooting_finished_instruction);
+
+    val collecting: Boolean get() = this == PREPARING || this == COLLECTING
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TroubleshootingScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
 
     val logCollector = remember { LogCollector(context) }
     val savedLogs = remember { mutableStateListOf<File>() }
 
-    var isCollectingLogs by remember { mutableStateOf(false) }
-    val collectionAttempt = remember { mutableIntStateOf(0) }
+    var collectionAttempt by remember { mutableIntStateOf(0) }
     var showTroubleshootingSteps by remember { mutableStateOf(false) }
-    var currentStep by remember { mutableIntStateOf(0) }
-    var logPreview by remember { mutableStateOf(LogPreview()) }
-    var selectedLogFile by remember { mutableStateOf<File?>(null) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showDeleteAllDialog by remember { mutableStateOf(false) }
-    var isLoadingLogContent by remember { mutableStateOf(false) }
-    var logContentLoaded by remember { mutableStateOf(false) }
+    var step by remember { mutableStateOf(LogStep.CHECK_MODULE) }
+    var collectedLog by remember { mutableStateOf<File?>(null) }
+    var previewLog by remember { mutableStateOf<File?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<File>?>(null) }
+    var exportPath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    var showBottomSheet by remember { mutableStateOf(false) }
 
-    val backgroundColor = if (isSystemInDarkTheme()) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val textColor = if (isSystemInDarkTheme()) Color.White else Color.Black
-    val accentColor = if (isSystemInDarkTheme()) Color(0xFF007AFF) else Color(0xFF3C6DF5)
-    val buttonBgColor = if (isSystemInDarkTheme()) Color(0xFF333333) else Color(0xFFDDDDDD)
+    val colors = MaterialTheme.colorScheme
+    val backgroundColor = colors.surface
+    val textColor = colors.onSurface
+    val accentColor = colors.primary
+    val buttonBgColor = colors.secondaryContainer
 
-    var instructionText by remember { mutableStateOf("") }
-    val isDarkTheme = isSystemInDarkTheme()
+    val buttonColors = ButtonDefaults.buttonColors(containerColor = buttonBgColor, contentColor = textColor)
+    val card = Modifier.fillMaxWidth().background(backgroundColor, RoundedCornerShape(28.dp))
+    fun toast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            val logsDir = File(context.filesDir, "logs")
-            if (logsDir.exists()) {
-                savedLogs.clear()
-                savedLogs.addAll(logsDir.listFiles()?.filter { it.name.endsWith(".txt") }
-                    ?.sortedByDescending { it.lastModified() } ?: emptyList())
-            }
+        val logs = withContext(Dispatchers.IO) {
+            File(context.filesDir, "logs").listFiles { file -> file.name.endsWith(".txt") }
+                ?.sortedByDescending(File::lastModified)
+        }
+        logs?.let {
+            savedLogs.clear()
+            savedLogs.addAll(it)
         }
     }
 
-    val saveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain")
-    ) { uri ->
-        if (uri != null) {
-            val fileToSave = selectedLogFile
-            coroutineScope.launch(Dispatchers.IO) {
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val export = exportPath
+        exportPath = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val message = withContext(Dispatchers.IO) {
                 try {
-                    val source = fileToSave ?: throw IOException("No log file selected")
-                    val output = context.contentResolver.openOutputStream(uri)
-                        ?: throw IOException("Cannot open destination")
-                    output.use { outputStream ->
-                        source.inputStream().use { it.copyTo(outputStream) }
-                    }
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Log saved successfully", Toast.LENGTH_SHORT).show()
-                    }
+                    val source = File(export ?: throw IOException("No log file selected"))
+                    val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot open destination")
+                    output.use { target -> source.inputStream().use { it.copyTo(target) } }
+                    resources.getString(R.string.log_save_success)
                 } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
-                            "Failed to save log: ${e.localizedMessage}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    resources.getString(R.string.log_save_failed, e.localizedMessage.orEmpty())
                 }
             }
+            toast(message)
         }
     }
 
-    LaunchedEffect(currentStep) {
-        instructionText = when (currentStep) {
-            0 -> "First, let's ensure Xposed module is properly configured. Tap the button below to check Xposed scope settings."
-            1 -> "Please put your AirPods in the case and close it, so they disconnect completely."
-            2 -> "Preparing to collect logs... Please wait."
-            3 -> "Now, open the AirPods case and connect your AirPods. Logs are being collected. Connection will be detected automatically, or you can manually stop logging when you're done."
-            4 -> "Log collection complete! You can now save or share the logs."
-            else -> ""
+    fun save(file: File?) {
+        if (file == null) return
+        exportPath = file.absolutePath
+        saveLauncher.launch(file.absolutePath)
+    }
+
+    fun startCollection() {
+        step = LogStep.PREPARING
+        val attempt = ++collectionAttempt
+        coroutineScope.launch {
+            var connectionStopJob: Job? = null
+            try {
+                logCollector.prepareCollection()
+                delay(500)
+                if (!step.collecting || collectionAttempt != attempt) return@launch
+                step = LogStep.COLLECTING
+                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val file = logCollector.startLogCollection("airpods_log_$timestamp.txt") {
+                    connectionStopJob = launch {
+                        delay(5000)
+                        if (step.collecting && collectionAttempt == attempt) {
+                            logCollector.stopLogCollection()
+                            step = LogStep.FINISHED
+                        }
+                    }
+                }
+                savedLogs.add(0, file)
+                if (collectionAttempt == attempt) {
+                    collectedLog = file
+                    toast(resources.getString(R.string.log_saved, file.name))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (collectionAttempt == attempt) {
+                    toast(resources.getString(R.string.log_collection_error, e.message.orEmpty()))
+                    step = LogStep.CHECK_MODULE
+                }
+            } finally {
+                connectionStopJob?.cancel()
+            }
         }
     }
 
-    fun openLogBottomSheet(file: File) {
-        selectedLogFile = file
-        logPreview = LogPreview()
-        isLoadingLogContent = true
-        logContentLoaded = false
-        showBottomSheet = true
+    fun stopCollection() {
+        val attempt = collectionAttempt
+        coroutineScope.launch {
+            logCollector.markManualStop()
+            delay(1000)
+            if (collectionAttempt != attempt) return@launch
+            logCollector.stopLogCollection()
+            delay(500)
+            if (collectionAttempt == attempt) {
+                step = LogStep.FINISHED
+                toast(resources.getString(R.string.log_collection_stopped))
+            }
+        }
     }
-
-    val backdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -221,144 +248,25 @@ fun TroubleshootingScreen() {
         val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop)
-                .verticalScroll(scrollState)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(horizontal = 16.dp)
+        SettingsColumn(
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState)
+                .background(MaterialTheme.colorScheme.surfaceContainer),
+            topPadding = topPadding,
+            bottomPadding = bottomPadding
         ) {
-            Spacer(modifier = Modifier.height(topPadding))
-
-            Text(
-                text = stringResource(R.string.saved_logs),
-                style = TextStyle(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textColor.copy(alpha = 0.6f),
-                    fontFamily = FontFamily(Font(R.font.sf_pro))
-                ),
-                modifier = Modifier.padding(16.dp, bottom = 4.dp, top = 8.dp)
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            if (savedLogs.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            backgroundColor,
-                            RoundedCornerShape(28.dp)
-                        )
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_logs_found),
-                        fontSize = 16.sp,
-                        color = textColor
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            backgroundColor,
-                            RoundedCornerShape(28.dp)
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Total Logs: ${savedLogs.size}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = textColor
-                        )
-
-                        if (savedLogs.size > 1) {
-                            TextButton(
-                                onClick = { showDeleteAllDialog = true },
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) {
-                                Text("Delete All")
-                            }
-                        }
-                    }
-
-                    savedLogs.forEach { logFile ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .clickable {
-                                    openLogBottomSheet(logFile)
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = logFile.name,
-                                    fontSize = 16.sp,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Text(
-                                    text = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.US)
-                                        .format(Date(logFile.lastModified())),
-                                    fontSize = 14.sp,
-                                    color = textColor.copy(alpha = 0.6f)
-                                )
-                            }
-
-                            CustomIconButton(
-                                onClick = {
-                                    selectedLogFile = logFile
-                                    showDeleteDialog = true
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            LogHeading(R.string.saved_logs, textColor, FontWeight.Bold, bottom = 4.dp)
+            SavedLogList(savedLogs, card, textColor, onOpen = { previewLog = it },
+                onDeleteAll = { pendingDelete = savedLogs.toList() },
+                onDelete = { pendingDelete = listOf(it) })
+            Spacer(Modifier.height(16.dp))
 
             AnimatedVisibility(
                 visible = !showTroubleshootingSteps,
                 enter = fadeIn(animationSpec = tween(300)),
                 exit = fadeOut(animationSpec = tween(300))
             ) {
-                Button(
-                    onClick = { showTroubleshootingSteps = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = buttonBgColor,
-                        contentColor = textColor
-                    ),
-                    enabled = !isCollectingLogs
-                ) {
-                    Text(stringResource(R.string.collect_logs))
+                LogButton(stringResource(R.string.collect_logs), buttonColors, enabled = !step.collecting) {
+                    showTroubleshootingSteps = true
                 }
             }
 
@@ -372,295 +280,37 @@ fun TroubleshootingScreen() {
                 Column {
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text(
-                        text = stringResource(R.string.troubleshooting_steps),
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Light,
-                            color = textColor.copy(alpha = 0.6f),
-                            fontFamily = FontFamily(Font(R.font.sf_pro))
-                        ),
-                        modifier = Modifier.padding(16.dp, bottom = 2.dp, top = 8.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                backgroundColor,
-                                RoundedCornerShape(28.dp)
-                            )
-                            .padding(16.dp)
-                    ) {
-                        val textAlpha = animateFloatAsState(
-                            targetValue = 1f,
-                            animationSpec = tween(durationMillis = 300),
-                            label = "textAlpha"
-                        )
-
+                    LogHeading(R.string.troubleshooting_steps, textColor, FontWeight.Light, bottom = 2.dp)
+                    Column(card.padding(16.dp)) {
                         Text(
-                            text = instructionText,
+                            text = stringResource(step.instructionRes),
                             fontSize = 16.sp,
-                            color = textColor.copy(alpha = textAlpha.value),
+                            color = textColor,
                             lineHeight = 22.sp
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        when (currentStep) {
-                            0 -> {
-                                Button(
-                                    onClick = {
-                                        coroutineScope.launch {
-                                            logCollector.openXposedSettings(context)
-                                            delay(2000)
-                                            currentStep = 1
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = buttonBgColor,
-                                        contentColor = textColor
-                                    )
-                                ) {
-                                    Text("Open Xposed Settings")
+                        when (step) {
+                            LogStep.CHECK_MODULE -> LogButton(stringResource(R.string.open_xposed_settings), buttonColors) {
+                                coroutineScope.launch {
+                                    logCollector.openXposedSettings()
+                                    delay(2000)
+                                    step = LogStep.DISCONNECT
                                 }
                             }
+                            LogStep.DISCONNECT -> LogButton(stringResource(R.string.continue_button), buttonColors, onClick = ::startCollection)
 
-                            1 -> {
-                                Button(
-                                    onClick = {
-                                        currentStep = 2
-                                        isCollectingLogs = true
-                                        val attempt = ++collectionAttempt.intValue
-
-                                        coroutineScope.launch {
-                                            var connectionStopJob: Job? = null
-                                            try {
-                                                logCollector.clearLogs()
-
-                                                logCollector.addLogMarker(LogCollector.LogMarkerType.START)
-
-                                                logCollector.killBluetoothService()
-
-                                                delay(500)
-                                                if (!isCollectingLogs || collectionAttempt.intValue != attempt) return@launch
-                                                currentStep = 3
-
-                                                val timestamp = SimpleDateFormat(
-                                                    "yyyyMMdd_HHmmss",
-                                                    Locale.US
-                                                ).format(Date())
-
-                                                val logFile =
-                                                    logCollector.startLogCollection(
-                                                        fileName = "airpods_log_$timestamp.txt",
-                                                        connectionDetectedCallback = {
-                                                            connectionStopJob = launch {
-                                                                delay(5000)
-                                                                withContext(Dispatchers.Main) {
-                                                                    if (isCollectingLogs && collectionAttempt.intValue == attempt) {
-                                                                        logCollector.stopLogCollection()
-                                                                        currentStep = 4
-                                                                        isCollectingLogs =
-                                                                            false
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    )
-
-                                                logFile.let {
-                                                    withContext(Dispatchers.Main) {
-                                                        savedLogs.add(0, it)
-                                                        if (collectionAttempt.intValue == attempt) {
-                                                            selectedLogFile = it
-                                                            Toast.makeText(
-                                                                context,
-                                                                "Log saved: ${it.name}",
-                                                                Toast.LENGTH_SHORT
-                                                            ).show()
-                                                        }
-                                                    }
-                                                }
-                                            } catch (e: CancellationException) {
-                                                throw e
-                                            } catch (e: Exception) {
-                                                withContext(Dispatchers.Main) {
-                                                    if (collectionAttempt.intValue == attempt) {
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Error collecting logs: ${e.message}",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                        isCollectingLogs = false
-                                                        currentStep = 0
-                                                    }
-                                                }
-                                            } finally {
-                                                connectionStopJob?.cancel()
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = buttonBgColor,
-                                        contentColor = textColor
-                                    )
-                                ) {
-                                    Text("Continue")
-                                }
+                            LogStep.PREPARING, LogStep.COLLECTING -> {
+                                CollectionProgress(step, accentColor, textColor, buttonColors, ::stopCollection)
                             }
 
-                            2, 3 -> {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = accentColor
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        text = if (currentStep == 2) "Preparing..." else "Collecting logs...",
-                                        fontSize = 14.sp,
-                                        color = textColor
-                                    )
-
-                                    if (currentStep == 3) {
-                                        Spacer(modifier = Modifier.height(16.dp))
-
-                                        Button(
-                                            onClick = {
-                                                val attempt = collectionAttempt.intValue
-                                                coroutineScope.launch {
-                                                    logCollector.addLogMarker(
-                                                        LogCollector.LogMarkerType.CUSTOM,
-                                                        "Manual stop requested by user"
-                                                    )
-                                                    delay(1000)
-                                                    if (collectionAttempt.intValue != attempt) return@launch
-                                                    logCollector.stopLogCollection()
-                                                    delay(500)
-
-                                                    withContext(Dispatchers.Main) {
-                                                        if (collectionAttempt.intValue != attempt) return@withContext
-                                                        currentStep = 4
-                                                        isCollectingLogs = false
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Log collection stopped",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = buttonBgColor,
-                                                contentColor = textColor
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                        ) {
-                                            Text("Stop Collection")
-                                        }
-                                    }
-                                }
-                            }
-
-                            4 -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Button(
-                                        onClick = {
-                                            selectedLogFile?.let { file ->
-                                                val fileUri = FileProvider.getUriForFile(
-                                                    context,
-                                                    "${context.packageName}.provider",
-                                                    file
-                                                )
-                                                val shareIntent =
-                                                    Intent(Intent.ACTION_SEND).apply {
-                                                        type = "text/plain"
-                                                        putExtra(
-                                                            Intent.EXTRA_STREAM,
-                                                            fileUri
-                                                        )
-                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                context.startActivity(
-                                                    Intent.createChooser(
-                                                        shareIntent,
-                                                        "Share log file"
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = buttonBgColor,
-                                            contentColor = textColor
-                                        ),
-                                        modifier = Modifier.width(150.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Share,
-                                            contentDescription = "Share"
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Share")
-                                    }
-
-                                    Spacer(modifier = Modifier.width(16.dp))
-
-                                    Button(
-                                        onClick = {
-                                            selectedLogFile?.let { file ->
-                                                saveLauncher.launch(
-                                                    file.absolutePath
-                                                )
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = buttonBgColor,
-                                            contentColor = textColor
-                                        ),
-                                        modifier = Modifier.width(150.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_save),
-                                            contentDescription = "Save"
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Save")
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Button(
-                                    onClick = {
-                                        currentStep = 0
-                                        showTroubleshootingSteps = false
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = buttonBgColor,
-                                        contentColor = textColor
-                                    )
-                                ) {
-                                    Text("Done")
+                            LogStep.FINISHED -> {
+                                LogActions(buttonColors, { collectedLog?.let { shareLog(context, it) } }, { save(collectedLog) })
+                                Spacer(Modifier.height(16.dp))
+                                LogButton(stringResource(R.string.done), buttonColors) {
+                                    step = LogStep.CHECK_MODULE
+                                    showTroubleshootingSteps = false
                                 }
                             }
                         }
@@ -668,120 +318,44 @@ fun TroubleshootingScreen() {
                 }
             }
 
-            if (showDeleteDialog && selectedLogFile != null) {
-                AlertDialog(
-                    onDismissRequest = { showDeleteDialog = false },
-                    title = { Text("Delete Log File") },
-                    text = {
-                        Text("Are you sure you want to delete this log file? This action cannot be undone.")
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                selectedLogFile?.let { file ->
-                                    if (file.delete()) {
-                                        savedLogs.remove(file)
-                                        Toast.makeText(
-                                            context,
-                                            "Log file deleted",
-                                            Toast.LENGTH_SHORT
-                                        )
-                                            .show()
-                                    } else {
-                                        Toast.makeText(
-                                            context,
-                                            "Failed to delete log file",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                                showDeleteDialog = false
+            pendingDelete?.let { files ->
+                ConfirmLogDeletion(files.size, dismiss = { pendingDelete = null }) {
+                    coroutineScope.launch {
+                        val deleted = withContext(Dispatchers.IO) { files.filter(File::delete) }
+                        savedLogs.removeAll(deleted.toSet())
+                        toast(when {
+                            files.size == 1 -> if (deleted.isEmpty()) {
+                                resources.getString(R.string.failed_to_delete_log_file)
+                            } else {
+                                resources.getString(R.string.log_file_deleted)
                             }
-                        ) {
-                            Text("Delete", color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDeleteDialog = false }) {
-                            Text("Cancel")
-                        }
+                            deleted.isEmpty() -> resources.getString(R.string.failed_to_delete_log_files)
+                            else -> resources.getQuantityString(
+                                R.plurals.log_files_deleted, deleted.size, deleted.size
+                            )
+                        })
                     }
-                )
+                }
             }
-
-            if (showDeleteAllDialog) {
-                AlertDialog(
-                    onDismissRequest = { showDeleteAllDialog = false },
-                    title = { Text("Delete All Logs") },
-                    text = {
-                        Text("Are you sure you want to delete all log files? This action cannot be undone and will remove ${savedLogs.size} log files.")
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    var deletedCount = 0
-                                    savedLogs.forEach { file ->
-                                        if (file.delete()) {
-                                            deletedCount++
-                                        }
-                                    }
-                                    withContext(Dispatchers.Main) {
-                                        if (deletedCount > 0) {
-                                            savedLogs.clear()
-                                            Toast.makeText(
-                                                context,
-                                                "Deleted $deletedCount log files",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Failed to delete log files",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                }
-                                showDeleteAllDialog = false
-                            }
-                        ) {
-                            Text("Delete All", color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDeleteAllDialog = false }) {
-                            Text("Cancel")
-                        }
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(bottomPadding))
         }
 
-        if (showBottomSheet) {
+        previewLog?.let { file ->
             ModalBottomSheet(
-                onDismissRequest = { showBottomSheet = false },
+                onDismissRequest = { previewLog = null },
                 sheetState = sheetState,
-                containerColor = if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
+                containerColor = colors.surface,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 tonalElevation = 8.dp
             ) {
-                LaunchedEffect(selectedLogFile) {
-                    if (!logContentLoaded) {
-                        isLoadingLogContent = true
-                        delay(300)
-                        val file = selectedLogFile
-                        logPreview = withContext(Dispatchers.IO) {
-                            try {
-                                file?.let(::readLogPreview) ?: LogPreview()
-                            } catch (e: IOException) {
-                                LogPreview(listOf("Error loading log content: ${e.message}"))
-                            }
+                val logPreview by produceState<LogPreview?>(null, file) {
+                    value = null
+                    delay(300)
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            readLogPreview(file)
+                        } catch (e: IOException) {
+                            LogPreview(listOf(resources.getString(R.string.log_preview_error, e.message.orEmpty())))
                         }
-                        isLoadingLogContent = false
-                        logContentLoaded = true
                     }
                 }
 
@@ -791,149 +365,192 @@ fun TroubleshootingScreen() {
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .padding(bottom = 32.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                    ) {
-                        Text(
-                            text = selectedLogFile?.name ?: "Log Content",
-                            style = TextStyle(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                fontFamily = FontFamily(Font(R.font.sf_pro))
-                            ),
-                            color = textColor
-                        )
-                        Text(
-                            text = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.US)
-                                .format(Date(selectedLogFile?.lastModified() ?: 0)),
-                            fontSize = 14.sp,
-                            color = textColor.copy(alpha = 0.7f),
-                            fontFamily = FontFamily(Font(R.font.sf_pro))
-                        )
-                    }
-
-                    if (isLoadingLogContent) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(300.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = accentColor)
-                        }
-                    } else {
-                        if (logPreview.isTruncated) {
-                            Text(
-                                text = "Showing a shortened preview of recent log entries. Save or share for the complete log.",
-                                color = textColor.copy(alpha = 0.7f),
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(300.dp)
-                                .background(
-                                    color = Color.Black,
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                        ) {
-                            val horizontalScrollState = rememberScrollState()
-
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp)
-                                    .horizontalScroll(horizontalScrollState)
-                            ) {
-                                items(logPreview.lines) { line ->
-                                    Text(
-                                        text = line,
-                                        fontSize = 14.sp,
-                                        color = Color.LightGray,
-                                        lineHeight = 20.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                selectedLogFile?.let { file ->
-                                    val fileUri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.provider",
-                                        file
-                                    )
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_STREAM, fileUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(
-                                        Intent.createChooser(
-                                            shareIntent,
-                                            "Share log file"
-                                        )
-                                    )
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = buttonBgColor,
-                                contentColor = textColor
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = "Share"
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share")
-                        }
-
-                        Button(
-                            onClick = {
-                                selectedLogFile?.let { file ->
-                                    saveLauncher.launch(file.absolutePath)
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = buttonBgColor,
-                                contentColor = textColor
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_save),
-                                contentDescription = "Save"
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Save")
-                        }
-                    }
+                    LogFileDetails(file, textColor, Modifier.fillMaxWidth().padding(bottom = 12.dp), header = true)
+                    LogPreviewContent(logPreview, accentColor, textColor)
+                    LogActions(buttonColors, { shareLog(context, file) }, { save(file) }, inSheet = true)
                 }
             }
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            logCollector.stopLogCollection()
+    DisposableEffect(Unit) { onDispose(logCollector::stopLogCollection) }
+}
+
+private fun shareLog(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_log_file)))
+}
+
+@Composable
+private fun SavedLogList(
+    files: List<File>, modifier: Modifier, textColor: Color,
+    onOpen: (File) -> Unit, onDeleteAll: () -> Unit, onDelete: (File) -> Unit
+) {
+    if (files.isEmpty()) {
+        Column(modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.no_logs_found), fontSize = 16.sp, color = textColor)
+        }
+        return
+    }
+
+    val row = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+    val errorColor = MaterialTheme.colorScheme.error
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(row, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.total_logs, files.size),
+                fontSize = 16.sp, fontWeight = FontWeight.Medium, color = textColor
+            )
+            if (files.size > 1) {
+                TextButton(onDeleteAll, colors = ButtonDefaults.textButtonColors(contentColor = errorColor)) {
+                    Text(stringResource(R.string.delete_all))
+                }
+            }
+        }
+        files.forEach { file ->
+            Row(row.clickable { onOpen(file) }, verticalAlignment = Alignment.CenterVertically) {
+                LogFileDetails(file, textColor, Modifier.weight(1f))
+                Box(Modifier.clickable { onDelete(file) }.padding(8.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = errorColor)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun LogFileDetails(file: File, textColor: Color, modifier: Modifier, header: Boolean = false) {
+    Column(modifier) {
+        if (header) {
+            Text(
+                file.name, color = textColor,
+                style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFamily = sfProFamily)
+            )
+        } else {
+            Text(file.name, fontSize = 16.sp, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(
+            formatLogDate(file.lastModified()), fontSize = 14.sp,
+            color = textColor.copy(alpha = if (header) 0.7f else 0.6f),
+            fontFamily = if (header) sfProFamily else null
+        )
+    }
+}
+
+@Composable
+private fun CollectionProgress(
+    step: LogStep, accent: Color, text: Color, buttons: ButtonColors, stop: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator(color = accent)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(if (step == LogStep.PREPARING) R.string.preparing else R.string.collecting_logs),
+            fontSize = 14.sp, color = text
+        )
+        if (step == LogStep.COLLECTING) {
+            Spacer(Modifier.height(16.dp))
+            LogButton(stringResource(R.string.stop_collection), buttons, onClick = stop)
+        }
+    }
+}
+
+@Composable
+private fun LogPreviewContent(preview: LogPreview?, accent: Color, textColor: Color) {
+    val area = Modifier.fillMaxWidth().height(300.dp)
+    if (preview == null) {
+        Box(area, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = accent) }
+        return
+    }
+    if (preview.isTruncated) {
+        Text(
+            stringResource(R.string.log_preview_truncated),
+            color = textColor.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp)
+        )
+    }
+    Box(area.background(Color.Black, RoundedCornerShape(8.dp))) {
+        LazyColumn(Modifier.fillMaxSize().padding(8.dp).horizontalScroll(rememberScrollState())) {
+            items(preview.lines) { line ->
+                Text(
+                    line, fontSize = 14.sp, color = Color.LightGray, lineHeight = 20.sp,
+                    fontFamily = FontFamily.Monospace, softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogActions(colors: ButtonColors, share: () -> Unit, save: () -> Unit, inSheet: Boolean = false) {
+    val row = Modifier.fillMaxWidth()
+    Row(
+        if (inSheet) row.padding(top = 16.dp) else row,
+        horizontalArrangement = if (inSheet) Arrangement.spacedBy(12.dp) else Arrangement.Center
+    ) {
+        val button = if (inSheet) Modifier.weight(1f) else Modifier.width(150.dp)
+        LogExportButton(share, colors, button, sharing = true)
+        if (!inSheet) Spacer(Modifier.width(16.dp))
+        LogExportButton(save, colors, button, sharing = false)
+    }
+}
+
+@Composable
+private fun LogExportButton(onClick: () -> Unit, colors: ButtonColors, modifier: Modifier, sharing: Boolean) {
+    val label = stringResource(if (sharing) R.string.share else R.string.save)
+    Button(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(10.dp), colors = colors) {
+        if (sharing) Icon(Icons.Default.Share, contentDescription = label)
+        else Icon(painterResource(R.drawable.ic_save), contentDescription = label)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label)
+    }
+}
+
+@Composable
+private fun ConfirmLogDeletion(count: Int, dismiss: () -> Unit, delete: () -> Unit) {
+    val single = count == 1
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(if (single) R.string.delete_log_file_title else R.string.delete_all_logs_title)) },
+        text = {
+            Text(
+                if (single) stringResource(R.string.delete_log_file_confirmation)
+                else stringResource(R.string.delete_all_logs_confirmation, count)
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                delete()
+                dismiss()
+            }) {
+                Text(stringResource(if (single) R.string.delete else R.string.delete_all), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } }
+    )
+}
+
+private fun formatLogDate(timestamp: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(Date(timestamp))
+
+@Composable
+private fun LogButton(label: String, colors: ButtonColors, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth(), enabled = enabled, shape = RoundedCornerShape(10.dp), colors = colors) {
+        Text(label)
+    }
+}
+
+
+@Composable
+private fun LogHeading(title: Int, color: Color, weight: FontWeight, bottom: Dp) {
+    Text(
+        stringResource(title),
+        style = TextStyle(fontSize = 14.sp, color = color.copy(alpha = 0.6f), fontFamily = sfProFamily, fontWeight = weight),
+        modifier = Modifier.padding(16.dp, bottom = bottom, top = 8.dp)
+    )
+    Spacer(Modifier.height(2.dp))
 }

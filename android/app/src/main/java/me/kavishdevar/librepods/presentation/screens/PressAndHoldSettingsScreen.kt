@@ -16,50 +16,39 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalStdlibApi::class, ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.presentation.screens
 
-import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.bluetooth.AACPManager
+import me.kavishdevar.librepods.data.NoiseControlMode
+import me.kavishdevar.librepods.bluetooth.AACPManager.Companion.ControlCommandIdentifiers
 import me.kavishdevar.librepods.data.StemAction
+import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.presentation.components.ListItemOrientation
-import me.kavishdevar.librepods.presentation.components.StyledButton
+import me.kavishdevar.librepods.presentation.components.LocalSheetPageBackdrop
+import me.kavishdevar.librepods.presentation.components.StemShortcutSettings
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
-import me.kavishdevar.librepods.presentation.theme.DesignSystem
-import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.components.rememberSheetPageBackdrop
 import me.kavishdevar.librepods.presentation.viewmodel.AirPodsViewModel
-import kotlin.experimental.and
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @ExperimentalHazeMaterialsApi
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,167 +56,77 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
 
-    val modesByte = state.controlStates[AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE_CONFIGS]?.get(0) ?: 0
+    val side = StemShortcutSide.fromString(name) ?: StemShortcutSide.RIGHT
+    val longPressAction = if (side == StemShortcutSide.LEFT) state.leftAction else state.rightAction
+    var pickerOpen by remember(side) { mutableStateOf(false) }
+    val sheetBackdrop = rememberSheetPageBackdrop(requested = pickerOpen, source = side)
 
-    Log.d("PressAndHoldSettingsScreen", "Current modes state: ${modesByte.toString(2)}")
-    Log.d("PressAndHoldSettingsScreen", "Off mode: ${(modesByte and 0x01) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Transparency mode: ${(modesByte and 0x04) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Noise Cancellation mode: ${(modesByte and 0x02) != 0.toByte()}")
-    Log.d("PressAndHoldSettingsScreen", "Adaptive mode: ${(modesByte and 0x08) != 0.toByte()}")
-
-    val longPressAction = if (name.lowercase() == "left") state.leftAction else state.rightAction
-
-    val m3eEnabled = LocalDesignSystem.current == DesignSystem.Material
-    val topPadding = if (m3eEnabled) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 84.dp
-    val bottomPadding = if (m3eEnabled) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp
-
-    val scrollState = rememberScrollState()
-
-    Column (
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .verticalScroll(scrollState)
-            .padding(top = 8.dp)
-            .padding(horizontal = 16.dp)
-    ) {
-        Spacer(modifier = Modifier.height(topPadding))
-
-        StyledList {
-            StyledListItem(
-                name = stringResource(R.string.noise_control),
-                selected = longPressAction == StemAction.CYCLE_NOISE_CONTROL_MODES,
-                onClick = {
-                    viewModel.setLongPressAction(
-                        name,
-                        StemAction.CYCLE_NOISE_CONTROL_MODES
-                    )
-                }
-            )
-
-            StyledListItem(
-                name = stringResource(R.string.digital_assistant),
-                selected = longPressAction == StemAction.DIGITAL_ASSISTANT,
-                onClick = {
-                    viewModel.setLongPressAction(
-                        name,
-                        StemAction.DIGITAL_ASSISTANT
-                    )
-                },
-                enabled = state.isPremium
-            )
+    SettingsColumn(modifier = sheetBackdrop.modifier.controlChoicesSurface()) {
+        ChoiceList(
+            listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT),
+            label = { stemActionLabel(it) }, selected = { it == longPressAction },
+            enabled = { it == StemAction.CYCLE_NOISE_CONTROL_MODES || state.isPremium }
+        ) { action ->
+            if (action == StemAction.CUSTOM_SHORTCUT) pickerOpen = true
+            else viewModel.setLongPressAction(side.id, action)
         }
 
-        if (!state.isPremium) {
-            Spacer(modifier = Modifier.height(24.dp))
-            StyledButton(
-                onClick = navigateToPurchase,
-                backdrop = rememberLayerBackdrop(),
-                modifier = Modifier.fillMaxWidth(),
-                maxScale = 0.05f,
-                surfaceColor = MaterialTheme.colorScheme.primary
-            ) {
-                Text(
-                    stringResource(R.string.unlock_advanced_features),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
+        CompositionLocalProvider(LocalSheetPageBackdrop provides sheetBackdrop) {
+            StemShortcutSettings(
+                side = side,
+                active = longPressAction == StemAction.CUSTOM_SHORTCUT,
+                enabled = state.isPremium,
+                pickerOpen = pickerOpen,
+                onOpenPicker = { pickerOpen = true },
+                onDismissPicker = { pickerOpen = false },
+                onActivate = { viewModel.setLongPressAction(side.id, StemAction.CUSTOM_SHORTCUT) },
+                backdrop = sheetBackdrop.layer,
+            )
         }
+        if (longPressAction == StemAction.DIGITAL_ASSISTANT) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.stem_shortcut_assistant_behavior),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        PremiumPrompt(!state.isPremium, navigateToPurchase, before = 24.dp)
 
         if (longPressAction == StemAction.CYCLE_NOISE_CONTROL_MODES) {
             Spacer(modifier = Modifier.height(32.dp))
 
-            val currentByte = state.controlStates[AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
+            val currentByte = state.controlStates[ControlCommandIdentifiers.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt() ?: 0
 
             StyledList(
                 title = stringResource(R.string.noise_control),
                 description = stringResource(R.string.press_and_hold_noise_control_description)
             ) {
-                if (state.offListeningMode) {
+                for (mode in NoiseControlMode.displayOrder) {
+                    if (mode == NoiseControlMode.OFF && !state.offListeningMode) continue
                     StyledListItem(
-                        name = stringResource(R.string.off),
-                        description = stringResource(R.string.listening_mode_off_description),
-                        selected = (currentByte and 0x01) != 0,
-                        onClick = {
-                            viewModel.toggleListeningMode(0x01)
-                        },
+                        name = stringResource(mode.labelRes),
+                        description = stringResource(mode.descriptionRes),
+                        selected = (currentByte and mode.bit) != 0,
+                        onClick = { viewModel.toggleListeningMode(mode.bit) },
                         orientation = ListItemOrientation.Vertical,
                         leadingContent = {
                             Icon(
-                                painter = painterResource(R.drawable.noise_cancellation),
+                                painter = painterResource(mode.iconRes),
                                 contentDescription = "Icon",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .wrapContentWidth()
+                                modifier = Modifier.height(42.dp).wrapContentWidth()
                             )
                         }
                     )
                 }
-
-                StyledListItem(
-                    name = stringResource(R.string.transparency),
-                    description = stringResource(R.string.listening_mode_transparency_description),
-                    selected = (currentByte and 0x04) != 0,
-                    onClick = {
-                        viewModel.toggleListeningMode(0x04)
-                    },
-                    orientation = ListItemOrientation.Vertical,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.transparency),
-                            contentDescription = "Icon",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .height(42.dp)
-                                .wrapContentWidth()
-                        )
-                    }
-                )
-
-                StyledListItem(
-                    name = stringResource(R.string.adaptive),
-                    description = stringResource(R.string.listening_mode_adaptive_description),
-                    selected = (currentByte and 0x08) != 0,
-                    onClick = {
-                        viewModel.toggleListeningMode(0x08)
-                    },
-                    orientation = ListItemOrientation.Vertical,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.adaptive),
-                            contentDescription = "Icon",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .height(42.dp)
-                                .wrapContentWidth()
-                        )
-                    }
-                )
-
-                StyledListItem(
-                    name = stringResource(R.string.noise_cancellation),
-                    description = stringResource(R.string.listening_mode_noise_cancellation_description),
-                    selected = (currentByte and 0x02) != 0,
-                    onClick = {
-                        viewModel.toggleListeningMode(0x02)
-                    },
-                    orientation = ListItemOrientation.Vertical,
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(R.drawable.noise_cancellation),
-                            contentDescription = "Icon",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .height(42.dp)
-                                .wrapContentWidth()
-                        )
-                    }
-                )
             }
         }
-        Spacer(modifier = Modifier.height(bottomPadding))
     }
+}
+
+@Composable
+internal fun stemActionLabel(action: StemAction) = when (action) {
+    StemAction.CYCLE_NOISE_CONTROL_MODES -> stringResource(R.string.noise_control)
+    StemAction.DIGITAL_ASSISTANT -> stringResource(R.string.digital_assistant)
+    StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
+    else -> "INVALID!!"
 }

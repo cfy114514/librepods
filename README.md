@@ -50,7 +50,7 @@ LibrePods allows you to use AirPods features that are exclusive to Apple devices
 | <details><summary>Other general configs</summary><ul><li>Press and Hold to cycle between listening modes/invoke digital assistant (invoking digital assistant needs a recent firmware)</li><li>Configure call controls</li><li>Personalized volume</li><li>Loud Sound Reduction (needs <a href="#vendorid-spoofing">VendorID spoofing</a>)</li><li>Microphone side</li><li>Pause media when falling asleep (needs a recent firmware)</li><li>Enable <code>Off listening mode</code> to switch to <code>Off</code></li></ul></details>                   | 🔴     | ✅       |
 | [Head-tracked Spatial Audio](#spatial-audio)                | ❓     | ❓       |
 | [Heart Rate Monitoring](#heart-rate-monitoring)             | 🔴     | 🟡       |
-| [Find My](#find-my)                                         | ❓     | ❓       |
+| [Find My](#find-my)                                         | 🔴     | 🔴       |
 | [High quality two-way audio](#high-quality-two-way-audio)   | 🟡     | 🟡       |
 
 | Symbol | Meaning                                                             |
@@ -70,6 +70,9 @@ The following features related to Find My are planned, but require further RE an
 - Play sound through charging case to find it
 - Notify when leaving behind
 - Toggle case charging sounds
+
+The current protocol boundary and the smallest safe capture experiment are documented in
+[`docs/find-my-research.md`](docs/find-my-research.md).
 
 ## Spatial Audio
 

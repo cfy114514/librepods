@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.audio
 
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class AudioRelayTest {
     @Test fun longRunningRelayReusesBufferAndHandlesPartialWritesWithoutLosingSamples() {
@@ -52,9 +53,45 @@ class AudioRelayTest {
             }, active = { active }, routeSafe = { true }, gain = { gain }, idle = {}, chunkSamples = 2).run()
             return result
         }
-        assertEquals(listOf(Short.MAX_VALUE, Short.MIN_VALUE), amplify(2f))
-        assertEquals(listOf(25_000.toShort(), (-25_000).toShort()), amplify(Float.NaN))
+        for (gain in listOf(2f, Float.MAX_VALUE)) assertEquals(listOf(Short.MAX_VALUE, Short.MIN_VALUE), amplify(gain))
+        val unchanged = listOf(25_000.toShort(), (-25_000).toShort())
+        for (gain in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) assertEquals(unchanged, amplify(gain))
         assertEquals(listOf(0.toShort(), 0.toShort()), amplify(-1f))
+    }
+
+    @Test fun presetAndCustomGainMatchTheFloatReferenceForEveryPcm16Value() {
+        val input = ShortArray(65536) { (it + Short.MIN_VALUE).toShort() }
+        for (gain in listOf(0f, 0.5f, 1f, 1.5f, 2f, Math.nextUp(0.5f), Math.nextDown(1.5f), 1.936f)) {
+            val expected = ShortArray(input.size) {
+                (input[it] * gain).roundToInt().coerceIn(-32768, 32767).toShort()
+            }
+            var active = true
+            AudioRelay(read = { input.copyInto(it); input.size }, write = { output, offset, count ->
+                assertEquals(0, offset)
+                assertEquals(input.size, count)
+                assertArrayEquals(expected, output)
+                active = false
+                count
+            }, active = { active }, routeSafe = { true }, gain = { gain }, idle = {}, chunkSamples = input.size).run()
+        }
+    }
+
+    @Test fun gainOnlyTouchesCapturedSamplesAndRunsOnceBeforePartialWrites() {
+        val captured = 1025
+        val marker = 73.toShort()
+        var active = true
+        var consumed = 0
+        AudioRelay(read = { it.fill(marker); captured }, write = { buffer, offset, count ->
+            assertEquals(consumed, offset)
+            assertEquals(captured - consumed, count)
+            assertTrue(buffer.take(captured).all { it == 110.toShort() })
+            assertTrue(buffer.drop(captured).all { it == marker })
+            val written = minOf(80, count)
+            consumed += written
+            active = consumed < captured
+            written
+        }, active = { active }, routeSafe = { true }, gain = { 1.5f }, idle = {}, chunkSamples = captured + 35).run()
+        assertEquals(captured, consumed)
     }
 
     @Test fun repeatedZeroReadsYieldAndTimeout() {

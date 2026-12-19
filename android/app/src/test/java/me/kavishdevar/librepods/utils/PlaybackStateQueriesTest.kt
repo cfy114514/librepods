@@ -1,19 +1,13 @@
 package me.kavishdevar.librepods.utils
 
 import java.io.Closeable
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackStateQueriesTest {
-    private class Dispatcher : CoroutineDispatcher() {
-        val tasks = ArrayDeque<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks.addLast(block) }
-        fun drain() { var limit = 1000; while (tasks.isNotEmpty()) { check(limit-- > 0); tasks.removeFirst().run() } }
-    }
     private class Fixture : Closeable {
-        val io = Dispatcher(); val main = Dispatcher(); val errors = mutableListOf<Exception>()
+        val io = QueuedTestDispatcher(); val main = QueuedTestDispatcher(); val errors = mutableListOf<Exception>()
         val queries = PlaybackStateQueries(io, main, errors::add)
         val values = mutableListOf<Boolean>()
         fun offer(lease: PlaybackStateQueries.Lease, epoch: Long, value: Boolean,
@@ -55,7 +49,7 @@ class PlaybackStateQueriesTest {
             f.offer(lease, epoch, index % 2 == 0); f.io.drain()
             f.offer(lease, epoch, true, PlaybackStateQueries.Kind.REFRESH); f.io.drain()
         }
-        assertEquals(1, f.main.tasks.size); assertTrue(f.values.isEmpty())
+        assertEquals(1, f.main.queuedTasks); assertTrue(f.values.isEmpty())
         f.main.drain(); assertEquals(listOf(false, true), f.values)
     }
     @Test fun newEventInvalidatesBothCallbackAndRefreshReplies() = Fixture().use { f ->

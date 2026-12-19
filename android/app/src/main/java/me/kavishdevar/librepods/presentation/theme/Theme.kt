@@ -58,6 +58,11 @@ private val AppleLightColorScheme = lightColorScheme(
     onPrimary = Color(0xFFFFFFFF)
 )
 
+internal fun appleColors(dark: Boolean) = if (dark) AppleDarkColorScheme else AppleLightColorScheme
+
+@Composable
+internal fun systemAppleColors() = appleColors(isSystemInDarkTheme())
+
 @Composable
 fun LibrePodsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -69,8 +74,7 @@ fun LibrePodsTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> AppleDarkColorScheme
-        else -> AppleLightColorScheme
+        else -> appleColors(darkTheme)
     }
 
     CompositionLocalProvider(

@@ -12,8 +12,6 @@ internal data class LogPreview(
 // and the size of individual text layouts, even for logs with very long lines.
 internal fun readLogPreview(file: File): LogPreview {
     val maxBytes = 256 * 1024
-    val maxLines = 2000
-    val maxLineLength = 4096
 
     return RandomAccessFile(file, "r").use { input ->
         val length = input.length()
@@ -28,27 +26,19 @@ internal fun readLogPreview(file: File): LogPreview {
         val bytes = ByteArray((length - start).toInt())
         input.readFully(bytes)
         val text = bytes.toString(Charsets.UTF_8)
-        val firstNewline = text.indexOf('\n')
-        val content = if (!startsAtLineBoundary && firstNewline >= 0) {
-            text.substring(firstNewline + 1)
-        } else {
-            text
+        val ranges = NativeLogPreview.selectRanges(text, startsAtLineBoundary, start > 0)
+        val lines = List((ranges.size - 1) / 3) { index ->
+            val at = 1 + index * 3
+            val line = text.substring(ranges[at], ranges[at + 1])
+            if (ranges[at + 2] != 0) line + "…" else line
         }
-
-        var truncated = start > 0
-        val lines = ArrayDeque<String>()
-        content.lineSequence().forEach { line ->
-            if (lines.size == maxLines) {
-                lines.removeFirst()
-                truncated = true
-            }
-            lines.addLast(if (line.length > maxLineLength) {
-                truncated = true
-                line.take(maxLineLength) + "…"
-            } else {
-                line
-            })
-        }
-        LogPreview(lines.toList(), truncated)
+        LogPreview(lines, ranges[0] != 0)
     }
+}
+
+private object NativeLogPreview {
+    init { System.loadLibrary("librepods_core") }
+
+    /** Preview truncation flag followed by (start, end, clipped) for each retained UTF-16 line. */
+    external fun selectRanges(text: String, startsAtLineBoundary: Boolean, truncatedPrefix: Boolean): IntArray
 }

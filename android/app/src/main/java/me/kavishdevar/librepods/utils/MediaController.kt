@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.utils
 
 import android.content.SharedPreferences
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.os.Build
@@ -33,9 +34,14 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.services.ServiceManager
 
 object MediaController {
-    private var owner: Any? = null
-    private var audioManager: AudioManager? = null
-    private var playbackSession: OwnedCallbackLifecycle.Session? = null
+    private data class Playback(
+        val manager: AudioManager, val session: OwnedCallbackLifecycle.Session,
+        val valid: () -> Boolean = { true }
+    ) {
+        fun current() = session.isActive && valid()
+    }
+
+    private var playback: Playback? = null
     var iPausedTheMedia = false
     var userPlayedTheMedia = false
     private val handler = Handler(Looper.getMainLooper())
@@ -43,7 +49,7 @@ object MediaController {
         onError = { Log.w("MediaController", "Conversation volume update failed", it) })
     private var conversationVolumeLease: ConversationVolumeSession.Lease? = null
     private val callbackLifecycle = OwnedCallbackLifecycle()
-    private data class PlaybackEvent(val flags: Int, val epoch: Long)
+    private data class PlaybackEvent(val musicOrMovie: Boolean?, val epoch: Long)
     private val playbackQueries = PlaybackStateQueries(Dispatchers.IO, Dispatchers.Main.immediate,
         onError = { Log.w("MediaController", "Playback state query failed", it) })
     private var playbackRefreshEpoch = 0L
@@ -59,10 +65,7 @@ object MediaController {
     var pausedForOtherDevice = false
 
     private var lastSelfActionAt: Long = 0L
-    private const val SELF_ACTION_IGNORE_MS = 800L
     private const val PLAYBACK_DEBOUNCE_MS = 300L
-    private const val HAS_PLAYBACK_CONFIG = 1
-    private const val HAS_MUSIC_OR_MOVIE = 2
     private var lastKnownIsMusicActive: Boolean? = null
 
     private const val PAUSED_FOR_OTHER_DEVICE_CLEAR_MS = 500L
@@ -71,15 +74,12 @@ object MediaController {
 
     var recentlyLostOwnership: Boolean = false
 
-    private var lastPlayWithReplay: Boolean = false
-    private var lastPlayTime: Long = 0L
+    private var replayRequestedAt: Long? = null
 
     @Synchronized
     fun initialize(audioManager: AudioManager, sharedPreferences: SharedPreferences, owner: Any) {
         callbackLifecycle.start(owner) { session ->
-            this.audioManager = audioManager
-            this.owner = owner
-            playbackSession = session
+            playback = Playback(audioManager, session)
             resetPlaybackState()
             val queryLease = playbackQueries.claim { session.isActive }
             val volumeLease = conversationVolumes.claim(object : ConversationVolumeBackend {
@@ -125,7 +125,7 @@ object MediaController {
                 consume = { event ->
                     if (session.isActive) {
                         queryPlaybackState(session, queryLease, audioManager,
-                            PlaybackStateQueries.Kind.CALLBACK, event.epoch, event.flags)
+                            PlaybackStateQueries.Kind.CALLBACK, event.epoch, event.musicOrMovie)
                     }
                 }
             )
@@ -134,15 +134,13 @@ object MediaController {
                 override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
                     synchronized(this@MediaController) {
                         if (!session.isActive) return
-                        // Keep only flags, not the framework's potentially large player list.
+                        // Null distinguishes a missing configuration from a list without media.
                         val musicOrMovie = configs?.any {
-                            it.audioAttributes.contentType == android.media.AudioAttributes.CONTENT_TYPE_MUSIC ||
-                                it.audioAttributes.contentType == android.media.AudioAttributes.CONTENT_TYPE_MOVIE
-                        } == true
+                            it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC ||
+                                it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE
+                        }
                         val epoch = queryLease.advance() ?: return
-                        val flags = (if (configs != null) HAS_PLAYBACK_CONFIG else 0) or
-                            (if (musicOrMovie) HAS_MUSIC_OR_MOVIE else 0)
-                        playbackUpdates.offer(PlaybackEvent(flags, epoch))
+                        playbackUpdates.offer(PlaybackEvent(musicOrMovie, epoch))
                     }
                 }
             }
@@ -156,9 +154,7 @@ object MediaController {
                 clearPausedForOtherDeviceRunnable = null
                 playbackRefreshRunnable = null
                 playbackRefreshEpoch = 0L
-                this.audioManager = null
-                playbackSession = null
-                this.owner = null
+                playback = null
                 resetPlaybackState()
             }
             try {
@@ -184,8 +180,7 @@ object MediaController {
         recentlyLostOwnership = false
         lastSelfActionAt = 0L
         lastKnownIsMusicActive = null
-        lastPlayWithReplay = false
-        lastPlayTime = 0L
+        replayRequestedAt = null
         playbackActionRevision = 0L
         mediaCommandInFlight = false
         deferredPlaybackCallback = null
@@ -195,7 +190,7 @@ object MediaController {
     /** Caller holds the controller monitor; platform reads never do. */
     private fun queryPlaybackState(
         session: OwnedCallbackLifecycle.Session, lease: PlaybackStateQueries.Lease,
-        manager: AudioManager, kind: PlaybackStateQueries.Kind, epoch: Long, flags: Int = 0
+        manager: AudioManager, kind: PlaybackStateQueries.Kind, epoch: Long, musicOrMovie: Boolean? = null
     ) {
         val actionRevision = playbackActionRevision
         lease.offer(kind, epoch, query = { manager.isMusicActive }) { isActive, current ->
@@ -204,16 +199,16 @@ object MediaController {
                     if (mediaCommandInFlight) {
                         val retry = {
                             if (session.isActive && current())
-                                queryPlaybackState(session, lease, manager, kind, epoch, flags)
+                                queryPlaybackState(session, lease, manager, kind, epoch, musicOrMovie)
                         }
                         if (kind == PlaybackStateQueries.Kind.CALLBACK) deferredPlaybackCallback = retry
                         else deferredPlaybackRefresh = retry
                     } else if (actionRevision != playbackActionRevision) {
                         // A media command can change playback without another SDK notification.
-                        queryPlaybackState(session, lease, manager, kind, epoch, flags)
+                        queryPlaybackState(session, lease, manager, kind, epoch, musicOrMovie)
                     } else if (kind == PlaybackStateQueries.Kind.CALLBACK) {
                         playbackRefreshEpoch = epoch
-                        handlePlaybackConfigChanged(session, flags, isActive)
+                        handlePlaybackConfigChanged(session, musicOrMovie, isActive)
                     } else {
                         userPlayedTheMedia = isActive
                         if (isActive) pausedForOtherDevice = false
@@ -225,39 +220,42 @@ object MediaController {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun handlePlaybackConfigChanged(
-        session: OwnedCallbackLifecycle.Session, flags: Int, isActive: Boolean
+        session: OwnedCallbackLifecycle.Session, musicOrMovie: Boolean?, isActive: Boolean
     ) {
         val now = SystemClock.uptimeMillis()
         if (BuildConfig.DEBUG) Log.d("MediaController", "Playback config changed, iPausedTheMedia: $iPausedTheMedia, isActive: $isActive, pausedForOtherDevice: $pausedForOtherDevice, lastKnownIsMusicActive: $lastKnownIsMusicActive")
 
-        if (!isActive && lastPlayWithReplay && now - lastPlayTime < 2500L) {
-            if (BuildConfig.DEBUG) Log.d("MediaController", "Music paused shortly after play with replay; retrying play")
-            lastPlayWithReplay = false
-            // This callback runs on Main with the state monitor; enqueue only.
-            replayCommands.offer(Unit, Runnable { playFor(session, false, false) { session.isActive } })
-            lastKnownIsMusicActive = true
-            return
+        val replayAt = replayRequestedAt
+        when (NativeMediaPlayback.callbackTiming(now, isActive, replayAt != null, replayAt ?: 0L, lastSelfActionAt)) {
+            NativeMediaPlayback.RETRY_REPLAY -> {
+                if (BuildConfig.DEBUG) Log.d("MediaController", "Music paused shortly after play with replay; retrying play")
+                replayRequestedAt = null
+                // This callback runs on Main with the state monitor; enqueue only.
+                replayCommands.offer(Unit, Runnable { playFor(session, false, false) { session.isActive } })
+                lastKnownIsMusicActive = true
+                return
+            }
+            NativeMediaPlayback.SUPPRESS_SELF -> {
+                if (BuildConfig.DEBUG) Log.d("MediaController", "Ignoring playback callback because it's likely caused by our own action (${now - lastSelfActionAt}ms since last self-action)")
+                lastKnownIsMusicActive = isActive
+                return
+            }
         }
 
-        if (now - lastSelfActionAt < SELF_ACTION_IGNORE_MS) {
-            if (BuildConfig.DEBUG) Log.d("MediaController", "Ignoring playback callback because it's likely caused by our own action (${now - lastSelfActionAt}ms since last self-action)")
-            lastKnownIsMusicActive = isActive
-            return
-        }
-
-        val hasNewMusicOrMovie = flags and HAS_MUSIC_OR_MOVIE != 0
+        val hasNewMusicOrMovie = musicOrMovie == true
 
         if (BuildConfig.DEBUG) Log.d("MediaController", "Has new music or movie: $hasNewMusicOrMovie")
 
         if (pausedForOtherDevice) {
-            clearPausedForOtherDeviceRunnable?.let {
-                handler.removeCallbacks(it)
-                handler.postDelayed(it, PAUSED_FOR_OTHER_DEVICE_CLEAR_MS)
-            }
+            reschedule(clearPausedForOtherDeviceRunnable, PAUSED_FOR_OTHER_DEVICE_CLEAR_MS)
 
             if (isActive) {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Detected play while pausedForOtherDevice; attempting to take over")
-                if (!recentlyLostOwnership && hasNewMusicOrMovie) {
+                // Recover playback flags before checking whether a takeover is already in flight.
+                if (NativeMediaPlayback.takeoverDecision(
+                        isActive, hasNewMusicOrMovie, takingOver = false, previouslyActive = false,
+                        recentlyLostOwnership = recentlyLostOwnership
+                    ) == NativeMediaPlayback.TAKE_OVER) {
                     pausedForOtherDevice = false
                     userPlayedTheMedia = true
                     if (!pausedWhileTakingOver) {
@@ -274,23 +272,24 @@ object MediaController {
             return
         }
 
-        if (flags and HAS_PLAYBACK_CONFIG != 0 && !iPausedTheMedia) {
+        if (musicOrMovie != null && !iPausedTheMedia) {
             val service = ServiceManager.getService() ?: return
             if (service.localMac == "") return
             service.sendMediaInformationAsync(isActive)
             if (BuildConfig.DEBUG) Log.d("MediaController", "User changed media state themselves; will wait for ear detection pause before auto-play")
-            playbackRefreshRunnable?.let {
-                handler.removeCallbacks(it)
-                handler.postDelayed(it, 7)
-            }
+            reschedule(playbackRefreshRunnable, 7)
         }
 
         if (BuildConfig.DEBUG) Log.d("MediaController", "pausedWhileTakingOver: $pausedWhileTakingOver")
-        if (!pausedWhileTakingOver && isActive && hasNewMusicOrMovie && lastKnownIsMusicActive != true) {
-            if (!recentlyLostOwnership) {
+        when (NativeMediaPlayback.takeoverDecision(
+            isActive, hasNewMusicOrMovie, pausedWhileTakingOver, lastKnownIsMusicActive == true,
+            recentlyLostOwnership
+        )) {
+            NativeMediaPlayback.TAKE_OVER -> {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Music/movie is active and not pausedWhileTakingOver; requesting takeOver")
                 ServiceManager.getService()?.takeOver("music")
-            } else {
+            }
+            NativeMediaPlayback.BLOCKED_BY_LOSS -> {
                 if (BuildConfig.DEBUG) Log.d("MediaController", "Skipping take-over due to recent ownership loss")
             }
         }
@@ -298,48 +297,39 @@ object MediaController {
         lastKnownIsMusicActive = hasNewMusicOrMovie && isActive
     }
 
-    fun getMusicActive(): Boolean {
-        val (manager, session) = synchronized(this) {
-            val manager = audioManager ?: return false
-            val session = playbackSession ?: return false
-            manager to session
-        }
-        // A slow system query must not hold up release or a replacement registration.
-        val isActive = manager.isMusicActive
-        return session.isActive && isActive
+    private fun reschedule(callback: Runnable?, delayMillis: Long) {
+        if (callback == null) return
+        handler.removeCallbacks(callback)
+        handler.postDelayed(callback, delayMillis)
     }
 
-    private data class CommandContext(
-        val manager: AudioManager, val session: OwnedCallbackLifecycle.Session,
-        val current: () -> Boolean
-    )
-
-    private fun commandCurrent(command: CommandContext): Boolean =
-        command.session.isActive && command.current()
+    fun getMusicActive(): Boolean {
+        val binding = synchronized(this) { playback } ?: return false
+        // A slow system query must not hold up a replacement registration.
+        val active = binding.manager.isMusicActive
+        return binding.session.isActive && active
+    }
 
     /** Captures the caller's owner before waiting; SDK calls use a separate serialization gate. */
     private fun commandFor(
         expected: OwnedCallbackLifecycle.Session? = null, current: () -> Boolean = { true },
-        action: (CommandContext) -> Boolean
+        action: (Playback) -> Boolean
     ): Boolean {
         val command = synchronized(this) {
-            val manager = audioManager ?: return false
-            val session = playbackSession ?: return false
-            if (expected != null && session !== expected) return false
-            CommandContext(manager, session, current)
+            val binding = playback ?: return false
+            if (expected != null && binding.session !== expected) return false
+            binding.copy(valid = current)
         }
-        return mediaCommands.run({ commandCurrent(command) }) {
-            val accepted = synchronized(this) {
-                if (!commandCurrent(command)) false else {
-                    mediaCommandInFlight = true
-                    playbackActionRevision++
-                    true
-                }
+        return mediaCommands.run({ command.current() }) {
+            synchronized(this) {
+                if (!command.current()) return@run false
+                mediaCommandInFlight = true
+                playbackActionRevision++
             }
-            if (!accepted) false else try { action(command) }
+            try { action(command) }
             finally {
                 synchronized(this) {
-                    if (command.session.isActive && playbackSession === command.session) {
+                    if (command.session.isActive && playback?.session === command.session) {
                         mediaCommandInFlight = false
                         playbackActionRevision++
                         val callback = deferredPlaybackCallback
@@ -352,24 +342,24 @@ object MediaController {
         } ?: false
     }
 
-    private fun sendKeyPair(command: CommandContext, code: Int, onDispatch: () -> Unit = {}): Boolean {
-        if (!commandCurrent(command)) return false
+    private fun sendKeyPair(command: Playback, code: Int, onDispatch: () -> Unit = {}): Boolean {
+        if (!command.current()) return false
         dispatchMediaKeyPair { down ->
             if (down) onDispatch()
             command.manager.dispatchMediaKeyEvent(KeyEvent(
                 if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code))
         }
         synchronized(this) {
-            if (commandCurrent(command)) lastSelfActionAt = SystemClock.uptimeMillis()
+            if (command.current()) lastSelfActionAt = SystemClock.uptimeMillis()
         }
-        return commandCurrent(command)
+        return command.current()
     }
 
     fun sendPlayPause() {
         commandFor { command ->
             val active = command.manager.isMusicActive
-            if (!commandCurrent(command)) false
-            else if (active) pauseCommand(command, false, active)
+            if (!command.current()) return@commandFor false
+            if (active) pauseCommand(command, false, active)
             else playCommand(command, false, false)
         }
     }
@@ -389,17 +379,17 @@ object MediaController {
         pauseCommand(command, force, command.manager.isMusicActive, onDispatch)
     }
 
-    private fun pauseCommand(command: CommandContext, force: Boolean, active: Boolean,
+    private fun pauseCommand(command: Playback, force: Boolean, active: Boolean,
         onDispatch: () -> Unit = {}): Boolean {
         val dispatch = synchronized(this) {
-            if (!commandCurrent(command)) return false
+            if (!command.current()) return false
             if (active && (!userPlayedTheMedia || force)) {
                 iPausedTheMedia = true
                 userPlayedTheMedia = false
                 true
             } else false
         }
-        return if (dispatch) sendKeyPair(command, KeyEvent.KEYCODE_MEDIA_PAUSE, onDispatch) else commandCurrent(command)
+        return if (dispatch) sendKeyPair(command, KeyEvent.KEYCODE_MEDIA_PAUSE, onDispatch) else command.current()
     }
 
     fun sendPlay(replayWhenPaused: Boolean = false, force: Boolean = false) {
@@ -411,20 +401,17 @@ object MediaController {
         playCommand(it, replayWhenPaused, force)
     }
 
-    private fun playCommand(command: CommandContext, replayWhenPaused: Boolean, force: Boolean): Boolean {
+    private fun playCommand(command: Playback, replayWhenPaused: Boolean, force: Boolean): Boolean {
         val dispatch = synchronized(this) {
-            if (!commandCurrent(command)) return false
-            if (replayWhenPaused) {
-                lastPlayWithReplay = true
-                lastPlayTime = SystemClock.uptimeMillis()
-            }
+            if (!command.current()) return false
+            if (replayWhenPaused) replayRequestedAt = SystemClock.uptimeMillis()
             (iPausedTheMedia || force).also { if (it) userPlayedTheMedia = false }
         }
         if (dispatch && !sendKeyPair(command, KeyEvent.KEYCODE_MEDIA_PLAY)) return false
-        if (!commandCurrent(command)) return false
+        if (!command.current()) return false
         val active = command.manager.isMusicActive
         return synchronized(this) {
-            if (!commandCurrent(command)) false else {
+            if (!command.current()) false else {
                 if (!active) iPausedTheMedia = false
                 if (pausedWhileTakingOver) pausedWhileTakingOver = false
                 true
@@ -434,13 +421,31 @@ object MediaController {
 
     @Synchronized
     fun startSpeaking(owner: Any) {
-        if (this.owner !== owner) return
+        if (playback?.session?.owner !== owner) return
         conversationVolumeLease?.start()
     }
 
     @Synchronized
     fun stopSpeaking(owner: Any, resumeMedia: Boolean = true) {
-        if (this.owner !== owner) return
+        if (playback?.session?.owner !== owner) return
         conversationVolumeLease?.stop(resumeMedia)
     }
+}
+
+private object NativeMediaPlayback {
+    init { System.loadLibrary("librepods_core") }
+
+    const val RETRY_REPLAY = 1
+    const val SUPPRESS_SELF = 2
+    const val TAKE_OVER = 1
+    const val BLOCKED_BY_LOSS = 2
+
+    external fun callbackTiming(
+        now: Long, active: Boolean, hasReplay: Boolean, replayAt: Long, lastSelfActionAt: Long
+    ): Int
+
+    external fun takeoverDecision(
+        active: Boolean, hasMedia: Boolean, takingOver: Boolean, previouslyActive: Boolean,
+        recentlyLostOwnership: Boolean
+    ): Int
 }

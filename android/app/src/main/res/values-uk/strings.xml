@@ -51,9 +51,6 @@
     <string name="head_tracking">Відстеження Голови</string>
     <string name="head_gestures_details">Кивніть, щоб відповісти на дзвінок, і похитайте головою, щоб відхилити.</string>
     <string name="general_settings_header">Основне</string>
-    <string name="qs_click_behavior_title">Дія плитки швидких налаштувань</string>
-    <string name="qs_click_behavior_dialog_desc">Показати діалог шумоконтролю при натисканні.</string>
-    <string name="qs_click_behavior_cycle_desc">Перемикатися між режимами при натисканні.</string>
     <string name="developer_options_header">Розробник</string>
     <string name="more_settings_title">Відкрити Налаштування AirPods</string>
     <string name="more_settings_subtitle">Керуйте функціями та налаштуваннями AirPods</string>

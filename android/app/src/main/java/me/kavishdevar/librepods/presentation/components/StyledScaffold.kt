@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.presentation.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -53,20 +54,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.res.stringResource
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -74,9 +74,10 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.theme.DesignSystem
 import me.kavishdevar.librepods.presentation.theme.LocalDesignSystem
+import me.kavishdevar.librepods.presentation.theme.appleColors
+import me.kavishdevar.librepods.presentation.theme.sfProFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,14 +92,20 @@ fun StyledScaffold(
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = isSystemInDarkTheme()
-    val hazeState = rememberHazeState(blurEnabled = true)
+    val apple = appleColors(isDarkTheme)
+    val material = LocalDesignSystem.current == DesignSystem.Material
+    val containerColor = MaterialTheme.colorScheme.surfaceContainer
+    val contentBox: @Composable (Modifier) -> Unit = { bodyModifier ->
+        Box(bodyModifier) { content() }
+    }
 
-    when (LocalDesignSystem.current) {
-        DesignSystem.Material -> {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
+    // Recreate the scaffold subtree when switching design systems.
+    key(material) {
+        Scaffold(
+            containerColor = containerColor,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (material) {
                     AnimatedVisibility(
                         visible = visible,
                         enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
@@ -118,7 +125,7 @@ fun StyledScaffold(
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowBack,
-                                                contentDescription = "",
+                                                contentDescription = stringResource(me.kavishdevar.librepods.R.string.back),
                                                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                                             )
                                         }
@@ -142,48 +149,36 @@ fun StyledScaffold(
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                             },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor)
                         )
                     }
-                },
-            ) { paddingValues ->
-                Box(
-                    modifier = modifier
+                }
+            },
+        ) { paddingValues ->
+            if (material) {
+                contentBox(
+                    modifier
                         .then(if (visible) Modifier.padding(paddingValues) else Modifier)
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                ) {
-                    content()
-                }
-            }
-        }
-        DesignSystem.Apple -> {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                // The Android window supplies the physical screen corners.
-                snackbarHost = { SnackbarHost(snackbarHostState) }
-            ) { paddingValues ->
+                )
+            } else {
+                val hazeState = rememberHazeState(blurEnabled = true)
                 val topPadding = paddingValues.calculateTopPadding()
                 val startPadding = paddingValues.calculateLeftPadding(LocalLayoutDirection.current)
                 val endPadding = paddingValues.calculateRightPadding(LocalLayoutDirection.current)
 
+                // The Android window supplies the physical screen corners.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(start = startPadding, end = endPadding)
                 ) {
                     val backdrop = rememberLayerBackdrop()
-                    val bgColor = MaterialTheme.colorScheme.surfaceContainer
+                    val appear = fadeIn() + scaleIn(initialScale = 0f, animationSpec = tween())
+                    val disappear = fadeOut() + scaleOut(targetScale = 0.5f, animationSpec = tween(100))
                     AnimatedVisibility(
                         visible = showBackButton,
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(3f)
                             .padding(top = topPadding, start = 8.dp)
@@ -196,16 +191,10 @@ fun StyledScaffold(
                         )
                     }
 
-                    AnimatedVisibility(
-                        visible = visible,
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                    val headerTransition = updateTransition(visible, label = "AnimatedVisibility")
+                    headerTransition.AnimatedVisibility(
+                        visible = { it },
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(2f)
                             .height(64.dp + topPadding)
@@ -216,12 +205,10 @@ fun StyledScaffold(
                             modifier = Modifier.hazeEffect(
                                 state = hazeState,
                             ) {
-                                backgroundColor = bgColor
+                                backgroundColor = containerColor
                                 tints = listOf(
                                     HazeTint(
-                                        if (isDarkTheme) Color.Black.copy(0.55f) else Color(
-                                            0xFFF2F2F7
-                                        ).copy(alpha = 0.85f)
+                                        apple.surfaceContainer.copy(alpha = if (isDarkTheme) 0.55f else 0.85f)
                                     )
                                 )
                                 blurRadius = 6.dp
@@ -236,8 +223,8 @@ fun StyledScaffold(
                                         style = TextStyle(
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isDarkTheme) Color.White else Color.Black,
-                                            fontFamily = FontFamily(Font(R.font.sf_pro))
+                                            color = apple.onSurface,
+                                            fontFamily = sfProFamily
                                         ),
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Center
@@ -249,14 +236,7 @@ fun StyledScaffold(
 
                     AnimatedVisibility(
                         visible = visible && actionButtons.isNotEmpty(),
-                        enter = fadeIn() + scaleIn(
-                            initialScale = 0f,
-                            animationSpec = tween()
-                        ),
-                        exit = fadeOut() + scaleOut(
-                            targetScale = 0.5f,
-                            animationSpec = tween(100)
-                        ),
+                        enter = appear, exit = disappear,
                         modifier = Modifier
                             .zIndex(3f)
                             .padding(top = topPadding, end = 8.dp)
@@ -269,13 +249,10 @@ fun StyledScaffold(
                         }
                     }
 
-                    Box(
-                        modifier = modifier
-                            .hazeSource(hazeState)
-                            .fillMaxSize()
-                    ) {
-                        content()
-                    }
+                    val captureBackdrop = headerTransition.targetState || headerTransition.currentState ||
+                        headerTransition.isRunning
+                    val bodyModifier = if (captureBackdrop) modifier.hazeSource(hazeState) else modifier
+                    contentBox(bodyModifier.fillMaxSize())
                 }
             }
         }

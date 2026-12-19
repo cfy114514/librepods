@@ -1,0 +1,302 @@
+package me.kavishdevar.librepods.presentation.overlays
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewPropertyAnimator
+import android.view.WindowManager.LayoutParams
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.VideoView
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.AirPodsNotifications
+import me.kavishdevar.librepods.data.Battery
+import me.kavishdevar.librepods.data.BatteryComponent
+import me.kavishdevar.librepods.data.BatteryStatus
+import android.util.Log
+import java.util.concurrent.atomic.AtomicLong
+
+private const val TAG = "IslandRegression"
+private enum class IslandType { CONNECTED, TAKING_OVER, MOVED_TO_REMOTE }
+private class VelocityTracker { fun recycle() = Unit }
+private class IslandViews(context: Context) {
+    val root = View(context)
+    val islandDeviceName = TextView(context)
+    val islandConnectedText = TextView(context)
+    val islandVideoView = VideoView(context)
+    val islandArtwork = ImageView(context)
+}
+private class BluetoothDevice(val address: String) {
+    companion object {
+        const val ACTION_ACL_DISCONNECTED = "acl-disconnected"
+        const val EXTRA_TRANSPORT = "transport"
+        const val TRANSPORT_BREDR = 1
+        const val TRANSPORT_LE = 2
+    }
+}
+private class BluetoothSocket
+private class LinkIntent(private val transport: Int?) {
+    fun getIntExtra(key: String, fallback: Int) = transport ?: fallback
+    fun hasExtra(key: String) = key == BluetoothDevice.EXTRA_TRANSPORT && transport != null
+}
+private object Dispatchers { object Main { val immediate = Unit } }
+private object Settings { fun canDrawOverlays(service: Service) = service.permitted }
+private class MainScope {
+    fun launch(dispatcher: Any, action: () -> Unit) {
+        val main = Looper.getMainLooper()
+        if (Looper.myLooper() == main) action() else Handler(main).post(action)
+    }
+}
+private class Preferences {
+    var enabled = true
+    fun getBoolean(key: String, fallback: Boolean) = enabled
+    fun getString(key: String, fallback: String) = fallback
+}
+private class Artwork(val connectionArtworkRes: Int?)
+private class Model(val model: Artwork)
+private typealias Service = AirPodsService
+private class AirPodsService(val applicationContext: Context) : Context() {
+    private val sharedPreferences = Preferences()
+    private val serviceScope = MainScope()
+    private val serviceResources = object { val isClosed = false }
+    private val airpodsInstance: Model? = null
+    var permitted = true
+    var peer = "AA:BB:CC:DD:EE:FF"
+    var socket = BluetoothSocket()
+    private fun selectedPeer() = peer
+    private fun isCurrentControlSocket(candidate: BluetoothSocket) = candidate === socket
+    private fun resetPopupLid(disconnectedPeer: String? = null) = Unit
+
+    fun checkConnected(source: BluetoothSocket? = null) = showIsland(this, 80, sourceSocket = source)
+    fun showRouting(type: IslandType) = showIsland(this, 80, type)
+    fun disconnect(address: String = peer, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) {
+        val intent = LinkIntent(transport)
+        val target = BluetoothDevice(address)
+        when (BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+@@ACL@@
+        }
+    }
+
+@@SERVICE@@
+
+    fun getBattery() = listOf(Battery(BatteryComponent.LEFT, 80, BatteryStatus.NOT_CHARGING))
+    fun sendBatteryBroadcast() = broadcast(AirPodsNotifications.BATTERY_DATA)
+    fun broadcast(action: String): Int {
+        val intent = Intent(action).apply { data = ArrayList(getBattery()) }
+        return applicationContext.broadcast(intent) + broadcast(intent)
+    }
+}
+private object ServiceManager {
+    var current: Service? = null
+    fun getService() = current
+}
+
+// The source fragments retain constructor/show Context shadowing and are run with
+// the production OverlayWindow and BroadcastUpdates. The omitted UI helpers draw
+// no pixels in this test; the fake animator only controls completion of removal.
+private @@CLASS@@
+    private val views = IslandViews(context)
+    private val containerView = View(context)
+    private val restingHeight = 0
+    private var finishing = false
+    private var velocityTracker: VelocityTracker? = null
+    private var screenHeight = 0
+    private var initialHeight = 0
+    var batteryUpdates = 0
+        private set
+
+    private fun updateBatteryDisplay(batteries: List<Battery>, fallback: Int = 0) { batteryUpdates++ }
+    private fun stopMotion() = Unit
+    private fun stopVisibilityMotion() = Unit
+    private fun setMinimumHeight(height: Int) = Unit
+    private fun setContentHeight(height: Int) = Unit
+    private fun setTextMargin(margin: Int) = Unit
+    private fun setConnectionStatus(context: Context, type: IslandType, reversed: Boolean, otherDeviceName: String?) = Unit
+    private fun handleTouch(event: MotionEvent) = false
+    private fun restoreStretch() = Unit
+    private fun animateWindow(y: Float, scale: Float, done: (() -> Unit)? = null) {
+        containerView.animate().translationY(y).withEndAction(done).start()
+    }
+
+@@WINDOW@@
+@@SHOW@@
+@@CLOSE@@
+}
+
+private class Fixture {
+    val application = Context()
+    val service = Service(application)
+    val window = IslandWindow(application)
+    init { ServiceManager.current = service }
+
+    val receiverCount get() = application.receivers.size + service.receivers.size
+    fun show(target: IslandWindow = window) = target.show("AirPods", 80, service)
+    fun verifyNoReceiver(target: IslandWindow = window) {
+        val updates = target.batteryUpdates
+        check(receiverCount == 0) { "Closed island retains $receiverCount receiver(s)" }
+        check(service.sendBatteryBroadcast() == 0)
+        check(target.batteryUpdates == updates) { "Closed island still consumes battery broadcasts" }
+    }
+}
+
+fun main() {
+    var total = 0
+    var failures = 0
+    fun scenario(sdk: Int, name: String, body: Fixture.() -> Unit) {
+        total++
+        Build.VERSION.SDK_INT = sdk
+        Handler.reset()
+        ViewPropertyAnimator.reset()
+        try { Fixture().body(); println("PASS API $sdk $name") }
+        catch (failure: Throwable) {
+            failures++
+            println("FAIL API $sdk $name: ${failure.message}")
+        } finally {
+            ServiceManager.current = null
+        }
+    }
+    for (sdk in listOf(33, 36)) {
+        scenario(sdk, "normal close releases receiver before its animation finishes") {
+            show()
+            check(window.batteryUpdates == 2)
+            window.close()
+            verifyNoReceiver()
+            ViewPropertyAnimator.finishAll()
+            verifyNoReceiver()
+        }
+        scenario(sdk, "force close releases receiver") {
+            show()
+            window.forceClose()
+            verifyNoReceiver()
+        }
+        scenario(sdk, "registration uses constructor owner and preserves actions and flags") {
+            show()
+            val registration = application.receivers.values.singleOrNull()
+                ?: error("Receiver is not registered with constructor Application context")
+            check(service.receivers.isEmpty())
+            check(registration.filter.registeredActions == setOf(AirPodsNotifications.BATTERY_DATA, AirPodsNotifications.DISCONNECT_RECEIVERS))
+            check(registration.flags == Context.RECEIVER_EXPORTED)
+            check(service.sendBatteryBroadcast() == 1)
+            check(window.batteryUpdates == 3)
+        }
+        scenario(sdk, "disconnect callback releases its owner then normal close is safe") {
+            show()
+            check(service.broadcast(AirPodsNotifications.DISCONNECT_RECEIVERS) == 1)
+            check(receiverCount == 0)
+            check(service.broadcast(AirPodsNotifications.DISCONNECT_RECEIVERS) == 0)
+            window.close()
+            verifyNoReceiver()
+        }
+        scenario(sdk, "disconnect callback followed by force close leaves no receiver") {
+            show()
+            check(service.broadcast(AirPodsNotifications.DISCONNECT_RECEIVERS) == 1)
+            window.forceClose()
+            verifyNoReceiver()
+            check(application.unregisterCalls == 1 && service.unregisterCalls == 0)
+        }
+        scenario(sdk, "repeated show is gated and repeated close does not retain a receiver") {
+            check(show())
+            check(!show())
+            check(receiverCount == 1)
+            check(application.windowManager.addCalls == 1)
+            window.close()
+            window.close()
+            ViewPropertyAnimator.finishAll()
+            window.close()
+            verifyNoReceiver()
+        }
+        scenario(sdk, "replacement island has only its own battery subscriber") {
+            show()
+            window.close()
+            val replacement = IslandWindow(application)
+            show(replacement)
+            check(receiverCount == 1) { "Replacement inherited a receiver from the closed island" }
+            val oldUpdates = window.batteryUpdates
+            check(service.sendBatteryBroadcast() == 1)
+            check(window.batteryUpdates == oldUpdates)
+            check(replacement.batteryUpdates == 3)
+            ViewPropertyAnimator.finishAll()
+            replacement.forceClose()
+            verifyNoReceiver(replacement)
+        }
+        scenario(sdk, "background close releases receiver on Main") {
+            show()
+            Looper.background { window.close() }
+            check(receiverCount == 1)
+            Handler.advanceBy(0)
+            verifyNoReceiver()
+        }
+        scenario(sdk, "background force close releases receiver on Main") {
+            show()
+            Looper.background { window.forceClose() }
+            check(receiverCount == 1)
+            Handler.advanceBy(0)
+            verifyNoReceiver()
+        }
+        scenario(sdk, "one connected island after timeout and control socket replacement") {
+            service.checkConnected(service.socket)
+            check(application.windowManager.addCalls == 1)
+            Handler.advanceBy(4500)
+            ViewPropertyAnimator.finishAll()
+            check(receiverCount == 0)
+            service.checkConnected(service.socket)
+            service.socket = BluetoothSocket()
+            service.checkConnected(service.socket)
+            service.checkConnected()
+            check(application.windowManager.addCalls == 1)
+        }
+        scenario(sdk, "disconnection of the current Classic link allows the next connection") {
+            service.checkConnected()
+            service.disconnect("00:11:22:33:44:55")
+            service.disconnect(transport = BluetoothDevice.TRANSPORT_LE)
+            service.checkConnected()
+            check(application.windowManager.addCalls == 1)
+            service.disconnect(transport = if (sdk == 33) null else BluetoothDevice.TRANSPORT_BREDR)
+            service.socket = BluetoothSocket()
+            service.checkConnected(service.socket)
+            ViewPropertyAnimator.finishAll()
+            check(application.windowManager.addCalls == 2 && receiverCount == 1)
+        }
+        scenario(sdk, "queued requests from a retired link or control socket cannot consume the next show") {
+            Looper.background { service.checkConnected(service.socket) }
+            service.disconnect()
+            Handler.advanceBy(0)
+            check(application.windowManager.addCalls == 0)
+            Looper.background { service.checkConnected(service.socket) }
+            service.socket = BluetoothSocket()
+            Handler.advanceBy(0)
+            check(application.windowManager.addCalls == 0)
+            service.checkConnected(service.socket)
+            check(application.windowManager.addCalls == 1)
+        }
+        scenario(sdk, "failed attachment and absent overlay permission leave the show available") {
+            service.permitted = false
+            service.checkConnected()
+            check(application.windowManager.addCalls == 0)
+            service.permitted = true
+            application.windowManager.rejectAdd = true
+            service.checkConnected()
+            check(application.windowManager.addCalls == 1 && receiverCount == 0)
+            application.windowManager.rejectAdd = false
+            service.checkConnected()
+            service.checkConnected()
+            check(application.windowManager.addCalls == 2 && receiverCount == 1)
+        }
+        scenario(sdk, "transfer status can replace connected without rearming it") {
+            service.checkConnected()
+            service.showRouting(IslandType.MOVED_TO_REMOTE)
+            service.checkConnected()
+            ViewPropertyAnimator.finishAll()
+            check(application.windowManager.addCalls == 2 && receiverCount == 1)
+        }
+    }
+    println("$total scenarios, $failures failures")
+    check(failures == 0)
+}

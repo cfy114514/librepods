@@ -24,6 +24,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate the dispatch ref
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "main"
 
       - name: Validate the source build
         id: source
@@ -99,11 +105,11 @@ jobs:
           apk.rename(destination / name)
           (destination / 'SHA256SUMS.txt').write_text(f'{digest}  {name}\n')
           (destination / 'notes.txt').write_text(
-              '相对于 v1.0.4-airpods5.6 的回归验证更新。\n\n'
-              '- 补充首次 profile 请求没有回调时的连续超时、迟到回调和注册复用测试。\n'
-              '- 补充 A2DP/HEADSET 部分回调、十秒期限边界和旧请求隔离测试。\n'
-              '- 记录 Android 框架请求生命周期证据与安全恢复的限制。\n\n'
-              '应用蓝牙生产代码保持不变；本版本没有新增自动恢复或自动重试策略。\n\n'
+              'LibrePods Android preview release with the upstream Android/Rust branch synchronized.\n\n'
+              '- Refines the Apple-style and Material settings surfaces, accessibility semantics, and troubleshooting flow.\n'
+              '- Fixes asynchronous settings state synchronization for Adaptive Audio, Hearing Aid, speed choices, and onboarding permissions.\n'
+              '- Verifies the Android build, JVM tests, Android regression matrix, and lint on the source CI run.\n'
+              '- Adds a documented research boundary for AirPods case Play Sound and Apple Find My instead of exposing an unverified control.\n\n'
               '使用原包名与正式发布证书；源构建的单元测试、Lint、Debug/Release 构建全部通过。\n\n'
               '未进行真实 AirPods 设备验证；受控 JVM 测试不等同于真实 Binder 或厂商系统验证。\n'
               '十秒期限结束的是应用侧连接尝试，不代表设备已物理连接或底层注册已取消。\n\n'
@@ -122,6 +128,6 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" release-output/*.apk release-output/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --latest \
-            --title "LibrePods $RELEASE_TAG — profile 生命周期回归验证" \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease \
+            --title "LibrePods $RELEASE_TAG — Android UI and stability preview" \
             --notes-file release-output/notes.txt

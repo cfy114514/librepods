@@ -19,18 +19,10 @@
 package me.kavishdevar.librepods.data
 
 import android.os.Parcelable
-import android.util.Log
 import kotlinx.parcelize.Parcelize
-
-// TODO: Remove everything but Battery-related stuff
-
-enum class Enums(val value: ByteArray) {
-    NOISE_CANCELLATION(byteArrayOf(0x0d)),
-    PREFIX(byteArrayOf(0x04, 0x00, 0x04, 0x00)),
-    SETTINGS(byteArrayOf(0x09, 0x00)),
-    NOISE_CANCELLATION_PREFIX(PREFIX.value + SETTINGS.value + NOISE_CANCELLATION.value),
-    CONVERSATION_AWARENESS_RECEIVE_PREFIX(PREFIX.value + byteArrayOf(0x4b, 0x00, 0x02, 0x00)),
-}
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.bluetooth.EarDetectionReading
+import me.kavishdevar.librepods.bluetooth.NativeAacp
 
 object BatteryComponent {
     const val LEFT = 4
@@ -67,12 +59,26 @@ data class Battery(val component: Int, val level: Int, val status: Int) : Parcel
     }
 }
 
-enum class NoiseControlMode {
-    OFF,  NOISE_CANCELLATION, TRANSPARENCY, ADAPTIVE
+internal fun batteryReadingsFromWireSlots(slots: IntArray): List<Battery> = List(3) { index ->
+    val offset = 3 * index
+    Battery(slots[offset], slots[offset + 1], slots[offset + 2])
 }
 
-internal fun ByteArray.hasPrefix(prefix: ByteArray): Boolean =
-    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+enum class NoiseControlMode(val englishLabel: String, val labelRes: Int, val iconRes: Int, val descriptionRes: Int) {
+    OFF("Off", R.string.off, R.drawable.noise_cancellation, R.string.listening_mode_off_description),
+    NOISE_CANCELLATION("Noise Cancellation", R.string.noise_cancellation, R.drawable.noise_cancellation,
+        R.string.listening_mode_noise_cancellation_description),
+    TRANSPARENCY("Transparency", R.string.transparency, R.drawable.transparency, R.string.listening_mode_transparency_description),
+    ADAPTIVE("Adaptive", R.string.adaptive, R.drawable.adaptive, R.string.listening_mode_adaptive_description);
+
+    val wireValue: Int get() = ordinal + 1
+    val bit: Int get() = 1 shl ordinal
+
+    companion object {
+        internal val displayOrder = listOf(OFF, TRANSPARENCY, ADAPTIVE, NOISE_CANCELLATION)
+        fun fromWire(value: Int): NoiseControlMode? = entries.getOrNull(value - 1)
+    }
+}
 
 class AirPodsNotifications {
     companion object {
@@ -92,77 +98,32 @@ class AirPodsNotifications {
     }
 
     class EarDetection {
-        private val notificationBit = 6.toByte()
-        private val notificationPrefix = Enums.PREFIX.value + notificationBit
-
         var status: List<Byte> = listOf(0x01, 0x01)
 
-        fun setStatus(data: ByteArray) {
-            if (!isEarDetectionData(data)) return
-            status = listOf(data[6], data[7])
+        internal fun updateStatus(reading: EarDetectionReading) {
+            if (reading.hasStandardStatus) status = listOf(reading.left, reading.right)
         }
 
-        fun isEarDetectionData(data: ByteArray): Boolean {
-            if (data.size != 8) {
-                return false
-            }
-            return data.hasPrefix(notificationPrefix)
-        }
     }
 
     class ANC {
-        private val notificationPrefix = Enums.NOISE_CANCELLATION_PREFIX.value
-
         var status: Int = 1
             private set
 
-        fun isANCData(data: ByteArray): Boolean {
-            if (data.size != 11) {
-                return false
-            }
-            return data.hasPrefix(notificationPrefix)
+        internal fun updateStatus(value: Byte) { status = value.toInt() }
+
+        val name: String get() = when (val mode = NoiseControlMode.fromWire(status)) {
+            NoiseControlMode.NOISE_CANCELLATION -> "ON"
+            null -> "UNKNOWN"
+            else -> mode.name
         }
-
-        fun setStatus(data: ByteArray) {
-            when (data.size) {
-                // if the whole packet is given
-                11 -> {
-                    status = data[7].toInt()
-                }
-                // if only the data is given
-                1 -> {
-                    status = data[0].toInt()
-                }
-                // if the value of control command is given
-                4 -> {
-                    status = data[0].toInt()
-                }
-                else -> {
-                    Log.d("ANC", "Invalid ANC data size: ${data.size}")
-                }
-            }
-        }
-
-        val name: String get() =
-            when (status) {
-                1 -> "OFF"
-                2 -> "ON"
-                3 -> "TRANSPARENCY"
-                4 -> "ADAPTIVE"
-                else -> "UNKNOWN"
-            }
-
     }
 
     class BatteryNotification {
-        private val notificationPrefix = byteArrayOf(0x04, 0x00, 0x04, 0x00, 0x04, 0x00)
-        private var first: Battery = Battery(BatteryComponent.LEFT, 0, BatteryStatus.DISCONNECTED)
-        private var second: Battery = Battery(BatteryComponent.RIGHT, 0, BatteryStatus.DISCONNECTED)
-        private var case: Battery = Battery(BatteryComponent.CASE, 0, BatteryStatus.DISCONNECTED)
-
-        fun isBatteryData(data: ByteArray): Boolean {
-            return data.size == 22 && data.hasPrefix(notificationPrefix)
-        }
+        private val packetReadings = IntArray(3 * 3)
+        // Publish all three components in display order after each complete update.
+        private val readings = Array(batteryComponents.size) { Battery(batteryComponents[it], 0, BatteryStatus.DISCONNECTED) }
+        @Volatile private var snapshot = java.util.List.copyOf(readings.asList())
 
         @Synchronized fun setBatteryDirect(
             leftLevel: Int,
@@ -172,100 +133,56 @@ class AirPodsNotifications {
             caseLevel: Int,
             caseCharging: Boolean
         ) {
-            first = validBattery(first, BatteryComponent.LEFT, leftLevel, if (leftCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
-            second = validBattery(second, BatteryComponent.RIGHT, rightLevel, if (rightCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
-            case = validBattery(case, BatteryComponent.CASE, caseLevel, if (caseCharging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
+            updateDirect(BatteryComponent.LEFT, leftLevel, leftCharging)
+            updateDirect(BatteryComponent.RIGHT, rightLevel, rightCharging)
+            updateDirect(BatteryComponent.CASE, caseLevel, caseCharging)
+            publishSnapshot()
         }
 
-        private fun validBattery(previous: Battery, component: Int, level: Int, status: Int): Battery =
-            if (level in 0..100) Battery(component, level, status)
-            else previous.copy(status = BatteryStatus.DISCONNECTED)
-
-        @Synchronized fun setBattery(data: ByteArray) {
-            if (data.size != 22) {
-                return
-            }
-//            first = if (data[10].toInt() == BatteryStatus.DISCONNECTED) {
-//                Battery(first.component, first.level, data[10].toInt())
-//            } else {
-//                Battery(data[7].toInt(), data[9].toInt(), data[10].toInt())
-//            }
-//            second = if (data[15].toInt() == BatteryStatus.DISCONNECTED) {
-//                Battery(second.component, second.level, data[15].toInt())
-//            } else {
-//                Battery(data[12].toInt(), data[14].toInt(), data[15].toInt())
-//            }
-//            case = if (data[20].toInt() == BatteryStatus.DISCONNECTED && case.status != BatteryStatus.DISCONNECTED) {
-//                Battery(case.component, case.level, data[20].toInt())
-//            } else {
-//                Battery(data[17].toInt(), data[19].toInt(), data[20].toInt())
-//            }
-//            sometimes it shows battery as -1%, just skip all that and set it normally
-            // Components may arrive in either order. Invalid/sentinel readings
-            // preserve the last valid percentage and mark that component unavailable.
-            for (offset in listOf(7, 12, 17)) {
-                val component = data[offset].toInt() and 0xFF
-                val level = data[offset + 2].toInt() and 0xFF
-                val status = data[offset + 3].toInt() and 0xFF
-                when (component) {
-                    BatteryComponent.LEFT -> first = validBattery(first, component, level, status)
-                    BatteryComponent.RIGHT -> second = validBattery(second, component, level, status)
-                    BatteryComponent.CASE -> case = validBattery(case, component, level, status)
-                }
+        private fun updateDirect(component: Int, level: Int, charging: Boolean) {
+            update(component, level) {
+                Battery(component, level, if (charging) BatteryStatus.CHARGING else BatteryStatus.NOT_CHARGING)
             }
         }
 
-        /** Keep percentages for history consumers, but never label a previous link as current. */
+        private inline fun update(component: Int, level: Int, valid: () -> Battery) {
+            val index = batteryComponents.indexOf(component)
+            if (index < 0) return
+            if (level in 0..100) readings[index] = valid() else invalidate(index)
+        }
+
+        private fun invalidate(index: Int) {
+            val reading = readings[index]
+            if (reading.status != BatteryStatus.DISCONNECTED) readings[index] = reading.copy(status = BatteryStatus.DISCONNECTED)
+        }
+
+        private fun publishSnapshot() {
+            val previous = snapshot
+            if (readings.indices.any { readings[it] != previous[it] }) {
+                snapshot = java.util.List.copyOf(readings.asList())
+            }
+        }
+
+        /** Atomically update live state and return the original readings for history. */
+        @Synchronized internal fun updateFromPacket(data: ByteArray, decodedReadings: List<Battery>? = null): List<Battery> {
+            val received = decodedReadings ?: run {
+                if (!NativeAacp.decodeBatteryReadings(data, packetReadings)) return emptyList()
+                batteryReadingsFromWireSlots(packetReadings)
+            }
+            if (received.isEmpty()) return received
+            for (reading in received) {
+                update(reading.component, reading.level) { reading }
+            }
+            publishSnapshot()
+            return received
+        }
+
+        /** Retain the last valid percentages for history consumers. */
         @Synchronized fun invalidate() {
-            first = first.copy(status = BatteryStatus.DISCONNECTED)
-            second = second.copy(status = BatteryStatus.DISCONNECTED)
-            case = case.copy(status = BatteryStatus.DISCONNECTED)
+            for (index in readings.indices) invalidate(index)
+            publishSnapshot()
         }
 
-        @Synchronized fun getBattery(): List<Battery> {
-            val left = if (first.component == BatteryComponent.LEFT) first else second
-            val right = if (first.component == BatteryComponent.LEFT) second else first
-            return listOf(left, right, case)
-        }
+        fun getBattery(): List<Battery> = snapshot
     }
-
-    class ConversationalAwarenessNotification {
-        @Suppress("PrivatePropertyName")
-        private val NOTIFICATION_PREFIX = Enums.CONVERSATION_AWARENESS_RECEIVE_PREFIX.value
-
-        var status: Byte = 0
-            private set
-
-        fun isConversationalAwarenessData(data: ByteArray): Boolean {
-            if (data.size != 10) {
-                return false
-            }
-            return data.hasPrefix(NOTIFICATION_PREFIX)
-        }
-
-        fun setData(data: ByteArray): Boolean {
-            if (!isConversationalAwarenessData(data)) return false
-            status = data[9]
-            return true
-        }
-    }
-}
-
-fun isHeadTrackingData(data: ByteArray): Boolean {
-    if (data.size <= 60) return false
-
-    val prefixPattern = byteArrayOf(
-        0x04, 0x00, 0x04, 0x00, 0x17, 0x00, 0x00, 0x00,
-        0x10, 0x00
-    )
-
-    for (i in prefixPattern.indices) {
-        if (data[i] != prefixPattern[i]) return false
-    }
-
-    if (data[10] != 0x44.toByte() && data[10] != 0x45.toByte()) return false
-
-    if (data[11] != 0x00.toByte()) return false
-
-    return true
 }

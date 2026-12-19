@@ -14,7 +14,7 @@ class MediaInformationTest {
 
     @Test fun normalizedSelfIsNeverChosenAsTheTargetHost() {
         val manager = manager(self.lowercase(), other)
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, true)),
+        assertArrayEquals(RoutingFixture.PLAYING.packet(other, self),
             manager.createMediaInformationData(self.lowercase(), true))
     }
 
@@ -26,7 +26,7 @@ class MediaInformationTest {
 
     @Test fun malformedHostIsSkippedWithoutCrashingOrAddressingSelf() {
         val manager = manager("invalid", self, other.lowercase())
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, false)),
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self),
             manager.createMediaInformationData(self, false))
     }
 
@@ -35,8 +35,20 @@ class MediaInformationTest {
         val playing = manager.createMediaInformationData(self, true)!!
         val stopped = manager.createMediaInformationData(self, false)!!
         assertFalse(playing.contentEquals(stopped))
-        assertArrayEquals(manager.createDataPacket(manager.createMediaInformationPacket(self, other, false)), stopped)
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self), stopped)
         manager.resetDeviceState()
         assertNull(manager.createMediaInformationData(self, true))
+    }
+
+    @Test fun firstValidHostUsesJvmTrimAndKeepsUppercaseSourceBytes() {
+        val later = "11:22:33:44:55:66"
+        val manager = manager(
+            "\u0085$later", "\u001C${self.lowercase()}\u001F", "\u2007${other.lowercase()}\u00A0",
+            "$later\u202F", "$other\uD800"
+        )
+        val source = "\u001E${self.lowercase()}\u2007"
+        assertArrayEquals(RoutingFixture.PLAYING.packet(other, self), manager.createMediaInformationData(source, true))
+        assertArrayEquals(RoutingFixture.STOPPED.packet(other, self), manager.createMediaInformationData(source, false))
+        assertNull(manager.createMediaInformationData("\u0085$self", false))
     }
 }

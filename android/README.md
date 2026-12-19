@@ -34,6 +34,22 @@ you can install the root module. This is optional and only provides extra featur
 > [!IMPORTANT]
 > When using the root module, do not install the Play Store version. There might be issues because of the signature mismatch between the Play Store version and the root module.
 
+## Building the Android Rust branch
+
+This branch ships the `librepods_core` Rust library inside the FOSS and Play apps. Its JNI entry points handle hearing settings, BLE advertisement status, head-motion reports and orientation calibration, head-gesture recognition, equalizer commands and editing, streaming speech audio, boot broadcasts, battery display selection and release-card geometry. Android components and Compose screens call the library from Kotlin.
+
+Install rustup alongside the Android SDK, NDK and Java toolchain. The toolchain file in `app/src/main/rust` selects the compiler and targets for arm64-v8a, armeabi-v7a, x86 and x86_64. The first build downloads the targets and the dependencies pinned in Cargo.lock.
+
+From the Android directory, run
+
+```sh
+./gradlew assembleFossDebug testFossDebugUnitTest
+./gradlew assemblePlayDebug testPlayDebugUnitTest
+(cd app/src/main/rust && cargo test --locked)
+```
+
+Gradle builds the Android libraries for the APK and a separate host library for JVM tests. To replay BLE scan ordering or compare release-card drawing commands on the host, run `python3 tests/ble-scan-ordering/run.py` or `python3 tests/card-shape/run.py` after the first build.
+
 ## Nightly/Development Builds
 
 Want to try the latest features before they're officially released? You can grab nightly builds from the [latest nightly release](https://github.com/kavishdevar/librepods/releases?q=nightly).

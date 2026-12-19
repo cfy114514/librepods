@@ -1,22 +1,13 @@
 package me.kavishdevar.librepods.utils
 
-import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.CoroutineDispatcher
+import me.kavishdevar.librepods.QueuedTestDispatcher
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.*
 import org.junit.Test
 
 class CoalescedWorkSessionTest {
-    private class Dispatcher : CoroutineDispatcher() {
-        val queued = ArrayDeque<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { queued.addLast(block) }
-        fun drain() {
-            var remaining = 100
-            while (queued.isNotEmpty()) { check(remaining-- > 0); queued.removeFirst().run() }
-        }
-    }
     private class Window {
         val waiting = ArrayDeque<CancellableContinuation<Unit>>()
         val durations = mutableListOf<Long>()
@@ -27,14 +18,15 @@ class CoalescedWorkSessionTest {
         fun finish() { waiting.removeFirst().resume(Unit) }
     }
 
+    private val dispatcher = QueuedTestDispatcher(100)
+
     @Test fun aHundredThousandRequestsKeepOneWorkerAndPublishCurrentStateOnce() {
-        val dispatcher = Dispatcher()
         val window = Window()
         val observed = mutableListOf<Int>()
         var current = 0
         val session = CoalescedWorkSession(dispatcher, pause = window::pause) { observed.add(current) }
         repeat(50_000) { current = it; assertTrue(session.request()) }
-        assertEquals(1, dispatcher.queued.size)
+        assertEquals(1, dispatcher.queuedTasks)
         dispatcher.drain()
         repeat(50_000) { current = it + 50_000; assertTrue(session.request()) }
         assertEquals(listOf(100L), window.durations)
@@ -46,7 +38,6 @@ class CoalescedWorkSessionTest {
     }
 
     @Test fun changesArrivingDuringPublicationProduceExactlyOneFollowUp() {
-        val dispatcher = Dispatcher()
         val window = Window()
         var publications = 0
         lateinit var session: CoalescedWorkSession
@@ -65,7 +56,6 @@ class CoalescedWorkSessionTest {
     }
 
     @Test fun closeCancelsThePendingWindowAndRejectsFurtherRefreshes() {
-        val dispatcher = Dispatcher()
         val window = Window()
         var publications = 0
         val session = CoalescedWorkSession(dispatcher, pause = window::pause) { publications++ }
@@ -77,7 +67,6 @@ class CoalescedWorkSessionTest {
     }
 
     @Test fun aTransientPublicationFailureDoesNotStrandLaterRequests() {
-        val dispatcher = Dispatcher()
         val window = Window()
         val errors = mutableListOf<Exception>()
         var attempts = 0
@@ -92,7 +81,6 @@ class CoalescedWorkSessionTest {
     }
 
     @Test fun closingOldSessionDoesNotDropAReplacementRefresh() {
-        val dispatcher = Dispatcher()
         val observed = mutableListOf<String>()
         val old = CoalescedWorkSession(dispatcher, pause = {}) { observed.add("old") }
         old.request(); old.close()

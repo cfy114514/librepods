@@ -34,6 +34,28 @@ class TranslationSessionsTest {
         assertEquals(listOf(TranslationLine(1, "hello")), sessions.state.value.lines)
         assertTrue(current.active)
     }
+    @Test fun explicitNullAndRepeatedStopsKeepTranslationStatusAndTranscriptSemantics() {
+        val sessions = TranslationSessions()
+        val lease = sessions.begin(pair, TranslationOutput.CAPTIONS)!!
+        val line = TranslationLine(1, "hello", "你好")
+        sessions.addLine(lease, line)
+        sessions.partial(lease, "unfinished phrase")
+        assertNull(sessions.stop(lease = null, error = TranslationError.PERMISSION))
+        assertTrue(lease.active)
+        assertEquals("unfinished phrase", sessions.state.value.partial)
+
+        assertSame(lease, sessions.stop(error = TranslationError.TIMEOUT))
+        assertSame(lease, sessions.find(lease.id))
+        assertEquals("", sessions.state.value.partial)
+        sessions.stop(lease, TranslationError.SERVICE)
+        sessions.stop(lease)
+        sessions.finish(lease)
+
+        assertNull(sessions.find(lease.id))
+        assertEquals(TranslationPhase.IDLE, sessions.state.value.phase)
+        assertEquals(TranslationError.SERVICE, sessions.state.value.error)
+        assertEquals(listOf(line), sessions.state.value.lines)
+    }
     @Test fun transcriptMemoryAndPreviewRemainBoundedDuringLongSessions() {
         val sessions = TranslationSessions()
         val lease = sessions.begin(pair, TranslationOutput.CAPTIONS)!!

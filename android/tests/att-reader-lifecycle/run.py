@@ -1,49 +1,56 @@
 #!/usr/bin/env python3
 """Run ATT JVM tests with Java and cached Kotlin >= 2.2; no Gradle or downloads."""
-import argparse
-import os
 from pathlib import Path
-import shutil
-import subprocess
-import tempfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from regression_jvm import between, print_sources, run
 
 
-def main():
-    here = Path(__file__).resolve().parent
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--android-root", type=Path, default=here.parents[1])
-    parser.add_argument("--compiler-lib", type=Path, help="Gradle distribution lib directory containing Kotlin compiler jars")
-    options = parser.parse_args()
-    compiler_lib = options.compiler_lib
-    if compiler_lib is None:
-        roots = [Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")), Path("/workspace/gradle-cache")]
-        compilers = sorted({jar for root in roots for jar in root.glob("wrapper/dists/gradle-*-bin/*/gradle-*/lib/kotlin-compiler-embeddable-*.jar")})
-        if not compilers:
-            parser.error("No cached Kotlin compiler found; set GRADLE_USER_HOME or --compiler-lib. This script downloads nothing.")
-        compiler_lib = compilers[-1].parent
-    java = shutil.which("java")
-    if not java:
-        parser.error("java is required")
-    source = options.android_root.resolve() / "app/src/main/java/me/kavishdevar/librepods"
-    sources = [source / "bluetooth/ATTManager.kt", source / "bluetooth/AttResponseMailbox.kt",
+def collect_sources(here, source, args, build):
+    manager = source / "bluetooth/ATTManager.kt"
+    service = source / "services/AirPodsService.kt"
+    sources = [manager, source / "bluetooth/AttResponseMailbox.kt",
                source / "bluetooth/BoundPacketWriter.kt", source / "utils/OwnedCallbackSlot.kt"]
-    sources += sorted((here / "stubs").glob("*.kt")) + [here / "AttReaderLifecycleRegression.kt"]
-    for path in sources:
-        if not path.is_file():
-            parser.error(f"Missing source: {path}")
-    library_jars = [*compiler_lib.glob("kotlin-stdlib-*.jar"), *compiler_lib.glob("annotations-*.jar")]
-    classpath = os.pathsep.join(map(str, library_jars))
-    with tempfile.TemporaryDirectory(prefix="librepods-att-jvm-") as build:
-        classes = Path(build) / "classes"
-        compile_command = [java, "-cp", str(compiler_lib / "*"), "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
-                           "-no-stdlib", "-no-reflect", "-nowarn", "-classpath", classpath,
-                           "-d", str(classes), *map(str, sources)]
-        print(f"Compiling production source: {sources[0]}", flush=True)
-        subprocess.run(compile_command, check=True)
-        run = subprocess.run([java, "-cp", os.pathsep.join([str(classes), classpath]),
-                              "me.kavishdevar.librepods.bluetooth.AttReaderLifecycleRegressionKt"])
-        raise SystemExit(run.returncode)
+    # Keep old source snapshots compilable, with their original unbound eager read.
+    if "forceRefresh: Boolean = false" in manager.read_text(encoding="utf-8"):
+        read = "manager.getCharacteristicIfCurrent(lease, handle, { true }, forceRefresh, timeoutMillis)"
+    else:
+        read = ("if (forceRefresh) manager.readCharacteristic(handle, timeoutMillis)\n"
+                "    else manager.getCharacteristicIfCurrent(lease, handle) { true }")
+    adapter = build / "AttReaderTestApi.kt"
+    adapter.write_text(
+        "package me.kavishdevar.librepods.bluetooth\n\n"
+        "internal fun readForFixture(manager: ATTManagerv2, lease: ATTManagerv2.ReaderLease,\n"
+        "    handle: ATTHandles, forceRefresh: Boolean, timeoutMillis: Long): ByteArray? =\n"
+        f"    {read}\n",
+        encoding="utf-8",
+    )
+    warmup_source = between(
+        service.read_text(encoding="utf-8"), "                broadcastToApp(AirPodsNotifications.AIRPODS_ATT_CONNECTED)",
+        "            }\n        } catch (e: Exception) {\n            if (connectionAttempts.isCurrent(connection)"
+    )
+    warmup = build / "AttStartupWarmup.kt"
+    warmup.write_text(
+        "package me.kavishdevar.librepods.bluetooth\n"
+        "import android.bluetooth.BluetoothSocket\n\n"
+        "private object AirPodsNotifications { const val AIRPODS_ATT_CONNECTED = \"att-connected\" }\n"
+        "internal fun warmupForFixture(attManager: ATTManagerv2, attSocket: BluetoothSocket, markConnected: () -> Unit) {\n"
+        "    val isActive = true\n"
+        "    fun isCurrentAttConnection(socket: BluetoothSocket) = BluetoothConnectionManager.attSocket === socket\n"
+        "    fun isCurrentConnection() = isCurrentAttConnection(attSocket)\n"
+        "    fun broadcastToApp(action: String) { check(action == AirPodsNotifications.AIRPODS_ATT_CONNECTED); markConnected() }\n"
+        "    run launch@ {\n"
+        f"{warmup_source}\n"
+        "    }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    sources += sorted((here / "stubs").glob("*.kt")) + [here / "AttReaderLifecycleRegression.kt", adapter, warmup]
+    print_sources(manager, service)
+    return sources
 
 
 if __name__ == "__main__":
-    main()
+    run(__file__, __doc__, "me.kavishdevar.librepods.bluetooth.AttReaderLifecycleRegressionKt", collect_sources,
+        rust_bridge="bluetooth/NativeAtt.kt")

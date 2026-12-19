@@ -61,3 +61,5 @@ service 15; legacy requests for 14/16 only returned acknowledgements without
 motion. Passing this harness proves request/packet handling under those inputs,
 not sustained AirPods 5 sampling, service-ID changes on real firmware, or the
 hardware meaning of an old service ID after rediscovery.
+
+On the Android Rust branch, the harness links the host Rust library and exercises the same motion-report decoder used by the APK. Run a Gradle build once to cache the Rust toolchain and Cargo dependencies.

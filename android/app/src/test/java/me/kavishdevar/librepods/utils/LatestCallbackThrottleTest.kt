@@ -25,8 +25,9 @@ class LatestCallbackThrottleTest {
         }
     }
 
+    private val clock = Clock()
+
     @Test fun continuousCallbacksHaveBoundedWorkAndDoNotStarveTheLastState() {
-        val clock = Clock()
         val observed = mutableListOf<Pair<Long, Int>>()
         val throttle = LatestCallbackThrottle(300, { clock.now }, clock::schedule) {
             value: Int -> observed.add(clock.now to value)
@@ -42,7 +43,6 @@ class LatestCallbackThrottleTest {
     }
 
     @Test fun newCallbacksCannotPushBackTheExistingDeadline() {
-        val clock = Clock()
         val observed = mutableListOf<Int>()
         val throttle = LatestCallbackThrottle(300, { clock.now }, clock::schedule, observed::add)
         throttle.offer(1)
@@ -54,7 +54,6 @@ class LatestCallbackThrottleTest {
     }
 
     @Test fun closeInvalidatesAlreadyDispatchedCallbacksAndDoesNotCancelANewOwner() {
-        val clock = Clock()
         val observed = mutableListOf<String>()
         val old = LatestCallbackThrottle(300, { clock.now }, clock::schedule, observed::add)
         old.offer("first"); old.offer("old pending")
@@ -70,7 +69,6 @@ class LatestCallbackThrottleTest {
     }
 
     @Test fun anEarlyWakeupReschedulesOnceUntilTheIntervalHasPassed() {
-        val clock = Clock()
         val observed = mutableListOf<Int>()
         val throttle = LatestCallbackThrottle(300, { clock.now }, clock::schedule, observed::add)
         throttle.offer(1); throttle.offer(2)
@@ -85,7 +83,6 @@ class LatestCallbackThrottleTest {
     }
 
     @Test fun reentrantOfferIsKeptAsTheNextState() {
-        val clock = Clock()
         val observed = mutableListOf<Int>()
         lateinit var throttle: LatestCallbackThrottle<Int>
         throttle = LatestCallbackThrottle(300, { clock.now }, clock::schedule) {

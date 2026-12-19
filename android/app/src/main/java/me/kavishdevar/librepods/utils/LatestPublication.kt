@@ -40,7 +40,7 @@ internal class LatestPublication<V : Any>(
     internal class Lease<V : Any>(private val parent: LatestPublication<V>, private val token: Any) : Closeable {
         private val closed = AtomicBoolean()
         fun offer(value: V, valid: () -> Boolean): Boolean = !closed.get() && parent.offer(token, value, valid)
-        fun clear(): Boolean = !closed.get() && parent.erase(token)
+        fun clear(): Boolean = !closed.get() && parent.offer(token, null) { true }
         override fun close() { if (closed.compareAndSet(false, true)) parent.release(token) }
     }
 
@@ -52,7 +52,7 @@ internal class LatestPublication<V : Any>(
         Lease(this, token)
     }
 
-    private fun offer(token: Any, value: V, valid: () -> Boolean): Boolean = synchronized(lock) {
+    private fun offer(token: Any, value: V?, valid: () -> Boolean): Boolean = synchronized(lock) {
         if (closed || owner !== token) false else enqueue(Request(token, value, valid))
     }
 
@@ -61,10 +61,6 @@ internal class LatestPublication<V : Any>(
             owner = null
             enqueue(Request(token, null) { true })
         }
-    }
-
-    private fun erase(token: Any): Boolean = synchronized(lock) {
-        if (closed || owner !== token) false else enqueue(Request(token, null) { true })
     }
 
     private fun enqueue(request: Request<V>): Boolean {

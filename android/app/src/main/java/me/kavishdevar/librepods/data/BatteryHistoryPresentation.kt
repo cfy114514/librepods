@@ -25,13 +25,12 @@ internal fun batteryHistoryPresentation(
 ): BatteryHistoryPresentation {
     val boundedDays = days.coerceIn(1, 30)
     // Eligibility uses original millisecond timestamps, before any display formatting.
-    val available = displayBatteries(address, emptyList(), false, history, enabled, now,
+    val selection = selectDisplayBatteries(address, emptyList(), false, history, enabled, now,
         boundedDays * 86_400_000L)
+    val available = selection.readings
     val readings = available.map { HistoricalBatteryText(it.component, it.level,
         if (includeReadingTimes) it.observedAt?.let { time -> formatTime(it.component, time) } else null) }
-    val oldestIndex = available.indices.filter { available[it].observedAt != null }
-        .minByOrNull { available[it].observedAt!! }
-    val oldest = oldestIndex?.let { index ->
+    val oldest = selection.oldestHistoryIndex?.let { index ->
         if (includeReadingTimes) readings[index].reportedAt
         else formatTime(available[index].component, available[index].observedAt!!)
     }

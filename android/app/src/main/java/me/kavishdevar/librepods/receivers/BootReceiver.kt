@@ -16,27 +16,20 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.receivers
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlin.io.encoding.ExperimentalEncodingApi
-import me.kavishdevar.librepods.services.AirPodsService
-import me.kavishdevar.librepods.utils.SleepTimerManager
 
-class BootReceiver: BroadcastReceiver() {
-    override fun onReceive(context: Context?, intent: Intent?) {
-        val appContext = context ?: return
-        val action = intent?.action
-        if (action != Intent.ACTION_MY_PACKAGE_REPLACED && action != Intent.ACTION_BOOT_COMPLETED &&
-            action != Intent.ACTION_TIME_CHANGED) return
-        // Retire overdue/pending reboot tasks before startup can request a timer delivery.
-        SleepTimerManager.restore(appContext, afterReboot = action == Intent.ACTION_BOOT_COMPLETED)
-        if (action != Intent.ACTION_TIME_CHANGED) try {
-            appContext.startForegroundService(Intent(appContext, AirPodsService::class.java))
-        } catch (e: Exception) { e.printStackTrace() }
+class BootReceiver : BroadcastReceiver() {
+    companion object {
+        init { System.loadLibrary("librepods_core") }
     }
+
+    override fun onReceive(context: Context?, intent: Intent?) {
+        if (context != null) dispatch(context, intent?.action)
+    }
+
+    private external fun dispatch(context: Context, action: String?)
 }

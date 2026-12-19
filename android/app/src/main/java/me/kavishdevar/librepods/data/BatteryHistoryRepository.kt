@@ -19,18 +19,17 @@ internal class BatteryHistoryRepository(
     private val wallTime: () -> Long, private val onError: (Exception) -> Unit = {},
     private val load: (() -> BatteryHistorySnapshot)? = null
 ) : Closeable {
-    private class LoadAttempt { val done = CountDownLatch(1) }
-    private data class Write(val owner: Any, val snapshot: BatteryHistorySnapshot, val force: Boolean)
+    private class Write(val owner: Lease, val snapshot: BatteryHistorySnapshot, val force: Boolean)
     private val lock = Any()
-    private var latest = initial
     private val state = MutableStateFlow(initial)
+    private val latest get() = state.value
     val snapshots: StateFlow<BatteryHistorySnapshot> = state.asStateFlow()
     private var loaded = load == null
-    private var loading: LoadAttempt? = null
+    private var loading: CountDownLatch? = null
     private var closed = false
     private var canMergeInitial = true
     private val loadScope = CoroutineScope(SupervisorJob() + dispatcher)
-    private var owner: Any? = null
+    private var owner: Lease? = null
     private var desired: Write? = null
     private var forceRequired = false
     private val persistence = BatteryHistoryPersistence()
@@ -39,16 +38,14 @@ internal class BatteryHistoryRepository(
             if (owner !== request.owner || desired !== request) return@KeyedWorkSession
             persistence.shouldSave(request.snapshot, elapsed(), request.force)
         }
-        if (needed) {
-            save(request.snapshot)
-            synchronized(lock) {
+        if (needed) save(request.snapshot)
+        synchronized(lock) {
+            if (needed) {
                 // A successful old call describes the actual file; the serial successor then
                 // compares against it and overwrites it when its accepted state differs.
                 persistence.saved(request.snapshot, elapsed())
                 if (owner === request.owner && desired?.snapshot == request.snapshot) forceRequired = false
-            }
-        } else synchronized(lock) {
-            if (desired === request && request.force) forceRequired = false
+            } else if (desired === request && request.force) forceRequired = false
         }
     }
 
@@ -58,11 +55,11 @@ internal class BatteryHistoryRepository(
     }
 
     /** Only one load attempt; a later explicit consumer/report can retry a failed read. */
-    private fun requestLoad(): LoadAttempt? {
+    private fun requestLoad(): CountDownLatch? {
         val attempt = synchronized(lock) {
             if (loaded || closed) return null
             loading?.let { return it }
-            LoadAttempt().also { loading = it }
+            CountDownLatch(1).also { loading = it }
         }
         loadScope.launch {
             try {
@@ -72,14 +69,14 @@ internal class BatteryHistoryRepository(
                     // Keep the disk snapshot as the successful baseline, then overlay only
                     // reports from its still-current peer. A pre-load peer change discards it.
                     if (disk.address.isNotBlank()) persistence.saved(disk, elapsed())
-                    latest = when {
+                    val merged = when {
                         latest.address.isBlank() -> disk
                         canMergeInitial && latest.address == disk.address ->
                             latest.copy(readings = disk.readings + latest.readings)
                         else -> latest
                     }
                     loaded = true
-                    state.value = latest
+                    state.value = merged
                     owner?.let { if (!persistence.isSaved(latest)) enqueue(it) }
                 }
             } catch (error: Exception) {
@@ -89,23 +86,23 @@ internal class BatteryHistoryRepository(
             }
         }.invokeOnCompletion {
             synchronized(lock) { if (loading === attempt) loading = null }
-            attempt.done.countDown()
+            attempt.countDown()
         }
         return attempt
     }
 
     /** For IO publishers that need the initial file before rendering, never a UI read. */
     fun loadedSnapshot(): BatteryHistorySnapshot {
-        requestLoad()?.done?.await()
+        requestLoad()?.await()
         return snapshot()
     }
 
     fun requestInitialLoad() { requestLoad() }
 
-    internal class Lease(private val parent: BatteryHistoryRepository, private val token: Any) : Closeable {
+    internal class Lease(private val parent: BatteryHistoryRepository) : Closeable {
         private var closed = false
-        @Synchronized fun record(address: String, batteries: List<Battery>): Boolean = !closed && parent.record(token, address, batteries)
-        @Synchronized fun flush(): Boolean = !closed && parent.flush(token)
+        @Synchronized fun record(address: String, batteries: List<Battery>): Boolean = !closed && parent.record(this, address, batteries)
+        @Synchronized fun flush(): Boolean = !closed && parent.flush(this)
         @Synchronized override fun close() { closed = true }
     }
 
@@ -113,45 +110,43 @@ internal class BatteryHistoryRepository(
 
     fun claim(): Lease {
         val lease = synchronized(lock) {
-            val token = Any()
-            owner = token
+            val next = Lease(this)
+            owner = next
             forceRequired = true
-            if (!persistence.isSaved(latest)) enqueue(token)
-            Lease(this, token)
+            if (!persistence.isSaved(latest)) enqueue(next)
+            next
         }
         requestLoad()
         return lease
     }
 
-    private fun record(token: Any, address: String, batteries: List<Battery>): Boolean {
+    private fun record(lease: Lease, address: String, batteries: List<Battery>): Boolean = withWriter(lease) {
+        val updated = latest.merge(address, batteries, wallTime())
+        if (updated == latest) return false
+        if (!loaded && latest.address.isNotBlank() && latest.address != updated.address) canMergeInitial = false
+        state.value = updated
+        enqueue(lease)
+        true
+    }
+
+    private fun flush(lease: Lease): Boolean = withWriter(lease) {
+        forceRequired = true
+        enqueue(lease)
+    }
+
+    private inline fun withWriter(lease: Lease, update: () -> Boolean): Boolean {
         val accepted = synchronized(lock) {
-            if (owner !== token || closed) return false
-            val updated = latest.merge(address, batteries, wallTime())
-            if (updated == latest) return false
-            if (!loaded && latest.address.isNotBlank() && latest.address != updated.address) canMergeInitial = false
-            latest = updated
-            state.value = updated
-            enqueue(token)
-            true
+            if (owner !== lease || closed) return false
+            update()
         }
         requestLoad()
         return accepted
     }
 
-    private fun flush(token: Any): Boolean {
-        val accepted = synchronized(lock) {
-            if (owner !== token || closed) return false
-            forceRequired = true
-            enqueue(token)
-        }
-        requestLoad()
-        return accepted
-    }
-
-    private fun enqueue(token: Any): Boolean {
+    private fun enqueue(lease: Lease): Boolean {
         if (!loaded) return true
         if (latest.address.isBlank()) return false
-        val request = Write(token, latest, forceRequired)
+        val request = Write(lease, latest, forceRequired)
         desired = request
         return worker.offer(Unit, request)
     }
@@ -161,6 +156,6 @@ internal class BatteryHistoryRepository(
         val attempt = synchronized(lock) { closed = true; loading }
         worker.close()
         loadScope.cancel()
-        attempt?.done?.countDown()
+        attempt?.countDown()
     }
 }

@@ -1,0 +1,36 @@
+package me.kavishdevar.librepods.presentation.screens
+
+import android.graphics.Path
+import android.graphics.Rect
+import kotlin.random.Random
+
+@@PATH_FUNCTIONS@@
+
+fun main() {
+    fun verify(width: Float, height: Float, radius: Float, amplitude: Float, wavelength: Float) {
+        val preview = previewCardOutline(width, height, radius, amplitude, wavelength)
+        val native = createTopWavyRectPath(width, height, radius, amplitude, wavelength)
+        check(native.commands == preview.commands) {
+            "Path differs at width=$width height=$height radius=$radius amplitude=$amplitude wavelength=$wavelength"
+        }
+    }
+    val random = Random(33)
+    repeat(4096) {
+        verify(random.nextFloat() * 2300f, random.nextFloat() * 2500f, random.nextFloat() * 140f,
+            random.nextFloat() * 15f, 10f + random.nextFloat() * 150f)
+    }
+    // A width exactly at the cutoff must not create another wave.
+    for (radius in listOf(0f, 0.5f, 52f, 78.25f)) for (wave in listOf(1f, 3.25f, 36f)) {
+        for (count in listOf(1, 2, 3, 10)) {
+            val edge = 2 * radius + count * wave
+            for (width in listOf(Math.nextDown(edge), edge, Math.nextUp(edge))) {
+                for (amp in listOf(-0f, 0f, -1f, 4f)) verify(width, 0f, radius, amp, wave)
+            }
+        }
+    }
+    for (wavelength in listOf(0f, -36f, Float.MIN_VALUE)) {
+        verify(400f, 100f, 52f, 4f, wavelength)
+        check(createTopWavyRectPath(400f, 100f, 52f, 4f, wavelength).commands.size == 9)
+    }
+    println("4,675 release-note outlines have identical native and preview drawing commands")
+}

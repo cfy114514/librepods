@@ -8,9 +8,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CameraRemoteCommandTest {
-    private class FakeProcess(output: String) : Process() {
+    private class FakeProcess(output: String, fragmentSize: Int = Int.MAX_VALUE) : Process() {
         val commands = ByteArrayOutputStream()
-        private val responses = ByteArrayInputStream(output.toByteArray())
+        private val responses = object : ByteArrayInputStream(output.toByteArray()) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                super.read(buffer, offset, minOf(length, fragmentSize))
+        }
         var alive = true
         var destroyed = false
         override fun getOutputStream(): OutputStream = commands
@@ -51,6 +54,24 @@ class CameraRemoteCommandTest {
         assertTrue(capture.capture { true })
         assertEquals("shoot\n", process.commands.toString("US-ASCII"))
         assertTrue(process.destroyed)
+    }
+
+    @Test fun fragmentedReadinessUsesWholeLinesAndRetainsTheExistingLineLimit() {
+        val marker = "LibrePodsCameraReady"
+        val cases = listOf(
+            "x".repeat(256) + "\t\u001C$marker\u001F\r\n" to true,
+            marker + " ".repeat(256 - marker.length) + "\n" to true,
+            "x".repeat(255) + "$marker\n" to false,
+            "$marker\r" to false,
+            "$marker!\n" to false
+        )
+        for ((text, ready) in cases) {
+            val process = FakeProcess(text, fragmentSize = 3)
+            val capture = CameraRemoteCommand(launch = { process }, idle = { process.alive = false })
+            assertEquals(ready, capture.capture { true })
+            assertEquals(if (ready) "shoot\n" else "", process.commands.toString("US-ASCII"))
+            assertTrue(process.destroyed)
+        }
     }
 
     @Test fun stuckKeyCommandIsBounded() {

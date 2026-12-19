@@ -8,13 +8,12 @@ internal class DeferredRegistration(private val unregister: () -> Unit) : Closea
     @Volatile var isClosed = false
         private set
     private var registered = false
-    private var unregistered = false
 
     fun didRegister(): Boolean {
         val cleanup = synchronized(lock) {
             check(!registered)
             registered = true
-            if (isClosed && !unregistered) { unregistered = true; true } else false
+            isClosed
         }
         if (cleanup) unregister()
         return !isClosed
@@ -22,8 +21,9 @@ internal class DeferredRegistration(private val unregister: () -> Unit) : Closea
 
     override fun close() {
         val cleanup = synchronized(lock) {
+            if (isClosed) return
             isClosed = true
-            if (registered && !unregistered) { unregistered = true; true } else false
+            registered
         }
         if (cleanup) unregister()
     }

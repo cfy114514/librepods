@@ -1,0 +1,78 @@
+<resources>
+    <style name="BatteryWidgetColumn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="BatteryWidgetCircle">
+        <item name="android:layout_width">90dp</item>
+        <item name="android:layout_height">90dp</item>
+        <item name="android:layout_margin">0dp</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:layout_gravity">center</item>
+    </style>
+    <style name="BatteryWidgetTrack" parent="@style/Widget.AppCompat.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:indeterminate">false</item>
+        <item name="android:max">100</item>
+        <item name="android:progress">100</item>
+        <item name="android:progressDrawable">@drawable/progress_bar_background</item>
+    </style>
+    <style name="BatteryWidgetProgress" parent="@style/Widget.AppCompat.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:indeterminate">false</item>
+        <item name="android:max">100</item>
+        <item name="android:progressDrawable">@drawable/circular_progress_bar</item>
+    </style>
+    <style name="BatteryWidgetChargingIcon">
+        <item name="android:layout_width">20dp</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:layout_gravity">top|center_horizontal</item>
+        <item name="android:src">@drawable/ic_power</item>
+        <item name="android:visibility">gone</item>
+        <item name="android:tint">@color/white</item>
+    </style>
+    <style name="BatteryWidgetDeviceIcon">
+        <item name="android:layout_width">28dp</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="android:tint">@color/white</item>
+        <item name="android:layout_gravity">center</item>
+    </style>
+    <style name="BatteryWidgetLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:fontFamily">@font/sf_pro</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textFontWeight">300</item>
+    </style>
+    <style name="NoiseWidgetButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_marginVertical">12dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:clickable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="NoiseWidgetIcon">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:tint">@color/white</item>
+    </style>
+    <style name="NoiseWidgetLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:shadowColor">@color/black</item>
+        <item name="android:shadowRadius">12</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>

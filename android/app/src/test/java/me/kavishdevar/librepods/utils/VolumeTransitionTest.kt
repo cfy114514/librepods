@@ -32,12 +32,12 @@ class VolumeTransitionTest {
         }
     }
 
+    private val scheduler = TestScheduler()
+    private val volumes = mutableListOf<Int>()
+    private val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
+
     @Test
     fun rampsToTargetWithoutAnExtraWakeupAtTheEnd() {
-        val scheduler = TestScheduler()
-        val volumes = mutableListOf<Int>()
-        val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
-
         transition.start(0, 3)
         scheduler.drain()
         assertEquals(listOf(1, 2, 3), volumes)
@@ -50,10 +50,6 @@ class VolumeTransitionTest {
 
     @Test
     fun rapidSpeakingEndCancelsOldRampEvenIfItsCallbackWasAlreadyDispatched() {
-        val scheduler = TestScheduler()
-        val volumes = mutableListOf<Int>()
-        val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
-
         transition.start(10, 2)
         scheduler.runNext()
         val oldCallback = scheduler.pending.first().first
@@ -68,10 +64,6 @@ class VolumeTransitionTest {
 
     @Test
     fun unchangedVolumeCancelsPreviouslyQueuedRamp() {
-        val scheduler = TestScheduler()
-        val volumes = mutableListOf<Int>()
-        val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
-
         transition.start(10, 2)
         val oldCallback = scheduler.pending.first().first
         transition.start(10, 10)
@@ -83,9 +75,6 @@ class VolumeTransitionTest {
 
     @Test
     fun releaseCancelsPendingWritesWithoutSchedulingAnotherRamp() {
-        val scheduler = TestScheduler()
-        val volumes = mutableListOf<Int>()
-        val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
         transition.start(10, 2)
         val dispatched = scheduler.pending.first().first
         transition.cancel()
@@ -96,10 +85,6 @@ class VolumeTransitionTest {
 
     @Test
     fun repeatedChangesKeepOnlyOnePendingVolumeWrite() {
-        val scheduler = TestScheduler()
-        val volumes = mutableListOf<Int>()
-        val transition = VolumeTransition(volumes::add, scheduler::schedule, scheduler::unschedule)
-
         repeat(1_000) { index ->
             transition.start(5, if (index % 2 == 0) 0 else 10)
             assertEquals(1, scheduler.pending.size)

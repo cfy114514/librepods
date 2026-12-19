@@ -51,9 +51,6 @@
     <string name="head_tracking">Suivi de la tête</string>
     <string name="head_gestures_details">Hochez la tête pour répondre aux appels, secouez-la pour refuser.</string>
     <string name="general_settings_header">Général</string>
-    <string name="qs_click_behavior_title">Action de la tuile dans les réglages rapides</string>
-    <string name="qs_click_behavior_dialog_desc">Afficher le dialogue de contrôle du bruit au toucher.</string>
-    <string name="qs_click_behavior_cycle_desc">Faire défiler les modes au toucher.</string>
     <string name="developer_options_header">Développeur</string>
     <string name="more_settings_title">Ouvrir les réglages des AirPods</string>
     <string name="more_settings_subtitle">Gérer les fonctionnalités et préférences des AirPods</string>

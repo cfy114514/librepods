@@ -16,6 +16,7 @@
 #include <QLibraryInfo>
 #include <QDir>
 #include <QStandardPaths>
+#include <QPointer>
 
 #include "airpods_packets.h"
 #include "logger.h"
@@ -600,10 +601,20 @@ private slots:
 
     void connectToDevice(const QBluetoothDeviceInfo &device)
     {
+        connectToDevice(device, false);
+    }
+
+    void connectToDevice(const QBluetoothDeviceInfo &device, bool isRetry)
+    {
         if (socket && socket->isOpen() && socket->peerAddress() == device.address())
         {
             LOG_INFO("Already connected to the device: " << device.name());
             return;
+        }
+
+        if (!isRetry)
+        {
+            m_connectionRetryCount = 0;
         }
 
         LOG_INFO("Connecting to device: " << device.name());
@@ -618,10 +629,12 @@ private slots:
 
         QBluetoothSocket *localSocket = new QBluetoothSocket(QBluetoothServiceInfo::L2capProtocol);
         socket = localSocket;
+        QPointer<QBluetoothSocket> trackedSocket(localSocket);
 
         // Connection handler
         auto handleConnection = [this, localSocket]()
         {
+            m_connectionRetryCount = 0;
             connect(localSocket, &QBluetoothSocket::readyRead, this, [this, localSocket]()
                     {
             QByteArray data = localSocket->readAll();
@@ -631,22 +644,35 @@ private slots:
         };
 
         // Error handler with retry
-        auto handleError = [this, device, localSocket](QBluetoothSocket::SocketError error)
+        auto handleError = [this, device, localSocket, trackedSocket](QBluetoothSocket::SocketError error)
         {
+            if (socket != localSocket)
+            {
+                LOG_DEBUG("Ignoring an error from a stale Bluetooth socket");
+                return;
+            }
+
             LOG_ERROR("Socket error: " << error << ", " << localSocket->errorString());
 
-            static int retryCount = 0;
-            if (retryCount < m_retryAttempts)
+            if (m_connectionRetryCount < m_retryAttempts)
             {
-                retryCount++;
-                LOG_INFO("Retrying connection (attempt " << retryCount << ")");
-                QTimer::singleShot(1500, this, [this, device]()
-                                   { connectToDevice(device); });
+                ++m_connectionRetryCount;
+                const int retryNumber = m_connectionRetryCount;
+                LOG_INFO("Retrying connection (attempt " << retryNumber << " of " << m_retryAttempts << ")");
+                QTimer::singleShot(1500, this, [this, device, trackedSocket]()
+                                   {
+                                       if (trackedSocket.isNull() || socket != trackedSocket.data())
+                                       {
+                                           LOG_DEBUG("Skipping retry for a replaced Bluetooth socket");
+                                           return;
+                                       }
+                                       connectToDevice(device, true);
+                                   });
             }
             else
             {
-                LOG_ERROR("Failed to connect after 3 attempts");
-                retryCount = 0;
+                LOG_ERROR("Failed to connect after " << m_connectionRetryCount << " retries");
+                m_connectionRetryCount = 0;
             }
         };
 
@@ -981,6 +1007,7 @@ private:
     QSettings *m_settings;
     AutoStartManager *m_autoStartManager;
     int m_retryAttempts = 3;
+    int m_connectionRetryCount = 0;
     bool m_hideOnStart = false;
     DeviceInfo *m_deviceInfo;
     BleManager *m_bleManager;

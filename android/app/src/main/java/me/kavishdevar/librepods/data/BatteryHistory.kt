@@ -11,25 +11,29 @@ internal data class BatteryHistorySnapshot(
     fun merge(address: String, batteries: List<Battery>, now: Long): BatteryHistorySnapshot {
         val identity = batteryHistoryIdentity(address) ?: return this
         if (now <= 0) return this
-        val updated = if (identity == this.address) readings.toMutableMap() else mutableMapOf()
-        for (battery in batteries) {
-            if (battery.component in batteryComponents && battery.isAvailableReading()) {
-                updated[battery.component] = BatteryHistoryReading(battery.level, now)
+        return BatteryHistorySnapshot(identity, buildMap(batteryComponents.size) {
+            if (identity == this@BatteryHistorySnapshot.address) putAll(readings)
+            for (battery in batteries) {
+                if (battery.component in batteryComponents && battery.isAvailableReading())
+                    put(battery.component, BatteryHistoryReading(battery.level, now))
             }
-        }
-        return BatteryHistorySnapshot(identity, updated.toMap())
+        })
     }
 }
 
-internal fun batteryHistoryIdentity(address: String): String? =
-    address.trim().takeIf { it.matches(batteryAddressPattern) }?.uppercase(java.util.Locale.ROOT)
+internal fun batteryHistoryIdentity(address: String?): String? =
+    address?.trim()?.takeIf { it.length == 17 }?.let(NativeBatteryIdentity::canonicalAddress)
 
-private val batteryAddressPattern = Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")
+private object NativeBatteryIdentity {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun canonicalAddress(address: String): String?
+}
 
 internal fun canRecordBleBattery(address: String, irkOwner: String?, hasEncryptionKey: Boolean, encryptionOwner: String?): Boolean {
     val identity = batteryHistoryIdentity(address) ?: return false
-    return batteryHistoryIdentity(irkOwner ?: "") == identity &&
-        (!hasEncryptionKey || batteryHistoryIdentity(encryptionOwner ?: "") == identity)
+    return batteryHistoryIdentity(irkOwner) == identity &&
+        (!hasEncryptionKey || batteryHistoryIdentity(encryptionOwner) == identity)
 }
 
 internal fun Battery.isAvailableReading(): Boolean = level in 0..100 &&
@@ -43,7 +47,6 @@ internal data class DisplayBattery(
     val observedAt: Long? = null
 )
 
-/** Historical data is display-only: it must never drive charging or audio policy. */
 internal fun displayBatteries(
     address: String,
     live: List<Battery>,
@@ -52,19 +55,61 @@ internal fun displayBatteries(
     showHistory: Boolean,
     now: Long,
     maxAge: Long = DEFAULT_BATTERY_HISTORY_AGE_MS
-): List<DisplayBattery> = batteryComponents.map { component ->
-    val current = live.firstOrNull { it.component == component && it.isAvailableReading() }
-    if (liveAvailable && current != null) {
-        DisplayBattery(component, current.level,
-            current.status == BatteryStatus.CHARGING || current.status == BatteryStatus.OPTIMIZED_CHARGING)
-    } else {
-        val stored = history.readings[component]?.takeIf {
-            showHistory && batteryHistoryIdentity(address) == history.address &&
-                it.level in 0..100 && it.observedAt > 0 && it.observedAt <= now &&
-                maxAge > 0 && now - it.observedAt <= maxAge
+): List<DisplayBattery> = selectDisplayBatteries(address, live, liveAvailable, history, showHistory, now, maxAge).readings
+
+internal data class DisplayBatterySelection(val readings: List<DisplayBattery>, val oldestHistoryIndex: Int?)
+
+/** Historical data is display-only: it must never drive charging or audio policy. */
+internal fun selectDisplayBatteries(
+    address: String,
+    live: List<Battery>,
+    liveAvailable: Boolean,
+    history: BatteryHistorySnapshot,
+    showHistory: Boolean,
+    now: Long,
+    maxAge: Long
+): DisplayBatterySelection {
+    val showStored = showHistory && maxAge > 0 && batteryHistoryIdentity(address) == history.address
+    val candidates = batteryComponents.mapTo(ArrayList(batteryComponents.size)) { component ->
+        val current = if (liveAvailable) live.firstOrNull { it.component == component && it.isAvailableReading() } else null
+        if (current != null) {
+            DisplayBattery(component, current.level, current.status != BatteryStatus.NOT_CHARGING)
+        } else {
+            val stored = history.readings[component]?.takeIf { showStored }
+            DisplayBattery(component, stored?.level, historical = stored != null, observedAt = stored?.observedAt)
         }
-        DisplayBattery(component, stored?.level, historical = stored != null, observedAt = stored?.observedAt)
     }
+    if (candidates.none { it.historical }) return DisplayBatterySelection(candidates, null)
+
+    val (left, right, case) = candidates
+    val accepted = NativeBatteryHistory.select(
+        now, maxAge,
+        left.level ?: -1, left.observedAt ?: 0L,
+        right.level ?: -1, right.observedAt ?: 0L,
+        case.level ?: -1, case.observedAt ?: 0L
+    )
+    for ((index, reading) in candidates.withIndex()) {
+        if (reading.historical && accepted and (1 shl index) == 0) {
+            candidates[index] = DisplayBattery(reading.component)
+        }
+    }
+    val oldestIndex = ((accepted ushr batteryComponents.size) - 1).takeIf { it >= 0 }
+    return DisplayBatterySelection(candidates, oldestIndex)
+}
+
+internal object NativeBatteryHistory {
+    init { System.loadLibrary("librepods_core") }
+
+    /** Bits for valid saved readings in left, right, case order. */
+    external fun persistedReadingMask(
+        leftLevel: Int, leftAt: Long, rightLevel: Int, rightAt: Long, caseLevel: Int, caseAt: Long
+    ): Int
+
+    /** Three eligibility bits followed by the 1-based oldest slot, or zero for no oldest slot. */
+    external fun select(
+        now: Long, maxAge: Long,
+        leftLevel: Int, leftAt: Long, rightLevel: Int, rightAt: Long, caseLevel: Int, caseAt: Long
+    ): Int
 }
 
 /** Persist at level changes and at most once per interval for unchanged reports. */
@@ -74,12 +119,11 @@ internal class BatteryHistoryPersistence(private val intervalMs: Long = 30_000) 
 
     fun shouldSave(snapshot: BatteryHistorySnapshot, elapsedNow: Long, force: Boolean = false): Boolean {
         val previous = lastSaved
-        val levelsChanged = previous == null || previous.address != snapshot.address ||
+        if (snapshot == previous) return false
+        return force || previous == null || previous.address != snapshot.address ||
             previous.readings.size != snapshot.readings.size ||
-            batteryComponents.any { previous.readings[it]?.level != snapshot.readings[it]?.level }
-        val intervalPassed = lastSavedAt == Long.MIN_VALUE || elapsedNow < lastSavedAt || elapsedNow - lastSavedAt >= intervalMs
-        if (snapshot == previous || (!force && !levelsChanged && !intervalPassed)) return false
-        return true
+            batteryComponents.any { previous.readings[it]?.level != snapshot.readings[it]?.level } ||
+            lastSavedAt == Long.MIN_VALUE || elapsedNow < lastSavedAt || elapsedNow - lastSavedAt >= intervalMs
     }
 
     fun saved(snapshot: BatteryHistorySnapshot, elapsedNow: Long) {

@@ -32,11 +32,7 @@ internal class KeyedWorkSession<K : Any, V : Any>(
                 for (signal in signals) {
                     while (isActive) {
                         val next = synchronized(lock) {
-                            if (isClosed) null else entries.entries.firstOrNull()?.let {
-                                val value = it.value
-                                entries.remove(it.key)
-                                value
-                            }
+                            entries.keys.firstOrNull()?.let(entries::remove)
                         } ?: break
                         try { consume(next) }
                         catch (cancelled: CancellationException) { throw cancelled }
@@ -45,7 +41,7 @@ internal class KeyedWorkSession<K : Any, V : Any>(
                     }
                 }
             } finally {
-                val discarded = synchronized(lock) { isClosed = true; entries.values.toList().also { entries.clear() } }
+                val discarded = closeQueue()
                 discarded.forEach(::discard)
                 signals.cancel()
             }
@@ -67,8 +63,13 @@ internal class KeyedWorkSession<K : Any, V : Any>(
         return offered
     }
 
+    private fun closeQueue(): List<V> = synchronized(lock) {
+        isClosed = true
+        entries.values.toList().also { entries.clear() }
+    }
+
     override fun close() {
-        val discarded = synchronized(lock) { isClosed = true; entries.values.toList().also { entries.clear() } }
+        val discarded = closeQueue()
         signals.cancel()
         scope.cancel()
         discarded.forEach(::discard)

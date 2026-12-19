@@ -51,9 +51,6 @@
     <string name="head_tracking">Kafa Takibi</string>
     <string name="head_gestures_details">Aramaları yanıtlamak için başınızı sallayın, reddetmek için başınızı sallayın.</string>
     <string name="general_settings_header">Genel</string>
-    <string name="qs_click_behavior_title">Hızlı Ayarlar Döşemesi Eylemi</string>
-    <string name="qs_click_behavior_dialog_desc">Dokunulduğunda gürültü kontrolü iletişim kutusunu göster.</string>
-    <string name="qs_click_behavior_cycle_desc">Dokunulduğunda modlar arasında geçiş yap.</string>
     <string name="developer_options_header">Geliştirici</string>
     <string name="more_settings_title">AirPods Ayarlarını Aç</string>
     <string name="more_settings_subtitle">AirPods özelliklerini ve tercihlerini yönetin</string>

@@ -1,7 +1,5 @@
 package me.kavishdevar.librepods.audio
 
-import kotlin.math.roundToInt
-
 internal enum class LiveListenError {
     NO_HEADPHONES, NO_MICROPHONE, MICROPHONE_BUSY, PERMISSION, FOCUS_LOST,
     ROUTE_CHANGED, INITIALIZATION, READ_FAILED, WRITE_FAILED
@@ -38,12 +36,7 @@ internal class AudioRelay(
             }
             lastReadAt = nowMillis()
             val amplification = gain().takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f
-            if (amplification != 1f) {
-                for (i in 0 until count) {
-                    pcm[i] = (pcm[i] * amplification).roundToInt()
-                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                }
-            }
+            if (amplification != 1f) NativePcmGain.apply(pcm, count, amplification)
             var offset = 0
             var lastWriteAt = nowMillis()
             while (offset < count && active()) {
@@ -60,4 +53,10 @@ internal class AudioRelay(
             }
         }
     }
+}
+
+private object NativePcmGain {
+    init { System.loadLibrary("librepods_core") }
+
+    external fun apply(pcm: ShortArray, samples: Int, gain: Float)
 }

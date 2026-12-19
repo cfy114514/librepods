@@ -20,6 +20,20 @@ class HeadTrackingStartupTest {
         assertEquals(HeadTrackingStatus.RECEIVING, startup.status.value)
     }
 
+    @Test fun retryableTimeoutKeepsStartingAndAllowsMotionBeforeTheRetryBegins() {
+        val startup = HeadTrackingStartup<Any>()
+        val request = Any()
+        startup.begin(request)
+        assertTrue(startup.timedOut(request, canRetry = true))
+        assertSame(request, startup.applied)
+        assertEquals(HeadTrackingStatus.STARTING, startup.status.value)
+
+        assertFalse(startup.timedOut(request, canRetry = false))
+        assertEquals(HeadTrackingStatus.STARTING, startup.status.value)
+        startup.received(request)
+        assertEquals(HeadTrackingStatus.RECEIVING, startup.status.value)
+    }
+
     @Test fun confirmedSensorStreamDoesNotRetry() {
         val startup = HeadTrackingStartup<Any>()
         val request = Any()
@@ -36,6 +50,22 @@ class HeadTrackingStartupTest {
         startup.failed()
         assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
         assertFalse(startup.timedOut(request, canRetry = true))
+        startup.received(request)
+        assertEquals(HeadTrackingStatus.RECEIVING, startup.status.value)
+    }
+
+    @Test fun failureAfterReceivingKeepsTheBindingWithoutRearmingItsTimeout() {
+        val startup = HeadTrackingStartup<Any>()
+        val request = Any()
+        startup.begin(request)
+        startup.received(request)
+        startup.failed()
+        assertSame(request, startup.applied)
+        assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
+        startup.received(Any())
+        assertFalse(startup.timedOut(request, canRetry = true))
+        assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
+
         startup.received(request)
         assertEquals(HeadTrackingStatus.RECEIVING, startup.status.value)
     }
@@ -62,6 +92,43 @@ class HeadTrackingStartupTest {
         assertFalse(startup.timedOut(request, canRetry = true))
         assertEquals(HeadTrackingStatus.INACTIVE, startup.status.value)
         startup.clear(HeadTrackingStatus.UNAVAILABLE)
+        assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
+    }
+
+    @Test fun disabledRequestKeepsItsBindingWithTheSampleAndTimeoutGateClosed() {
+        val startup = HeadTrackingStartup<Any>()
+        val enabled = Any()
+        val disabled = Any()
+        startup.begin(enabled)
+        startup.begin(disabled, enabled = false)
+        assertSame(disabled, startup.applied)
+        for (request in listOf(enabled, disabled)) {
+            startup.received(request)
+            assertFalse(startup.timedOut(request, canRetry = true))
+        }
+        assertEquals(HeadTrackingStatus.INACTIVE, startup.status.value)
+
+        startup.failed()
+        startup.received(disabled)
+        assertFalse(startup.timedOut(disabled, canRetry = true))
+        assertSame(disabled, startup.applied)
+        assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
+    }
+
+    @Test fun clearingPublishesTheRequestedStatusWithoutArmingTheRetainedBinding() {
+        val startup = HeadTrackingStartup<Any>()
+        val request = Any()
+        for (status in HeadTrackingStatus.entries) {
+            startup.begin(request)
+            startup.clear(status)
+            assertSame(request, startup.applied)
+            startup.received(request)
+            assertFalse(startup.timedOut(request, canRetry = true))
+            assertEquals(status, startup.status.value)
+        }
+        startup.clear(HeadTrackingStatus.UNAVAILABLE, forgetApplied = true)
+        assertNull(startup.applied)
+        startup.received(request)
         assertEquals(HeadTrackingStatus.UNAVAILABLE, startup.status.value)
     }
 }

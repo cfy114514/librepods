@@ -1,0 +1,228 @@
+package me.kavishdevar.librepods.presentation.components
+
+import kotlin.reflect.KProperty
+
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
+annotation class Composable
+
+@RequiresOptIn
+annotation class ExperimentalMaterial3Api
+
+class State<T>(var value: T)
+operator fun <T> State<T>.getValue(owner: Any?, property: KProperty<*>): T = value
+operator fun <T> State<T>.setValue(owner: Any?, property: KProperty<*>, next: T) { value = next }
+
+class MutableIntState(var intValue: Int)
+class Local<T>(var current: T)
+fun <T> compositionLocalOf(default: () -> T) = Local(default())
+fun <T> mutableStateOf(value: T) = State(value)
+fun mutableIntStateOf(value: Int) = MutableIntState(value)
+fun <T> remember(build: () -> T): T = build()
+fun <T> remember(vararg keys: Any?, build: () -> T): T = build()
+fun <T> rememberUpdatedState(value: T) = State(value)
+class EffectScope {
+    fun onDispose(effect: () -> Unit) { SheetFixture.dispose = effect }
+}
+fun DisposableEffect(key: Any, effect: EffectScope.() -> Unit) { EffectScope().effect() }
+
+enum class DesignSystem { Apple, Material }
+val LocalDesignSystem = Local(DesignSystem.Apple)
+data class Dp(val value: Float)
+val Int.dp get() = Dp(toFloat())
+fun lerp(start: Dp, stop: Dp, fraction: Float) = Dp(start.value + (stop.value - start.value) * fraction)
+interface Shape
+data class RoundedCornerShape(val radius: Dp) : Shape
+data class Color(val rgb: Long, val alpha: Float = 1f) {
+    companion object {
+        val Transparent = Color(0, 0f)
+        val DarkGray = Color(0xFF444444)
+    }
+}
+
+class LayerBackdrop
+private val emptyLayer = LayerBackdrop()
+fun emptyBackdrop() = emptyLayer
+fun rememberLayerBackdrop() = LayerBackdrop()
+
+data class Size(val width: Float, val height: Float)
+typealias Draw = SurfaceScope.() -> Unit
+class SurfaceScope(val size: Size, private val draw: () -> Unit = {}) {
+    var fill: Color? = null
+    fun drawContent() = draw()
+    fun drawRect(color: Color) { check(fill == null); fill = color }
+}
+
+data class Lens(val heightPx: Float, val amountPx: Float, val depth: Boolean)
+class EffectScopeDraw(private val density: Float) {
+    val effects = mutableListOf<Any>()
+    fun Dp.toPx() = value * density
+    fun vibrancy() { effects.add("vibrancy") }
+    fun blur(radiusPx: Float) { effects.add(radiusPx) }
+    fun lens(heightPx: Float, amountPx: Float, depth: Boolean) { effects.add(Lens(heightPx, amountPx, depth)) }
+}
+data class BackdropDraw(val source: LayerBackdrop, val exported: LayerBackdrop?, val shape: () -> Shape,
+                        val effects: EffectScopeDraw.() -> Unit, val surface: Draw)
+
+interface Modifier {
+    val operations: List<Any>
+    companion object : Modifier { override val operations = emptyList<Any>() }
+    fun then(other: Modifier): Modifier = FixtureModifier(operations + other.operations)
+    fun append(operation: Any): Modifier = FixtureModifier(operations + operation)
+}
+private data class FixtureModifier(override val operations: List<Any>) : Modifier
+fun Modifier.clip(shape: Shape) = append(shape)
+fun Modifier.padding(all: Dp) = append(all)
+fun Modifier.padding(top: Dp = 0.dp, horizontal: Dp = 0.dp) = append(listOf(top, horizontal))
+fun Modifier.fillMaxWidth() = append("fillMaxWidth")
+fun Modifier.drawWithContent(draw: Draw) = append(draw)
+fun Modifier.layerBackdrop(layer: LayerBackdrop) = append(layer)
+fun Modifier.drawBackdrop(backdrop: LayerBackdrop, exportedBackdrop: LayerBackdrop? = null, shape: () -> Shape,
+                          effects: EffectScopeDraw.() -> Unit, onDrawSurface: Draw) =
+    append(BackdropDraw(backdrop, exportedBackdrop, shape, effects, onDrawSurface))
+fun Box(modifier: Modifier, content: () -> Unit) {
+    SheetFixture.panel = modifier
+    content()
+}
+
+enum class SheetValue { Hidden, Expanded }
+data class SheetState(val targetValue: SheetValue, val confirm: (SheetValue) -> Boolean)
+object MaterialTheme {
+    val colorScheme get() = Colors(SheetFixture.surface, Color(0xFF111111))
+    data class Colors(val surface: Color, val onBackground: Color)
+}
+fun rememberModalBottomSheetState(confirmValueChange: (SheetValue) -> Boolean) =
+    SheetState(SheetFixture.target, confirmValueChange)
+fun isSystemInDarkTheme() = SheetFixture.dark
+fun animateFloatAsState(targetValue: Float, label: String): State<Float> {
+    SheetFixture.animationTarget = targetValue
+    return State(SheetFixture.sampledProgress)
+}
+data class Modal(val dismiss: () -> Unit, val state: SheetState, val container: Color, val shape: Shape, val scrim: Color)
+fun ModalBottomSheet(onDismissRequest: () -> Unit, sheetState: SheetState, containerColor: Color,
+                     dragHandle: () -> Unit, shape: Shape, scrimColor: Color, modifier: Modifier, content: () -> Unit) {
+    check(SheetFixture.modal == null)
+    SheetFixture.modal = Modal(onDismissRequest, sheetState, containerColor, shape, scrimColor)
+    content()
+}
+
+private object SheetFixture {
+    var dark = false
+    var surface = Color(0xFFDDDDDD)
+    var target = SheetValue.Expanded
+    var sampledProgress = 0f
+    var animationTarget: Float? = null
+    var dispose: (() -> Unit)? = null
+    var modal: Modal? = null
+    var panel: Modifier? = null
+
+    fun reset(design: DesignSystem) {
+        dispose?.invoke()
+        dispose = null
+        modal = null
+        panel = null
+        animationTarget = null
+        dark = false
+        surface = Color(0xFFDDDDDD)
+        target = SheetValue.Expanded
+        sampledProgress = 0f
+        LocalSheetPageBackdrop.current = null
+        LocalDesignSystem.current = design
+    }
+}
+
+@@PAGE_BACKDROP@@
+
+@@STYLED_SHEET@@
+
+private fun registeredBackdrop(source: LayerBackdrop, expectedShape: Shape, fill: Color, glass: Boolean) {
+    val panel = checkNotNull(SheetFixture.panel).operations
+    val backdrop = panel.filterIsInstance<BackdropDraw>().single()
+    check(backdrop.source === source && backdrop.exported == null) { "The sheet sampled the wrong layer" }
+    check(backdrop.shape() == expectedShape && panel.indexOf(expectedShape) < panel.indexOf(backdrop))
+    check(expectedShape in panel) { "The sheet did not clip its backdrop" }
+    check(SurfaceScope(Size(320f, 420f)).apply(backdrop.surface).fill == fill)
+    for (density in listOf(1f, 2.625f)) {
+        val effects = EffectScopeDraw(density).apply(backdrop.effects).effects
+        val expected = if (glass) listOf("vibrancy", 4f * density, Lens(12f * density, 48f * density, true)) else emptyList()
+        check(effects == expected) { "Wrong sheet effects at density $density: $effects" }
+    }
+}
+
+private fun opensAfterFirstRecording() {
+    SheetFixture.reset(DesignSystem.Apple)
+    val page = rememberSheetPageBackdrop(requested = true, source = Any())
+    LocalSheetPageBackdrop.current = page
+    var opens = 0
+    fun show() = StyledBottomSheet(visible = true, onDismiss = {}, backdrop = page.layer) { opens++ }
+
+    show()
+    check(opens == 0 && page.mountedSheets.intValue == 0) { "A sheet mounted before its first backdrop recording" }
+    val operations = page.modifier.operations
+    check(operations.size == 2 && operations[1] === page.layer)
+    @Suppress("UNCHECKED_CAST")
+    val draw = operations[0] as Draw
+    var contentDraws = 0
+    for (size in listOf(Size(0f, 200f), Size(200f, 0f), Size(200f, 300f))) {
+        SurfaceScope(size) {
+            check(!page.ready) { "The backdrop became ready before page drawing returned" }
+            contentDraws++
+        }.draw()
+        if (size.width == 0f || size.height == 0f) {
+            check(!page.ready)
+            show()
+            check(opens == 0)
+        }
+    }
+    check(page.ready && contentDraws == 3)
+    show()
+    check(opens == 1 && page.mountedSheets.intValue == 1)
+    registeredBackdrop(page.layer, RoundedCornerShape(48.dp), Color(0xFFE0E0E0, 0.45f), glass = true)
+    SheetFixture.reset(DesignSystem.Apple)
+    check(page.mountedSheets.intValue == 0)
+    val idlePage = rememberSheetPageBackdrop(requested = false, source = Any())
+    check(idlePage.ready && idlePage.modifier.operations.isEmpty())
+}
+
+private fun presentation(design: DesignSystem, opaque: Boolean, alpha: Float, dark: Boolean,
+                         target: SheetValue, progress: Float, radius: Float, dismissEnabled: Boolean) {
+    SheetFixture.reset(design)
+    SheetFixture.dark = dark
+    SheetFixture.surface = SheetFixture.surface.copy(alpha = alpha)
+    SheetFixture.target = target
+    SheetFixture.sampledProgress = progress
+    val source = LayerBackdrop()
+    var dismissals = 0
+    StyledBottomSheet(visible = true, onDismiss = { dismissals++ }, backdrop = source,
+                     opaque = opaque, dismissEnabled = dismissEnabled) {}
+    val modal = checkNotNull(SheetFixture.modal)
+    val expectedShape = RoundedCornerShape(Dp(radius))
+    check(modal.shape == expectedShape && SheetFixture.animationTarget == if (target == SheetValue.Expanded) 1f else 0f)
+    check(modal.container == if (opaque) SheetFixture.surface else Color.Transparent)
+    check(modal.scrim == if (opaque) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f) else Color.Transparent)
+    check(modal.state.confirm(SheetValue.Hidden) == dismissEnabled && modal.state.confirm(SheetValue.Expanded))
+    modal.dismiss()
+    check(dismissals == if (dismissEnabled) 1 else 0)
+    val glass = design != DesignSystem.Material || !opaque || alpha != 1f
+    val fill = when {
+        opaque -> SheetFixture.surface
+        dark -> Color.DarkGray.copy(alpha = 0.3f)
+        else -> Color(0xFFE0E0E0, 0.45f)
+    }
+    registeredBackdrop(if (glass) source else emptyLayer, expectedShape, fill, glass)
+}
+
+fun main() {
+    opensAfterFirstRecording()
+    println("PASS first valid backdrop recording and disposal")
+    presentation(DesignSystem.Apple, false, 1f, false, SheetValue.Expanded, 0f, 48f, true)
+    println("PASS Apple light start")
+    presentation(DesignSystem.Apple, false, 1f, true, SheetValue.Expanded, 0.5f, 45f, false)
+    println("PASS Apple dark active transition")
+    presentation(DesignSystem.Apple, true, 1f, true, SheetValue.Hidden, 1f, 42f, true)
+    println("PASS Apple opaque sheet still samples and filters")
+    presentation(DesignSystem.Material, true, 1f, true, SheetValue.Expanded, 1f, 42f, true)
+    println("PASS fully opaque Material sheet skips backdrop sampling")
+    presentation(DesignSystem.Material, true, 0.8f, true, SheetValue.Hidden, 0.5f, 45f, true)
+    println("PASS translucent Material surface still samples the backdrop")
+    println("6 glass sheet scenarios, 0 failures")
+}

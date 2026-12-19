@@ -51,9 +51,6 @@
     <string name="head_tracking">Theo dõi chuyển động đầu</string>
     <string name="head_gestures_details">Gật đầu để trả lời cuộc gọi, và lắc đầu để từ chối.</string>
     <string name="general_settings_header">Chung</string>
-    <string name="qs_click_behavior_title">Hành động ô cài đặt nhanh</string>
-    <string name="qs_click_behavior_dialog_desc">Hiển thị hộp thoại kiểm soát tiếng ồn khi chạm.</string>
-    <string name="qs_click_behavior_cycle_desc">Chuyển đổi qua các chế độ khi chạm.</string>
     <string name="developer_options_header">Tùy chọn nhà phát triển</string>
     <string name="more_settings_title">Mở cài đặt AirPods</string>
     <string name="more_settings_subtitle">Quản lý tính năng và tùy chọn AirPods</string>
