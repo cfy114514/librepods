@@ -49,6 +49,8 @@ jobs:
           assert run['path'] == '.github/workflows/ci-android.yml', 'Unexpected source workflow'
           assert run['head_branch'] == 'main' and run['event'] == 'push', 'Release must come from a main push'
           assert run['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY'], 'Unexpected source repository'
+          checked_out_main = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert run['head_sha'] == checked_out_main, 'Source build must match the checked-out main commit'
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f"sha={run['head_sha']}\n")
           PY

@@ -200,12 +200,18 @@ class BLEManager(private val context: Context) : Closeable {
                 }
 
                 override fun onScanFailed(errorCode: Int) {
-                    synchronized(scanStateLock) {
+                    val disappeared = synchronized(scanStateLock) {
                         if (!isCurrent()) return
+                        val hadDevices = deviceStatusMap.isNotEmpty()
                         mScanCallback = null
+                        mBluetoothLeScanner = null
                         cleanupTask.stop()
+                        clearVisibleStatus()
+                        synchronized(lidState) { lidState.pause() }
+                        hadDevices
                     }
                     Log.e(TAG, "BLE scan failed with error code: $errorCode")
+                    if (disappeared) airPodsStatusListener?.onDeviceDisappeared()
                 }
             }
 

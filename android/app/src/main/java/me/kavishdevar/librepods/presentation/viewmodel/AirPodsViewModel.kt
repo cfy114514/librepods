@@ -355,17 +355,19 @@ class AirPodsViewModel : ViewModel() {
         require(mid in 0..100)
         require(high in 0..100)
         val updatedEq = _uiState.value.customEq.copy(low = low, mid = mid, high = high)
-        enqueueEq(updatedEq)
-        _uiState.update { it.copy(customEq = updatedEq) }
+        if (isDemoMode || enqueueEq(updatedEq)) {
+            _uiState.update { it.copy(customEq = updatedEq) }
+        }
     }
 
     fun setCustomEqEnabled(enabled: Boolean) {
         val state = if (enabled) 2 else 1
-        enqueueEq(_uiState.value.customEq.copy(state = state))
-        _uiState.update { it.copy(customEq = it.customEq.copy(state = state)) }
+        if (isDemoMode || enqueueEq(_uiState.value.customEq.copy(state = state))) {
+            _uiState.update { it.copy(customEq = it.customEq.copy(state = state)) }
+        }
     }
 
-    private fun enqueueEq(eq: CustomEq) =
+    private fun enqueueEq(eq: CustomEq): Boolean =
         enqueueSetting(customEqWriteKey, eq.toFramedPacket())
 
     override fun onCleared() {
@@ -482,28 +484,30 @@ class AirPodsViewModel : ViewModel() {
         identifier: ControlCommandIdentifiers, value: ByteArray
     ) {
         val sceneSetting = sceneSetting(identifier)
+        val ownedValue = value.copyOf()
+        val accepted = if (!isDemoMode) {
+            if (sceneSetting != null) {
+                val writer = controlWrites
+                val version = settingsVersion.get()
+                writer != null && service.enqueueInteractiveCommand(identifier.value, ownedValue,
+                    valid = { !writer.isClosed && !isDemoMode && settingsVersion.get() == version })
+            } else enqueueSetting(identifier.value.toInt() and 0xFF,
+                service.aacpManager.createFramedControlCommandPacket(identifier.value, ownedValue))
+        } else true
+        if (!accepted) return
         if (sceneSetting != null) {
             synchronizeSceneContext()
             sceneController.supersede(sceneSetting)
         }
-        val ownedValue = value.copyOf()
-        if (!isDemoMode) {
-            if (sceneSetting != null) {
-                val writer = controlWrites
-                val version = settingsVersion.get()
-                if (writer != null) service.enqueueInteractiveCommand(identifier.value, ownedValue,
-                    valid = { !writer.isClosed && !isDemoMode && settingsVersion.get() == version })
-            } else enqueueSetting(identifier.value.toInt() and 0xFF,
-                service.aacpManager.createFramedControlCommandPacket(identifier.value, ownedValue))
-        }
         _uiState.update { it.withControlValue(identifier, ownedValue, fromDevice = false) }
     }
 
-    private fun enqueueSetting(key: Int, packet: ByteArray) {
-        if (isDemoMode) return
-        val socket = BluetoothConnectionManager.aacpSocket ?: return
-        if (!socket.isConnected) return
-        controlWrites?.offer(key, SettingWrite(socket, packet.copyOf(),
+    private fun enqueueSetting(key: Int, packet: ByteArray): Boolean {
+        if (isDemoMode) return false
+        val socket = BluetoothConnectionManager.aacpSocket ?: return false
+        if (!socket.isConnected) return false
+        val writer = controlWrites ?: return false
+        return writer.offer(key, SettingWrite(socket, packet.copyOf(),
             service.aacpManager.captureDeviceSession(), settingsVersion.get()))
     }
 
