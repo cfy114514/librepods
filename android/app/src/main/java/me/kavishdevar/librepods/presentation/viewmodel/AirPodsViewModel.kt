@@ -484,6 +484,10 @@ class AirPodsViewModel : ViewModel() {
         identifier: ControlCommandIdentifiers, value: ByteArray
     ) {
         val sceneSetting = sceneSetting(identifier)
+        if (sceneSetting != null) {
+            synchronizeSceneContext()
+            sceneController.supersede(sceneSetting)
+        }
         val ownedValue = value.copyOf()
         val accepted = if (!isDemoMode) {
             if (sceneSetting != null) {
@@ -495,10 +499,6 @@ class AirPodsViewModel : ViewModel() {
                 service.aacpManager.createFramedControlCommandPacket(identifier.value, ownedValue))
         } else true
         if (!accepted) return
-        if (sceneSetting != null) {
-            synchronizeSceneContext()
-            sceneController.supersede(sceneSetting)
-        }
         _uiState.update { it.withControlValue(identifier, ownedValue, fromDevice = false) }
     }
 
