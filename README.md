@@ -74,6 +74,12 @@ The following features related to Find My are planned, but require further RE an
 The current protocol boundary and the smallest safe capture experiment are documented in
 [`docs/find-my-research.md`](docs/find-my-research.md).
 
+Xiaomi's public product material confirms remote finding and case ringing for some Xiaomi
+earbuds, while its AirPods adaptation announcement only promises battery, noise-control
+and earbud-finding controls. It does not document AirPods generations, case ringing, or a
+shared Xiaomi finding-network protocol, so LibrePods keeps the AirPods path in research
+until a real device capture and audible case result are available.
+
 ## Spatial Audio
 
 The app does not currently provide head tracking information to Android for the OS to perform HRTF. This has not been explored completely, and it might need root. 
