@@ -51,7 +51,10 @@ def extracted_manual_scene_adapter(snapshot):
 
     # Preserve the actual manual-edit ordering, mapper and context publication. The remainder
     # of setControlCommandValue sends a separate manual command and is outside this test.
-    manual_method = between(text, "    fun setControlCommandValue(\n", "    private fun enqueueSetting(key: Int, packet: ByteArray) {\n")
+    manual_method_end = "    private fun enqueueSetting(key: Int, packet: ByteArray): Boolean {\n"
+    if manual_method_end not in text:
+        manual_method_end = "    private fun enqueueSetting(key: Int, packet: ByteArray) {\n"
+    manual_method = between(text, "    fun setControlCommandValue(\n", manual_method_end)
     prefix_end = "        val ownedValue = value.copyOf()\n"
     if manual_method.count(prefix_end) != 1:
         raise ValueError("ViewModel manual prefix boundary changed; review the harness adapter")

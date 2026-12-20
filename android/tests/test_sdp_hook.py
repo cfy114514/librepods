@@ -47,7 +47,8 @@ def _load_visual_studio_environment():
             continue
         command = f'call "{vsdevcmd}" -arch=x64 -host_arch=x64 >nul && set'
         environment = subprocess.run(
-            ['cmd.exe', '/d', '/s', '/c', command],
+            command,
+            shell=True,
             capture_output=True,
             text=True,
             check=False,

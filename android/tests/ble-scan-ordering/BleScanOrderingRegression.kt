@@ -558,6 +558,16 @@ private fun synchronousFailureCannotRestartMaintenance() = Fixture(enabled = fal
     check(f.lids == listOf(true))
 }
 
+private fun scanFailureClearsVisiblePresence() = Fixture().use { f ->
+    SystemClock.now = 2_000
+    f.single(seen = 2_000)
+    check(f.manager.getMostRecentStatus() != null)
+    checkNotNull(f.scanner.callback).onScanFailed(2)
+    check(f.disappearances == 1 && f.manager.getMostRecentStatus() == null) {
+        "Scan failure left stale presence visible"
+    }
+}
+
 private fun thrownStartRetiresPartialRegistration() = Fixture(enabled = false).use { f ->
     f.adapter.isEnabled = true
     f.scanner.onStart = { error("Scanner startup failed after registration") }
@@ -902,6 +912,7 @@ fun main() {
         "invalidation rejects callbacks before queued stop" to ::invalidationRejectsCallbacksBeforeQueuedStop,
         "restart while decoding rejects the retired observation" to ::restartWhileDecodingRejectsTheRetiredObservation,
         "synchronous failure cannot restart maintenance" to ::synchronousFailureCannotRestartMaintenance,
+        "scan failure clears visible presence" to ::scanFailureClearsVisiblePresence,
         "thrown start retires partial registration" to ::thrownStartRetiresPartialRegistration,
         "failure callback does not wait for blocked start" to ::failureCallbackDoesNotWaitForBlockedStart,
         "retired failure does not wait for blocked stop" to ::retiredFailureDoesNotWaitForBlockedStop,
