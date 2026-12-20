@@ -121,10 +121,52 @@ Find My 的缺口更大：
 
 - [Apple Developer：Find My network](https://developer.apple.com/find-my/)，说明 Find My Network Accessory 的技术规格通过 MFi 计划提供。
 - [Apple Support：Find your AirPods](https://support.apple.com/guide/airpods/find-your-airpods-dev8e8b93d71/web)，说明 AirPods 需要在已登录 Apple Account 的设备上启用 Find My network，并列出支持充电盒单独播放声音的型号和条件。
+- [小米耳夹式耳机官方产品页](https://www.mi.com/prod/xiaomi-clip)，明确写出小米耳机的远程查找、近距离响铃查找，以及分别控制耳机本体和耳机盒播放铃声的产品能力。
+- [Xiaomi 18 官方产品页](https://www.mi.com/prod/xiaomi-18)，只把 AirPods 适配描述为电量、降噪和耳机查找等控制功能，没有公开 AirPods 世代、盒子响铃或小米查找网络的协议细节。
 - [OpenHaystack README](https://github.com/seemoo-lab/openhaystack/blob/main/README.md)，公开说明离线查找广告、公钥部署和附近 iPhone 加密上传位置报告的高层模型。它是公开研究项目，不能替代 Apple 的 AirPods/MFi 私有规格。
+- [LibrePods issue #102](https://github.com/librepods-org/librepods/issues/102)，记录充电盒 GATT 服务位于盒子自身无线电路径，现有项目仍缺少盒子认证和可用写入语义。
+- [podsd 的 AirPods 能力表](https://github.com/madeitdisfar/podsd)，将 `0x31` 记录为未验证、从未由项目发送的 In-Case Tone 配置，并把充电盒声音和 Find My 分别列为未完成能力。
 - [LibrePods issue #713](https://github.com/librepods-org/librepods/issues/713)，项目内关于 Find My 缺失项的研究线索，特别是 offline-finding seed 与现有 proximity keys 的区别。该 issue 是研究线索，不是 Apple 官方规范。
 - [LibrePods issue #599](https://github.com/librepods-org/librepods/issues/599)，记录 case Find My 反跟踪提示音与 LibrePods 尚未支持 Find My 的背景。
 
+## 小米方向的公开资料核实
+
+小米的公开页面已经能确认两件事，但它们属于不同产品能力，不能直接拼成 AirPods 的远程查找实现。
+
+### 小米自有耳机的远程查找与盒子响铃
+
+小米耳夹式耳机的官方产品页明确写有“远程查找”和“近距离响铃查找”，并说明手机端可以分别控制耳机本体和耳机盒播放铃声。该页面还给出了小米澎湃 OS 3、查找设备 App 版本和支持机型范围。这是小米自有耳机接入小米查找网络的产品证据。
+
+它不能证明 AirPods 使用了同一条协议。小米耳机可以由小米固件、小米账号和小米查找服务共同完成注册、广播、位置上报和响铃控制，AirPods 没有公开的等价注册接口。
+
+### 小米对 AirPods 的公开承诺
+
+Xiaomi 18 的官方页面写的是“AirPods 深度适配”，功能描述包括连接后查看电量、降噪切换和“耳机查找等控制功能”。页面没有列出 AirPods 世代、没有说明是否支持充电盒单独响铃，也没有把这项能力描述成小米查找网络的远程定位。因此这条资料只能证明小米在部分新机系统中做了 AirPods 适配入口，不能证明老款 AirPods 已获得关盖后远程响铃。
+
+同一页面也没有公开 AirPods 的传输、认证或密钥流程。要判断它是否真的能在关盖后让盒子发声，仍然需要指定 Xiaomi 手机、HyperOS 版本、AirPods 型号和固件的实机复现，记录查找页面选择的目标、盒盖状态、蓝牙连接状态、请求方向和实体发声结果。
+
+### 对 LibrePods 的决定
+
+当前最稳妥的实现顺序是：
+
+1. 先实现本地“附近可见性”记录和能力矩阵，显示最后一次收到 AirPods 广播的时间、地址轮换是否能解密、盒盖状态和电量来源。
+2. 取得一套带盒内扬声器的 AirPods 和一部支持该入口的 Xiaomi 手机后，分别抓取充电提示音设置与 Find/响铃动作。两者必须分开实验。
+3. 只有在确认盒子 GATT 的认证、写入特征、播放请求、停止语义和实体听感后，才添加型号门控的实验性“附近响铃”入口。
+4. 远程位置和离线查找仍需要 Apple Find My 或小米网络的账户注册与服务端协议。LibrePods 当前没有合法的账户归属接口，不能把本地广播扫描称作网络查找。
+
+### 按能力拆分后的判断
+
+| 目标能力 | 小米对 AirPods 的公开证据 | 对 LibrePods 的可落地定义 |
+| --- | --- | --- |
+| 最后一次连接位置 | 有公开系统适配和体验资料支持 | 可以记录本机最后一次成功连接的位置，但必须显示时间和来源 |
+| 近距离耳机响铃 | 有公开资料描述为让耳机本体播放声音 | 可作为未来的近距离实验入口，前提是确认实际命令和实体听感 |
+| 小米离线查找网络 | 小米官方对 Xiaomi Tag 和自有耳机有明确网络说明，没有把普通 AirPods 列入同一协议 | 不能把 AirPods 广播扫描或最后位置标为小米网络定位 |
+| 关盖后充电盒响铃 | 老款盒子通常没有盒内扬声器，新款带扬声器的盒子也没有公开的 HyperOS 普适承诺 | 只有抓包、型号门控和实体发声都通过后才考虑实现 |
+
+这一区分也解释了“可以查找 AirPods”和“像 Apple Find My 一样由周围设备持续上报”之间的差异。小米云服务对离线查找网络和 Xiaomi Tag 会明确描述周围设备协助发现与位置上报，而 AirPods 适配页面只描述系统控制入口。
+
+对老款 AirPods，目标应进一步收窄为“最后连接位置加近距离耳机本体响铃”。AirPods 1、2、Pro 1、AirPods 3 和普通 AirPods 4 没有足够的公开证据支持关盖后充电盒响铃，其中 Pro 1 充电盒还没有扬声器。AirPods 4 ANC、AirPods Pro 2 和更新型号的部分充电盒具备扬声器，但这只证明硬件条件存在，不能替代 HyperOS 版本、具体固件和实际发声验证。
+
 ## 研究状态
 
-截至 2026-12-19，本文交付的是协议边界和实验设计。没有宣称已实现 case `Play Sound`、Apple Find My network、Find My app 注册、离线位置报告或 UWB 精确查找。
+截至 2026-12-20，本文交付的是协议边界、公开资料核实和实验设计。没有宣称已实现 case `Play Sound`、Apple Find My network、Find My app 注册、离线位置报告或 UWB 精确查找。

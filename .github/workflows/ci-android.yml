@@ -128,6 +128,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 tests/test_sdp_hook.py \
+            2>&1 | tee build/ci-sdp-hook.log
           ./gradlew --no-daemon --stacktrace testFossDebugUnitTest \
             2>&1 | tee build/ci-tests.log
           python3 tests/att-reader-lifecycle/run.py \
