@@ -48,8 +48,8 @@ class BLEManager(
 
     private val getDevices: () -> Map<MacAddress, Device<*, *, *>>,
 
-    private var irkMap: Map<MacAddress, ByteArray>,
-    private var encKeyMap: Map<MacAddress, ByteArray>,
+    irkMap: Map<MacAddress, ByteArray>,
+    encKeyMap: Map<MacAddress, ByteArray>,
 ) {
     companion object {
         private const val TAG = "BLEManager"
@@ -59,6 +59,8 @@ class BLEManager(
         context.getSystemService(BluetoothManager::class.java)?.adapter
     }
 
+    private var irkMap = irkMap.toMap()
+    private var encKeyMap = encKeyMap.toMap()
     private val rpasByPublicMac = mutableMapOf<MacAddress, MutableSet<MacAddress>>()
     private val caseAddressByPublicMac = mutableMapOf<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = mutableSetOf<MacAddress>()
@@ -70,6 +72,40 @@ class BLEManager(
 
     private val timeoutDuration = 5.seconds
     private var current: ScanCallback? = null
+    private var requested = false
+    private var failures = 0
+    private var immediate = false
+    private var restart: Job? = null
+
+    private fun scheduleRestart(waitMillis: Long) {
+        restart?.cancel()
+        restart = scope.launch {
+            delay(waitMillis)
+            synchronized(this@BLEManager) {
+                if (isActive && requested) {
+                    restart = null
+                    startScan()
+                }
+            }
+        }
+    }
+
+    private fun retry(error: Int? = null) {
+        if (!requested || !scope.isActive) return
+        if (error == ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED) {
+            if (immediate || reportDelay <= 0) return
+            immediate = true
+        }
+        val delay = if (error == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) 31_000L
+            else (2_000L shl failures.coerceAtMost(5)).coerceAtMost(60_000L)
+        failures = (failures + 1).coerceAtMost(5)
+        scheduleRestart(delay)
+    }
+
+    private fun rememberRejection(mac: MacAddress) {
+        if (rejectedRandomMac.size >= 512) rejectedRandomMac.remove(rejectedRandomMac.first())
+        rejectedRandomMac.add(mac)
+    }
 
     @Synchronized private fun expire(owner: ScanCallback, all: Boolean = false) {
         if (current !== owner) return
@@ -93,7 +129,15 @@ class BLEManager(
     private fun callback() = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             synchronized(this@BLEManager) {
-                if (current === this) processScanResult(result)
+                if (current !== this) return
+                failures = 0
+                try {
+                    processScanResult(result)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Ignoring invalid BLE scan result")
+                } catch (_: SecurityException) {
+                    stop()
+                }
             }
         }
 
@@ -102,26 +146,38 @@ class BLEManager(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            expire(this, all = true)
-            Log.w(TAG, "BLE scan failed: $errorCode")
+            synchronized(this@BLEManager) {
+                if (current !== this) return
+                Log.w(TAG, "BLE scan failed: $errorCode")
+                stopScan()
+                retry(errorCode)
+            }
         }
     }
 
     @Synchronized fun start() {
-        if (current != null) return
+        requested = true
+        if (restart?.isActive != true) startScan()
+    }
+
+    private fun startScan() {
+        if (current != null || !requested || !scope.isActive) return
+        if (runCatching { bluetoothAdapter?.isEnabled }.getOrNull() != true) return
         val scanCallback = callback()
         val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull()
         if (bleScanner == null) {
-            Log.w(TAG, "error starting BLE scanner: not available")
+            Log.w(TAG, "BLE scanner not available yet")
+            retry()
             return
         }
 
+        val delayMs = if (immediate || reportDelay <= 0L) 0L else reportDelay.coerceIn(50L, 2500L)
         val scanSettings = ScanSettings.Builder()
-            .setScanMode(scanMode)
+            .setScanMode(scanMode.coerceIn(ScanSettings.SCAN_MODE_LOW_POWER, ScanSettings.SCAN_MODE_LOW_LATENCY))
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
             .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
             .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
-            .setReportDelay(reportDelay)
+            .setReportDelay(delayMs)
             .build()
 
         val budsFilter = ScanFilter.Builder()
@@ -143,10 +199,11 @@ class BLEManager(
         try {
             current = scanCallback
             bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
-            Log.i(TAG, "started BLE scan: mode=${scanMode}, delay=${reportDelay}")
         } catch (e: Exception) {
+            if (current !== scanCallback) return
             expire(scanCallback, all = true)
-            Log.e(TAG, "error starting BLE scan", e)
+            if (e !is SecurityException) retry()
+            Log.w(TAG, "Unable to start BLE scan", e)
             return
         }
         if (current !== scanCallback) return
@@ -157,20 +214,37 @@ class BLEManager(
             }
         }
         // Immediate delivery has no pending batch to flush.
-        if (reportDelay <= 0) return
+        if (delayMs == 0L) return
         flushJob = scope.launch {
             while (isActive) {
-                delay(reportDelay.milliseconds)
-                try {
-                    bleScanner.flushPendingScanResults(scanCallback)
-                } catch (e: Exception) {
-                    Log.e(TAG, "error flushing pending scan results", e)
+                delay(delayMs.coerceAtLeast(250L).milliseconds)
+                synchronized(this@BLEManager) {
+                    if (current !== scanCallback) return@launch
+                    try {
+                        bleScanner.flushPendingScanResults(scanCallback)
+                    } catch (e: RuntimeException) {
+                        stopScan()
+                        if (e !is SecurityException) retry()
+                        return@launch
+                    }
                 }
             }
         }
     }
 
     @Synchronized fun stop() {
+        requested = false
+        restart?.cancel()
+        restart = null
+        failures = 0
+        immediate = false
+        stopScan()
+        rejectedRandomMac.clear()
+        rpasByPublicMac.clear()
+        caseAddressByPublicMac.clear()
+    }
+
+    private fun stopScan() {
         val scanCallback = current ?: return
         expire(scanCallback, all = true)
         val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull() ?: return
@@ -194,16 +268,22 @@ class BLEManager(
         rejectedRandomMac.clear()
     }
 
-    @Synchronized fun updateScanMode(scanMode: Int) {
-        stop()
-        this.scanMode = scanMode
-        start()
+    @Synchronized fun configure(mode: Int, delayMillis: Long) {
+        if (mode == scanMode && reportDelay == delayMillis) return
+        scanMode = mode
+        reportDelay = delayMillis
+        if (!requested) return
+        stopScan()
+        scheduleRestart(500L)
     }
 
-    @Synchronized fun updateReportDelay(reportDelay: Long) {
-        stop()
-        this.reportDelay = reportDelay
-        start()
+    @Synchronized fun forget(address: MacAddress) {
+        lastSeenMap.remove(address)
+        rpasByPublicMac.remove(address)
+        caseAddressByPublicMac.remove(address)
+        irkMap = irkMap - address
+        encKeyMap = encKeyMap - address
+        rejectedRandomMac.clear()
     }
 
     private fun processScanResult(result: ScanResult) {
@@ -224,10 +304,7 @@ class BLEManager(
         if (deviceMac != null) {
             if (received < (lastSeenMap[deviceMac] ?: 0L)) return
             handleResolvedAppleBudsAdvertisement(deviceMac, manufacturerData, received)
-            return
         }
-
-        rejectedRandomMac.add(macAddress)
     }
 
     private fun resolveDeviceMac(bleMac: MacAddress): MacAddress? {
@@ -245,13 +322,15 @@ class BLEManager(
                 if (verifyRPA(bleMac.value, irk)) {
                     Log.i(TAG, "new RPA verified for device ${macAddress.toRedactedString()}")
                     deviceMac = macAddress
-                    rpasByPublicMac.getOrPut(macAddress) { mutableSetOf() }.add(bleMac)
+                    val addresses = rpasByPublicMac.getOrPut(macAddress) { mutableSetOf() }
+                    if (addresses.size >= 8) addresses.remove(addresses.first())
+                    addresses.add(bleMac)
                 }
             }
         }
 
         if (deviceMac == null) {
-            rejectedRandomMac.add(bleMac)
+            rememberRejection(bleMac)
         }
 
         return devices[deviceMac]?.macAddress

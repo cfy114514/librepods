@@ -91,7 +91,6 @@ import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
-import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
@@ -758,22 +757,11 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppSettings(): Job {
-        var oldAppSettings: AppSettingsEntity = appDataRepository.settings.value
-
-        return serviceCoroutineScope.launch {
-            appDataRepository.settings.collect { settings ->
-                if (oldAppSettings.bleReportDelay != settings.bleReportDelay) {
-                    bleManager.updateReportDelay(settings.bleReportDelay)
-                }
-                if (oldAppSettings.bleScanMode != settings.bleScanMode) {
-                    bleManager.updateScanMode(settings.bleScanMode)
-                }
-
-                islandWindow.updateSettings(settings)
-                proximityCardWindow.updateSettings(settings)
-                oldAppSettings = settings
-            }
+    private fun observeAppSettings() {
+        serviceCoroutineScope.launch {
+            appDataRepository.settings.map { it.bleScanMode to it.bleReportDelay }
+                .distinctUntilChanged()
+                .collect { (mode, delay) -> bleManager.configure(mode, delay) }
         }
     }
 
