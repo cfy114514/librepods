@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import java.util.Locale
+import androidx.compose.ui.platform.LocalLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.R
@@ -66,7 +66,7 @@ internal fun LiveTranslationScreen(
     val activity = LocalActivity.current
     val state by LiveTranslationController.state.collectAsState()
     val idle = state.phase == CapturePhase.IDLE
-    val locale = Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     var languages by remember(locale) { mutableStateOf(TranslationLanguages(emptyList(), locale)) }
     var loading by remember { mutableStateOf(true) }
     var refresh by remember { mutableIntStateOf(0) }

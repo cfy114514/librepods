@@ -64,7 +64,7 @@ class LibrePodsAccessibilityService: AccessibilityService() {
         val camera = name != null && isUnlockedAndInteractive() && devices?.values?.any {
             it is AppleDevice && it.metadata.value.model.supportsCameraRemote() && it.settings.value.matchesCamera(name)
         } == true
-        if (!camera || name == null) clearCamera()
+        if (!camera) clearCamera()
         else if (cameraWindow.value?.packageName != name) cameraWindow.value = CameraWindow(name, SystemClock.elapsedRealtime())
     }
 
