@@ -27,19 +27,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.services.startAccessoryService
+import me.kavishdevar.librepods.timer.runTimerTask
 
 class BootReceiver: BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val action = intent.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+            action != Intent.ACTION_TIME_CHANGED) return
         val app = context.applicationContext as LibrePodsApplication
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (withTimeoutOrNull(8000) { app.appDataRepository.awaitInitialized() } == true) {
-                    app.startAccessoryService()
+                withTimeoutOrNull(8_000) {
+                    runTimerTask { app.sleepTimers.restore(afterReboot = action == Intent.ACTION_BOOT_COMPLETED) }
+                    if (action != Intent.ACTION_TIME_CHANGED && app.appDataRepository.awaitInitialized()) {
+                        app.startAccessoryService()
+                    }
                 }
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

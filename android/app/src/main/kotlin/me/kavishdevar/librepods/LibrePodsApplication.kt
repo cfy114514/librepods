@@ -29,6 +29,7 @@ import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.repository.WidgetConfigRepository
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import me.kavishdevar.librepods.services.LibrePodsService
+import me.kavishdevar.librepods.timer.createSleepTimers
 import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
@@ -38,6 +39,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
     val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
+    internal val sleepTimers by lazy { createSleepTimers() }
     internal val activeService = MutableStateFlow<LibrePodsService?>(null)
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 

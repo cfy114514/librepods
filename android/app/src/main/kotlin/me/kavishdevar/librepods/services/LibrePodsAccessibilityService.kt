@@ -18,21 +18,21 @@
 
 package me.kavishdevar.librepods.services
 
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.shortcuts.CameraWindow
 import me.kavishdevar.librepods.shortcuts.isUnlockedAndInteractive
 import me.kavishdevar.librepods.shortcuts.matchesCamera
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
-import android.accessibilityservice.AccessibilityService
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.view.accessibility.AccessibilityEvent
-import kotlinx.coroutines.flow.MutableStateFlow
 
 @SuppressLint("AccessibilityPolicy")
 class LibrePodsAccessibilityService: AccessibilityService() {

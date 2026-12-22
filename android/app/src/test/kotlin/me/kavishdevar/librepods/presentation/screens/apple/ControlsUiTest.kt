@@ -88,6 +88,7 @@ class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass)
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
             .doNotAcquirePackage("me.kavishdevar.librepods.data.Native")
             .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeCameraShortcut")
+            .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeSleepTimer")
             .build()
 }
 
@@ -161,6 +162,8 @@ class ControlsUiTest {
                     navigateToCallControlScreen = {},
                     navigateToMicrophoneSettings = {},
                     navigateToRecordingScreen = {},
+                    timerSummary = null,
+                    navigateToSleepTimer = {},
                     navigateToCamera = {},
                     navigateToLiveListen = {},
                     navigateToLiveTranslation = {},
@@ -338,6 +341,49 @@ class ControlsUiTest {
             assertEquals(2, edits)
             assertEquals("net.sourceforge.opencamera", settings.value.cameraPackage)
         }
+    }
+
+    @Test fun materialSleepTimerValidatesDurationAndTarget() = exerciseTimer(DesignSystem.Material)
+
+    @Test fun appleSleepTimerValidatesDurationAndTarget() = exerciseTimer(DesignSystem.Apple)
+
+    private fun exerciseTimer(system: DesignSystem) {
+        val active = mutableStateOf<Int?>(null)
+        val modes = mutableStateOf(listOf(3, 4, 2))
+        var last = 0
+        render(system) {
+            SleepTimerScreen(
+                modes = modes.value,
+                summary = active.value?.let { "Timer armed" },
+                savedMode = active.value,
+                busy = false, failed = false,
+                onStart = { minutes, mode -> last = minutes; active.value = mode },
+                onCancel = { active.value = null },
+                navigateBack = null
+            )
+        }
+        val activity = controller.get()
+        fun node(id: Int) = compose.onNodeWithText(activity.getString(id))
+        node(R.string.off).assertDoesNotExist()
+        val input = compose.onNode(hasSetTextAction())
+        input.performScrollTo().performTextReplacement("1441")
+        node(R.string.sleep_timer_range).assertExists()
+        node(R.string.sleep_timer_starts).assertIsNotEnabled()
+        input.performTextReplacement("1440")
+        node(R.string.adaptive).performScrollTo().performClick()
+        compose.runOnIdle { modes.value = listOf(3, 2) }
+        node(R.string.adaptive).assertDoesNotExist()
+        node(R.string.sleep_timer_starts).assertIsNotEnabled()
+        node(R.string.transparency).performScrollTo().performClick()
+        node(R.string.sleep_timer_starts).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(1440, last)
+            assertEquals(3, active.value)
+        }
+        node(R.string.sleep_timer_replace).assertExists()
+        node(R.string.sleep_timer_cancel).performScrollTo().performClick()
+        compose.runOnIdle { assertNull(active.value) }
+        node(R.string.sleep_timer_cancel).assertDoesNotExist()
     }
 
     @Test fun batteryWidgetCanReturnToAutomaticAfterThePinnedDeviceIsGone() {

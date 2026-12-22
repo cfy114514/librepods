@@ -83,4 +83,17 @@
     <string name="camera_package_invalid">請輸入有效的 Android 套件名稱。</string>
     <string name="camera_listener_unavailable">無法開啟無障礙設定。</string>
     <string name="camera_remote_detail">相機位於前景時，所選手勢會暫時取代左右耳機的原操作。離開相機後會恢復播放控制與捷徑。</string>
+    <string name="sleep_timer">睡眠計時器</string>
+    <string name="sleep_timer_duration">時間（分鐘）</string>
+    <string name="sleep_timer_range">請輸入 1 到 1440 分鐘。</string>
+    <string name="sleep_timer_mode">時間到時切換至</string>
+    <string name="sleep_timer_starts">開始計時</string>
+    <string name="sleep_timer_replace">重新計時</string>
+    <string name="sleep_timer_cancel">取消計時器</string>
+    <string name="sleep_timer_failed">無法更新計時器，請再試一次。</string>
+    <string name="sleep_timer_in_minutes">%1$d 分鐘後切換至%2$s</string>
+    <string name="sleep_timer_in_hours">%1$d 小時 %2$d 分鐘後切換至%3$s</string>
+    <string name="sleep_timer_waiting">等待這副耳機連線並切換至%1$s</string>
+    <string name="sleep_timer_detail">僅切換這副耳機的聆聽模式，播放會繼續。時間到時若耳機未連線，最多等待 30 秒。系統延遲超過 30 秒後工作會過期。</string>
+    <string name="sleep_timer_unavailable">這副耳機沒有可用的聆聽模式。</string>
 </resources>

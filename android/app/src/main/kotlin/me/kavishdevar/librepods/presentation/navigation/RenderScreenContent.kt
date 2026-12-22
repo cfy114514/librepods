@@ -1,11 +1,7 @@
 package me.kavishdevar.librepods.presentation.navigation
 
-import me.kavishdevar.librepods.presentation.screens.apple.CameraControlScreen
-import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
-import androidx.compose.runtime.collectAsState
-import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
-import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,6 +23,7 @@ import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.CallControlScreen
+import me.kavishdevar.librepods.presentation.screens.apple.CameraControlScreen
 import me.kavishdevar.librepods.presentation.screens.apple.DebugRoute
 import me.kavishdevar.librepods.presentation.screens.apple.EqualizerRoute
 import me.kavishdevar.librepods.presentation.screens.apple.HeadTrackingScreen
@@ -40,9 +37,13 @@ import me.kavishdevar.librepods.presentation.screens.apple.OverlaySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.ProxConnectSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RecordingScreenRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RenameScreen
+import me.kavishdevar.librepods.presentation.screens.apple.SleepTimerRoute
 import me.kavishdevar.librepods.presentation.screens.apple.TransparencySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.UpdateHearingTestRoute
 import me.kavishdevar.librepods.presentation.screens.apple.VersionScreen
+import me.kavishdevar.librepods.presentation.screens.apple.sleepTimerSummary
+import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
+import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
 import me.kavishdevar.librepods.presentation.screens.settings.AppAccessibilitySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.AppSettingsScreen
@@ -63,6 +64,7 @@ import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
 
 private fun createAppleViewModelFactory(
@@ -156,6 +158,8 @@ fun RenderScreenContent(
                 navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings(screen.macAddress)) },
                 navigateToRecordingScreen = { navigate(Screen.Recording(screen.macAddress)) },
                 navigateToCamera = { navigate(Screen.CameraControl(screen.macAddress)) },
+                timerSummary = sleepTimerSummary(screen.macAddress),
+                navigateToSleepTimer = { navigate(Screen.SleepTimer(screen.macAddress)) },
                 navigateToLiveListen = { navigate(Screen.LiveListen(screen.macAddress)) },
                 navigateToLiveTranslation = { navigate(Screen.LiveTranslation(screen.macAddress)) },
                 navigateToHeartRateScreen = { navigate(Screen.HeartRate(screen.macAddress)) },
@@ -354,6 +358,11 @@ fun RenderScreenContent(
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
             )
+        }
+
+        is Screen.SleepTimer -> {
+            val device = devices[screen.macAddress] as? AppleDevice ?: return
+            SleepTimerRoute(device, navigateBack)
         }
 
         is Screen.CameraControl -> {

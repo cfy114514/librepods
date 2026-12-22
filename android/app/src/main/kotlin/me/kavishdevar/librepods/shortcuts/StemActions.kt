@@ -1,6 +1,5 @@
 package me.kavishdevar.librepods.shortcuts
 
-import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import me.kavishdevar.librepods.billing.BillingManager
@@ -13,6 +12,7 @@ import me.kavishdevar.librepods.core.devices.*
 import me.kavishdevar.librepods.data.StemShortcutBinding
 import me.kavishdevar.librepods.data.StemShortcutCodec
 import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 
 internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) = coroutineScope {
     val premium = BillingManager.provider.isPremium

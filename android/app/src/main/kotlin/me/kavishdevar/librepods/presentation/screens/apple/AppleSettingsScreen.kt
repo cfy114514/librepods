@@ -18,9 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
-import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
-import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -43,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -66,6 +64,8 @@ import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.BaseCapability
@@ -90,11 +90,11 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
 @Composable
 fun AppleSettingsRoute(
@@ -113,6 +113,8 @@ fun AppleSettingsRoute(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    timerSummary: String?,
+    navigateToSleepTimer: () -> Unit,
     navigateToCamera: () -> Unit,
     navigateToLiveListen: () -> Unit,
     navigateToLiveTranslation: () -> Unit,
@@ -155,6 +157,8 @@ fun AppleSettingsRoute(
         navigateToCallControlScreen = navigateToCallControlScreen,
         navigateToMicrophoneSettings = navigateToMicrophoneSettings,
         navigateToRecordingScreen = navigateToRecordingScreen,
+        timerSummary = timerSummary,
+        navigateToSleepTimer = navigateToSleepTimer,
         navigateToCamera = navigateToCamera,
         navigateToLiveListen = navigateToLiveListen,
         navigateToLiveTranslation = navigateToLiveTranslation,
@@ -201,6 +205,8 @@ fun AppleSettingsScreen(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    timerSummary: String?,
+    navigateToSleepTimer: () -> Unit,
     navigateToCamera: () -> Unit,
     navigateToLiveListen: () -> Unit,
     navigateToLiveTranslation: () -> Unit,
@@ -575,6 +581,18 @@ fun AppleSettingsScreen(
                 )
             }
 
+            if ((metadata.model != AirPodsModel.UNKNOWN && BaseCapability.LISTENING_MODE in baseCapabilities) ||
+                timerSummary != null) {
+                item(key = "timer") {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    StyledListItem(
+                        contentText = stringResource(R.string.sleep_timer),
+                        supportingText = timerSummary,
+                        onClick = navigateToSleepTimer
+                    )
+                }
+            }
+
             if (baseCapabilities.contains(BaseCapability.SLEEP_DETECTION)) {
                 item(key = "spacer_sleep") { Spacer(modifier = Modifier.height(16.dp)) }
                 item(key = "sleep_detection") {
@@ -734,6 +752,8 @@ fun AppleSettingsScreenPreviewApple() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            timerSummary = null,
+            navigateToSleepTimer = {},
             navigateToCamera = {},
             navigateToLiveListen = {},
             navigateToLiveTranslation = {},
@@ -777,6 +797,8 @@ fun AppleSettingsScreenPreviewMaterial() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            timerSummary = null,
+            navigateToSleepTimer = {},
             navigateToCamera = {},
             navigateToLiveListen = {},
             navigateToLiveTranslation = {},

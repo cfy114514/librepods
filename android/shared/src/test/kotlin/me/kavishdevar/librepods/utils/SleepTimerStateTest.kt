@@ -124,7 +124,7 @@ class SleepTimerStateTest {
         var ticks = 0
         val seen = mutableListOf<Long>()
         while (now < endAt) {
-            seen.add(SleepTimerManager.remainingMinutes(endAt, now))
+            seen.add(remainingTimerMinutes(endAt, now))
             val pause = sleepTimerRefreshDelay(endAt, now)
             assertTrue(pause in 1..60_000)
             now += pause; ticks++

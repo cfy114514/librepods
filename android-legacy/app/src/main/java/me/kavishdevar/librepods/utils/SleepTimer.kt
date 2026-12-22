@@ -95,7 +95,7 @@ object SleepTimerManager {
     }
 
     fun remainingMinutes(endAt: Long, now: Long = System.currentTimeMillis()): Long =
-        ((endAt - now).coerceAtLeast(0L) + 59_999L) / 60_000L
+        remainingTimerMinutes(endAt, now)
 
     fun fire(context: Context, token: String?) {
         if (token == null) return // Old/unidentified alarm deliveries cannot claim a newer task.

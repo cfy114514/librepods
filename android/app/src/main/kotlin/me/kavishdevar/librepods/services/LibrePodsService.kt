@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.timer.runTimerTask
+import me.kavishdevar.librepods.timer.observeTimer
 import me.kavishdevar.librepods.billing.BillingManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
@@ -395,6 +397,9 @@ class LibrePodsService: Service() {
         started = true
         (application as LibrePodsApplication).activeService.value = this
         serviceCoroutineScope.launch {
+            runTimerTask { (application as LibrePodsApplication).sleepTimers.restore() }
+        }
+        serviceCoroutineScope.launch {
             for (request in widgetRefresh) {
                 try {
                     renderWidgets()
@@ -666,6 +671,9 @@ class LibrePodsService: Service() {
                         when (bluetoothDevice.bondState) {
                             BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice, bluetoothDevice.connectedForAudio())
                             BluetoothDevice.BOND_NONE -> {
+                                serviceCoroutineScope.launch {
+                                    runTimerTask { (application as LibrePodsApplication).sleepTimers.cancel(mac) }
+                                }
                                 pendingUuids.remove(mac)
                                 registry.remove(mac)
                             }
@@ -751,6 +759,9 @@ class LibrePodsService: Service() {
             observeStorage(device)
             observeProximity(device)
             observeListeningTarget(device)
+            observeTimer((application as LibrePodsApplication).sleepTimers, device, listeningTargets) {
+                devices.value[device.macAddress] === device && serviceCoroutineScope.isActive
+            }
             observeGestureEligibility(device)
             observeStemActions(device)
             observeAudio(device)

@@ -1,20 +1,15 @@
 package me.kavishdevar.librepods.presentation.screens.live
 
+import android.content.Context
+import android.view.translation.TranslationCapability
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import android.content.Context
-import android.view.translation.TranslationCapability
-import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,10 +21,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.R
@@ -47,7 +48,6 @@ import me.kavishdevar.librepods.translation.TranslationOutput
 import me.kavishdevar.librepods.translation.TranslationPair
 import me.kavishdevar.librepods.translation.TranslationState
 import me.kavishdevar.librepods.translation.pair
-import java.util.Locale
 
 private suspend fun installedPairs(context: Context) =
     PlatformTranslationCapabilities.load(context, refresh = true)

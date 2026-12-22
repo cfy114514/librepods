@@ -563,12 +563,17 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     /** Validate again under the writer lock, since the accessory may have reconnected. */
-    fun selectListeningMode(mode: Int, session: Long, cycleFrom: Int? = null): Boolean = synchronized(writeLock) {
+    fun selectListeningMode(
+        mode: Int,
+        session: Long,
+        cycleFrom: Int? = null,
+        stillRequested: () -> Boolean = { true }
+    ): Boolean = synchronized(writeLock) {
         val owner = socket ?: return false
         val target = listeningTarget(device.macAddress, sessionId, device.metadata.value, device.state.value)
         if (target.sessionId != session || mode !in target.modes ||
             (cycleFrom != null && target.current != cycleFrom) ||
-            device.connectionState.value != ConnectionState.CONNECTED) return false
+            device.connectionState.value != ConnectionState.CONNECTED || !stillRequested()) return false
         val identifier = ControlCommandIdentifier.LISTENING_MODE
         this.session.supersede(identifier)
         writeControl(identifier, byteArrayOf(mode.toByte()), owner)

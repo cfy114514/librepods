@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -48,6 +49,7 @@ fun StyledInputField(
     placeholder: String = "",
     singleLine: Boolean = true,
     forceApple: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -60,6 +62,7 @@ fun StyledInputField(
         DesignSystem.Material -> {
             TextField(
                 state = inputState,
+                keyboardOptions = keyboardOptions,
                 placeholder = {
                     Text(
                         text = placeholder,
@@ -112,6 +115,7 @@ fun StyledInputField(
                 ) {
                     BasicTextField(
                         state = inputState,
+                        keyboardOptions = keyboardOptions,
                         lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onBackground),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),

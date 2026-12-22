@@ -83,4 +83,17 @@
     <string name="camera_package_invalid">Enter a valid Android package name.</string>
     <string name="camera_listener_unavailable">Unable to open accessibility settings.</string>
     <string name="camera_remote_detail">While the camera is open, this gesture replaces its usual action on both earbuds. Leave the camera to restore playback and shortcut controls.</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_duration">Duration in minutes</string>
+    <string name="sleep_timer_range">Enter 1 to 1,440 minutes.</string>
+    <string name="sleep_timer_mode">Switch to</string>
+    <string name="sleep_timer_starts">Start timer</string>
+    <string name="sleep_timer_replace">Replace timer</string>
+    <string name="sleep_timer_cancel">Cancel timer</string>
+    <string name="sleep_timer_failed">Could not update this timer. Try again.</string>
+    <string name="sleep_timer_in_minutes">%1$d min until %2$s</string>
+    <string name="sleep_timer_in_hours">%1$d h %2$d min until %3$s</string>
+    <string name="sleep_timer_waiting">Waiting for these AirPods to switch to %1$s</string>
+    <string name="sleep_timer_detail">Only these AirPods will change mode. Playback continues. If the earbuds are offline or Android delays the alarm by more than 30 seconds, the timer expires.</string>
+    <string name="sleep_timer_unavailable">No listening modes are available for these AirPods.</string>
 </resources>

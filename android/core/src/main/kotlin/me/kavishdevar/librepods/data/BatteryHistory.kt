@@ -21,7 +21,7 @@ internal data class BatteryHistorySnapshot(
     }
 }
 
-internal fun batteryHistoryIdentity(address: String?): String? =
+fun batteryHistoryIdentity(address: String?): String? =
     address?.trim()?.takeIf { it.length == 17 }?.let(NativeBatteryIdentity::canonicalAddress)
 
 internal object NativeBatteryIdentity {

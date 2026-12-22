@@ -18,8 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens.settings
 
-import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
-import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -64,6 +62,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeInput
+import java.util.concurrent.TimeUnit
+import kotlin.system.exitProcess
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.common.AppInfoCard
@@ -80,10 +80,10 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffol
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
+import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.utils.XposedState
-import java.util.concurrent.TimeUnit
-import kotlin.system.exitProcess
 
 @Composable
 fun AppSettingsScreen(

@@ -57,7 +57,7 @@ internal data class SleepTimerRecord(
             forceWall, delivery)
 }
 
-private object NativeSleepTimer {
+internal object NativeSleepTimer {
     init { System.loadLibrary("librepods_core") }
 
     const val DISCARD_RESTORE = -1L
@@ -79,3 +79,6 @@ internal fun sleepTimerRefreshDelay(endAt: Long, now: Long): Long {
     val remaining = (endAt - now).coerceAtLeast(0)
     return if (remaining == 0L) 0 else (remaining - 1) % 60_000 + 1
 }
+
+internal fun remainingTimerMinutes(endAt: Long, now: Long): Long =
+    ((endAt - now).coerceAtLeast(0L) + 59_999L) / 60_000L
