@@ -1,12 +1,6 @@
 package me.kavishdevar.librepods.presentation.overlays
 
-import android.annotation.SuppressLint
-import android.content.res.Configuration
-import android.graphics.SurfaceTexture
-import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
-import android.net.Uri
-import android.view.TextureView
+import androidx.compose.ui.platform.LocalView
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import androidx.compose.animation.AnimatedVisibility
@@ -29,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,25 +42,21 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.Battery
@@ -83,10 +72,8 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
-import android.view.Surface as AndroidSurface
 import me.kavishdevar.librepods.core.R as coreR
 
-@SuppressLint("LocalContextResourcesRead", "LocalContextConfigurationRead")
 @Composable
 fun ProximityCardContent(
     name: String,
@@ -124,23 +111,7 @@ fun ProximityCardContent(
     val darkTheme = backgroundColor.luminance() < 0.5f
     val textColor = if (settings.backgroundColor is OverlayBackgroundColor.Default) if (darkTheme) Color.White else Color.Black else contentColorFor(backgroundColor)
 
-    val context = LocalContext.current
-
-    val videoResId = remember(darkTheme) {
-        val config = Configuration(context.resources.configuration).apply {
-            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                if (darkTheme) Configuration.UI_MODE_NIGHT_YES
-                else Configuration.UI_MODE_NIGHT_NO
-        }
-
-        val themedContext = context.createConfigurationContext(config)
-
-        themedContext.resources.getIdentifier(
-            context.resources.getResourceEntryName(videoResId),
-            "raw",
-            context.packageName
-        )
-    }
+    var videoUnavailable by remember(name, videoResId, darkTheme, settings.useVideo) { mutableStateOf(false) }
 
     val draggableState = rememberDraggableState { delta ->
         coroutineScope.launch {
@@ -258,11 +229,13 @@ fun ProximityCardContent(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (settings.useVideo) {
+                        if (settings.useVideo && !videoUnavailable && LocalView.current.isHardwareAccelerated) {
                             VideoBatteryLayout(
                                 batteryList = batteries,
                                 videoResId = videoResId,
-                                surfaceColor = backgroundColor
+                                surfaceColor = backgroundColor,
+                                darkTheme = darkTheme,
+                                onUnavailable = { videoUnavailable = true }
                             )
                         } else {
                             BatteryView(
@@ -299,7 +272,9 @@ fun ProximityCardContent(
 private fun VideoBatteryLayout(
     batteryList: Set<Battery>,
     @RawRes videoResId: Int,
-    surfaceColor: Color
+    surfaceColor: Color,
+    darkTheme: Boolean,
+    onUnavailable: () -> Unit
 ) {
     val headsetBattery = batteryList.find { it.component == BatteryComponent.HEADSET }
 
@@ -317,10 +292,7 @@ private fun VideoBatteryLayout(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            LoopingVideoView(
-                videoResId = videoResId,
-                modifier = Modifier.fillMaxWidth()
-            )
+            ProximityVideo(videoResId, darkTheme, onUnavailable)
         }
 
         if (headsetBattery != null) {
@@ -393,85 +365,4 @@ private fun VideoBatteryLayout(
             }
         }
     }
-}
-
-@Composable
-fun LoopingVideoView(
-    @RawRes videoResId: Int,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    var isVideoReady by remember { mutableStateOf(false) }
-    var aspectRatio by remember { mutableFloatStateOf(16f / 9f) }
-
-    LaunchedEffect(videoResId) {
-        val retriever = MediaMetadataRetriever()
-        try {
-            val afd = context.resources.openRawResourceFd(videoResId)
-            retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            afd.close()
-            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toFloatOrNull()
-            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toFloatOrNull()
-            if (w != null && h != null && h > 0f) {
-                aspectRatio = w / h
-            }
-        } catch (_: Exception) {
-        } finally {
-            retriever.release()
-        }
-    }
-
-    AndroidView(
-        modifier = modifier
-            .aspectRatio(aspectRatio)
-            .alpha(if (isVideoReady) 1f else 0f),
-        factory = { ctx ->
-            TextureView(ctx).apply {
-                isOpaque = false
-                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    private var mediaPlayer: MediaPlayer? = null
-
-                    override fun onSurfaceTextureAvailable(
-                        surfaceTexture: SurfaceTexture,
-                        width: Int,
-                        height: Int
-                    ) {
-                        val surface = AndroidSurface(surfaceTexture)
-                        mediaPlayer = MediaPlayer().apply {
-                            val uri = Uri.parse("android.resource://${ctx.packageName}/$videoResId")
-                            setDataSource(ctx, uri)
-                            setSurface(surface)
-                            isLooping = true
-                            setOnInfoListener { _, what, _ ->
-                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                                    isVideoReady = true
-                                }
-                                false
-                            }
-                            setOnPreparedListener { mp ->
-                                mp.start()
-                            }
-                            prepareAsync()
-                        }
-                    }
-
-                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
-
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        mediaPlayer?.release()
-                        mediaPlayer = null
-                        return true
-                    }
-
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
-                        if (!isVideoReady) isVideoReady = true
-                        val mp = mediaPlayer ?: return
-                        if (mp.isPlaying && mp.duration > 0 && mp.currentPosition >= mp.duration - 60) {
-                            mp.seekTo(0)
-                        }
-                    }
-                }
-            }
-        }
-    )
 }
