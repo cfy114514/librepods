@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
@@ -108,31 +111,68 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
                     service?.let {
                         val devices by it.devices.collectAsState()
 
-                        val widgetConfigs by widgetConfigRepository.widgetConfigs.collectAsState()
-
-                        val widgetConfig = widgetConfigs.find { config -> config.appWidgetId == appWidgetId }
-
-                        var choice by rememberSaveable { mutableStateOf<String?>(null) }
-                        val selected = choice?.let { value -> MacAddress(value) } ?: widgetConfig?.macAddress
-                        WidgetDevicePickerContent(
-                            battery = battery,
-                            devices = devices,
-                            pickedDevice = selected,
-                            onDevicePicked = { choice = it.value },
-                            onDoneClicked = {
-                                if (selected != null && selected in devices) lifecycleScope.launch {
-                                    widgetConfigRepository.setWidgetConfig(WidgetConfigEntity(appWidgetId, selected))
-                                    val ids = intArrayOf(appWidgetId)
-                                    if (battery) BatteryWidget().onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
-                                    else NoiseControlWidget().onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
-                                    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
-                                    finish()
+                        val configs by widgetConfigRepository.widgetConfigs.collectAsState()
+                        var failed by remember { mutableStateOf(false) }
+                        var retry by remember { mutableStateOf(0) }
+                        var saving by remember { mutableStateOf(false) }
+                        LaunchedEffect(configs == null, retry) {
+                            if (configs == null) {
+                                failed = false
+                                try {
+                                    widgetConfigRepository.configs()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
                                 }
-                            },
-                            onCancelClicked = {
-                                finish()
                             }
-                        )
+                        }
+                        val loaded = configs
+                        if (loaded == null) {
+                            if (failed) {
+                                Text(stringResource(R.string.widget_read_failed))
+                                StyledButton(onClick = { retry++ }) { Text(stringResource(R.string.storage_retry)) }
+                            } else Text(stringResource(R.string.widget_waiting))
+                        } else {
+                            val saved = loaded.firstOrNull { it.appWidgetId == appWidgetId }?.macAddress
+                            var choice by rememberSaveable(appWidgetId) { mutableStateOf<String?>(null) }
+                            // Null means untouched. The empty selection explicitly unpins a battery widget.
+                            val selected = if (choice == null) saved else choice?.takeIf(String::isNotEmpty)?.let(::MacAddress)
+                            WidgetDevicePickerContent(
+                                battery = battery,
+                                devices = devices,
+                                pickedDevice = selected,
+                                saving = saving,
+                                onDevicePicked = { if (!saving) choice = it?.value.orEmpty() },
+                                onDoneClicked = {
+                                    if (!saving && (selected?.let { it in devices } ?: battery)) {
+                                        saving = true
+                                        lifecycleScope.launch {
+                                            try {
+                                                if (manager.getAppWidgetInfo(appWidgetId)?.provider != provider) {
+                                                    finish()
+                                                    return@launch
+                                                }
+                                                if (selected == null) widgetConfigRepository.delete(listOf(appWidgetId))
+                                                else widgetConfigRepository.setWidgetConfig(WidgetConfigEntity(appWidgetId, selected))
+                                                val ids = intArrayOf(appWidgetId)
+                                                val widget = if (battery) BatteryWidget() else NoiseControlWidget()
+                                                widget.onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
+                                                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+                                                finish()
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (_: Exception) {
+                                                Toast.makeText(application, R.string.widget_write_failed, Toast.LENGTH_LONG).show()
+                                            } finally {
+                                                saving = false
+                                            }
+                                        }
+                                    }
+                                },
+                                onCancelClicked = { finish() }
+                            )
+                        }
                     } ?: run {
                         if (needsSetup) {
                             StyledButton(onClick = {
@@ -151,11 +191,12 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 }
 
 @Composable
-private fun WidgetDevicePickerContent(
+internal fun WidgetDevicePickerContent(
     battery: Boolean,
     devices: Map<MacAddress, Device<*, *, *>>,
     pickedDevice: MacAddress?,
-    onDevicePicked: (MacAddress) -> Unit,
+    saving: Boolean,
+    onDevicePicked: (MacAddress?) -> Unit,
     onDoneClicked: () -> Unit,
     onCancelClicked: () -> Unit
 ) {
@@ -171,7 +212,7 @@ private fun WidgetDevicePickerContent(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.size(topPadding))
-            if (devices.isEmpty()) {
+            if (devices.isEmpty() && !battery) {
                 Text(
                     text = stringResource(R.string.widget_no_devices),
                     style = MaterialTheme.typography.bodyMedium,
@@ -193,12 +234,20 @@ private fun WidgetDevicePickerContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 StyledList(title = stringResource(R.string.devices)) {
+                    if (battery) {
+                        styledListItem(
+                            contentText = stringResource(R.string.widget_auto),
+                            supportingText = stringResource(R.string.widget_auto_detail),
+                            onClick = { onDevicePicked(null) },
+                            selected = pickedDevice == null
+                        )
+                    }
                     devices.forEach { device ->
                         val metadata by device.value.metadata.collectAsState()
 
                         styledListItem(
                             contentText = metadata.name,
-                            supportingText = device.key.value,
+                            supportingText = device.key.toRedactedString(),
                             leadingContent = {
                                 Box(
                                     modifier = Modifier
@@ -228,7 +277,7 @@ private fun WidgetDevicePickerContent(
                 StyledButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onDoneClicked,
-                    enabled = pickedDevice != null && pickedDevice in devices
+                    enabled = !saving && (pickedDevice?.let { it in devices } ?: battery)
                 ) {
                     Text(
                         text = stringResource(R.string.widget_done),

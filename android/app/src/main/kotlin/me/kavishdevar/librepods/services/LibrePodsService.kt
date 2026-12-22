@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.billing.BillingManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.buffer
@@ -453,7 +454,17 @@ class LibrePodsService: Service() {
                     val session = intent.getLongExtra(LibrePodsIntents.Extras.SESSION, -1L)
                     if (ancMode in 1..4 && macAddress != null) serviceCoroutineScope.launch {
                         if (intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID)) {
-                            val config = widgetConfigRepository.configs().firstOrNull { it.appWidgetId == appWidgetId }
+                            val config = try {
+                                val manager = AppWidgetManager.getInstance(this@LibrePodsService)
+                                val provider = ComponentName(this@LibrePodsService, NoiseControlWidget::class.java)
+                                if (manager.getAppWidgetInfo(appWidgetId)?.provider != provider) return@launch
+                                widgetConfigRepository.configs().firstOrNull { it.appWidgetId == appWidgetId }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                updateWidgets()
+                                return@launch
+                            }
                             if (config?.macAddress != macAddress) {
                                 updateWidgets()
                                 return@launch
@@ -677,6 +688,19 @@ class LibrePodsService: Service() {
         }
     }
 
+    private val phoneBatteryReceiver = object : BroadcastReceiver() {
+        private var last: Pair<Int, Int>? = null
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!BatteryWidget.phoneEnabled(context)) return
+            val sample = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to
+                intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+            if (sample != last) {
+                last = sample
+                updateWidgets()
+            }
+        }
+    }
+
     fun registerBluetoothReceivers() {
         val intentFilter = IntentFilter().apply {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -689,10 +713,12 @@ class LibrePodsService: Service() {
         }
 
         registerReceiver(bluetoothReceiver, intentFilter, RECEIVER_EXPORTED)
+        registerReceiver(phoneBatteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), RECEIVER_NOT_EXPORTED)
     }
 
     fun unregisterBluetoothReceivers() {
         unregisterReceiver(bluetoothReceiver)
+        unregisterReceiver(phoneBatteryReceiver)
     }
 
     private suspend fun restoreDevice(device: AppleDevice) {
@@ -837,6 +863,7 @@ class LibrePodsService: Service() {
     }
 
     private fun observeAppSettings() {
+        serviceCoroutineScope.launch { BillingManager.provider.isPremium.collect { updateWidgets() } }
         serviceCoroutineScope.launch {
             appDataRepository.settings.map { it.bleScanMode to it.bleReportDelay }
                 .distinctUntilChanged()
@@ -1204,8 +1231,7 @@ class LibrePodsService: Service() {
         val candidates = devices.value.values.filterIsInstance<AppleDevice>().map {
             WidgetDevice(it.macAddress.value, it.connectionState.value == ConnectionState.CONNECTED, it.aacp.widgetReadings())
         }
-        val widgetMobileBatteryEnabled = getSharedPreferences("settings", MODE_PRIVATE)
-            .getBoolean("show_phone_battery_in_widget", false)
+        val widgetMobileBatteryEnabled = BillingManager.provider.isPremium.value && BatteryWidget.phoneEnabled(this)
         for (id in ids) {
             val readings = candidates.widgetTarget(configs[id]?.macAddress?.value)?.readings
             val views = RemoteViews(packageName, R.layout.battery_widget)

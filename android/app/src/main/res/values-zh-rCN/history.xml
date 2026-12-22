@@ -13,4 +13,8 @@
     <string name="battery_history_range">显示最近 %1$d 天内的读数</string>
     <string name="battery_history_today">显示最近 24 小时内的读数</string>
     <string name="battery_history_day">1 天</string>
+    <string name="widget_auto">自动选择</string>
+    <string name="widget_auto_detail">优先显示已连接耳机，其次是附近设备和最近的电量记录。</string>
+    <string name="widget_read_failed">无法读取小组件设置。</string>
+    <string name="widget_write_failed">无法保存小组件设置，请重试。</string>
 </resources>

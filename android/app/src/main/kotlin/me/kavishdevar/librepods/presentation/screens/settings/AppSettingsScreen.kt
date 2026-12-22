@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.settings
 
+import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -210,6 +211,23 @@ fun AppSettingsScreen(
             )
 
             if (state.state.hasConnectedToAACP) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                val showPhone = remember { mutableStateOf(BatteryWidget.phoneEnabled(context)) }
+                StyledList(title = stringResource(R.string.widget)) {
+                    styledToggle(
+                        label = stringResource(R.string.show_phone_battery_in_widget),
+                        description = stringResource(R.string.show_phone_battery_in_widget_description),
+                        checked = state.isPremium && showPhone.value,
+                        enabled = state.isPremium,
+                        onCheckedChange = { checked ->
+                            if (state.isPremium) {
+                                BatteryWidget.showPhone(context, checked)
+                                showPhone.value = checked
+                            }
+                        }
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 StyledListItem(

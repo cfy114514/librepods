@@ -1,44 +1,50 @@
 package me.kavishdevar.librepods.repository
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.kavishdevar.librepods.database.widget.WidgetConfigDao
 import me.kavishdevar.librepods.database.widget.WidgetConfigEntity
 
-class WidgetConfigRepository(
-    private val widgetConfigDao: WidgetConfigDao
-) {
-    private val _widgetConfigs = MutableStateFlow<List<WidgetConfigEntity>>(emptyList())
-    val widgetConfigs: StateFlow<List<WidgetConfigEntity>> = _widgetConfigs.asStateFlow()
+class WidgetConfigRepository(private val dao: WidgetConfigDao) {
+    // A failed load is retryable. An empty list is a successful read with no pins.
+    private val cached = MutableStateFlow<List<WidgetConfigEntity>?>(null)
+    val widgetConfigs = cached.asStateFlow()
+    private val lock = Mutex()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private suspend fun load() = cached.value ?: dao.getAll().also { cached.value = it }
+    suspend fun configs(): List<WidgetConfigEntity> = lock.withLock { load() }
 
-    private val writes = Mutex()
-    private val loaded = scope.async {
-        _widgetConfigs.value = widgetConfigDao.getAll()
+    private suspend fun change(edit: suspend (List<WidgetConfigEntity>) -> List<WidgetConfigEntity>) {
+        lock.withLock {
+            try {
+                cached.value = edit(load())
+            } catch (error: Exception) {
+                // A cancelled write may already have committed. Re-read before acting on a pin.
+                cached.value = null
+                throw error
+            }
+        }
     }
 
-    suspend fun configs(): List<WidgetConfigEntity> {
-        loaded.await()
-        return _widgetConfigs.value
+    suspend fun setWidgetConfig(config: WidgetConfigEntity) = change { previous ->
+        require(config.appWidgetId > 0)
+        dao.upsert(config)
+        previous.filterNot { it.appWidgetId == config.appWidgetId } + config
     }
 
-    suspend fun setWidgetConfig(config: WidgetConfigEntity) = writes.withLock {
-        loaded.await()
-        widgetConfigDao.upsert(config)
-        _widgetConfigs.value = _widgetConfigs.value.filterNot { it.appWidgetId == config.appWidgetId } + config
+    suspend fun delete(ids: List<Int>) {
+        if (ids.isEmpty()) return
+        change { previous ->
+            dao.delete(ids)
+            previous.filterNot { it.appWidgetId in ids }
+        }
     }
 
-    suspend fun delete(ids: List<Int>) = writes.withLock {
-        loaded.await()
-        widgetConfigDao.delete(ids)
-        _widgetConfigs.value = _widgetConfigs.value.filterNot { it.appWidgetId in ids }
+    suspend fun restore(oldIds: List<Int>, newIds: List<Int>) {
+        require(oldIds.size == newIds.size && oldIds.isNotEmpty())
+        for (ids in listOf(oldIds, newIds)) require(ids.all { it > 0 } && ids.distinct().size == ids.size)
+        change { dao.remap(oldIds, newIds) }
     }
 }

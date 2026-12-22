@@ -1,5 +1,9 @@
 package me.kavishdevar.librepods.database
 
+import me.kavishdevar.librepods.repository.WidgetConfigRepository
+import me.kavishdevar.librepods.database.widget.WidgetConfigDao
+import java.io.IOException
+import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import android.app.Application
 import androidx.room3.Room
 import kotlinx.coroutines.coroutineScope
@@ -60,6 +64,68 @@ class PersistenceTest {
         assertArrayEquals(data, result.cache.controlStates[mode])
         assertEquals(AppleSettings(), dao.get(other)?.settings)
         assertEquals(2, dao.getAll().size)
+    }
+
+    @Test fun restoreKeepsPinsAndAutomaticSelectionsEvenWhenIdsOverlap() = runBlocking {
+        val dao = db.widgetConfigDao()
+        val repository = WidgetConfigRepository(dao)
+        repository.setWidgetConfig(WidgetConfigEntity(11, first))
+        repository.setWidgetConfig(WidgetConfigEntity(12, other))
+        repository.setWidgetConfig(WidgetConfigEntity(20, first))
+        repository.setWidgetConfig(WidgetConfigEntity(21, other))
+        repository.restore(listOf(11, 12, 13), listOf(12, 11, 20))
+        val expected = mapOf(11 to other, 12 to first, 21 to other)
+        assertEquals(expected, dao.getAll().associate { it.appWidgetId to it.macAddress })
+        assertEquals(expected, repository.configs().associate { it.appWidgetId to it.macAddress })
+        repository.delete(listOf(12))
+        assertNull(dao.getWidgetById(12))
+        assertEquals(other, dao.getWidgetById(11)?.macAddress)
+    }
+
+    @Test fun invalidRestoreIsRejectedWithoutMovingAnyPins() = runBlocking {
+        val repository = WidgetConfigRepository(db.widgetConfigDao())
+        val original = WidgetConfigEntity(12, first)
+        repository.setWidgetConfig(original)
+        for (targets in listOf(listOf(13), listOf(0, 15), listOf(18, 18))) {
+            val error = runCatching { repository.restore(listOf(12, 14), targets) }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException)
+            assertEquals(listOf(original), repository.configs())
+        }
+    }
+
+    @Test fun failedReadsAndInterruptedWritesAreRetriedFromRoom() = runBlocking {
+        val backing = db.widgetConfigDao()
+        var failRead = true
+        val dao = object : WidgetConfigDao by backing {
+            override suspend fun getAll(): List<WidgetConfigEntity> {
+                if (failRead) {
+                    failRead = false
+                    throw IOException()
+                }
+                return backing.getAll()
+            }
+            override suspend fun upsert(widgetConfig: WidgetConfigEntity) {
+                backing.upsert(widgetConfig)
+                throw IOException()
+            }
+        }
+        val repository = WidgetConfigRepository(dao)
+        assertTrue(runCatching { repository.configs() }.isFailure)
+        assertNull(repository.widgetConfigs.value)
+        assertTrue(repository.configs().isEmpty())
+        val pin = WidgetConfigEntity(53, first)
+        assertTrue(runCatching { repository.setWidgetConfig(pin) }.isFailure)
+        assertNull(repository.widgetConfigs.value)
+        assertEquals(listOf(pin), repository.configs())
+    }
+
+    @Test fun readsLegacyPhoneBatteryPreferenceAndWritesToTheSameSetting() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("settings", 0)
+        prefs.edit().putBoolean("show_phone_battery_in_widget", true).apply()
+        assertTrue(BatteryWidget.phoneEnabled(context))
+        BatteryWidget.showPhone(context, false)
+        assertFalse(prefs.getBoolean("show_phone_battery_in_widget", true))
     }
 
     @Test fun remappingAndRemovingWidgetsNeverChangesAnotherPin() = runBlocking {

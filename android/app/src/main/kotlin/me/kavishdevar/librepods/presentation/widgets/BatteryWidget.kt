@@ -18,24 +18,54 @@
 
 package me.kavishdevar.librepods.presentation.widgets
 
-import android.appwidget.AppWidgetProvider
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.os.Bundle
+import android.util.Log
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 
 abstract class DeviceWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        persist(context) { app -> app.widgetConfigRepository.delete(appWidgetIds.toList()) }
+    }
+
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        persist(context) { app ->
+            val manager = AppWidgetManager.getInstance(app)
+            // A replay may arrive after the source rows have been moved. The database move is
+            // atomic for the entire batch, even if the launcher saw only the first completion.
+            val alreadyMoved = newWidgetIds.any {
+                manager.getAppWidgetOptions(it).getBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED)
+            }
+            if (!alreadyMoved) app.widgetConfigRepository.restore(oldWidgetIds.toList(), newWidgetIds.toList())
+            for (id in newWidgetIds) {
+                manager.updateAppWidgetOptions(id, Bundle().apply {
+                    putBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED, true)
+                })
+            }
+            app.activeService.value?.updateWidgets()
+        }
+    }
+
+    private fun persist(context: Context, operation: suspend (LibrePodsApplication) -> Unit) {
         val result = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        val app = context.applicationContext as LibrePodsApplication
+        // Enter the repository mutex before AppWidgetProvider dispatches the following onUpdate.
+        CoroutineScope(Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                (context.applicationContext as LibrePodsApplication).widgetConfigRepository.delete(appWidgetIds.toList())
+                withTimeout(8_000) { operation(app) }
+            } catch (e: Exception) {
+                Log.w("DeviceWidget", "Could not persist widget configuration", e)
             } finally {
-                result.finish()
+                result?.finish()
             }
         }
     }
@@ -53,6 +83,17 @@ class BatteryWidget : DeviceWidget() {
     }
 
     companion object {
+        private const val PHONE_BATTERY = "show_phone_battery_in_widget"
+
+        fun phoneEnabled(context: Context): Boolean =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean(PHONE_BATTERY, false)
+
+        fun showPhone(context: Context, visible: Boolean) {
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit().putBoolean(PHONE_BATTERY, visible).apply()
+            (context.applicationContext as? LibrePodsApplication)?.activeService?.value?.updateWidgets()
+        }
+
         fun openApp(context: Context) = android.app.PendingIntent.getActivity(
             context, 0, android.content.Intent(context,
                 me.kavishdevar.librepods.presentation.activities.MainActivity::class.java),

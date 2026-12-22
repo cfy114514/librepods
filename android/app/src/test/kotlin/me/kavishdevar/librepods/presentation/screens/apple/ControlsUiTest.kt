@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.activities.WidgetDevicePickerContent
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import android.Manifest
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -218,6 +220,37 @@ class ControlsUiTest {
         }
         compose.onNodeWithText(activity.getString(R.string.recorder_storage_failed)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.recorder_start)).assertIsDisplayed()
+    }
+
+    @Test fun batteryWidgetCanReturnToAutomaticAfterThePinnedDeviceIsGone() {
+        val pin = mutableStateOf<MacAddress?>(MacAddress("00:11:22:33:44:55"))
+        var saved = false
+        render {
+            WidgetDevicePickerContent(
+                battery = true, devices = emptyMap(), pickedDevice = pin.value, saving = false,
+                onDevicePicked = { pin.value = it }, onDoneClicked = { saved = true }, onCancelClicked = {}
+            )
+        }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.widget_done)).assertIsNotEnabled()
+        compose.onNodeWithText(activity.getString(R.string.widget_auto)).performScrollTo().performClick()
+        compose.onNodeWithText(activity.getString(R.string.widget_done)).assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertNull(pin.value)
+            assertTrue(saved)
+        }
+    }
+
+    @Test fun listeningWidgetNeverOffersAnAutomaticCommandTarget() {
+        render {
+            WidgetDevicePickerContent(
+                battery = false, devices = emptyMap(), pickedDevice = null, saving = false,
+                onDevicePicked = {}, onDoneClicked = {}, onCancelClicked = {}
+            )
+        }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.widget_auto)).assertDoesNotExist()
+        compose.onNodeWithText(activity.getString(R.string.widget_no_devices)).assertIsDisplayed()
     }
 
     @Test fun setupContinuesWithConnectAndScanAlone() {

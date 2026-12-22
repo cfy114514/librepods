@@ -13,4 +13,8 @@
     <string name="battery_history_range">Show readings from the last %1$d days</string>
     <string name="battery_history_today">Show readings from the last 24 hours</string>
     <string name="battery_history_day">1 day</string>
+    <string name="widget_auto">Choose automatically</string>
+    <string name="widget_auto_detail">Prefer connected headphones, then nearby devices and recent readings.</string>
+    <string name="widget_read_failed">Couldn’t read the widget settings.</string>
+    <string name="widget_write_failed">Couldn’t save widget settings. Please try again.</string>
 </resources>
