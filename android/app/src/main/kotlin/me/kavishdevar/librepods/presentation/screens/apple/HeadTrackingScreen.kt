@@ -18,6 +18,15 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.FlowRow
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.utils.PostureHint
+import me.kavishdevar.librepods.core.utils.PostureTracker
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,16 +61,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -83,7 +89,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.utils.HeadTracking
@@ -121,20 +126,40 @@ fun HeadTrackingScreen(
     val state = uiState.state
     val settings = uiState.settings
 
-    DisposableEffect(viewModel) {
-        viewModel.startHeadTracking()
-        onDispose {
+    val connection by viewModel.connection.collectAsState()
+    val connected = connection == ConnectionState.CONNECTED
+    val active = connected && state.headTrackingState == BuddyState.ACTIVE
+    val waiting = connected && state.headTrackingState == BuddyState.WAITING
+    var previewRequested by remember(viewModel) { mutableStateOf(true) }
+    var gestureMessage by remember(viewModel) { mutableIntStateOf(0) }
+
+    LifecycleResumeEffect(viewModel, connected) {
+        if (connected && previewRequested) viewModel.startHeadTracking()
+        onPauseOrDispose {
+            gestureMessage = 0
             viewModel.stopHeadTracking()
         }
     }
 
+    fun setPreview(enabled: Boolean) {
+        previewRequested = enabled
+        if (enabled) viewModel.startHeadTracking() else viewModel.stopHeadTracking()
+    }
+
+    LaunchedEffect(active, gestureMessage) {
+        if (!active) gestureMessage = 0
+        else if (gestureMessage == R.string.shake_your_head_or_nod) {
+            delay(8.seconds)
+            viewModel.stopGesturePreview()
+            gestureMessage = R.string.gesture_timeout
+        } else if (gestureMessage != 0) {
+            delay(3.seconds)
+            gestureMessage = 0
+        }
+    }
+
     val backdrop = rememberLayerBackdrop()
-
-    var gestureText by remember { mutableStateOf("") }
-    val coroutineScope = rememberCoroutineScope()
-
-    var lastClickTime by remember { mutableLongStateOf(0L) }
-
+    val actionLabel = stringResource(if (active || waiting) R.string.preview_stop else R.string.preview_start)
     val scrollState = rememberScrollState()
 
     StyledScaffold(
@@ -144,29 +169,29 @@ fun HeadTrackingScreen(
             { hazeInput ->
                 if (design.system == DesignSystem.Material) {
                     FilledTonalIconToggleButton(
-                        checked = state.headTrackingState == BuddyState.ACTIVE,
-                        onCheckedChange = { if (it) viewModel.startHeadTracking() else viewModel.stopHeadTracking() },
+                        checked = active || waiting,
+                        onCheckedChange = ::setPreview,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Uniform)),
                         shape = IconButtonDefaults.mediumRoundShape,
-                        enabled = state.headTrackingState != BuddyState.WAITING
+                        enabled = connected
                     ) {
                         Icon(
-                            imageVector = if (state.headTrackingState == BuddyState.ACTIVE) MaterialIcons.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Play/Pause",
+                            imageVector = if (active || waiting) MaterialIcons.Pause else Icons.Default.PlayArrow,
+                            contentDescription = actionLabel,
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                         )
                     }
                 } else {
                     StyledIconButton(
-                        onClick = if (state.headTrackingState != BuddyState.ACTIVE) viewModel::startHeadTracking else viewModel::stopHeadTracking,
+                        onClick = { setPreview(!active && !waiting) },
                         hazeInput = hazeInput,
-                        enabled = state.headTrackingState != BuddyState.WAITING
+                        enabled = connected
                     ) {
                         Icon(
-                            imageVector = if (state.headTrackingState == BuddyState.ACTIVE) LocalIcons.current.Pause else LocalIcons.current.Play,
-                            contentDescription = "Play/Pause",
+                            imageVector = if (active || waiting) LocalIcons.current.Pause else LocalIcons.current.Play,
+                            contentDescription = actionLabel,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -209,13 +234,17 @@ fun HeadTrackingScreen(
                 }
 
                 StyledToggle(
-                    label = "Posture alert",
+                    label = stringResource(R.string.posture_alert),
+                    description = stringResource(R.string.posture_scope),
                     checked = settings.postureAlertEnabled,
                     onCheckedChange = { viewModel.setPostureAlertEnabled(it) },
                     enabled = uiState.isPremium || settings.postureAlertEnabled,
                     header = true
                 )
 
+                if (active && settings.postureAlertEnabled) {
+                    PostureFeedback(viewModel.headTracking.posture)
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 StyledToggle(
                     label = stringResource(R.string.head_gestures),
@@ -227,27 +256,31 @@ fun HeadTrackingScreen(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-                PitchYawRatePlot(viewModel.headTracking)
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                LaunchedEffect(gestureText) {
-                    if (gestureText.isNotEmpty()) {
-                        lastClickTime = System.currentTimeMillis()
-                        delay(3.seconds)
-                        if (System.currentTimeMillis() - lastClickTime >= 3000) {
-                            gestureText = ""
-                        }
+                if (active) {
+                    PitchYawRatePlot(viewModel.headTracking)
+                } else {
+                    val message = when {
+                        !connected -> R.string.not_connected
+                        waiting -> R.string.waiting_ellipsis
+                        previewRequested -> R.string.preview_no_data
+                        else -> R.string.preview_start
                     }
+                    Text(
+                        text = stringResource(message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-            val gestureTextValue = stringResource(R.string.shake_your_head_or_nod)
             StyledButton(
+                enabled = active && gestureMessage != R.string.shake_your_head_or_nod,
                 onClick = {
-                    gestureText = gestureTextValue
-                    coroutineScope.launch {
-                        viewModel.detectHeadGestures { gestureText = if (it) "\"Yes\" gesture detected." else "\"No\" gesture detected." }
+                    val started = viewModel.detectHeadGestures { nodded ->
+                        gestureMessage = if (nodded) R.string.gesture_nodded else R.string.gesture_shaken
                     }
+                    gestureMessage = if (started) R.string.shake_your_head_or_nod else R.string.gesture_timeout
                 },
                 backdrop = backdrop,
                 modifier = Modifier
@@ -266,7 +299,7 @@ fun HeadTrackingScreen(
                 modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)
             ) {
                 AnimatedContent(
-                    targetState = gestureText,
+                    targetState = if (gestureMessage == 0) "" else stringResource(gestureMessage),
                     transitionSpec = {
                         (fadeIn(
                             animationSpec = tween(300)
@@ -286,7 +319,7 @@ fun HeadTrackingScreen(
                 }
             }
 
-            if (LocalDebugMode.current) {
+            if (active && LocalDebugMode.current) {
                 val neckPosture = viewModel.headTracking.posture.neckPosture.collectAsState()
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -296,23 +329,6 @@ fun HeadTrackingScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                StyledButton(
-                    onClick = {
-                        viewModel.headTracking.motionReport.value?.let{
-                            viewModel.headTracking.posture.calibrateUpright(it)
-                        }
-                    },
-                    materialButtonStyle = MaterialButtonStyle.Outlined,
-                ) {
-                    Text(
-                        text = "recal upright posture",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -334,13 +350,13 @@ fun HeadTrackingScreen(
                 }
 
                 StyledSlider(
-                    label = "[debug] head tracking interval",
+                    label = stringResource(R.string.motion_interval, sliderValue.floatValue.toInt()),
                     value = sliderValue.floatValue,
                     onValueChange = { sliderValue.floatValue = it },
                     valueRange = 10f..200f,
                     snapPoints = listOf(40f),
                     independent = true,
-                    description = "how often airpods report sensor information",
+                    description = stringResource(R.string.motion_interval_help),
                     enabled = uiState.isPremium
                 )
             }
@@ -353,28 +369,55 @@ fun HeadTrackingScreen(
 
 
 @Composable
+internal fun PostureFeedback(tracker: PostureTracker) {
+    val hint by tracker.hint.collectAsState()
+    if (hint == PostureHint.WAITING) return
+    val message = when (hint) {
+        PostureHint.CALIBRATE -> R.string.posture_ready
+        PostureHint.CHECK_ANGLE -> R.string.posture_hint
+        else -> R.string.posture_monitoring
+    }
+    Text(
+        text = stringResource(message),
+        color = if (hint == PostureHint.CHECK_ANGLE) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
+    StyledButton(
+        onClick = { tracker.calibrateUpright() },
+        modifier = Modifier.fillMaxWidth(),
+        materialButtonStyle = MaterialButtonStyle.Outlined
+    ) {
+        Text(stringResource(if (hint == PostureHint.CALIBRATE) R.string.posture_calibrate else R.string.posture_recalibrate))
+    }
+}
+
+@Composable
 private fun PitchYawRatePlot(tracker: HeadTracking) {
-    val report by tracker.motionReport.collectAsState()
     val maxPoints = 100
-    val points = remember { mutableStateListOf<Pair<Float, Float>>() }
-    var maxAbs by remember { mutableFloatStateOf(3.5f) }
+    val points = remember(tracker) { mutableStateListOf<Pair<Float, Float>>() }
+    var maxAbs by remember(tracker) { mutableFloatStateOf(3.5f) }
 
-    LaunchedEffect(report) {
-        val r = report ?: return@LaunchedEffect
-        val q = r.quaternion
-        if (q.size == 4 && q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f) return@LaunchedEffect
+    LaunchedEffect(tracker) {
+        tracker.motionReport.collect { report ->
+            if (report == null) {
+                points.clear()
+                maxAbs = 3.5f
+                return@collect
+            }
+            val q = report.quaternion
+            if (q.size == 4 && q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f) return@collect
 
-        val (rx, ry, rz) = r.rotationRate
-        val pitchRate = rz
-        val yawRate = (rx * 0.78f) + (ry * 0.62f)
-
-        points.add(Pair(yawRate, pitchRate))
-        if (points.size > maxPoints) {
-            points.removeAt(0)
+            val (rx, ry, rz) = report.rotationRate
+            val yawRate = rx * 0.78f + ry * 0.62f
+            points.add(yawRate to rz)
+            if (points.size > maxPoints) points.removeAt(0)
+            val currentMax = points.maxOf { maxOf(abs(it.first), abs(it.second)) }
+            maxAbs = maxOf(currentMax * 1.2f, 2.5f)
         }
-
-        val currentMax = points.maxOfOrNull { maxOf(abs(it.first), abs(it.second)) } ?: 3.5f
-        maxAbs = maxOf(currentMax * 1.2f, 2.5f)
     }
 
     val yawColor = MaterialTheme.colorScheme.primary
@@ -415,21 +458,19 @@ private fun PitchYawRatePlot(tracker: HeadTracking) {
                     .padding(16.dp)
             ) {
                 val latest = points.lastOrNull() ?: Pair(0f, 0f)
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LegendDot(
-                            color = pitchColor,
-                            label = String.format(Locale.US, "Pitch %+.2f rad/s", latest.second)
-                        )
-                        LegendDot(
-                            color = yawColor,
-                            label = String.format(Locale.US, "Yaw %+.2f rad/s", latest.first)
-                        )
-                    }
+                    LegendDot(
+                        color = pitchColor,
+                        label = stringResource(R.string.motion_pitch, latest.second)
+                    )
+                    LegendDot(
+                        color = yawColor,
+                        label = stringResource(R.string.motion_yaw, latest.first)
+                    )
                     Text(
                         text = "±${String.format(Locale.US, "%.1f", maxAbs)}",
                         style = MaterialTheme.typography.labelSmall,
@@ -647,7 +688,7 @@ private fun QuaternionVisualizer(tracker: HeadTracking) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recenter",
+                        text = stringResource(R.string.motion_center),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier

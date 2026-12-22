@@ -186,6 +186,7 @@ class AppleViewModel(
     fun setCustomEqEnabled(enabled: Boolean) = device.setCustomEqEnabled(enabled)
     fun setCustomEq(low: Int, mid: Int, high: Int) = device.setCustomEq(low, mid, high)
 
+    fun stopGesturePreview() = device.stopGesturePreview()
     fun detectHeadGestures(callback: (Boolean) -> Unit) = device.detectHeadGestures(callback)
     fun setHeadTrackingInterval(interval: Duration) = device.setHeadTrackingInterval(interval)
 

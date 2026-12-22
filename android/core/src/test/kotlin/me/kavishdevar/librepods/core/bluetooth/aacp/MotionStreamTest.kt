@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.utils.PostureHint
+import me.kavishdevar.librepods.core.data.apple.BuddyState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import me.kavishdevar.librepods.QueuedTestDispatcher
@@ -15,7 +17,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class MotionStreamTest {
     private val metadata = AppleMetadata(model = AirPodsModel.AIRPODS_5_WCC)
-    private val stream = MotionStream()
+    private var now = 0L
+    private val stream = MotionStream { now }
     private val dispatcher = QueuedTestDispatcher()
     private val scope = CoroutineScope(dispatcher)
     private val commands = mutableListOf<Pair<Int, Long>>()
@@ -50,11 +53,70 @@ class MotionStreamTest {
         val old = requireNotNull(failed)
         request(MotionConsumer.CALL, false)
         request(MotionConsumer.CALL, true)
-        assertFalse(stream.releaseIfCurrent(old))
-        assertTrue(stream.releaseIfCurrent(requireNotNull(failed)))
+        assertFalse(stream.releaseIfStalled(old))
+        assertTrue(stream.releaseIfStalled(requireNotNull(failed)))
         assertFalse(stream.active)
         scope.cancel()
         dispatcher.drain()
+    }
+
+    @Test fun aCallKeepsItsSubscriptionButCannotReactivateThePausedScreen() {
+        request(MotionConsumer.PREVIEW, true)
+        assertEquals(BuddyState.WAITING, stream.previewState)
+        stream.received()
+        assertEquals(BuddyState.ACTIVE, stream.previewState)
+        request(MotionConsumer.CALL, true)
+        val call = stream.current
+        request(MotionConsumer.PREVIEW, false)
+        assertTrue(stream.active)
+        assertEquals(BuddyState.INACTIVE, stream.previewState)
+        stream.updatePreviewInterval(80.milliseconds)
+        stream.received()
+        assertSame(call, stream.current)
+        assertEquals(BuddyState.INACTIVE, stream.previewState)
+        request(MotionConsumer.CALL, false)
+        stream.updatePreviewInterval(10.milliseconds)
+        assertFalse(stream.active)
+    }
+
+    @Test fun timeoutAfterStartupRechecksRecentSamplesAndDoesNotRetireNewRequests() {
+        request(MotionConsumer.PREVIEW, true)
+        val old = requireNotNull(stream.current)
+        stream.received()
+        now = 4_999
+        assertFalse(stream.releaseIfStalled(old))
+        now = 5_000
+        stream.received() // The packet won the lock before the timeout callback.
+        assertFalse(stream.releaseIfStalled(old))
+        stream.updatePreviewInterval(80.milliseconds)
+        assertEquals(BuddyState.WAITING, stream.previewState)
+        now = 10_000
+        assertFalse(stream.releaseIfStalled(old))
+        val updated = requireNotNull(stream.current)
+        stream.received()
+        now += 5_000
+        assertTrue(stream.releaseIfStalled(updated))
+        assertFalse(stream.active)
+        assertEquals(BuddyState.INACTIVE, stream.previewState)
+        assertFalse(stream.accepts(updated.service))
+    }
+
+    @Test fun phoneOnlyMotionCannotCalibratePostureAndDroppedPacketsBreakContinuity() {
+        val payload = ByteArray(9 + 49).apply {
+            this[9] = 3
+            this[9 + 36] = 4
+        }
+        val tracker = HeadTracking()
+        assertTrue(tracker.updateFromPayload(payload, threshold = null))
+        assertNotNull(tracker.motionReport.value)
+        assertEquals(PostureHint.WAITING, tracker.posture.hint.value)
+        assertTrue(tracker.updateFromPayload(payload, threshold = 20))
+        assertEquals(PostureHint.CALIBRATE, tracker.posture.hint.value)
+        assertTrue(tracker.posture.calibrateUpright())
+        payload[10] = 0x80.toByte()
+        assertFalse(tracker.updateFromPayload(payload))
+        assertEquals(PostureHint.WAITING, tracker.posture.hint.value)
+        assertFalse(tracker.posture.calibrateUpright())
     }
 
     @Test fun useOnlyCompleteMotionDescriptors() {

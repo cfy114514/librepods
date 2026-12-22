@@ -126,4 +126,22 @@
     <string name="rename_save">Save name</string>
     <string name="rename_sending">Sending name…</string>
     <string name="rename_sent">Name sent. Android may show the old name until you reconnect.</string>
+    <string name="posture_alert">Posture reminder</string>
+    <string name="posture_scope">Shows a reminder on this page after five seconds of forward tilt.</string>
+    <string name="posture_ready">Sit upright, look straight ahead and calibrate.</string>
+    <string name="posture_monitoring">Calibrated for this preview.</string>
+    <string name="posture_hint">Your head is tilted forward. Check your posture.</string>
+    <string name="posture_calibrate">Calibrate upright position</string>
+    <string name="posture_recalibrate">Recalibrate</string>
+    <string name="preview_start">Start motion preview</string>
+    <string name="preview_stop">Pause motion preview</string>
+    <string name="preview_no_data">No motion data. Wear your headphones and tap play to retry.</string>
+    <string name="gesture_nodded">Nod detected</string>
+    <string name="gesture_shaken">Head shake detected</string>
+    <string name="gesture_timeout">No gesture detected. Try again.</string>
+    <string name="motion_pitch">Pitch %1$+.2f rad/s</string>
+    <string name="motion_yaw">Yaw %1$+.2f rad/s</string>
+    <string name="motion_center">Recenter</string>
+    <string name="motion_interval">Motion interval · %1$d ms</string>
+    <string name="motion_interval_help">How often AirPods send motion data.</string>
 </resources>

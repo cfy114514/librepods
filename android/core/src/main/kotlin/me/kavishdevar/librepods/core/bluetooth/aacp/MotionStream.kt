@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.data.apple.BuddyState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,18 +11,46 @@ import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 internal enum class MotionConsumer { PREVIEW, CALL }
 
 /** Accessed under the connection lock, with one IO collector per control socket. */
-internal class MotionStream {
-    class Request(val service: Int, val interval: Duration)
+internal class MotionStream(
+    private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000 }
+) {
+    private companion object { const val TIMEOUT_MS = 5_000L }
+
+    class Request(val service: Int, val interval: Duration) {
+        @Volatile var lastReportMs = Long.MIN_VALUE
+        @Volatile var writeFailed = false
+
+        fun remainingMs(now: Long): Long {
+            val last = lastReportMs
+            if (last == Long.MIN_VALUE) return 0L
+            return TIMEOUT_MS - (now - last).coerceAtLeast(0L)
+        }
+    }
 
     private val consumers = mutableSetOf<MotionConsumer>()
     private var discovered: Int? = null
     private val request = MutableStateFlow<Request?>(null)
-    val active get() = request.value != null
+    val current: Request? get() = request.value
+    val active get() = current != null
+    val previewState: BuddyState
+        get() = when {
+            !active || MotionConsumer.PREVIEW !in consumers -> BuddyState.INACTIVE
+            current?.lastReportMs == Long.MIN_VALUE -> BuddyState.WAITING
+            else -> BuddyState.ACTIVE
+        }
+
+    fun received() {
+        current?.lastReportMs = elapsedMs()
+    }
+
+    fun updatePreviewInterval(interval: Duration) {
+        if (MotionConsumer.PREVIEW !in consumers) return
+        request.value?.let { change(it.service, interval.coerceIn(10.milliseconds, 200.milliseconds)) }
+    }
 
     fun subscribe(who: MotionConsumer, enabled: Boolean, metadata: AppleMetadata, interval: Duration) {
         if (enabled) consumers.add(who) else consumers.remove(who)
@@ -55,8 +84,10 @@ internal class MotionStream {
         }
     }
 
-    fun releaseIfCurrent(owner: Request): Boolean {
+    fun releaseIfStalled(owner: Request): Boolean {
+        // Recheck under the connection lock. A report may have won the race with the timeout.
         if (request.value !== owner) return false
+        if (!owner.writeFailed && owner.remainingMs(elapsedMs()) > 0) return false
         consumers.clear()
         request.value = null
         return true
@@ -73,13 +104,21 @@ internal class MotionStream {
                 }
                 if (next == null) return@collectLatest
                 if (!send(next.service, next.interval)) {
+                    next.writeFailed = true
                     failed(next)
                     return@collectLatest
                 }
                 started = next.service
-                // A setting acknowledgment alone does not prove samples are arriving.
-                delay(5.seconds)
-                failed(next)
+                // Watch the whole subscription, including a stream that goes quiet after startup.
+                var wait = TIMEOUT_MS
+                while (request.value === next) {
+                    delay(wait)
+                    wait = next.remainingMs(elapsedMs())
+                    if (wait <= 0) {
+                        failed(next)
+                        wait = TIMEOUT_MS
+                    }
+                }
             }
         }
     }

@@ -123,4 +123,22 @@
     <string name="rename_save">保存名称</string>
     <string name="rename_sending">正在发送名称…</string>
     <string name="rename_sent">名称已发送。Android 可能要在重新连接后才会显示新名称。</string>
+    <string name="posture_alert">姿势提醒</string>
+    <string name="posture_scope">在本页持续低头 5 秒后显示提醒。</string>
+    <string name="posture_ready">请坐直、平视前方，然后轻点校准。</string>
+    <string name="posture_monitoring">已按当前坐姿校准，仅本次预览有效。</string>
+    <string name="posture_hint">检测到持续低头，请留意坐姿。</string>
+    <string name="posture_calibrate">校准坐姿</string>
+    <string name="posture_recalibrate">重新校准</string>
+    <string name="preview_start">开始动作预览</string>
+    <string name="preview_stop">暂停动作预览</string>
+    <string name="preview_no_data">未收到动作数据。请戴好耳机，点按播放按钮重试。</string>
+    <string name="gesture_nodded">检测到点头</string>
+    <string name="gesture_shaken">检测到摇头</string>
+    <string name="gesture_timeout">未识别到手势，请重试。</string>
+    <string name="motion_pitch">俯仰 %1$+.2f rad/s</string>
+    <string name="motion_yaw">偏航 %1$+.2f rad/s</string>
+    <string name="motion_center">重新居中</string>
+    <string name="motion_interval">动作采样间隔 · %1$d 毫秒</string>
+    <string name="motion_interval_help">AirPods 上报动作数据的时间间隔。</string>
 </resources>

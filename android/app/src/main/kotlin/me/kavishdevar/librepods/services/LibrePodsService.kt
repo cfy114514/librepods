@@ -271,7 +271,7 @@ class LibrePodsService: Service() {
     private var observingCalls = false
     private val calls = CallGestures<AppleDevice>(
         start = { request ->
-            request.owner.beginCallGesture { answer -> handleCallGesture(request, answer) }
+            request.owner.beginCallGesture(request.session) { answer -> handleCallGesture(request, answer) }
         },
         stop = AppleDevice::endCallGesture
     )

@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.utils.PostureTracker
+import me.kavishdevar.librepods.core.utils.HeadTracking
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingScreen
 import me.kavishdevar.librepods.presentation.screens.settings.SupportReport
@@ -202,6 +204,39 @@ class ControlsUiTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun postureRequiresAnExplicitBaselineAndClearsWhenPreviewStops() {
+        val head = HeadTracking()
+        val packet = ByteArray(9 + 49).apply {
+            this[9] = 3
+            this[9 + 36] = 4 // one g along the first axis
+        }
+        assertTrue(head.updateFromPayload(packet))
+        var now = 0L
+        val tracker = PostureTracker { now }
+        val upright = requireNotNull(head.motionReport.value)
+        val bent = upright.copy(filteredAcceleration = listOf(0.866f, 0f, 0.5f))
+        tracker.evaluatePosture(upright)
+        render(DesignSystem.Apple) { Column { PostureFeedback(tracker) } }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.posture_ready)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.posture_calibrate)).performClick()
+        compose.onNodeWithText(activity.getString(R.string.posture_monitoring)).assertIsDisplayed()
+        compose.runOnIdle {
+            repeat(11) {
+                now += 500L
+                tracker.evaluatePosture(bent)
+            }
+        }
+        val reminder = activity.getString(R.string.posture_hint)
+        compose.onNodeWithText(reminder).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.posture_recalibrate)).performClick()
+        compose.onNodeWithText(reminder).assertDoesNotExist()
+        compose.runOnIdle { tracker.reset() }
+        compose.onNodeWithText(activity.getString(R.string.posture_recalibrate)).assertDoesNotExist()
     }
 
     @Test

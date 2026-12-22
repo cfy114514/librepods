@@ -52,7 +52,7 @@ class HeadTracking {
         }
     }
 
-    @Synchronized fun updateFromPayload(payload: ByteArray, threshold: Int = 20): Boolean {
+    @Synchronized fun updateFromPayload(payload: ByteArray, threshold: Int? = 20): Boolean {
         if (payload.size < SERVICE_HEADER_SIZE) return false
         val report = payload.copyOfRange(SERVICE_HEADER_SIZE, payload.size)
         if (report.isEmpty()) return false
@@ -123,7 +123,10 @@ class HeadTracking {
             dropped = dropped
         )
 
-        if (dropped) return false
+        if (dropped) {
+            if (threshold != null) posture.evaluatePosture(parsed, threshold)
+            return false
+        }
         _motionReport.value = parsed
 
         val rawQ = parsed.quaternion
@@ -150,7 +153,7 @@ class HeadTracking {
             _headQuaternion.value = floatArrayOf(hx, hy, hz, sw)
         }
 
-        posture.evaluatePosture(parsed, threshold)
+        if (threshold != null) posture.evaluatePosture(parsed, threshold)
 
         return true
     }

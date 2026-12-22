@@ -186,14 +186,16 @@ class AppleDevice(
         headTracking.reset()
     }
 
-    fun detectHeadGestures(callback: (Boolean) -> Unit) {
-        if (aacp.motionRequested(MotionConsumer.PREVIEW, true)) {
+    fun detectHeadGestures(callback: (Boolean) -> Unit) =
+        aacp.startGesture(MotionConsumer.PREVIEW, aacp.sessionId) {
+            previewDetector.stopDetection()
             previewDetector.startDetection(headTracking.motionReport, callback)
         }
-    }
 
-    fun beginCallGesture(callback: (Boolean) -> Unit) {
-        if (aacp.motionRequested(MotionConsumer.CALL, true)) {
+    fun stopGesturePreview() = previewDetector.stopDetection()
+
+    fun beginCallGesture(session: Long, callback: (Boolean) -> Unit) {
+        aacp.startGesture(MotionConsumer.CALL, session) {
             callDetector.startDetection(headTracking.motionReport, callback)
         }
     }
@@ -213,13 +215,14 @@ class AppleDevice(
         _settings.update {
             it.copy(headTrackingInterval = interval)
         }
-        startHeadTracking()
+        aacp.updatePreviewInterval(interval)
     }
 
     fun setPostureAlertEnabled(enabled: Boolean) {
         _settings.update {
             it.copy(postureAlertEnabled = enabled)
         }
+        if (!enabled) headTracking.posture.reset()
     }
 
     fun setPostureAlertThreshold(threshold: Int) {

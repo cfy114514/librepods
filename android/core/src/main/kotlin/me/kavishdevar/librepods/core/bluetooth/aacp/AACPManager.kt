@@ -155,15 +155,37 @@ class AACPManager(private val device: AppleDevice) {
     private var connectionScope: CoroutineScope? = null
     private var motion: MotionStream? = null
 
+    private fun updatePreviewState(stream: MotionStream) {
+        val phase = stream.previewState
+        if (device.state.value.headTrackingState != phase) {
+            device.updateState { it.copy(headTrackingState = phase) }
+        }
+    }
+
+    internal fun updatePreviewInterval(interval: Duration) = synchronized(lifecycleLock) {
+        motion?.let { stream ->
+            stream.updatePreviewInterval(interval)
+            updatePreviewState(stream)
+        }
+    }
+
+    /** Start a detector before releasing the socket lock, so retirement also stops the detector. */
+    internal fun startGesture(who: MotionConsumer, expected: Long, start: () -> Boolean): Boolean =
+        synchronized(lifecycleLock) {
+            if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED) return false
+            when (who) {
+                MotionConsumer.PREVIEW -> if (motion?.previewState != BuddyState.ACTIVE) return false
+                MotionConsumer.CALL -> if (!motionRequested(who, true)) return false
+            }
+            start()
+        }
+
     internal fun motionRequested(who: MotionConsumer, enabled: Boolean): Boolean = synchronized(lifecycleLock) {
         val stream = motion ?: return false
-        val before = stream.active
         stream.subscribe(who, enabled, device.metadata.value, device.settings.value.headTrackingInterval)
-        if (before != stream.active) {
-            val phase = if (stream.active) BuddyState.WAITING else BuddyState.INACTIVE
-            device.updateState { it.copy(headTrackingState = phase) }
-            if (!stream.active) device.headTracking.reset()
-        }
+        updatePreviewState(stream)
+        if (!stream.active) device.headTracking.reset()
+        else if (stream.previewState == BuddyState.INACTIVE) device.headTracking.posture.reset()
         true
     }
 
@@ -221,8 +243,7 @@ class AACPManager(private val device: AppleDevice) {
             motion = stream
             stream.start(scope, sensors::setMotionInterval) { request ->
                 synchronized(lifecycleLock) {
-                    if (socket === owner && device.state.value.headTrackingState == BuddyState.WAITING &&
-                        stream.releaseIfCurrent(request)) {
+                    if (socket === owner && stream.releaseIfStalled(request)) {
                         device.resetMotion()
                         device.updateState { it.copy(headTrackingState = BuddyState.INACTIVE) }
                     }
@@ -407,7 +428,12 @@ class AACPManager(private val device: AppleDevice) {
                         val data = sensorDataWxBuddyPayload.data
 
                         if (data.hasSensorDescriptor()) {
-                            RtBuddyHeadTracking.discover(packet.rawPacket)?.let { motion?.discover(it) }
+                            RtBuddyHeadTracking.discover(packet.rawPacket)?.let { service ->
+                                motion?.let { stream ->
+                                    stream.discover(service)
+                                    updatePreviewState(stream)
+                                }
+                            }
                         }
                         handleSensorData(data)
                     } else -> {
@@ -1260,11 +1286,16 @@ class AACPManager(private val device: AppleDevice) {
 
     private fun handleSensorData(data: SensorDataWX) {
         if (data.hasCommand()) {
-            if (motion?.accepts(data.command.serviceValue) == true) {
+            val stream = motion
+            if (stream?.accepts(data.command.serviceValue) == true) {
                 val payload = data.command.payload.toByteArray()
-                if (device.headTracking.updateFromPayload(payload, device.settings.value.postureAlertThreshold)
-                    && device.state.value.headTrackingState != BuddyState.ACTIVE) {
-                    device.updateState { it.copy(headTrackingState = BuddyState.ACTIVE) }
+                val settings = device.settings.value
+                val threshold = settings.postureAlertThreshold.takeIf {
+                    settings.postureAlertEnabled && stream.previewState != BuddyState.INACTIVE
+                }
+                if (device.headTracking.updateFromPayload(payload, threshold)) {
+                    stream.received()
+                    updatePreviewState(stream)
                 }
                 return
             }
