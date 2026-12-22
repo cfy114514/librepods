@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.devices.CameraGesture
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
 import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
 import me.kavishdevar.librepods.translation.TranslationPair
@@ -84,6 +87,7 @@ class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass)
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
             .doNotAcquirePackage("me.kavishdevar.librepods.data.Native")
+            .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeCameraShortcut")
             .build()
 }
 
@@ -157,6 +161,7 @@ class ControlsUiTest {
                     navigateToCallControlScreen = {},
                     navigateToMicrophoneSettings = {},
                     navigateToRecordingScreen = {},
+                    navigateToCamera = {},
                     navigateToLiveListen = {},
                     navigateToLiveTranslation = {},
                     navigateToHeartRateScreen = {},
@@ -304,6 +309,34 @@ class ControlsUiTest {
             sessions.stop(session)
             sessions.finish(session)
             sessions.clearTranscript()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun cameraRemoteRequiresExplicitSelectionAndValidatesThePackage() {
+        val settings = mutableStateOf(AppleSettings())
+        var edits = 0
+        render(DesignSystem.Apple) {
+            CameraControlScreen(settings.value, { change ->
+                settings.value = change(settings.value)
+                edits++
+            }, null)
+        }
+        val activity = controller.get()
+        fun node(id: Int) = compose.onNodeWithText(activity.getString(id))
+        assertEquals(0, edits)
+        assertEquals(CameraGesture.OFF, settings.value.cameraGesture)
+        node(R.string.press_once).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(CameraGesture.SINGLE_PRESS, settings.value.cameraGesture) }
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("bad package")
+        node(R.string.camera_package_invalid).performScrollTo().assertIsDisplayed()
+        node(R.string.camera_save_package).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("net.sourceforge.opencamera")
+        node(R.string.camera_save_package).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(2, edits)
+            assertEquals("net.sourceforge.opencamera", settings.value.cameraPackage)
         }
     }
 

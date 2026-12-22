@@ -75,4 +75,12 @@
     <string name="live_audio_applying">Awaiting microphone access…</string>
     <string name="privacy_audio_title">Microphone, recordings and captions</string>
     <string name="privacy_audio_content">Live Listen sends sound from the phone microphone to the selected headphones. Live Translation uses the installed on-device recognition, translation and speech services. LibrePods keeps up to 12 recent sentences in memory and does not save a conversation file. You can stop either feature from its page or notification. The separate recorder saves audio from your earbuds as WAV files in private app storage.</string>
+    <string name="camera_remote_requirements">Requires root access and the LibrePods accessibility service. The service checks the foreground app name without reading screen contents. When your phone is unlocked and a matching camera is in front, a press sends a camera key. Your camera app decides how to respond.</string>
+    <string name="camera_remote_failed">Could not send the camera key. Check root access and reopen the camera.</string>
+    <string name="camera_save_package">Save camera app</string>
+    <string name="camera_package_hint">Custom camera package (optional)</string>
+    <string name="camera_package_help">Add the exact package name of another camera app, such as net.sourceforge.opencamera. Clear it and save to use only the built-in list.</string>
+    <string name="camera_package_invalid">Enter a valid Android package name.</string>
+    <string name="camera_listener_unavailable">Unable to open accessibility settings.</string>
+    <string name="camera_remote_detail">While the camera is open, this gesture replaces its usual action on both earbuds. Leave the camera to restore playback and shortcut controls.</string>
 </resources>

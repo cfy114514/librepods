@@ -18,10 +18,19 @@
 
 package me.kavishdevar.librepods.services
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.SystemClock
+import me.kavishdevar.librepods.LibrePodsApplication
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.shortcuts.CameraWindow
+import me.kavishdevar.librepods.shortcuts.isUnlockedAndInteractive
+import me.kavishdevar.librepods.shortcuts.matchesCamera
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -30,40 +39,57 @@ class LibrePodsAccessibilityService: AccessibilityService() {
     companion object {
         val instance = MutableStateFlow(null as LibrePodsAccessibilityService?)
 
-        val isCameraOpen = MutableStateFlow(false)
-
-        val cameraPackages = mutableSetOf(
-            "com.google.android.GoogleCamera",
-            "com.sec.android.app.camera",
-            "com.android.camera",
-            "com.oppo.camera",
-            "com.motorola.camera2",
-            "org.codeaurora.snapcam"
-        )
+        internal val cameraWindow = MutableStateFlow<CameraWindow?>(null)
     }
+
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = clearCamera()
+    }
+    private var registered = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance.value = this
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        try {
-            if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                val packageName = event.packageName?.toString() ?: return
-                val isCamera = cameraPackages.contains(packageName) || packageName.contains("camera", ignoreCase = true)
-                isCameraOpen.value = isCamera
-            }
-        } catch (e: Exception) {
-            Log.e("OptionalAccessibility", "Error handling accessibility event", e)
+        clearCamera()
+        if (!registered) {
+            registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
+            registered = true
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (instance.value !== this || event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val name = event.packageName?.toString()
+        val devices = (application as? LibrePodsApplication)?.activeService?.value?.devices?.value
+        val camera = name != null && isUnlockedAndInteractive() && devices?.values?.any {
+            it is AppleDevice && it.metadata.value.model.supportsCameraRemote() && it.settings.value.matchesCamera(name)
+        } == true
+        if (!camera || name == null) clearCamera()
+        else if (cameraWindow.value?.packageName != name) cameraWindow.value = CameraWindow(name, SystemClock.elapsedRealtime())
+    }
+
+    private fun clearCamera() {
+        if (instance.value === this) cameraWindow.value = null
+    }
+
+    override fun onInterrupt() = clearCamera()
+
+    private fun detach() {
+        clearCamera()
+        instance.compareAndSet(this, null)
+        if (registered) {
+            unregisterReceiver(screenOff)
+            registered = false
+        }
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        instance.value = null
-        isCameraOpen.value = false
+        detach()
         return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        detach()
+        super.onDestroy()
     }
 }

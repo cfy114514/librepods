@@ -61,8 +61,8 @@ sealed interface Screen: NavKey {
         override val macAddress: MacAddress
     ): DeviceScreen
 
-//    @Serializable
-//    data object CameraControl: Screen
+    @Serializable
+    data class CameraControl(override val macAddress: MacAddress) : DeviceScreen
 
     @Serializable
     data object OpenSourceLicenses: Screen

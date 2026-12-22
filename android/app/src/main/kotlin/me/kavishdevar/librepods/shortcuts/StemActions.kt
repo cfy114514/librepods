@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.shortcuts
 
+import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import me.kavishdevar.librepods.billing.BillingManager
@@ -27,23 +28,48 @@ internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) =
         }
     }
 
+    val camera = LibrePodsAccessibilityService.cameraWindow
     launch {
-        combine(device.settings, device.connectionState, device.metadata, premium, device.connectionNumber) {
-                settings, state, metadata, paid, number ->
+        val requests = combine(device.settings, camera) { settings, window -> settings to window }
+        combine(requests, device.connectionState, device.metadata, premium, device.connectionNumber) {
+                (settings, window), state, metadata, paid, number ->
             if (state != ConnectionState.CONNECTED ||
                 BaseCapability.STEM_CONFIG !in AirPodsSpecs.getSpec(metadata.model).baseCapabilities) null
-            else number to (paid && (settings.leftLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
-                settings.rightLongPressAction != StemAction.CYCLE_listening_mode_MODES))
-        }.distinctUntilChanged().collect { config ->
-            if (config != null && current()) {
-                device.setControlCommand(ControlCommandIdentifier.RAW_GESTURES_CONFIG, if (config.second) 8 else 0)
+            else {
+                val press = if (metadata.model.supportsCameraRemote()) settings.cameraPress(window) else null
+                number to settings.reporting(paid, press)
+            }
+        }.distinctUntilChanged().collectLatest { config ->
+            if (config == null) return@collectLatest
+            val (number, gestures) = config
+            // A rejected write must not leave a bud in raw mode after leaving the camera.
+            for (attempt in 0..2) {
+                if (attempt != 0) delay(250L * attempt)
+                if (!current() || device.connectionNumber.value != number ||
+                    device.connectionState.value != ConnectionState.CONNECTED) return@collectLatest
+                if (device.aacp.sendRawGesturesConfig(
+                        singlePressCustomized = gestures.single, longPressCustomized = gestures.long
+                    )) return@collectLatest
             }
         }
     }
 
     device.events.filterIsInstance<AppleEvent.StemPress>().collect { event ->
-        fun valid() = current() && device.aacp.sessionId == event.session &&
-            device.connectionState.value == ConnectionState.CONNECTED && premium.value
+        fun connected() = current() && device.aacp.sessionId == event.session &&
+            device.connectionState.value == ConnectionState.CONNECTED
+        if (!connected()) return@collect
+        val window = camera.value
+        if (window != null && device.metadata.value.model.supportsCameraRemote() &&
+            device.settings.value.cameraPress(window) == event.pressType) {
+            launch {
+                device.context.takePicture(window, event.receivedAt) {
+                    connected() && device.metadata.value.model.supportsCameraRemote() &&
+                        device.settings.value.cameraPress(window) == event.pressType
+                }
+            }
+            return@collect
+        }
+        fun valid() = connected() && premium.value
         if (event.pressType != StemPressType.LONG_PRESS || !valid()) return@collect
         val side = if (event.bud == StemPressBud.LEFT) StemShortcutSide.LEFT else StemShortcutSide.RIGHT
         val selected = binding(side)

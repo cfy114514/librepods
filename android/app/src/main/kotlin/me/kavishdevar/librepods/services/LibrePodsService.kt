@@ -265,19 +265,6 @@ class LibrePodsService: Service() {
         (application as LibrePodsApplication).proximityCardWindow
     }
 
-    @Suppress("unused")
-    private fun observeCameraState() {
-        CoroutineScope(Dispatchers.IO).launch {
-            LibrePodsAccessibilityService.isCameraOpen.collect { isCamera ->
-                if (isCamera) {
-                    Log.d(TAG, "Camera is open")
-                } else {
-                    Log.d(TAG, "Camera is closed")
-                }
-            }
-        }
-    }
-
     private var observingCalls = false
     private val calls = CallGestures<AppleDevice>(
         start = { request ->
@@ -481,6 +468,7 @@ class LibrePodsService: Service() {
     }
 
     override fun onDestroy() {
+        LibrePodsAccessibilityService.cameraWindow.value = null
         (application as LibrePodsApplication).activeService.compareAndSet(this, null)
         observeCalls(false)
         widgetRefresh.close()

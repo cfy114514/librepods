@@ -125,6 +125,7 @@ android {
         getByName("main") {
             res.directories += "src/main/res-apple"
             kotlin.srcDir("../../android/shared/src/main/kotlin")
+            kotlin.srcDir("../../android/shared/src/root/kotlin")
             res.directories += "../../android/shared/src/main/res"
         }
         getByName("test").kotlin.srcDir("../../android/shared/src/test/kotlin")

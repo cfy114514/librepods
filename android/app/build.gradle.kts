@@ -124,6 +124,8 @@ android {
             minSdk = 36
         }
     }
+    sourceSets.getByName("foss").kotlin.srcDir("../shared/src/root/kotlin")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

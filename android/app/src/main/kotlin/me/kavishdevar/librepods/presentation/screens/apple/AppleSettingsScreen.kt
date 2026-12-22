@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import android.annotation.SuppressLint
@@ -112,6 +113,7 @@ fun AppleSettingsRoute(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    navigateToCamera: () -> Unit,
     navigateToLiveListen: () -> Unit,
     navigateToLiveTranslation: () -> Unit,
     navigateToDebugScreen: () -> Unit,
@@ -153,6 +155,7 @@ fun AppleSettingsRoute(
         navigateToCallControlScreen = navigateToCallControlScreen,
         navigateToMicrophoneSettings = navigateToMicrophoneSettings,
         navigateToRecordingScreen = navigateToRecordingScreen,
+        navigateToCamera = navigateToCamera,
         navigateToLiveListen = navigateToLiveListen,
         navigateToLiveTranslation = navigateToLiveTranslation,
         navigateToHeartRateScreen = navigateToHeartRateScreen,
@@ -198,6 +201,7 @@ fun AppleSettingsScreen(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    navigateToCamera: () -> Unit,
     navigateToLiveListen: () -> Unit,
     navigateToLiveTranslation: () -> Unit,
     navigateToHeartRateScreen: () -> Unit,
@@ -455,18 +459,16 @@ fun AppleSettingsScreen(
                 )
             }
 
-//                if (baseCapabilities.contains(BaseCapability.RAW_GESTURES_CONFIG) && !BuildConfig.PLAY_BUILD) {
-//                    item(key = "spacer_camera") { Spacer(modifier = Modifier.height(16.dp)) }
-//                    item(key = "camera_control") {
-//                        StyledListItem(
-//                            to = "camera_control",
-//                            contentText = stringResource(R.string.camera_remote),
-//                            descriptionRes = stringResource(R.string.camera_control_description),
-//                            titleRes = stringResource(R.string.camera_control),
-//                            navController = navController
-//                        )
-//                    }
-//                }
+            if (metadata.model.supportsCameraRemote()) {
+                item(key = "camera_control") {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    StyledListItem(
+                        contentText = stringResource(R.string.camera_remote),
+                        supportingText = stringResource(settings.cameraGesture.label()),
+                        onClick = navigateToCamera
+                    )
+                }
+            }
 
             item(key = "upgrade_button") {
                 if (!uiState.isPremium) {
@@ -732,6 +734,7 @@ fun AppleSettingsScreenPreviewApple() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            navigateToCamera = {},
             navigateToLiveListen = {},
             navigateToLiveTranslation = {},
             navigateToHeartRateScreen = {},
@@ -774,6 +777,7 @@ fun AppleSettingsScreenPreviewMaterial() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            navigateToCamera = {},
             navigateToLiveListen = {},
             navigateToLiveTranslation = {},
             navigateToHeartRateScreen = {},

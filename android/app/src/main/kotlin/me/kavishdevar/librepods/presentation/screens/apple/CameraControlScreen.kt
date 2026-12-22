@@ -18,64 +18,110 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
-//@Composable
-//fun CameraControlScreen(viewModel: AppleViewModel) {
-//    val context = LocalContext.current
-//    val currentCameraAction by viewModel.cameraAction.collectAsState()
-//
-//    fun isAppListenerServiceEnabled(context: Context): Boolean {
-//        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-//        val enabledServices =
-//            am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-//        val serviceComponent = ComponentName(context, AppListenerService::class.java)
-//        return enabledServices.any {
-//            it.resolveInfo.serviceInfo.packageName == serviceComponent.packageName &&
-//                it.resolveInfo.serviceInfo.name == serviceComponent.className
-//        }
-//    }
-//
-//    fun handleSelection(action: StemPressType?) {
-//        if (action != null && !isAppListenerServiceEnabled(context)) {
-//            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-//        } else {
-//            viewModel.setCameraAction(action)
-//        }
-//    }
-//
-//    val cameraOptions = remember(currentCameraAction) {
-//        listOf(
-//            SelectItem(
-//                name = "Off",
-//                selected = currentCameraAction == null,
-//                onClick = { handleSelection(null) }
-//            ),
-//            SelectItem(
-//                name = "Press once",
-//                selected = currentCameraAction == StemPressType.SINGLE_PRESS,
-//                onClick = { handleSelection(StemPressType.SINGLE_PRESS) }
-//            ),
-//            SelectItem(
-//                name = "Press and hold AirPods",
-//                selected = currentCameraAction == StemPressType.LONG_PRESS,
-//                onClick = { handleSelection(StemPressType.LONG_PRESS) }
-//            )
-//        )
-//    }
-//
-//    val backdrop = rememberLayerBackdrop()
-//
-//    StyledScaffold(
-//        titleRes = stringResource(R.string.camera_control)
-//    ) { spacerHeight ->
-//        Column(
-//            modifier = Modifier
-//                .fillMaxSize()
-//                .layerBackdrop(backdrop)
-//                .padding(horizontal = 16.dp),
-//            verticalArrangement = Arrangement.spacedBy(16.dp)
-//        ) {
-//            Spacer(modifier = Modifier.height(spacerHeight))
-//            StyledSelectList(items = cameraOptions)
-//        }
-//    }
-//}
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.core.devices.CameraGesture
+import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
+import me.kavishdevar.librepods.presentation.components.primitives.StyledInputField
+import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
+import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
+import me.kavishdevar.librepods.shortcuts.validCameraPackage
+
+internal fun CameraGesture.label() = when (this) {
+    CameraGesture.OFF -> R.string.off
+    CameraGesture.SINGLE_PRESS -> R.string.press_once
+    CameraGesture.LONG_PRESS -> R.string.press_and_hold_airpods
+}
+
+@Composable
+internal fun CameraControlScreen(
+    settings: AppleSettings,
+    updateSettings: ((AppleSettings) -> AppleSettings) -> Unit,
+    navigateBack: (() -> Unit)?
+) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val service by LibrePodsAccessibilityService.instance.collectAsState()
+    val camera = rememberTextFieldState(settings.cameraPackage.orEmpty())
+    val name = camera.text.toString().trim()
+    val valid = remember(name) { name.isEmpty() || validCameraPackage(name) }
+    StyledScaffold(title = stringResource(R.string.camera_remote), navigateBack = navigateBack) { top, bottom ->
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(top))
+            Text(stringResource(R.string.camera_remote_requirements), style = MaterialTheme.typography.bodyMedium)
+            StyledListItem(
+                contentText = stringResource(R.string.accessibility_service),
+                supportingText = stringResource(if (service != null) R.string.on else R.string.off),
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    } catch (_: RuntimeException) {
+                        Toast.makeText(context, R.string.camera_listener_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            StyledList(
+                title = stringResource(R.string.camera_control),
+                description = stringResource(R.string.camera_remote_detail)
+            ) {
+                CameraGesture.entries.forEach { gesture ->
+                    styledListItem(
+                        contentText = stringResource(gesture.label()),
+                        selected = settings.cameraGesture == gesture,
+                        onClick = { updateSettings { it.copy(cameraGesture = gesture) } }
+                    )
+                }
+            }
+            StyledInputField(
+                inputState = camera,
+                focusRequester = remember { FocusRequester() },
+                placeholder = stringResource(R.string.camera_package_hint)
+            )
+            Text(
+                stringResource(if (valid) R.string.camera_package_help else R.string.camera_package_invalid),
+                color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+            StyledButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = valid && name != settings.cameraPackage.orEmpty(),
+                onClick = {
+                    updateSettings { it.copy(cameraPackage = name.ifEmpty { null }) }
+                    focus.clearFocus()
+                    Toast.makeText(context, R.string.custom_camera_package_set_success, Toast.LENGTH_SHORT).show()
+                }
+            ) { Text(stringResource(R.string.camera_save_package)) }
+            Spacer(Modifier.height(bottom))
+        }
+    }
+}

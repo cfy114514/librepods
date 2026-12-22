@@ -2,10 +2,7 @@ package me.kavishdevar.librepods.utils
 
 /** Wait for root approval before rechecking camera ownership and allowing a key. */
 internal class CameraRemoteCommand(
-    private val launch: () -> Process = {
-        ProcessBuilder("su", "-c", "echo LibrePodsCameraReady; read request && [ \"${'$'}request\" = shoot ] && input keyevent 27")
-            .redirectErrorStream(true).start()
-    },
+    private val launch: () -> Process,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
     private val idle: () -> Unit = { Thread.sleep(10) }
 ) {

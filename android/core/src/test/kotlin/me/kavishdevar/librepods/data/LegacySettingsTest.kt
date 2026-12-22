@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.core.devices.CameraGesture
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.devices.legacySettings
 import org.junit.Assert.*
@@ -13,6 +14,14 @@ class LegacySettingsTest {
         "left_long_press_action" to "CUSTOM_SHORTCUT",
         "right_long_press_action" to "DIGITAL_ASSISTANT"
     )
+
+    @Test fun aLegacyCameraPackageCanBeSuggestedButSendingKeysIsAlwaysOptIn() {
+        val saved = values + mapOf("camera_action" to "SINGLE_PRESS", "custom_camera_package" to " net.sourceforge.opencamera ")
+        val imported = requireNotNull(legacySettings(peer, saved))
+        assertEquals("net.sourceforge.opencamera", imported.cameraPackage)
+        assertEquals(CameraGesture.OFF, imported.cameraGesture)
+        assertNull(legacySettings(peer, saved + ("custom_camera_package" to "not a package"))!!.cameraPackage)
+    }
 
     @Test fun preserveOverlayPreferencesIndependently() {
         val settings = requireNotNull(legacySettings(peer, values + mapOf(

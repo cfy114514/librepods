@@ -75,4 +75,12 @@
     <string name="live_audio_applying">正在等待麥克風授權…</string>
     <string name="privacy_audio_title">麥克風、錄音與字幕</string>
     <string name="privacy_audio_content">即時聆聽會將手機麥克風擷取的聲音傳送至所選耳機。即時翻譯使用裝置上已安裝的本機辨識、翻譯與朗讀服務。LibrePods 在記憶體中保留最近 12 句字幕，不會儲存對話檔案。兩項功能都能從對應頁面或通知停止。獨立的錄音功能會將耳機錄製的聲音儲存為應用程式私人目錄中的 WAV 檔案。</string>
+    <string name="camera_remote_requirements">需要 Root 授權並啟用 LibrePods 無障礙服務。服務僅核對前景應用程式的套件名稱，不讀取畫面內容。手機解鎖且相符的相機位於前景時，按下耳機柄會傳送相機按鍵，實際效果取決於相機應用程式。</string>
+    <string name="camera_remote_failed">無法傳送相機按鍵，請檢查 Root 授權並重新開啟相機。</string>
+    <string name="camera_save_package">儲存相機應用程式</string>
+    <string name="camera_package_hint">自訂相機套件名稱（選填）</string>
+    <string name="camera_package_help">填入其他相機應用程式的完整套件名稱，例如 net.sourceforge.opencamera。清空並儲存即可恢復為只辨識內建清單。</string>
+    <string name="camera_package_invalid">請輸入有效的 Android 套件名稱。</string>
+    <string name="camera_listener_unavailable">無法開啟無障礙設定。</string>
+    <string name="camera_remote_detail">相機位於前景時，所選手勢會暫時取代左右耳機的原操作。離開相機後會恢復播放控制與捷徑。</string>
 </resources>

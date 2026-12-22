@@ -127,7 +127,7 @@ import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import me.kavishdevar.librepods.presentation.widgets.PhoneBatteryUpdateGate
 import me.kavishdevar.librepods.utils.GestureDetector
-import me.kavishdevar.librepods.utils.CameraRemoteCommand
+import me.kavishdevar.librepods.utils.sendCameraKey
 import me.kavishdevar.librepods.utils.HeadTracking
 import me.kavishdevar.librepods.utils.ConflatedCallbackSession
 import me.kavishdevar.librepods.utils.CoalescedWorkSession
@@ -1211,7 +1211,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         serviceScope.launch {
             try {
                 val captured = runInterruptible {
-                    CameraRemoteCommand().capture {
+                    sendCameraKey {
                         cameraActive && cameraGeneration.get() == generation && !serviceResources.isClosed
                     }
                 }

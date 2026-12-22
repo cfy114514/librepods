@@ -44,6 +44,10 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         conversationAwarenessReducedVolume = minOf(volume, defaults.conversationAwarenessReducedVolume),
         conversationAwarenessPauseMusicEnabled = flag("conversational_awareness_pause_music", false),
         relativeConversationAwarenessVolumeEnabled = flag("relative_conversational_awareness_volume", true),
+        // A stored package is a suggestion only. Sending camera keys needs a new explicit opt-in.
+        cameraPackage = (values["custom_camera_package"] as? String)?.trim()?.takeIf {
+            it.length in 3..255 && it.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z][a-zA-Z0-9_]*)+"))
+        },
         leftLongPressAction = action(StemShortcutSide.LEFT),
         rightLongPressAction = action(StemShortcutSide.RIGHT),
         leftShortcut = shortcut(StemShortcutSide.LEFT),

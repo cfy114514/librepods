@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.navigation
 
+import me.kavishdevar.librepods.presentation.screens.apple.CameraControlScreen
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
+import androidx.compose.runtime.collectAsState
 import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
 import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
 import androidx.compose.runtime.Composable
@@ -152,6 +155,7 @@ fun RenderScreenContent(
                 navigateToCallControlScreen = { navigate(Screen.CallControl(screen.macAddress, it)) },
                 navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings(screen.macAddress)) },
                 navigateToRecordingScreen = { navigate(Screen.Recording(screen.macAddress)) },
+                navigateToCamera = { navigate(Screen.CameraControl(screen.macAddress)) },
                 navigateToLiveListen = { navigate(Screen.LiveListen(screen.macAddress)) },
                 navigateToLiveTranslation = { navigate(Screen.LiveTranslation(screen.macAddress)) },
                 navigateToHeartRateScreen = { navigate(Screen.HeartRate(screen.macAddress)) },
@@ -349,6 +353,16 @@ fun RenderScreenContent(
                 name = screen.bud,
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
+            )
+        }
+
+        is Screen.CameraControl -> {
+            val device = devices[screen.macAddress] as? AppleDevice ?: return
+            if (!device.metadata.collectAsState().value.model.supportsCameraRemote()) return
+            CameraControlScreen(
+                settings = device.settings.collectAsState().value,
+                updateSettings = device::updateSettings,
+                navigateBack = navigateBack
             )
         }
 

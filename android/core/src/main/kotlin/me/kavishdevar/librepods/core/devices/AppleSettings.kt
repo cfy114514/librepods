@@ -7,6 +7,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @Serializable
+enum class CameraGesture { OFF, SINGLE_PRESS, LONG_PRESS }
+
+@Serializable
 data class AppleSettings(
     val disconnectWhenNotWearing: Boolean = true, // disconnect_when_not_wearing
 
@@ -21,6 +24,9 @@ data class AppleSettings(
 
     val headGesturesEnabled: Boolean = true, // head_gestures_enabled
     val headTrackingInterval: Duration = 40.milliseconds,
+
+    val cameraGesture: CameraGesture = CameraGesture.OFF,
+    val cameraPackage: String? = null,
 
     val leftShortcut: String? = null,
     val rightShortcut: String? = null,
