@@ -34,15 +34,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -125,11 +124,7 @@ fun AccessibilitySettingsScreen(
                 state.controlStates[ControlCommandIdentifier.DOUBLE_CLICK_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedPressSpeed by remember {
-                mutableStateOf(
-                    pressSpeedOptions[selectedPressSpeedValue] ?: pressSpeedOptions[0]
-                )
-            }
+            val selectedPressSpeed = pressSpeedOptions[selectedPressSpeedValue] ?: pressSpeedOptions[0]
 
             val pressAndHoldDurationOptions = mapOf(
                 0.toByte() to stringResource(R.string.default_option),
@@ -141,12 +136,7 @@ fun AccessibilitySettingsScreen(
                 state.controlStates[ControlCommandIdentifier.CLICK_HOLD_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedPressAndHoldDuration by remember {
-                mutableStateOf(
-                    pressAndHoldDurationOptions[selectedPressAndHoldDurationValue]
-                        ?: pressAndHoldDurationOptions[0]
-                )
-            }
+            val selectedPressAndHoldDuration = pressAndHoldDurationOptions[selectedPressAndHoldDurationValue] ?: pressAndHoldDurationOptions[0]
 
             val volumeSwipeSpeedOptions = mapOf(
                 1.toByte() to stringResource(R.string.default_option),
@@ -157,12 +147,7 @@ fun AccessibilitySettingsScreen(
                 state.controlStates[ControlCommandIdentifier.VOLUME_SWIPE_INTERVAL]?.getOrNull(
                     0
                 )
-            var selectedVolumeSwipeSpeed by remember {
-                mutableStateOf(
-                    volumeSwipeSpeedOptions[selectedVolumeSwipeSpeedValue]
-                        ?: volumeSwipeSpeedOptions[1]
-                )
-            }
+            val selectedVolumeSwipeSpeed = volumeSwipeSpeedOptions[selectedVolumeSwipeSpeedValue] ?: volumeSwipeSpeedOptions[1]
 
 //        val phoneMediaEQ = remember { mutableStateOf(FloatArray(8) { 0.5f }) }
 //        val phoneEQEnabled = remember { mutableStateOf(false) }
@@ -198,7 +183,6 @@ fun AccessibilitySettingsScreen(
                         contentText = label,
                         selected = selectedPressSpeed == label,
                         onClick = {
-                            selectedPressSpeed = label
 
                             viewModel.setControlCommand(
                                 identifier = ControlCommandIdentifier.DOUBLE_CLICK_INTERVAL,
@@ -218,7 +202,6 @@ fun AccessibilitySettingsScreen(
                         contentText = label,
                         selected = selectedPressAndHoldDuration == label,
                         onClick = {
-                            selectedPressAndHoldDuration = label
 
                             viewModel.setControlCommand(
                                 identifier = ControlCommandIdentifier.CLICK_HOLD_INTERVAL,
@@ -269,17 +252,21 @@ fun AccessibilitySettingsScreen(
                 )
             }
 
-            val toneVolumeValue = remember { mutableFloatStateOf(state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]?.getOrNull(0)?.toFloat() ?: 75f) }
+            val reportedTone = state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]?.firstOrNull()
+                ?.toInt()?.coerceIn(15, 100) ?: 75
+            val toneVolumeValue = remember(reportedTone) { mutableFloatStateOf(reportedTone.toFloat()) }
 
-            LaunchedEffect(toneVolumeValue) {
+            LaunchedEffect(toneVolumeValue, uiState.isPremium) {
+                if (!uiState.isPremium) return@LaunchedEffect
                 snapshotFlow {
                     toneVolumeValue.floatValue
                 }
+                    .drop(1)
                     .debounce(100.milliseconds)
                     .collect {
                         viewModel.setControlCommand(
                             ControlCommandIdentifier.CHIME_VOLUME,
-                            byteArrayOf(it.toInt().toByte(), 0x50)
+                            byteArrayOf(it.toInt().coerceIn(15, 100).toByte(), 0x50)
                         )
                     }
             }
@@ -325,7 +312,6 @@ fun AccessibilitySettingsScreen(
                             contentText = label,
                             selected = selectedVolumeSwipeSpeed == label,
                             onClick = {
-                                selectedVolumeSwipeSpeed = label
 
                                 viewModel.setControlCommand(
                                     identifier = ControlCommandIdentifier.VOLUME_SWIPE_INTERVAL,

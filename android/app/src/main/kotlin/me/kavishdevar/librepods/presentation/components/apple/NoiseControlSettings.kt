@@ -72,6 +72,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -85,7 +91,7 @@ import androidx.compose.ui.zIndex
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
+import me.kavishdevar.librepods.presentation.design.glassLens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -234,7 +240,21 @@ fun NoiseControlSettings(
             val currentMode by rememberUpdatedState(
                 if (noiseControlModeValue == 4 && !supportsAdaptive) 3 else noiseControlModeValue
             )
-            val currentStrength by rememberUpdatedState(adaptiveStrength)
+            val chooseMode by rememberUpdatedState(onNoiseControlModeChanged)
+            val chooseStrength by rememberUpdatedState(onAdaptiveStrengthChanged)
+            fun Modifier.modeOption(id: Int, label: String): Modifier {
+                if (id == 1 && (!showOffListeningMode || currentMode == 4)) return this
+                return semantics {
+                    role = Role.RadioButton
+                    selected = currentMode == id
+                    contentDescription = label
+                    onClick {
+                        if (currentMode != id) chooseMode(id)
+                        true
+                    }
+                }
+            }
+            val currentStrength by rememberUpdatedState(adaptiveStrength.coerceIn(0, 100))
             val currentShowOff by rememberUpdatedState(showOffListeningMode)
             val currentWidth by rememberUpdatedState(width.value.value)
 
@@ -337,7 +357,7 @@ fun NoiseControlSettings(
                             mode?.let {
                                 targetMode.intValue = it
                                 if (currentIsDragging) {
-                                    onNoiseControlModeChanged(it)
+                                    chooseMode(it)
                                 }
                             }
                         }
@@ -359,7 +379,7 @@ fun NoiseControlSettings(
                         .collect { currentAdaptiveStrength ->
                             targetStrength.intValue = currentAdaptiveStrength ?: -1
                             if (currentIsDragging && currentAdaptiveStrength != null) {
-                                onAdaptiveStrengthChanged(currentAdaptiveStrength)
+                                chooseStrength(currentAdaptiveStrength)
                             }
                         }
                 }
@@ -399,9 +419,10 @@ fun NoiseControlSettings(
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
+                                .modeOption(1, stringResource(R.string.off))
                                 .pointerInput(Unit) {
                                     detectTapGestures {
-                                        onNoiseControlModeChanged(1)
+                                        chooseMode(1)
                                     }
                                 }
                                 .width(offWidth.dp)
@@ -438,9 +459,10 @@ fun NoiseControlSettings(
                                         bottomStartPercent = if (showOffListeningMode && currentMode != 4) 0 else 100
                                     )
                                 )
+                                .modeOption(3, stringResource(R.string.transparency))
                                 .pointerInput(Unit) {
                                     detectTapGestures {
-                                        onNoiseControlModeChanged(3)
+                                        chooseMode(3)
                                     }
                                 },
                             contentAlignment = Alignment.Center
@@ -463,10 +485,11 @@ fun NoiseControlSettings(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .width(adaptiveWidth.dp)
+                                .modeOption(4, stringResource(R.string.adaptive))
                                 .pointerInput(Unit) {
                                     detectTapGestures { tapOffset ->
                                         if (currentMode != 4) {
-                                            onNoiseControlModeChanged(4)
+                                            chooseMode(4)
                                         } else {
                                             val tapXInDp =
                                                 with(density) { tapOffset.x.toDp().value }
@@ -483,7 +506,7 @@ fun NoiseControlSettings(
                                                         .roundToInt()
                                                         .coerceIn(0, 100)
 
-                                                onAdaptiveStrengthChanged(newStrength)
+                                                chooseStrength(newStrength)
                                             }
                                         }
                                     }
@@ -562,9 +585,10 @@ fun NoiseControlSettings(
                                     backgroundColor,
                                     RoundedCornerShape(topEndPercent = 100, bottomEndPercent = 100)
                                 )
+                                .modeOption(2, stringResource(R.string.noise_cancellation))
                                 .pointerInput(Unit) {
                                     detectTapGestures {
-                                        onNoiseControlModeChanged(2)
+                                        chooseMode(2)
                                     }
                                 },
                             contentAlignment = Alignment.Center
@@ -722,7 +746,7 @@ fun NoiseControlSettings(
                             backdrop = backdrop,
                             shape = { RoundedCornerShape(percent = 100) },
                             effects = {
-                                lens(
+                                glassLens(
                                     refractionHeight = 12.dp.toPx(),
                                     refractionAmount = 36.dp.toPx(),
                                     depthEffect = true,

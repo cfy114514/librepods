@@ -73,9 +73,10 @@ import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
+import me.kavishdevar.librepods.presentation.design.glassLens
 import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
@@ -132,7 +133,7 @@ fun EqualizerScreen(
             val height = 200.dp
             val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
 
-            val offsets = remember(state.customEq) {
+            val offsets = remember(state.customEq, maxOffset) {
                 listOf(
                     mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.low.toFloat() / 100)),
                     mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.mid.toFloat() / 100)),
@@ -148,7 +149,8 @@ fun EqualizerScreen(
                         offsets[2].floatValue
                     )
                 }
-                    .debounce(100.milliseconds) // nice, should've been using this since the very beginning
+                    .drop(1)
+                    .debounce(100.milliseconds)
                     .collect { (lowF, midF, highF) ->
                         val low =
                             100 - ((lowF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
@@ -157,7 +159,9 @@ fun EqualizerScreen(
                         val high =
                             100 - ((highF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
 
-                        setCustomEq(low, mid, high)
+                        if (customEq.isEnabled() && (low != customEq.low || mid != customEq.mid || high != customEq.high)) {
+                            setCustomEq(low.coerceIn(0, 100), mid.coerceIn(0, 100), high.coerceIn(0, 100))
+                        }
                     }
             }
 
@@ -197,7 +201,7 @@ fun EqualizerScreen(
                         highOffset = offsets[2]
                     )
 
-                    val resetButtonEnabled = remember { derivedStateOf { !offsets.all { it.floatValue == 0f } } }
+                    val resetButtonEnabled = remember(offsets) { derivedStateOf { !offsets.all { it.floatValue == 0f } } }
 
                     StyledButton(
                         onClick = {
@@ -614,7 +618,7 @@ fun EqualizerCard(
                                                         )
                                                     },
                                                     effects = {
-                                                        lens(
+                                                        glassLens(
                                                             refractionHeight = 32f.dp.value,
                                                             refractionAmount = size.height
                                                         )

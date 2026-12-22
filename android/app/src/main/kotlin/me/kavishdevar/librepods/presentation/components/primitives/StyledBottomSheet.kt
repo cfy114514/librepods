@@ -22,7 +22,7 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
+import me.kavishdevar.librepods.presentation.design.glassLens
 import com.kyant.backdrop.effects.vibrancy
 
 
@@ -69,7 +69,7 @@ fun StyledBottomSheet(
                     effects = {
                         vibrancy()
                         blur(4f.dp.toPx())
-                        lens(12f.dp.toPx(), 48f.dp.toPx(), true)
+                        glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
                     },
                     onDrawSurface = {
                         drawRect(

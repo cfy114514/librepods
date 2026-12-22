@@ -64,7 +64,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
+import me.kavishdevar.librepods.presentation.design.glassLens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.launch
@@ -220,7 +220,7 @@ half4 main(float2 coord) {
                                 effects = {
                                     vibrancy()
                                     blur(2f.dp.toPx())
-                                    lens(
+                                    glassLens(
                                         refractionHeight = 12f.dp.toPx(),
                                         refractionAmount = 24f.dp.toPx(),
                                         depthEffect = true,

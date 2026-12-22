@@ -152,6 +152,9 @@ dependencies {
     implementation(project(":core"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    // Compose defaults to an Espresso release that still expects InputManager.getInstance().
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.accompanist.permissions)
     implementation(libs.androidx.core.ktx)

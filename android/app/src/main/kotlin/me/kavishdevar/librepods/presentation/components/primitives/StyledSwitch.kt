@@ -76,7 +76,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
+import me.kavishdevar.librepods.presentation.design.glassLens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.coroutineScope
@@ -333,7 +333,7 @@ fun StyledSwitch(
                         drawRect(thumbColor.copy(1f - progress))
                     },
                     effects = {
-                        lens(
+                        glassLens(
                             refractionHeight = 6f.dp.toPx(),
                             refractionAmount = size.height / 2f,
                             depthEffect = true,

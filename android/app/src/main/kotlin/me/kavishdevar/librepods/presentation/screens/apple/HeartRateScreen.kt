@@ -47,6 +47,7 @@ import androidx.health.connect.client.records.HeartRateRecord
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -326,6 +327,7 @@ fun HeartRateScreen(
 
             LaunchedEffect(sliderValue) {
                 snapshotFlow { sliderValue.floatValue }
+                    .drop(1)
                     .debounce(250.milliseconds)
                     .collect { value ->
                         updateSettings {
