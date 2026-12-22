@@ -7,20 +7,26 @@ import me.kavishdevar.librepods.core.data.headtracking.NeckPosture
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-object PostureTracker {
+class PostureTracker {
     private var neutralPitchDeg: Float = 0f
     private var neutralRollDeg: Float = 0f
 
     private val _neckPosture = MutableStateFlow(NeckPosture(0f, 0f, 0f, false))
     val neckPosture = _neckPosture.asStateFlow()
 
-    fun calibrateUpright(report: AppleMotionReport) {
+    @Synchronized fun reset() {
+        neutralPitchDeg = 0f
+        neutralRollDeg = 0f
+        _neckPosture.value = NeckPosture(0f, 0f, 0f, false)
+    }
+
+    @Synchronized fun calibrateUpright(report: AppleMotionReport) {
         val (pitch, roll) = computeAbsoluteGravityAngles(report.filteredAcceleration)
         neutralPitchDeg = pitch
         neutralRollDeg = roll
     }
 
-    fun evaluatePosture(
+    @Synchronized fun evaluatePosture(
         report: AppleMotionReport,
         slouchThresholdDeg: Int = 20
     ) {

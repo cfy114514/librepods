@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.core.devices
 
+import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.toggledListeningMask
 import android.annotation.SuppressLint
@@ -130,10 +131,9 @@ class AppleDevice(
     val att = ATTManager(this)
 
 
-    // ik, probably wrong place. TODO
-    private val gestureDetector by lazy {
-        GestureDetector()
-    }
+    val headTracking = HeadTracking()
+    private val previewDetector = GestureDetector()
+    private val callDetector = GestureDetector()
 
     init {
         updateMetadata {
@@ -290,61 +290,38 @@ class AppleDevice(
 
     fun renameDevice(newName: String) {
         aacp.sendRename(newName)
-        _metadata.update {
-            it.copy(name = newName)
-        }
     }
 
     fun startHeadTracking() {
-        val sensorServiceType = when (metadata.value.model) {
-            AirPodsModel.AIRPODS_5,
-            AirPodsModel.AIRPODS_5_WCC -> {
-                SensorServiceType.CMA_COMMAND
-            }
-            else -> {
-                if ((metadata.value.firmwareMajor ?: 8) >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
-            }
-        }
-        aacp.setSensorServiceReportInterval(
-            sensorServiceType = sensorServiceType,
-            interval = _settings.value.headTrackingInterval
-        )
-        _state.update {
-            it.copy(
-                headTrackingState = BuddyState.WAITING
-            )
-        }
+        aacp.motionRequested(MotionConsumer.PREVIEW, true)
     }
 
     fun stopHeadTracking() {
-        val sensorServiceType = when (metadata.value.model) {
-            AirPodsModel.AIRPODS_5,
-            AirPodsModel.AIRPODS_5_WCC -> {
-                SensorServiceType.DEVMOTION6
-            }
-            else -> {
-                if ((metadata.value.firmwareMajor ?: 8) >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
-            }
-        }
-        aacp.setSensorServiceReportInterval(
-            sensorServiceType = sensorServiceType,
-            interval = Duration.ZERO
-        )
-        _state.update {
-            it.copy(
-                headTrackingState = BuddyState.INACTIVE,
-            )
-        }
-        gestureDetector.stopDetection()
+        previewDetector.stopDetection()
+        aacp.motionRequested(MotionConsumer.PREVIEW, false)
     }
 
-    // TODO: multiple callbacks
+    internal fun resetMotion() {
+        previewDetector.stopDetection()
+        callDetector.stopDetection()
+        headTracking.reset()
+    }
+
     fun detectHeadGestures(callback: (Boolean) -> Unit) {
-        if (state.value.headTrackingState != BuddyState.ACTIVE) startHeadTracking()
-        val started = gestureDetector.startDetection(HeadTracking.motionReport, callback)
-        if (!started) {
-            Log.w(TAG, "Failed to start gesture detection, probably because already running.")
+        if (aacp.motionRequested(MotionConsumer.PREVIEW, true)) {
+            previewDetector.startDetection(headTracking.motionReport, callback)
         }
+    }
+
+    fun beginCallGesture(callback: (Boolean) -> Unit) {
+        if (aacp.motionRequested(MotionConsumer.CALL, true)) {
+            callDetector.startDetection(headTracking.motionReport, callback)
+        }
+    }
+
+    fun endCallGesture() {
+        callDetector.stopDetection()
+        aacp.motionRequested(MotionConsumer.CALL, false)
     }
 
     fun setHeadGesturesEnabled(enabled: Boolean) {

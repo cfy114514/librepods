@@ -20,7 +20,7 @@ class RTBuddyManager(
 
     private var sequence = 0
 
-    private fun nextSequence(): Int {
+    @Synchronized private fun nextSequence(): Int {
         val next = sequence
         sequence = (sequence + 1) and 0x7FFFFFFF
         return next
@@ -64,13 +64,13 @@ class RTBuddyManager(
     }
 
     private fun sendSensorServiceSetting(
-        service: SensorServiceType,
+        service: Int,
         configuration: ByteArray,
     ): Boolean {
         val data = SensorDataWX.newBuilder()
             .setServiceSettings(
                 SensorServiceSetting.newBuilder()
-                    .setService(service)
+                    .setServiceValue(service)
                     .setSetting(2)
                     .setConfiguration(
                         ByteString.copyFrom(configuration)
@@ -81,8 +81,13 @@ class RTBuddyManager(
         return sendSensorData(data)
     }
 
+    fun setMotionInterval(service: Int, interval: Duration): Boolean = sendSensorServiceSetting(
+        service = service,
+        configuration = byteArrayOf(0x01) + interval.toMicrosUINT32LE()
+    )
+
     fun setSensorServiceReportInterval(sensorServiceType: SensorServiceType, interval: Duration): Boolean = sendSensorServiceSetting(
-        service = sensorServiceType,
+        service = sensorServiceType.number,
         configuration = byteArrayOf(0x01) + interval.toMicrosUINT32LE()
     )
 }

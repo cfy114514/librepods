@@ -72,6 +72,7 @@ class AppleViewModel(
 ) : ViewModel(), DeviceViewModel {
     val billingManager = BillingManager
 
+    val headTracking get() = device.headTracking
     val controls get() = device.aacp
     val events = device.events
 

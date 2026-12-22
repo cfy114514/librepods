@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.core.utils
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.job
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +64,7 @@ class GestureDetector {
     private var wasVertAboveThreshold = false
     private var wasHorizAboveThreshold = false
 
-    fun startDetection(
+    @Synchronized fun startDetection(
         motionReports: StateFlow<AppleMotionReport?>,
         callback: (Boolean) -> Unit
     ): Boolean {
@@ -72,22 +74,32 @@ class GestureDetector {
         isRunning = true
         resetState()
 
-        processingJob = CoroutineScope(Dispatchers.Default).launch {
+        val job = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.LAZY) {
+            val owner = coroutineContext.job
             motionReports.filterNotNull().collect { report ->
-                val result = processReport(report)
+                val result = synchronized(this@GestureDetector) {
+                    if (processingJob === owner) processReport(report) else null
+                }
                 if (result != null) {
                     withContext(Dispatchers.Main) {
+                        synchronized(this@GestureDetector) {
+                            if (processingJob !== owner) return@withContext
+                            processingJob = null
+                            isRunning = false
+                        }
                         GestureFeedback.playConfirmation(result)
                         callback(result)
-                        stopDetection()
                     }
+                    owner.cancel()
                 }
             }
         }
+        processingJob = job
+        job.start()
         return true
     }
 
-    fun stopDetection() {
+    @Synchronized fun stopDetection() {
         if (!isRunning) return
         Log.d(TAG, "Stopping gesture detection")
         isRunning = false
@@ -188,7 +200,7 @@ class GestureDetector {
         if (now - lastFeedbackTimeMs >= 200L) {
             if (vertAboveThreshold && !wasVertAboveThreshold) {
                 lastFeedbackTimeMs = now
-                CoroutineScope(Dispatchers.Main).launch {
+                processingJob?.let { CoroutineScope(it + Dispatchers.Main) }?.launch {
                     GestureFeedback.playDirectional(
                         isVertical = true,
                         value = vertVel * 512.0
@@ -196,7 +208,7 @@ class GestureDetector {
                 }
             } else if (horizAboveThreshold && !wasHorizAboveThreshold) {
                 lastFeedbackTimeMs = now
-                CoroutineScope(Dispatchers.Main).launch {
+                processingJob?.let { CoroutineScope(it + Dispatchers.Main) }?.launch {
                     GestureFeedback.playDirectional(
                         isVertical = false,
                         value = horizVel * 512.0

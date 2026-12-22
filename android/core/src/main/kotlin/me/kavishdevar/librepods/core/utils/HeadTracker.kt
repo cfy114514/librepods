@@ -18,21 +18,22 @@
 
 package me.kavishdevar.librepods.core.utils
 
-import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-object HeadTracking {
-    private const val TAG = "AppleMotionReport"
-    private const val SERVICE_HEADER_SIZE = 9
-    private const val LEGACY_VERSION = 3
-    private const val LEGACY_REPORT_SIZE = 49
-    private const val COMPACT_REPORT_SIZE = 47
-    private const val DROP_FLAG = 0x0080
-    private const val GYRO_BIAS_FLAG = 0x0200
+class HeadTracking {
+    val posture = PostureTracker()
+    private companion object {
+        private const val SERVICE_HEADER_SIZE = 9
+        private const val LEGACY_VERSION = 3
+        private const val LEGACY_REPORT_SIZE = 49
+        private const val COMPACT_REPORT_SIZE = 47
+        private const val DROP_FLAG = 0x0080
+        private const val GYRO_BIAS_FLAG = 0x0200
+    }
 
     private val _motionReport = MutableStateFlow<AppleMotionReport?>(null)
     val motionReport = _motionReport.asStateFlow()
@@ -43,7 +44,7 @@ object HeadTracking {
     private val _headQuaternion = MutableStateFlow(floatArrayOf(0f, 0f, 0f, 1f))
     val headQuaternion = _headQuaternion.asStateFlow()
 
-    fun recenter() {
+    @Synchronized fun recenter() {
         _motionReport.value?.quaternion?.let { rawQ ->
             if (!(rawQ[0] == 0f && rawQ[1] == 0f && rawQ[2] == 0f && rawQ[3] == 1f)) {
                 _referenceQuaternion.value = rawQ.toFloatArray()
@@ -51,21 +52,14 @@ object HeadTracking {
         }
     }
 
-    fun updateFromPayload(payload: ByteArray): Boolean {
-        if (payload.size < SERVICE_HEADER_SIZE) {
-            Log.w(TAG, "Motion payload too short for service header: ${payload.size} bytes")
-            return false
-        }
-
+    @Synchronized fun updateFromPayload(payload: ByteArray, threshold: Int = 20): Boolean {
+        if (payload.size < SERVICE_HEADER_SIZE) return false
         val report = payload.copyOfRange(SERVICE_HEADER_SIZE, payload.size)
         if (report.isEmpty()) return false
         val version = report[0].toInt() and 0xFF
         val validSize = (version == LEGACY_VERSION && report.size == LEGACY_REPORT_SIZE) ||
             (version >= 4 && report.size == COMPACT_REPORT_SIZE)
-        if (!validSize) {
-            Log.w(TAG, "Unknown motion report layout: version=$version, size=${report.size}, payload=${payload.toHexString()}")
-            return false
-        }
+        if (!validSize) return false
 
         fun u8(offset: Int) = report[offset].toInt() and 0xFF
         fun u16(offset: Int): Int = u8(offset) or (u8(offset + 1) shl 8)
@@ -129,8 +123,6 @@ object HeadTracking {
             dropped = dropped
         )
 
-        val serviceHeader = payload.copyOfRange(0, SERVICE_HEADER_SIZE)
-        Log.d(TAG, "serviceHeader=${serviceHeader.toHexString()} ${parsed.toDebugString()}")
         if (dropped) return false
         _motionReport.value = parsed
 
@@ -158,13 +150,16 @@ object HeadTracking {
             _headQuaternion.value = floatArrayOf(hx, hy, hz, sw)
         }
 
-        PostureTracker.evaluatePosture(parsed)
+        posture.evaluatePosture(parsed, threshold)
 
         return true
     }
 
-    fun reset() {
+    @Synchronized fun reset() {
         _motionReport.value = null
+        _referenceQuaternion.value = null
+        _headQuaternion.value = floatArrayOf(0f, 0f, 0f, 1f)
+        posture.reset()
     }
 }
 

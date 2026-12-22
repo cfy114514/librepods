@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.core.devices.CallGestures
+import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.data.ListeningTarget
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.tileTarget
@@ -274,62 +276,83 @@ class LibrePodsService: Service() {
         }
     }
 
-    private var isCallRinging = false
+    private var observingCalls = false
+    private val calls = CallGestures<AppleDevice>(
+        start = { request ->
+            request.owner.beginCallGesture { answer -> handleCallGesture(request, answer) }
+        },
+        stop = AppleDevice::endCallGesture
+    )
 
-    private val telephonyCallback = object: TelephonyCallback(), TelephonyCallback.CallStateListener {
+    private fun canControlCalls() =
+        checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
+
+    private val telephonyCallback = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
         override fun onCallStateChanged(state: Int) {
-            if (state == TelephonyManager.CALL_STATE_RINGING) {
-                isCallRinging = true
-                attemptConnect("phone")
-                _devices.value.values.firstOrNull { device ->
-                    device is AppleDevice &&
-                    device.connectionState.value == ConnectionState.CONNECTED &&
-                    device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }
-                }?.let { device ->
-                    (device as AppleDevice).detectHeadGestures { accept ->
-                        if (!isCallRinging) return@detectHeadGestures
+            if (!observingCalls) return
+            val ringing = state == TelephonyManager.CALL_STATE_RINGING
+            if (ringing && !calls.ringing) attemptConnect("phone")
+            calls.setRinging(ringing)
+            refreshCallGestures()
+        }
+    }
 
-                        try {
-                            val telecomManager = getSystemService(TelecomManager::class.java)
+    private fun AppleDevice.gestureSession(): Long? = aacp.sessionId.takeIf {
+        settings.value.headGesturesEnabled && connectionState.value == ConnectionState.CONNECTED &&
+            state.value.componentState.any { it.status == ComponentStatus.IN_EAR } &&
+            BaseCapability.HEAD_GESTURES in AirPodsSpecs.getSpec(metadata.value.model).baseCapabilities
+    }
 
-                            @Suppress("DEPRECATION")
-                            if (accept) {
-                                telecomManager?.acceptRingingCall(
-                                    VideoProfile.STATE_AUDIO_ONLY
-                                )
-                                Toast.makeText(
-                                    this@LibrePodsService,
-                                    getString(R.string.call_accepted),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                Toast.makeText(
-                                    this@LibrePodsService,
-                                    getString(R.string.call_rejected),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                telecomManager?.endCall()
-                            }
-
-                            isCallRinging = false
-                            device.stopHeadTracking()
-
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error accepting call", e)
-                        }
-                    }
-                }
-            } else {
-                if (isCallRinging) {
-                    _devices.value.values.firstOrNull { device ->
-                        device is AppleDevice &&
-                        device.connectionState.value == ConnectionState.CONNECTED &&
-                        device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }
-                    }?.let { device ->
-                        (device as AppleDevice).stopHeadTracking()
-                    }
-                }
+    private fun observeGestureEligibility(device: AppleDevice) {
+        serviceCoroutineScope.launch {
+            combine(device.state, device.settings, device.metadata, device.connectionState) { _, _, _, _ ->
+                device.gestureSession()
+            }.distinctUntilChanged().collect {
+                withContext(Dispatchers.Main.immediate) { refreshCallGestures() }
             }
+        }
+    }
+
+    private fun refreshCallGestures() {
+        if (!calls.ringing) return
+        calls.reconcile(devices.value.values.filterIsInstance<AppleDevice>().mapNotNull { device ->
+            device.gestureSession()?.let { device to it }
+        })
+    }
+
+    @Suppress("DEPRECATION")
+    private fun handleCallGesture(request: CallGestures.Request<AppleDevice>, answer: Boolean) {
+        refreshCallGestures()
+        if (!calls.consume(request) || !canControlCalls()) return
+        try {
+            // A queued gesture can arrive just after the user answers on the phone.
+            if (getSystemService(TelephonyManager::class.java)?.callState != TelephonyManager.CALL_STATE_RINGING) return
+            val telecom = getSystemService(TelecomManager::class.java) ?: return
+            if (answer) telecom.acceptRingingCall(VideoProfile.STATE_AUDIO_ONLY)
+            else if (!telecom.endCall()) return
+            Toast.makeText(this, if (answer) R.string.call_accepted else R.string.call_rejected, Toast.LENGTH_SHORT).show()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Call control unavailable", e)
+        }
+    }
+
+    fun observeCalls(enabled: Boolean = canControlCalls()) {
+        if (enabled == observingCalls) return
+        val manager = getSystemService(TelephonyManager::class.java) ?: return
+        try {
+            if (enabled && canControlCalls()) {
+                observingCalls = true
+                manager.registerTelephonyCallback(mainExecutor, telephonyCallback)
+            } else {
+                observingCalls = false
+                calls.setRinging(false)
+                manager.unregisterTelephonyCallback(telephonyCallback)
+            }
+        } catch (e: RuntimeException) {
+            observingCalls = false
+            calls.setRinging(false)
+            Log.w(TAG, "Telephony callback unavailable", e)
         }
     }
 
@@ -401,18 +424,7 @@ class LibrePodsService: Service() {
             }
         )
 
-        if (
-            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
-        ) {
-            val telephonyManager = getSystemService(TelephonyManager::class.java)
-
-            telephonyManager.registerTelephonyCallback(
-                mainExecutor,
-                telephonyCallback
-            )
-        }
-
+        observeCalls()
         startForegroundNotification()
     }
 
@@ -450,6 +462,7 @@ class LibrePodsService: Service() {
 
     override fun onDestroy() {
         (application as LibrePodsApplication).activeService.compareAndSet(this, null)
+        observeCalls(false)
         widgetRefresh.close()
         unregisterBluetoothReceivers()
         bleManager.stop()
@@ -679,6 +692,7 @@ class LibrePodsService: Service() {
 
                 observeProximity(device)
                 observeListeningTarget(device)
+                observeGestureEligibility(device)
                 observeStemActions(device)
                 observeAppleState(device)
                 observeAppleSettings(device)

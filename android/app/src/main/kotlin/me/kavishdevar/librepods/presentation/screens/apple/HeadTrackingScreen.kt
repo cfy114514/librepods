@@ -86,7 +86,6 @@ import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.utils.HeadTracking
-import me.kavishdevar.librepods.core.utils.PostureTracker
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
@@ -121,7 +120,7 @@ fun HeadTrackingScreen(
     val state = uiState.state
     val settings = uiState.settings
 
-    DisposableEffect(Unit) {
+    DisposableEffect(viewModel) {
         viewModel.startHeadTracking()
         onDispose {
             viewModel.stopHeadTracking()
@@ -227,7 +226,7 @@ fun HeadTrackingScreen(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-                PitchYawRatePlot()
+                PitchYawRatePlot(viewModel.headTracking)
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -287,7 +286,7 @@ fun HeadTrackingScreen(
             }
 
             if (LocalDebugMode.current) {
-                val neckPosture = PostureTracker.neckPosture.collectAsState()
+                val neckPosture = viewModel.headTracking.posture.neckPosture.collectAsState()
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -301,8 +300,8 @@ fun HeadTrackingScreen(
 
                 StyledButton(
                     onClick = {
-                        HeadTracking.motionReport.value?.let{
-                            PostureTracker.calibrateUpright(it)
+                        viewModel.headTracking.motionReport.value?.let{
+                            viewModel.headTracking.posture.calibrateUpright(it)
                         }
                     },
                     materialButtonStyle = MaterialButtonStyle.Outlined,
@@ -316,7 +315,7 @@ fun HeadTrackingScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                QuaternionVisualizer()
+                QuaternionVisualizer(viewModel.headTracking)
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -352,8 +351,8 @@ fun HeadTrackingScreen(
 
 
 @Composable
-private fun PitchYawRatePlot() {
-    val report by HeadTracking.motionReport.collectAsState()
+private fun PitchYawRatePlot(tracker: HeadTracking) {
+    val report by tracker.motionReport.collectAsState()
     val maxPoints = 100
     val points = remember { mutableStateListOf<Pair<Float, Float>>() }
     var maxAbs by remember { mutableFloatStateOf(3.5f) }
@@ -514,9 +513,9 @@ private fun PitchYawRatePlot() {
 }
 
 @Composable
-private fun QuaternionVisualizer() {
-    val report by HeadTracking.motionReport.collectAsState()
-    val headQ by HeadTracking.headQuaternion.collectAsState()
+private fun QuaternionVisualizer(tracker: HeadTracking) {
+    val report by tracker.motionReport.collectAsState()
+    val headQ by tracker.headQuaternion.collectAsState()
 
     val colorX = MaterialTheme.colorScheme.primary
     val colorY = MaterialTheme.colorScheme.secondary
@@ -652,7 +651,7 @@ private fun QuaternionVisualizer() {
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.primaryContainer)
-                            .clickable { if (!isIdentity) HeadTracking.recenter() }
+                            .clickable { if (!isIdentity) tracker.recenter() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

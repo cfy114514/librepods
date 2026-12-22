@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import me.kavishdevar.librepods.bluetooth.RtBuddyHeadTracking
 import me.kavishdevar.librepods.data.listeningTarget
 import android.bluetooth.BluetoothSocket
 import android.os.ParcelUuid
@@ -61,7 +64,6 @@ import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
-import me.kavishdevar.librepods.core.utils.HeadTracking
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.time.Clock
@@ -129,7 +131,22 @@ class AACPManager(private val device: AppleDevice) {
 
     @Volatile private var socket: BluetoothSocket? = null
 
-    private val rtBuddyManager = RTBuddyManager(::sendPacket)
+    @Volatile private var rtBuddyManager: RTBuddyManager? = null
+    private var connectionScope: CoroutineScope? = null
+    private var motion: MotionStream? = null
+
+    internal fun motionRequested(who: MotionConsumer, enabled: Boolean): Boolean = synchronized(lifecycleLock) {
+        val stream = motion ?: return false
+        val before = stream.active
+        stream.subscribe(who, enabled, device.metadata.value, device.settings.value.headTrackingInterval)
+        if (before != stream.active) {
+            val phase = if (stream.active) BuddyState.WAITING else BuddyState.INACTIVE
+            device.updateState { it.copy(headTrackingState = phase) }
+            if (!stream.active) device.headTracking.reset()
+        }
+        true
+    }
+
 
     private suspend fun sendDelayedInitPackets(owner: BluetoothSocket) {
         val steps = listOf<() -> Unit>(
@@ -171,18 +188,34 @@ class AACPManager(private val device: AppleDevice) {
             retire(owner)
             return false
         }
-        synchronized(lifecycleLock) {
+        val scope = synchronized(lifecycleLock) {
             if (socket !== owner) return false
             sessionId++
             session.open()
             ticket = health.selection()?.let(health::controlOpened)
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            connectionScope = scope
+            val sensors = RTBuddyManager { sendPacket(it, owner) }
+            rtBuddyManager = sensors
+            val stream = MotionStream()
+            motion = stream
+            stream.start(scope, sensors::setMotionInterval) { request ->
+                synchronized(lifecycleLock) {
+                    if (socket === owner && device.state.value.headTrackingState == BuddyState.WAITING &&
+                        stream.releaseIfCurrent(request)) {
+                        device.resetMotion()
+                        device.updateState { it.copy(headTrackingState = BuddyState.INACTIVE) }
+                    }
+                }
+            }
+            scope
         }
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             sendDelayedInitPackets(owner)
             delay(3.seconds)
             sendDelayedInitPackets(owner)
         }
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch {
             val buffer = ByteArray(1024)
             try {
                 while (owner.isConnected && socket === owner) {
@@ -403,13 +436,16 @@ class AACPManager(private val device: AppleDevice) {
 
                 val rtBuddyPayload = packet.rtBuddyPayload
 
-                rtBuddyManager.handlePacket(packet)
+                rtBuddyManager?.handlePacket(packet)
 
                 when (rtBuddyPayload.descriptor) {
                     RTBuddyDescriptor.SENSOR_DATA_WX -> {
                         val sensorDataWxBuddyPayload = rtBuddyPayload as SensorDataWxBuddyPayload
                         val data = sensorDataWxBuddyPayload.data
 
+                        if (data.hasSensorDescriptor()) {
+                            RtBuddyHeadTracking.discover(packet.rawPacket)?.let { motion?.discover(it) }
+                        }
                         handleSensorData(data)
                     } else -> {
                         Log.d(TAG, "Unhandled descriptor: ${rtBuddyPayload.descriptor}")
@@ -439,7 +475,7 @@ class AACPManager(private val device: AppleDevice) {
                 val source = sessionId
                 val received = android.os.SystemClock.elapsedRealtime()
 
-                CoroutineScope(Dispatchers.IO).launch {
+                connectionScope?.launch {
                     device.emitEvent(
                         AppleEvent.StemPress(
                             session = source, receivedAt = received,
@@ -511,7 +547,7 @@ class AACPManager(private val device: AppleDevice) {
                 }
                 Log.i(TAG, "Smart Routing Response from $sender: $packetString, type: ${device.state.value.connectedDevices.find { it.macAddress.value == sender }?.type}")
                 if (packetString.contains("SetOwnershipToFalse")) {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    connectionScope?.launch {
                         device.emitEvent(
                             AppleEvent.OwnershipToFalseRequest(
                                 sender = sender,
@@ -521,7 +557,7 @@ class AACPManager(private val device: AppleDevice) {
                     }
                 }
                 if (packetString.contains("ShowNearbyUI")) {
-                    CoroutineScope(Dispatchers.IO).launch {
+                    connectionScope?.launch {
                         device.emitEvent(
                             AppleEvent.ShowNearbyUi(
                                 sender = sender
@@ -741,18 +777,18 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet, owner)
     }
 
-    fun setSensorServiceReportInterval(sensorServiceType: SensorServiceType, interval: Duration): Boolean = rtBuddyManager.setSensorServiceReportInterval(sensorServiceType, interval)
+    fun setSensorServiceReportInterval(sensorServiceType: SensorServiceType, interval: Duration): Boolean = rtBuddyManager?.setSensorServiceReportInterval(sensorServiceType, interval) == true
 
     fun sendRename(name: String): Boolean {
         val packet = RenamePacket.create(name)
 
-        device.updateMetadata {
-            it.copy(
-                name = name
-            )
+        val owner = socket ?: return false
+        if (!sendPacket(packet, owner)) return false
+        synchronized(lifecycleLock) {
+            if (socket !== owner) return false
+            device.updateMetadata { it.copy(name = name) }
         }
-
-        return sendPacket(packet)
+        return true
     }
 
     fun sendMediaInformationNewDevice(selfMacAddress: String, targetMacAddress: String): Boolean {
@@ -1101,6 +1137,11 @@ class AACPManager(private val device: AppleDevice) {
 
     fun disconnect() = synchronized(lifecycleLock) {
         sessionId++
+        connectionScope?.cancel()
+        connectionScope = null
+        motion = null
+        rtBuddyManager = null
+        device.resetMotion()
         ticket?.let(health::controlClosed)
         ticket = null
         session.close()
@@ -1225,23 +1266,15 @@ class AACPManager(private val device: AppleDevice) {
 
     private fun handleSensorData(data: SensorDataWX) {
         if (data.hasCommand()) {
-            when (data.command.service) {
-                SensorServiceType.ACTIVITY,
-                SensorServiceType.CMA,
-                SensorServiceType.DEVMOTION6 -> {
-                    val payload = data.command.payload.toByteArray()
-                    if (!HeadTracking.updateFromPayload(payload)) {
-                        Log.d(TAG, "Ignoring invalid motion report: ${payload.toHexString()}")
-                        return
-                    }
-
-                    if (device.state.value.headTrackingState != BuddyState.ACTIVE) {
-                        device.updateState {
-                            it.copy(headTrackingState = BuddyState.ACTIVE)
-                        }
-                    }
+            if (motion?.accepts(data.command.serviceValue) == true) {
+                val payload = data.command.payload.toByteArray()
+                if (device.headTracking.updateFromPayload(payload, device.settings.value.postureAlertThreshold)
+                    && device.state.value.headTrackingState != BuddyState.ACTIVE) {
+                    device.updateState { it.copy(headTrackingState = BuddyState.ACTIVE) }
                 }
-
+                return
+            }
+            when (data.command.service) {
                 SensorServiceType.HEARTRATE,
                 SensorServiceType.HEARTRATEv2 -> {
                     val payload = data.command.payload.toByteArray()
