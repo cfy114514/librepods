@@ -1,5 +1,7 @@
 # Android Rust rewrite
 
+This log describes the 1.x fork now in `android-legacy/`. Historical paths and build sizes below reflect their original checkout. See the [2.x integration notes](android-integration.md) for current coverage.
+
 ## Working checkpoint
 
 - Branch: `codex/android-rust-overnight`, based on the fork's `codex/android-compact-rust` at `59baaa8` (`v1.0.6-airpods5.8-preview.1`). The fork's stable `main` was at `801b5ad` when fetched.

@@ -3,7 +3,7 @@
 Run from any directory:
 
 ```sh
-python3 /path/to/librepods/android/tests/ble-scan-ordering/run.py
+python3 /path/to/librepods/android-legacy/tests/ble-scan-ordering/run.py
 ```
 
 The script compiles the actual production BLE manager, timestamp gate, batch

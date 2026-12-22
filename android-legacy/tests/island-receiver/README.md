@@ -3,7 +3,7 @@
 Run with Java and a cached Kotlin compiler, without Gradle or downloads:
 
 ```sh
-python3 android/tests/island-receiver/run.py
+python3 android-legacy/tests/island-receiver/run.py
 ```
 
 `--island-source /path/to/IslandWindow.kt` selects a compatible wiring snapshot.

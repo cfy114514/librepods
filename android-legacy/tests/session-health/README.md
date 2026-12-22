@@ -3,7 +3,7 @@
 Run against an integrated checkout:
 
 ```sh
-python3 android/tests/session-health/run.py --negative-controls
+python3 android-legacy/tests/session-health/run.py --negative-controls
 ```
 
 The runner invokes a cached Kotlin compiler directly and builds the production
@@ -16,7 +16,7 @@ overrides that search. No Gradle process, downloads, device or Bluetooth hardwar
 To run these tests against another checkout:
 
 ```sh
-python3 android/tests/session-health/run.py --android-root /path/to/other/android
+python3 android-legacy/tests/session-health/run.py --android-root /path/to/other/android
 ```
 
 During parallel development, `--battery-root` and `--health-root` can separately
@@ -104,7 +104,7 @@ A compiler error is not a passing negative control. Each mutation must fail its
 named assertion. Changed source anchors stop the runner for review rather than
 silently skipping a control.
 
-`python3 android/tests/session-health/battery-negative-controls.py` separately
+`python3 android-legacy/tests/session-health/battery-negative-controls.py` separately
 checks three compilable observer mutations: omitting display-clock collection,
 renewing availability at query completion, and accepting a retired lifecycle
 read. Each must fail its intended runtime assertion.

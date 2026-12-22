@@ -1,7 +1,7 @@
 # Popup window lifecycle integration
 
 ```sh
-python3 android/tests/popup-window/run.py --negative-controls
+python3 android-legacy/tests/popup-window/run.py --negative-controls
 ```
 
 The runner compiles the complete production `PopupWindow.kt`, `OverlayContent.kt`,

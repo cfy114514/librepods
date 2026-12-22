@@ -70,7 +70,7 @@ supported.
 
 ## Verification and platform limits
 
-Run both flavor suites from `android/`:
+For Android 2.x, run `./gradlew :core:testDebugUnitTest :app:testFossDebugUnitTest :app:compilePlayDebugKotlin` in `android/`. The following commands exercise the original fork in `android-legacy/`.
 
 ```sh
 ./gradlew :app:testFossDebugUnitTest :app:testPlayDebugUnitTest

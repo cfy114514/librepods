@@ -3,7 +3,7 @@
 Run from any directory:
 
 ```sh
-python3 /path/to/librepods/android/tests/att-reader-lifecycle/run.py
+python3 /path/to/librepods/android-legacy/tests/att-reader-lifecycle/run.py
 ```
 
 The Android Debug CI workflow runs this harness after the JVM unit tests.

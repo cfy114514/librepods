@@ -31,6 +31,10 @@
 
 LibrePods allows you to use AirPods features that are exclusive to Apple devices. It implements the proprietary protocol used to exchange data between AirPods and Apple devices, enabling features like changing noise control modes, fast ear detection, accurate battery status, head gestures, conversational awareness, and more on non-Apple platforms.
 
+## Android 2.x in this fork
+
+The [Android build](android/README.md) uses upstream’s rewritten Apple and Material screens. The [integration notes](docs/android-integration.md) cover device-specific settings, the audio features shared with 1.x, upgrade behavior and testing. See the [中文验收清单](docs/android-verification-zh.md) for hands-on checks.
+
 # Feature availability
 
 | Feature                                                     | Linux | Android |

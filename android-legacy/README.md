@@ -1,3 +1,7 @@
+# Android 1.x compatibility build
+
+For the current release line, see [Android 2.x](../android/README.md). This directory keeps the fork’s previous UI and protocol harnesses. Keep `../android/shared/` alongside it when building. Both builds use the same Android application ID. Review the [upgrade notes](../docs/android-integration.md) before installing either one.
+
 ## Root Requirement
 
 LibrePods *may* require root depending on your device/OS and what features you want access to:

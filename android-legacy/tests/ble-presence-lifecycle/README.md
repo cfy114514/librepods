@@ -3,7 +3,7 @@
 Run without Gradle, Android, network access, or downloaded dependencies:
 
 ```sh
-python3 android/tests/ble-presence-lifecycle/run.py
+python3 android-legacy/tests/ble-presence-lifecycle/run.py
 ```
 
 The runner uses Java, the Kotlin compiler, and coroutines core cached in a Gradle distribution. Set

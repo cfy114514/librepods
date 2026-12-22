@@ -13,9 +13,9 @@ LibrePods 当前已经具备 **AirPods 的 AACP 控制链路、BLE 广播识别/
 ### AACP 与 ATT 传输
 
 - `docs/AAP Definitions.md` 记录 AAP 建立在 L2CAP 上，主控制通道 PSM 为 `0x1001`（4097）。
-- `android/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt` 通过 `createBluetoothSocket(..., psm = 0x1001)` 建立 AACP，并先发送握手、特性/通知请求和 `0x30` proximity keys 请求。
+- `android-legacy/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt` 通过 `createBluetoothSocket(..., psm = 0x1001)` 建立 AACP，并先发送握手、特性/通知请求和 `0x30` proximity keys 请求。
 - 同一文件会按机型能力可选地打开 **ATT PSM 31**，启动 `ATTManagerv2`，读取 `ATTHandles` 中已知的透明度和听力相关 characteristic。ATT 目前是已知设置的读写通道，不是 Find My 通道。
-- `android/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt` 对 ATT 请求、响应、通知、reader 归属和超时做了会话隔离。现有实现没有声明任何 Find My characteristic，也没有 case speaker 的已验证 ATT handle。
+- `android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt` 对 ATT 请求、响应、通知、reader 归属和超时做了会话隔离。现有实现没有声明任何 Find My characteristic，也没有 case speaker 的已验证 ATT handle。
 
 ### AirPods proximity 广播
 
@@ -111,11 +111,11 @@ Find My 的缺口更大：
 - [`README.md` 的 Find My 状态](../README.md#find-my)
 - [`docs/AAP Definitions.md`](AAP%20Definitions.md)，包括 AACP PSM、proximity keys 和 case charging sound 记录
 - [`docs/control_commands.md`](control_commands.md)，包括 `0x31 In Case Tone config` 和 `0x40 In Case Tone Volume`
-- [`android/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt`](../android/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt)
-- [`android/app/src/main/java/me/kavishdevar/librepods/bluetooth/AACPManager.kt`](../android/app/src/main/java/me/kavishdevar/librepods/bluetooth/AACPManager.kt)
-- [`android/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt`](../android/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt)
-- [`android/app/src/main/java/me/kavishdevar/librepods/bluetooth/BLEManager.kt`](../android/app/src/main/java/me/kavishdevar/librepods/bluetooth/BLEManager.kt)
-- [`android/app/src/main/java/me/kavishdevar/librepods/utils/BluetoothCryptography.kt`](../android/app/src/main/java/me/kavishdevar/librepods/utils/BluetoothCryptography.kt)
+- [`android-legacy/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt`](../android-legacy/app/src/main/java/me/kavishdevar/librepods/services/AirPodsService.kt)
+- [`android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/AACPManager.kt`](../android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/AACPManager.kt)
+- [`android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt`](../android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/ATTManager.kt)
+- [`android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/BLEManager.kt`](../android-legacy/app/src/main/java/me/kavishdevar/librepods/bluetooth/BLEManager.kt)
+- [`android-legacy/app/src/main/java/me/kavishdevar/librepods/utils/BluetoothCryptography.kt`](../android-legacy/app/src/main/java/me/kavishdevar/librepods/utils/BluetoothCryptography.kt)
 
 ### 公开资料
 

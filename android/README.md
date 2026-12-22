@@ -1,17 +1,25 @@
 ## Building the integrated Android app
 
-Open `android/` in Android Studio. Keep `android-legacy/` alongside it. The main build compiles the shared Rust crate from that directory. Only the new Compose UI, core and privileged modules are included in the 2.x Android project.
+Open `android/` in Android Studio. Keep `android-legacy/` alongside it. The main build compiles the shared Rust crate from that directory. Both projects include the microphone and translation code under `android/shared/`. Root-only camera commands are compiled into the FOSS flavor.
 
 The verified environment uses JDK 25, SDK 37.0, NDK 30.0.14904198, CMake 3.22.1 and rustup. The Rust toolchain file pins the compiler and four Android targets. Run these commands from `android/`.
 
 ```sh
-./gradlew :app:assembleFossDebug :core:testDebugUnitTest :app:compilePlayDebugKotlin :app:lintFossDebug
+./gradlew :app:assembleFossDebug :core:testDebugUnitTest :app:testFossDebugUnitTest :app:compilePlayDebugKotlin :app:lintFossDebug
+python3 -m unittest discover -s tools
+python3 tools/verify_apk.py debug app/build/outputs/apk/foss/debug/app-foss-debug.apk
 (cd ../android-legacy/app/src/main/rust && cargo test --locked)
 ```
 
-The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. Use a separate test profile or device if the installed app has a different signer. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
+The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. Use a separate device or an emulator if the installed app has a different signer. Android shares an app’s package and signer across user profiles. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
 
-For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native libraries and 16 KB zip alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
+For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native library architectures, 16 KB load alignment on 64-bit devices, and 16 KB ZIP alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
+
+For reproducible UI captures, run the following command in `android/`. The tests render the Compose screens with simulated readings using Robolectric on Android 13 and 17.
+
+```sh
+LIBREPODS_SCREENSHOT_DIR="$PWD/build/ui-snapshots" ./gradlew :app:testFossDebugUnitTest --rerun --tests '*ControlsUiTest*'
+```
 
 ## Root Requirement
 

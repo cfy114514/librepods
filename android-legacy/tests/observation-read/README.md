@@ -3,7 +3,7 @@
 Run against the integrated checkout:
 
 ```sh
-python3 android/tests/observation-read/run.py --negative-controls
+python3 android-legacy/tests/observation-read/run.py --negative-controls
 ```
 
 The runner uses a cached Kotlin compiler directly, without Gradle, downloads,

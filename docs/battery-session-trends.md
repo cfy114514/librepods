@@ -114,7 +114,7 @@ a query does not admit another until its blocking call returns, and closing the
 observer prevents new reads. It does not simulate Android Binder or execute the
 Compose lifecycle adapter.
 
-Run `python3 android/tests/session-health/battery-negative-controls.py` for the
+Run `python3 android-legacy/tests/session-health/battery-negative-controls.py` for the
 normal integration suite followed by three compiled, isolated observer mutations:
 omit the display clock, timestamp a slow result at completion, or allow a retired
 lifecycle read to publish. Each must fail its named runtime assertion; a compiler

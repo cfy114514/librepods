@@ -1,6 +1,6 @@
 # Liquid Glass sheet rendering inputs
 
-Run `python3 android/tests/glass-sheet/run.py` from the repository root.
+Run `python3 android-legacy/tests/glass-sheet/run.py` from the repository root.
 
 The runner executes the production `SheetPageBackdrop` and `StyledBottomSheet`
 bodies with controlled drawing and sheet callbacks. It checks that the sheet

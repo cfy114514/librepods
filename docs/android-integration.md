@@ -1,32 +1,57 @@
 # Android 2.x integration
 
-The primary build in `android/` starts from upstream `android/rewrite` at `6221619`. The fork at `adf1f04` remains available in `android-legacy/`, including the Rust library shared by both builds. The legacy Android source tree initially matched the fork byte for byte. The two projects have the same package name and different storage models.
+The main Android project is [android](../android/README.md). Its Compose screens, navigation, artwork and Apple and Material themes come from upstream `android/rewrite` at `6221619`. Merge `deccaae` includes that commit and the fork’s `adf1f04`. Upstream `main` at `89356c0` is a separate 1.x line. The rewrite includes AirPods 5 and wireless case support, the listening mode terminology, model artwork and Chinese translations. Release automation stays with the fork.
 
-Upstream `main` at `89356c0` is a separate 1.x line. The rewrite already includes AirPods 5 and wireless case support, model artwork, listening mode terminology and the shared Chinese translations. The fork keeps its own release workflow. The upstream Play publishing workflow and 1.x screens are excluded.
+[android-legacy](../android-legacy/README.md) contains the fork’s previous UI and protocol implementation. Both builds compile the Rust crate in `android-legacy/app/src/main/rust` and share Kotlin audio services, resources and tests under `android/shared`. Keep both directories together. The 2.x build uses selected Rust codecs and the rewritten connection manager. A passing legacy harness only establishes behavior of its own source.
 
 ## Weekend review
 
-Both merges landed on December 20, 2026 in UTC+8. The comparison from October includes earlier work collected into the weekend branch.
+The first-parent history shows two early commits and two PR merges. The first two were on Saturday, December 19, 2026 in UTC. All four were on Sunday, December 20 in UTC+8. The integration preserves the commits and applies specific corrections.
 
-- PR #11 (`3ddd4e6`) brought the Android and Rust branch together and added finding limitations and SDP checks. The legacy UI remains in the compatibility project. Finding documentation does not establish support for Apple's Find My network.
-- PR #12 (`adf1f04`) improved scan failure handling, gated optimistic updates on accepted writes and tied release artifacts to the checked-out main revision. Its Python validation referenced an unimported subprocess module. The import is fixed. The new transport updates control and EQ state only after successful writes on the original socket.
+| Commit | Local time (UTC+8) | Scope and outcome |
+| --- | --- | --- |
+| `08e7046` | 03:22 | The preview brought in Android, Rust, services, release changes and Linux retries. The upstream UI replaces its 1.x screens. Linux now retires queued work with the socket, checks complete writes and omits pairing material from logs and phone forwarding. |
+| `5031ed3` | 03:38 | The head-tracking harness previously searched into later code for a `try` block. Extraction now requires the guard within the expected method. |
+| `3ddd4e6` (PR 11) | 14:46 | Retained SDP checks, protocol coverage and [finding limitations](find-my-research.md). The app makes no claim to participate in Apple’s Find My network. |
+| `adf1f04` (PR 12) | 15:06 | Kept scan recovery, write checks and release provenance. Fixed a missing Python import in release validation. Build jobs now verify both packages before a separate main-push signing job receives credentials. |
 
-## User-facing changes
+## Upgrade and storage
 
-- The device page offers five manual scenes with per-setting results. Model support and entitlement determine which commands are available. Only incoming device reports supply observations. Timeouts can leave a partial result.
-- The battery card tracks the current left and right discharge segments. The disconnected device list can show dated readings from the last control reports. The history setting offers one, seven or thirty days. The display switch hides readings and does not delete them.
-- The connection card combines control-channel receipts, observed media and calls profile broadcasts, and platform status. Missing profile broadcasts leave the state unknown. The card does not request another Bluetooth proxy.
-- Long press supports separate app or system targets on each ear. Background requests require notification interaction. A changed assignment, expired request or replaced connection invalidates the action.
-- On first load without a Room record, the app checks the legacy selected address before importing ear detection, disconnect behavior, head gestures, conversation options, history preferences and valid long-press assignments. Old history is read only for the same address. Legacy Bluetooth keys, billing data and global appearance preferences are excluded.
+- Both projects use `me.kavishdevar.librepods`. A same-signature upgrade from 1.x version code 73 to 2.0.0-alpha.4 version code 200000004 is an Android upgrade. Android normally blocks downgrades and installations with a different signer. Keep existing data on devices with other signers and use a separate emulator or device for testing.
+- The first load of a pair without a 2.x Room row checks the 1.x selected address. Only that pair can import ear detection, head gestures, overlays, disconnect behavior, supported audio takeover settings, conversation volume, history preferences and valid long-press actions. A saved camera package does not enable remote control. Old battery history is scoped to its recorded owner.
+- Existing 2.x records win. Legacy pairing keys, billing state, global appearance and active sleep timers are excluded from the import. Room storage errors offer a retry and do not trigger a destructive reset.
+- Room schema 4 preserves versions 1–3. Older heart rate rows have no verifiable source, so the migration leaves the source null. New local history is opt-in and keeps at most 120 readings per pair. Clearing it disables local saving for that pair. Health Connect has its own permission and records.
+- Cloud backup excludes databases, shared preferences, recordings and old logs. Android’s direct device transfer keeps settings and excludes transient lid counters and packet logs. Active timers and lid checkpoints only apply to the current boot. A same-device app update does not require cloud restore.
 
-## Overlays and home screen
+## Controls in the rewritten UI
 
-- Proximity cards use one lid counter per pair. A missing scan closes the card without replaying it on the next advertisement. A real close or a new counter re-arms it. Counter checkpoints apply to the current boot and are excluded from Android backup.
-- A battery widget can follow the connected pair automatically or be pinned through launcher settings. Automatic selection prefers live connected readings, then nearby readings, then the newest available history. A star marks a historical reading. A dash indicates no reading. Zero is a valid charge.
-- Each listening-mode button targets the pair configured for its widget. An offline or missing pair does not redirect the command to another device.
+| Surface | Behavior |
+| --- | --- |
+| Device page | Five manual scenes display per-setting results. Eligibility depends on the device and entitlement. A timeout can leave a partial result. Only incoming reports count as device observations. |
+| Listening controls | The tile prefers a single eligible pair or a single worn pair. With multiple candidates it opens device selection. Notifications and listening widgets use their own target. Commands are checked against the current connection. |
+| Battery and overlays | Left and right discharge segments use received reports. Dated history can cover one, seven or thirty days. Hiding history leaves the records intact. A stale scan closes the proximity card. A new lid event can show it again. |
+| Launcher widgets | Battery widgets can follow a connected pair or pin one device. Automatic mode prefers connected, nearby, then historical readings. A star marks history. A dash indicates missing data. Zero is valid. Restore remaps old widget IDs in one transaction. |
+| Shortcuts | Each ear can have a long-press action. A background app launch needs notification interaction. Expired requests and replaced sessions are rejected. The optional FOSS camera action requires the selected camera in the foreground with the screen unlocked and the existing root integration enabled. |
+| Head gestures | The preview and a ringing call can share the motion stream. Pausing the preview stops its detector and clears its calibration. An optional on-screen posture reminder needs a fresh upright calibration and five continuous seconds above the tilt threshold. It stores no movement history. |
+| Sleep | Manual per-pair timers coexist with sleep detection. Scheduling uses inexact Android alarms. An expired, cancelled or retargeted timer cannot change another session. |
+| Audio | Automatic pause and conversation volume follow the media route. The high-quality recorder uses the AirPods microphone. Live Listen uses the phone microphone and the selected AirPods. A change to the input or output stops the stream. |
+| Translation | Uses installed system recognition, translation and speech services. Captions work without a voice model. Speaker output requires an explicit selection. The most recent twelve lines stay in memory during a session. |
+| Hearing | Opening the page reads values. Editing hearing results requires explicit confirmation, a baseline comparison, an accepted reply and readback. The editor accepts 0–100 dB HL at eight frequencies for each ear. Model, vendor integration and entitlement checks still apply. |
+| Diagnostics | Support reports can be previewed before connecting. Only reviewed status fields reach the document picker. Raw packets, addresses, names, keys and audio are excluded. Debug packet summaries are a separate opt-in, bounded session view. |
 
-## Remaining differences and hardware checks
+A successful socket write means that the transport accepted the bytes. Device reports and readback provide stronger evidence. This distinction matters for rename, mode changes, hearing settings and scenes.
 
-The rewrite provides its own island, proximity card, widget, motion and microphone implementations. The complete 1.x Rust protocol pipeline and some automatic audio takeover policies remain specific to the legacy build. Legacy test harnesses exercise the 1.x implementation. Core JVM tests exercise the new build.
+## Verification
 
-Before a signed release, exercise a same-signature update with two paired devices. Confirm that history and shortcuts stay isolated, test a locked-screen shortcut, disconnect during a scene, cycle Bluetooth during scanning, and check media and calls after microphone use. Verify the island and widgets on the target launcher. English fallback applies to untranslated strings.
+Use [build and capture commands](../android/README.md) for the 2.x app. The [中文验收清单](android-verification-zh.md) covers real hardware checks. The upstream rewrite and legacy implementation still differ in the Bluetooth stack, the full Rust protocol pipeline and some automatic audio policies. Firmware behavior, vendor hooks, microphone routing, launcher rendering and background limits require testing on the target system. Tests compare translated strings and formatting arguments for both Chinese variants. Some screens still contain English text outside Android string resources.
+
+Run the legacy checks from the repository root with the same SDK and JDK used for the build.
+
+```sh
+(cd android-legacy && ./gradlew :app:testFossDebugUnitTest :app:assembleFossDebug)
+(cd android-legacy/app/src/main/rust && cargo test --locked)
+python3 android-legacy/tests/test_sdp_hook.py
+for check in android-legacy/tests/*/run.py; do python3 "$check" || exit 1; done
+```
+
+The manual workflow that publishes a preview requires a successful CI main push, a matching checked-out revision, the pinned release certificate, a matching APK checksum and a matching tag. Debug-signed packages are for testing only.

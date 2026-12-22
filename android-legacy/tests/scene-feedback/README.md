@@ -3,13 +3,13 @@
 Run from any directory after the scene feature sources are present:
 
 ```sh
-python3 /path/to/librepods/android/tests/scene-feedback/run.py
+python3 /path/to/librepods/android-legacy/tests/scene-feedback/run.py
 ```
 
 To test another worktree or run the optional negative controls:
 
 ```sh
-python3 android/tests/scene-feedback/run.py --android-root /path/to/other/android --negative-controls
+python3 android-legacy/tests/scene-feedback/run.py --android-root /path/to/other/android --negative-controls
 ```
 
 The runner compiles the actual production `AACPManager`, `BoundPacketWriter`,

@@ -3,7 +3,7 @@
 Run from any directory:
 
 ```sh
-python3 /path/to/librepods/android/tests/head-tracking-stop-discovery/run.py
+python3 /path/to/librepods/android-legacy/tests/head-tracking-stop-discovery/run.py
 ```
 
 The runner uses Java and cached Kotlin compiler jars from a Gradle distribution.

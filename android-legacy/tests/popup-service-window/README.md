@@ -1,6 +1,6 @@
 # Bottom popup service-to-window regression
 
-Run `python3 android/tests/popup-service-window/run.py` from the repository root.
+Run `python3 android-legacy/tests/popup-service-window/run.py` from the repository root.
 The runner uses the cached Kotlin compiler and the shared popup-window platform
 fixtures.
 
@@ -23,7 +23,7 @@ production popup reset and attaches one more card for the still-open lid. Repeat
 opens alone, an updated counter alone for an open lid, and duplicate disconnects
 leave the current or dismissed card unchanged. A separate close and open can still
 attach the next card. The broadcast's peer and transport checks are covered in
-`android/tests/popup-trigger`.
+`android-legacy/tests/popup-trigger`.
 
 The fixture does not exercise real Bluetooth discovery or Classic connectivity,
 Android task visibility, platform service binding, overlay policy or rendered

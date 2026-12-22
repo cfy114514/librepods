@@ -1,6 +1,6 @@
 # Popup trigger and service scan lifecycle regression
 
-Run `python3 android/tests/popup-trigger/run.py` from the Android directory's parent, or
+Run `python3 android-legacy/tests/popup-trigger/run.py` from the Android directory's parent, or
 `python3 tests/popup-trigger/run.py` from `android`. The runner uses the cached Kotlin
 compiler through `regression_jvm` and downloads nothing. `--service-source` accepts an immutable service snapshot;
 `--ble-source` and `--lid-source` allow replaying the corresponding BLE and lid sources.
