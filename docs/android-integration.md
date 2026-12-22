@@ -29,9 +29,11 @@ The first-parent history shows two early commits and two PR merges. The first tw
 
 | Surface | Behavior |
 | --- | --- |
+| Setup | When the Bluetooth prompt is denied, the setup page links to Android app permissions. Grant all stops before the optional prompts. The device information and support views work on API 33–35 without reading API 36 fields. |
 | Device page | Five manual scenes display per-setting results. Eligibility depends on the device and entitlement. A timeout can leave a partial result. Only incoming reports count as device observations. |
 | Listening controls | The tile prefers a single eligible pair or a single worn pair. With multiple candidates it opens device selection. Notifications and listening widgets use their own target. Commands are checked against the current connection. |
-| Battery and overlays | Left and right discharge segments use received reports. Dated history can cover one, seven or thirty days. Hiding history leaves the records intact. A stale scan closes the proximity card. A new lid event can show it again. |
+| Settings | Dynamic lists refresh rows and actions together. Switch rows expose their current state. The Apple switch sends one change on a completed drag, even with delayed device feedback. Cancelling or returning to the original state sends nothing. |
+| Battery and overlays | Left and right discharge segments use received reports. Dated history can cover one, seven or thirty days. Hiding history leaves the records intact. A stale scan closes the proximity card. A new lid event can show it again. The optional video follows the card theme and falls back to the device image if decoding is unavailable. |
 | Launcher widgets | Battery widgets can follow a connected pair or pin one device. Automatic mode prefers connected, nearby, then historical readings. A star marks history. A dash indicates missing data. Zero is valid. Restore remaps old widget IDs in one transaction. |
 | Shortcuts | Each ear can have a long-press action. A background app launch needs notification interaction. Expired requests and replaced sessions are rejected. The optional FOSS camera action requires the selected camera in the foreground with the screen unlocked and the existing root integration enabled. |
 | Head gestures | The preview and a ringing call can share the motion stream. Pausing the preview stops its detector and clears its calibration. An optional on-screen posture reminder needs a fresh upright calibration and five continuous seconds above the tilt threshold. It stores no movement history. |
@@ -39,6 +41,7 @@ The first-parent history shows two early commits and two PR merges. The first tw
 | Audio | Automatic pause and conversation volume follow the media route. The high-quality recorder uses the AirPods microphone. Live Listen uses the phone microphone and the selected AirPods. A change to the input or output stops the stream. |
 | Translation | Uses installed system recognition, translation and speech services. Captions work without a voice model. Speaker output requires an explicit selection. The most recent twelve lines stay in memory during a session. |
 | Hearing | Opening the page reads values. Editing hearing results requires explicit confirmation, a baseline comparison, an accepted reply and readback. The editor accepts 0–100 dB HL at eight frequencies for each ear. Model, vendor integration and entitlement checks still apply. |
+| Contact | GitHub issues can open with a blank template or optional version, build and device details. The URL reaches GitHub as soon as it opens. A missing email app leaves the draft intact. |
 | Diagnostics | Support reports can be previewed before connecting. Only reviewed status fields reach the document picker. Raw packets, addresses, names, keys and audio are excluded. Debug packet summaries are a separate opt-in, bounded session view. |
 
 A successful socket write means that the transport accepted the bytes. Device reports and readback provide stronger evidence. This distinction matters for rename, mode changes, hearing settings and scenes.
