@@ -53,7 +53,7 @@ object StemShortcutCodec {
     }
 }
 
-private object NativeStemShortcutCodec {
+internal object NativeStemShortcutCodec {
     init { System.loadLibrary("librepods_core") }
 
     const val INVALID = 0

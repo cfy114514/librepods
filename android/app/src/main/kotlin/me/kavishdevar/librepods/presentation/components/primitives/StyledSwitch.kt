@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -98,6 +100,7 @@ fun StyledSwitch(
 
     val differentiateWithoutColor = LocalAccessibilitySettings.current.differentiateWithoutColor
 
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     val onColor =
@@ -270,7 +273,7 @@ fun StyledSwitch(
                     { RoundedCornerShape(thumbHeight / 2) },
                     highlight = {
                         val progress = progressAnimation.value
-                        Highlight.Ambient.copy(
+                        glassHighlight(glassEnabled, Highlight.Ambient).copy(
                             alpha = progress
                         )
                     },
@@ -333,7 +336,7 @@ fun StyledSwitch(
                         drawRect(thumbColor.copy(1f - progress))
                     },
                     effects = {
-                        glassLens(
+                        if (glassEnabled) glassLens(
                             refractionHeight = 6f.dp.toPx(),
                             refractionAmount = size.height / 2f,
                             depthEffect = true,

@@ -9,4 +9,8 @@
     <string name="widget_waiting">Waiting for LibrePods…</string>
     <string name="widget_historical">* Last reported battery</string>
     <string name="widget_unknown">No recent reading</string>
+    <string name="battery_history_title">Battery history</string>
+    <string name="battery_history_range">Show readings from the last %1$d days</string>
+    <string name="battery_history_today">Show readings from the last 24 hours</string>
+    <string name="battery_history_day">1 day</string>
 </resources>

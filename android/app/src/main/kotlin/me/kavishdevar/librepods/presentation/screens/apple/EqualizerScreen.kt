@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -241,6 +243,7 @@ fun EqualizerCard(
 
     val backdrop = rememberLayerBackdrop()
 
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     Column(
@@ -597,7 +600,7 @@ fun EqualizerCard(
                                                     backdrop = backdrop,
                                                     shape = { CircleShape },
                                                     highlight = {
-                                                        Highlight.Ambient
+                                                        glassHighlight(glassEnabled, Highlight.Ambient)
                                                     },
                                                     onDrawSurface = {
                                                         drawCircle(
@@ -618,7 +621,7 @@ fun EqualizerCard(
                                                         )
                                                     },
                                                     effects = {
-                                                        glassLens(
+                                                        if (glassEnabled) glassLens(
                                                             refractionHeight = 32f.dp.value,
                                                             refractionAmount = size.height
                                                         )

@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.util.Log
@@ -239,6 +241,7 @@ fun StyledSlider(
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     )
 ) {
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     when (design.system) {
@@ -644,7 +647,7 @@ fun StyledSlider(
                                             { RoundedCornerShape(28.dp) },
                                             highlight = {
                                                 val progress = momentumAnimation.progress
-                                                Highlight.Ambient.copy(alpha = progress)
+                                                glassHighlight(glassEnabled, Highlight.Ambient).copy(alpha = progress)
                                             },
                                             shadow = {
                                                 Shadow(
@@ -679,7 +682,7 @@ fun StyledSlider(
                                             effects = {
                                                 val progress = momentumAnimation.progress
                                                 blur(8f.dp.toPx() * (1f - progress))
-                                                glassLens(
+                                                if (glassEnabled) glassLens(
                                                     refractionHeight = 6f.dp.toPx() * progress,
                                                     refractionAmount = size.height / 2f * progress,
                                                     depthEffect = true,

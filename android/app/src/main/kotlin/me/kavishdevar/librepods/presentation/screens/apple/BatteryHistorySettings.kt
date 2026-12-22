@@ -12,10 +12,13 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 @Composable
 internal fun BatteryHistorySettings(settings: AppleSettings, update: ((AppleSettings) -> AppleSettings) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val title = stringResource(R.string.battery_history)
-    StyledListItem(contentText = title, supportingText = if (settings.showBatteryHistory)
-        stringResource(R.string.battery_history_days, settings.batteryHistoryDays) else stringResource(R.string.scene_off),
-        onClick = { open = true })
+    val title = stringResource(R.string.battery_history_title)
+    val range = when {
+        !settings.showBatteryHistory -> stringResource(R.string.scene_off)
+        settings.batteryHistoryDays == 1 -> stringResource(R.string.battery_history_today)
+        else -> stringResource(R.string.battery_history_range, settings.batteryHistoryDays)
+    }
+    StyledListItem(contentText = title, supportingText = range, onClick = { open = true })
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
@@ -30,7 +33,10 @@ internal fun BatteryHistorySettings(settings: AppleSettings, update: ((AppleSett
                     for (days in listOf(1, 7, 30)) {
                         FilterChip(selected = days == settings.batteryHistoryDays,
                             onClick = { update { it.copy(batteryHistoryDays = days) } },
-                            label = { Text(stringResource(R.string.battery_history_days, days)) })
+                            label = {
+                                Text(if (days == 1) stringResource(R.string.battery_history_day)
+                                    else stringResource(R.string.battery_history_days, days))
+                            })
                     }
                 }
             }

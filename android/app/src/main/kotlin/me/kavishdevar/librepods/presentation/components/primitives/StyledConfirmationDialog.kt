@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,6 +74,7 @@ fun StyledConfirmationDialog(
     onDismiss: () -> Unit = { showDialog.value = false },
     backdrop: LayerBackdrop,
 ) {
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     AnimatedVisibility(
@@ -147,12 +150,13 @@ fun StyledConfirmationDialog(
                                 .clip(RoundedCornerShape(48.dp))
                                 .drawBackdrop(
                                     backdrop = backdrop,
+                                    highlight = { glassHighlight(glassEnabled) },
                                     exportedBackdrop = innerBackdrop,
                                     shape = { RoundedCornerShape(48.dp) },
                                     effects = {
-                                        vibrancy()
+                                        if (glassEnabled) vibrancy()
                                         blur(4f.dp.toPx())
-                                        glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
+                                        if (glassEnabled) glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
                                     },
                                     onDrawSurface = {
                                         drawRect(

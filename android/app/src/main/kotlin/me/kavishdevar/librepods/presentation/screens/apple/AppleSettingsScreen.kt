@@ -277,6 +277,7 @@ fun AppleSettingsScreen(
                 }
             }
             item(key = "history_settings") {
+                Spacer(Modifier.height(16.dp))
                 BatteryHistorySettings(settings, updateSettings)
             }
             item(key = "spacer_name") { Spacer(modifier = Modifier.height(16.dp)) }

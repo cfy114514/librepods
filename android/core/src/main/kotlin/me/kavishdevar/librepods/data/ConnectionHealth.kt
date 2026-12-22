@@ -109,7 +109,7 @@ private fun Boolean?.evidenceCode(): Int = when (this) {
     true -> 2
 }
 
-private object NativeConnectionHealth {
+internal object NativeConnectionHealth {
     init { System.loadLibrary("librepods_core") }
 
     const val PLATFORM_FRESH = 1 shl 18

@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.design
 
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -104,6 +105,8 @@ fun LibrePodsTheme(
     fontSettings: FontSettings = FontSettings(),
     content: @Composable () -> Unit
 ) {
+    val effectsEnabled = !accessibilitySettings.reduceTransparency &&
+        LocalView.current.isHardwareAccelerated && supportsGlassShaders
     val typography = when(fontSettings.fontFamilyOption) {
         FontFamilyOption.SystemDefault -> Typography()
         FontFamilyOption.RobotoFlex -> RobotoFlexTypography
@@ -113,6 +116,7 @@ fun LibrePodsTheme(
 
     CompositionLocalProvider(
         LocalDesign provides design,
+        LocalGlassEffects provides effectsEnabled,
         LocalAccessibilitySettings provides accessibilitySettings,
         LocalIcons provides when (design.iconStyle) {
             IconStyle.Material -> MaterialIcons
@@ -173,7 +177,8 @@ fun LibrePodsTheme(
             }
 
             CompositionLocalProvider(
-                LocalHazeBlurStyle provides hazeBlurStyle,
+                LocalHazeBlurStyle provides if (effectsEnabled) hazeBlurStyle
+                    else hazeBlurStyle.then { blurEnabled(false) },
             ) {
                 content()
             }

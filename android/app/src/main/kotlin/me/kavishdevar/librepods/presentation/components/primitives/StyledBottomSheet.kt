@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,7 @@ fun StyledBottomSheet(
     backdrop: LayerBackdrop,
     content: @Composable (innerBackdrop: LayerBackdrop, progress: Float) -> Unit
 ) {
+    val glassEnabled = LocalGlassEffects.current
     if (!visible) return
 
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -64,12 +67,13 @@ fun StyledBottomSheet(
                 .clip(RoundedCornerShape(animatedCorner))
                 .drawBackdrop(
                     backdrop = backdrop,
+                    highlight = { glassHighlight(glassEnabled) },
                     exportedBackdrop = innerBackdrop,
                     shape = { RoundedCornerShape(animatedCorner) },
                     effects = {
-                        vibrancy()
+                        if (glassEnabled) vibrancy()
                         blur(4f.dp.toPx())
-                        glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
+                        if (glassEnabled) glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
                     },
                     onDrawSurface = {
                         drawRect(

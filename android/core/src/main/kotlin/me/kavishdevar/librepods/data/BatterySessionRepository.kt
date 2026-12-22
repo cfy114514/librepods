@@ -176,7 +176,7 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
     }
 }
 
-private object NativeBatterySessionReceipt {
+internal object NativeBatterySessionReceipt {
     init { System.loadLibrary("librepods_core") }
 
     const val STATE_MASK = 3

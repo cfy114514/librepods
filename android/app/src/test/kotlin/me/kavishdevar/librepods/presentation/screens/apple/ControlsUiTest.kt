@@ -1,5 +1,27 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.asAndroidBitmap
+import org.robolectric.internal.bytecode.InstrumentationConfiguration
+import org.junit.runners.model.FrameworkMethod
+import android.bluetooth.BluetoothManager
+import android.graphics.Bitmap
+import android.os.Build
+import java.io.File
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import org.robolectric.RuntimeEnvironment
+import me.kavishdevar.librepods.core.data.audio.MicrophoneState
+import me.kavishdevar.librepods.core.data.recording.RecordingError
+import me.kavishdevar.librepods.core.data.recording.RecordingState
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,7 +62,16 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@RunWith(RobolectricTestRunner::class)
+// Both Android SDK sandboxes run in one JVM. Only share the stateless JNI entry points with
+// the parent loader, so it owns the host library once. Android objects stay in their sandbox.
+class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
+    override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
+        InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
+            .doNotAcquirePackage("me.kavishdevar.librepods.data.Native")
+            .build()
+}
+
+@RunWith(ControlsTestRunner::class)
 @Config(sdk = [33, 37], application = Application::class, qualifiers = "w390dp-h840dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ControlsUiTest {
@@ -57,6 +88,130 @@ class ControlsUiTest {
 
     @After fun cleanup() {
         if (::controller.isInitialized) controller.pause().stop().destroy()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun chineseDevicePageInAppleTheme() = checkPage(DesignSystem.Apple)
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun chineseDevicePageInMaterialTheme() = checkPage(DesignSystem.Material)
+
+    private fun checkPage(system: DesignSystem) {
+        val context = RuntimeEnvironment.getApplication()
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        val peer = adapter.getRemoteDevice("00:11:22:33:44:55")
+        val device = AppleDevice(context, adapter, peer, ConnectionState.DISCONNECTED)
+        fun charge(component: BatteryComponent, level: Int) =
+            Battery(component, level, BatteryStatus.NOT_CHARGING, BatterySource.AACP, 1_000)
+        val state = AppleUiState(
+            metadata = AppleMetadata(name = "AirPods Pro 3", model = AirPodsModel.AIRPODS_PRO_3, version3 = "9A348"),
+            state = AppleState(
+                battery = setOf(
+                    charge(BatteryComponent.LEFT, 87),
+                    charge(BatteryComponent.RIGHT, 83),
+                    charge(BatteryComponent.CASE, 56)
+                ),
+                controlStates = mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(2))
+            )
+        )
+        var writes = 0
+        try {
+            render(system) {
+                AppleSettingsScreen(
+                    uiState = state,
+                    controls = device.aacp,
+                    applyScene = { writes++ },
+                    setControlCommandInt = { _, _ -> writes++ },
+                    setControlCommandBoolean = { _, _ -> writes++ },
+                    updateSettings = { writes++ },
+                    disconnect = { writes++ },
+                    navigateBack = null,
+                    navigateToRename = {},
+                    navigateToHearingProtection = {},
+                    navigateToHearingAid = {},
+                    navigateToLeftLongPress = {},
+                    navigateToRightLongPress = {},
+                    navigateToPurchase = {},
+                    navigateToEqualizer = {},
+                    navigateToHeadTracking = {},
+                    navigateToAccessibility = {},
+                    navigateToVersion = {},
+                    navigateToCallControlScreen = {},
+                    navigateToMicrophoneSettings = {},
+                    navigateToRecordingScreen = {},
+                    navigateToHeartRateScreen = {},
+                    navigateToDebugScreen = {},
+                    navigateToOverlaySettings = {},
+                    navigateToProxConnectSettings = {}
+                )
+            }
+            val activity = controller.get()
+            compose.onNodeWithText(activity.getString(R.string.battery_history_title)).assertIsDisplayed()
+            compose.onNodeWithText(activity.getString(R.string.battery_history_range, 7)).assertIsDisplayed()
+            snapshot("device-$system")
+            compose.onNodeWithText(activity.getString(R.string.scene_presets_title))
+                .performScrollTo().assertIsDisplayed().performClick()
+            compose.onNodeWithText(activity.getString(R.string.scene_manual_explanation)).assertIsDisplayed()
+            compose.runOnIdle { assertEquals(0, writes) }
+        } finally {
+            device.aacp.stopMonitoring()
+        }
+    }
+
+    private fun snapshot(name: String) {
+        val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        try {
+            val target = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
+            target.parentFile?.mkdirs()
+            target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test fun materialRecorderRequiresUserActionAndShowsElapsedAudio() = checkRecorder(DesignSystem.Material)
+
+    @Test fun appleRecorderRequiresUserActionAndShowsElapsedAudio() = checkRecorder(DesignSystem.Apple)
+
+    private fun checkRecorder(system: DesignSystem) {
+        val state = mutableStateOf(AppleState())
+        var starts = 0
+        var stops = 0
+        render(system) {
+            RecordingScreen(
+                uiState = AppleUiState(state = state.value),
+                navigateBack = null,
+                recordings = emptyList(),
+                connected = true,
+                startRecording = { starts++ },
+                stopRecording = { stops++ }
+            )
+        }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.recorder_empty)).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, starts) }
+        compose.onNodeWithText(activity.getString(R.string.recorder_start)).performClick()
+        compose.runOnIdle {
+            assertEquals(1, starts)
+            state.value = state.value.copy(recordingState = RecordingState(isRecording = true))
+        }
+        compose.onNodeWithText(activity.getString(R.string.recorder_wait)).assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = state.value.copy(microphoneState = MicrophoneState(
+                isActive = true, packetsReceived = 123, durationMs = 65_432, level = .6f
+            ))
+        }
+        compose.onNodeWithText("01:05").assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.recorder_stop)).performClick()
+        compose.runOnIdle {
+            assertEquals(1, stops)
+            state.value = AppleState(recordingState = RecordingState(error = RecordingError.STORAGE))
+        }
+        compose.onNodeWithText(activity.getString(R.string.recorder_storage_failed)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.recorder_start)).assertIsDisplayed()
     }
 
     @Test fun pairingGuideShowsTheRightRecoveryActionForEachState() {
@@ -119,7 +274,7 @@ class ControlsUiTest {
             BatteryHistorySettings(preferences.value) { edit -> preferences.value = edit(preferences.value) }
         }
         val activity = controller.get()
-        compose.onNodeWithText(activity.getString(R.string.battery_history)).performClick()
+        compose.onNodeWithText(activity.getString(R.string.battery_history_title)).performClick()
         compose.onNodeWithText("30 天").performClick()
         val visible = activity.getString(R.string.show_battery_history)
         compose.onNodeWithText(visible).performClick()

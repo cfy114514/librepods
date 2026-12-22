@@ -79,7 +79,7 @@ private fun presentBatterySessionSide(
     )
 }
 
-private object NativeBatterySession {
+internal object NativeBatterySession {
     init { System.loadLibrary("librepods_core") }
 
     const val PROJECT = 0

@@ -24,7 +24,7 @@ internal data class BatteryHistorySnapshot(
 internal fun batteryHistoryIdentity(address: String?): String? =
     address?.trim()?.takeIf { it.length == 17 }?.let(NativeBatteryIdentity::canonicalAddress)
 
-private object NativeBatteryIdentity {
+internal object NativeBatteryIdentity {
     init { System.loadLibrary("librepods_core") }
 
     external fun canonicalAddress(address: String): String?

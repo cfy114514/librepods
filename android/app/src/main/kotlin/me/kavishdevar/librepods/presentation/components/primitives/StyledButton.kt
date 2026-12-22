@@ -18,14 +18,15 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
-import android.graphics.RuntimeShader
-import android.os.Build
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -49,9 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,6 +97,7 @@ fun StyledButton(
     materialButtonStyle: MaterialButtonStyle = MaterialButtonStyle.Tonal, // picking tonal because most usages assume a transparent/gray background, tonal will give a slightly less vibrant background
     content: @Composable RowScope.() -> Unit,
 ) {
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     when (design.system) {
@@ -147,28 +148,8 @@ fun StyledButton(
             val progressAnimation = remember { Animatable(0f) }
             var pressStartPosition by remember { mutableStateOf(Offset.Zero) }
             val offsetAnimation = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-            var isPressed by remember { mutableStateOf(false) }
-
-            val interactiveHighlightShader = remember {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    RuntimeShader(
-                        """
-uniform float2 size;
-layout(color) uniform half4 color;
-uniform float radius;
-uniform float2 offset;
-
-half4 main(float2 coord) {
-    float2 center = offset;
-    float dist = distance(coord, center);
-    float intensity = smoothstep(radius, radius * 0.5, dist);
-    return color * intensity;
-}"""
-                    )
-                } else {
-                    null
-                }
-            }
+            val pressSource = remember { MutableInteractionSource() }
+            val isPressed by pressSource.collectIsPressedAsState()
 
             Row(
                 modifier
@@ -211,16 +192,17 @@ half4 main(float2 coord) {
                                     }
                                 },
                                 onDrawFront = null,
-                                highlight = { Highlight.Ambient.copy(alpha = 0f) }
+                                highlight = { glassHighlight(glassEnabled, Highlight.Ambient).copy(alpha = 0f) }
                             )
                         } else {
                             Modifier.drawBackdrop(
                                 backdrop = backdrop,
+                                highlight = { glassHighlight(glassEnabled) },
                                 shape = { RoundedCornerShape(28f.dp) },
                                 effects = {
-                                    vibrancy()
+                                    if (glassEnabled) vibrancy()
                                     blur(2f.dp.toPx())
-                                    glassLens(
+                                    if (glassEnabled) glassLens(
                                         refractionHeight = 12f.dp.toPx(),
                                         refractionAmount = 24f.dp.toPx(),
                                         depthEffect = true,
@@ -276,44 +258,30 @@ half4 main(float2 coord) {
                                 },
                                 onDrawFront = {
                                     val progress = progressAnimation.value.fastCoerceIn(0f, 1f)
-                                    if (progress > 0f) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && interactiveHighlightShader != null) {
-                                            drawRect(
-                                                Color.White.copy(0.1f * progress),
-                                                blendMode = BlendMode.Plus
-                                            )
-                                            interactiveHighlightShader.apply {
-                                                val offset =
-                                                    pressStartPosition + offsetAnimation.value
-                                                setFloatUniform("size", size.width, size.height)
-                                                setColorUniform(
-                                                    "color",
-                                                    Color.White.copy(0.15f * progress).toArgb()
-                                                )
-                                                setFloatUniform("radius", size.maxDimension)
-                                                setFloatUniform(
-                                                    "offset",
-                                                    offset.x.fastCoerceIn(0f, size.width),
-                                                    offset.y.fastCoerceIn(0f, size.height)
-                                                )
-                                            }
-                                            drawRect(
-                                                ShaderBrush(interactiveHighlightShader),
-                                                blendMode = BlendMode.Plus
-                                            )
-                                        } else {
-                                            drawRect(
-                                                Color.White.copy(0.25f * progress),
-                                                blendMode = BlendMode.Plus
-                                            )
-                                        }
+                                    if (progress > 0f && size.maxDimension > 0f) {
+                                        drawRect(Color.White.copy(0.1f * progress), blendMode = BlendMode.Plus)
+                                        val center = pressStartPosition + offsetAnimation.value
+                                        val highlight = Color.White.copy(0.15f * progress)
+                                        drawRect(
+                                            Brush.radialGradient(
+                                                0f to highlight, 0.5f to highlight,
+                                                1f to Color.White.copy(alpha = 0f),
+                                                center = Offset(
+                                                    center.x.fastCoerceIn(0f, size.width),
+                                                    center.y.fastCoerceIn(0f, size.height)
+                                                ),
+                                                radius = size.maxDimension
+                                            ),
+                                            blendMode = BlendMode.Plus
+                                        )
                                     }
                                 }
                             )
                         }
                     )
                     .clickable(
-                        interactionSource = null,
+                        enabled = enabled,
+                        interactionSource = pressSource,
                         indication = null,
                         role = Role.Button,
                         onClick = {
@@ -388,21 +356,7 @@ half4 main(float2 coord) {
                                 }
                             }
                         } else {
-                            Modifier.pointerInput(Unit) {
-                                detectTapGestures(
-                                    onPress = {
-                                        isPressed = true
-                                        tryAwaitRelease()
-                                        isPressed = false
-                                    },
-                                    onTap = {
-                                        if (enabled) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                            onClick()
-                                        }
-                                    }
-                                )
-                            }
+                            Modifier
                         }
                     )
                     .height(48f.dp)

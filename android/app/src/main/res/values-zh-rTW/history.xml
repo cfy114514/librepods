@@ -9,4 +9,8 @@
     <string name="widget_waiting">正在連接 LibrePods…</string>
     <string name="widget_historical">* 上次回報的電量</string>
     <string name="widget_unknown">暫無近期讀數</string>
+    <string name="battery_history_title">電量記錄</string>
+    <string name="battery_history_range">顯示最近 %1$d 天內的讀數</string>
+    <string name="battery_history_today">顯示最近 24 小時內的讀數</string>
+    <string name="battery_history_day">1 天</string>
 </resources>

@@ -205,7 +205,7 @@ internal class ScenePresetController {
     }
 }
 
-private object NativeSceneFeedback {
+internal object NativeSceneFeedback {
     init { System.loadLibrary("librepods_core") }
 
     const val IGNORED = -1

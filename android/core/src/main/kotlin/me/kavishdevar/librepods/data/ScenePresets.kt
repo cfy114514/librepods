@@ -51,7 +51,7 @@ fun scenePresetPlans(capabilities: Set<Capability>, premium: Boolean): List<Scen
     }
 }
 
-private object NativeScenePresets {
+internal object NativeScenePresets {
     init { System.loadLibrary("librepods_core") }
 
     const val MODEL_UNSUPPORTED = -1

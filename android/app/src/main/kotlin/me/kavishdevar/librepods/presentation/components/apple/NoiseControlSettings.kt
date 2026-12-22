@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
 import androidx.compose.ui.res.painterResource
 import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import androidx.compose.animation.AnimatedContent
@@ -126,6 +128,7 @@ fun NoiseControlSettings(
     showLabels: Boolean = true,
     supportsAdaptive: Boolean = true
 ) {
+    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     when (design.system) {
@@ -742,11 +745,18 @@ fun NoiseControlSettings(
                                 }
                             }
                         }
+                        .then(
+                            if (glassEnabled) Modifier else Modifier.background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                RoundedCornerShape(percent = 100)
+                            )
+                        )
                         .drawBackdrop(
                             backdrop = backdrop,
+                            highlight = { glassHighlight(glassEnabled) },
                             shape = { RoundedCornerShape(percent = 100) },
                             effects = {
-                                glassLens(
+                                if (glassEnabled) glassLens(
                                     refractionHeight = 12.dp.toPx(),
                                     refractionAmount = 36.dp.toPx(),
                                     depthEffect = true,
