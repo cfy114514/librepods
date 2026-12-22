@@ -25,10 +25,6 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifi
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.BuddyState
-import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
-import me.kavishdevar.librepods.core.data.recording.Recording
-import me.kavishdevar.librepods.core.data.recording.RecordingState
 import me.kavishdevar.librepods.core.utils.GestureDetector
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
@@ -59,11 +55,6 @@ class AppleDevice(
     private val _events = MutableSharedFlow<AppleEvent>()
     val events = _events.asSharedFlow()
 
-    private val _microphoneFrames = MutableSharedFlow<MicrophoneFrame>(
-        extraBufferCapacity = 64
-    )
-    val microphoneFrames = _microphoneFrames.asSharedFlow()
-
     private val _connectionNumber = MutableStateFlow(0)
     override val audioProfiles = AudioProfiles(this)
     override val connectionNumber = _connectionNumber.asStateFlow()
@@ -72,17 +63,6 @@ class AppleDevice(
         _state.value = state
         _settings.value = settings
         _metadata.value = metadata
-    }
-
-    // exists because audio processing is done by Service and other parts use Device as source of truth for microphone state and I didn't want to make whole updateState public
-    fun updateMicrophoneState(
-        transform: (MicrophoneState) -> MicrophoneState
-    ) {
-        _state.update {
-            it.copy(
-                microphoneState = transform(it.microphoneState)
-            )
-        }
     }
 
     // should use applestate.state which gives the actual state from proximity instead of creating our own ConnectionSTate.AVAILABLE... well
@@ -116,10 +96,6 @@ class AppleDevice(
 
     internal suspend fun emitEvent(event: AppleEvent) {
         _events.emit(event)
-    }
-
-    internal fun emitMicrophoneFrame(frame: MicrophoneFrame) {
-        if (!_microphoneFrames.tryEmit(frame)) Log.w("AppleDevice", "mic frame buffer full, dropped ts=${frame.timestamp}")
     }
 
     val aacp = AACPManager(this)
@@ -191,36 +167,6 @@ class AppleDevice(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean = aacp.sendControlCommand(identifier.value, value)
-
-    fun requestMicrophoneStream() = aacp.requestMicrophoneStream()
-    fun endMicrophoneStream() {
-        aacp.endMicrophoneStream()
-        reconnectA2dp()
-    }
-
-    fun startRecording(recording: Recording) {
-        requestMicrophoneStream()
-        updateState {
-            it.copy(
-                recordingState = RecordingState(
-                    isRecording = true,
-                    recording = recording
-                )
-            )
-        }
-    }
-    fun stopRecording() {
-        endMicrophoneStream()
-        updateState {
-            it.copy(
-                recordingState = RecordingState(
-                    isRecording = false,
-                    recording = null
-                ),
-                microphoneState = MicrophoneState(),
-            )
-        }
-    }
 
     fun toggleListeningMode(modeBit: Int) {
         val current = state.value

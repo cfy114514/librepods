@@ -47,4 +47,16 @@
     <string name="debug_sent">Sent</string>
     <string name="debug_failed">Couldn’t send packet</string>
     <string name="debug_hidden">Payload hidden · %1$d bytes</string>
+    <string name="recorder_active">Recording audio</string>
+    <string name="recorder_stop">Stop recording</string>
+    <string name="recorder_start">Start recording</string>
+    <string name="recorder_wait">Waiting for audio…</string>
+    <string name="recorder_saving">Saving recording…</string>
+    <string name="recorder_empty">Your saved recordings will appear here.</string>
+    <string name="recorder_open_failed">Couldn’t open this recording. Check that a WAV player is installed.</string>
+    <string name="recorder_start_failed">Couldn’t start recording. Reconnect your headphones and try again.</string>
+    <string name="recorder_audio_failed">No audio received. Check the headphone connection and try again.</string>
+    <string name="recorder_decode_failed">Audio processing stopped. The recording may be incomplete.</string>
+    <string name="recorder_storage_failed">Couldn’t save the full recording. Check available storage.</string>
+    <string name="recorder_stop_failed">Recording ended locally. Reconnect your headphones to reset the microphone.</string>
 </resources>

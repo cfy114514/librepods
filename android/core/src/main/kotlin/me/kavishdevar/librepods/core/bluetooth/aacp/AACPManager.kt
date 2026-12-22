@@ -18,6 +18,11 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.data.recording.Recording
+import me.kavishdevar.librepods.core.data.recording.RecordingError
+import me.kavishdevar.librepods.core.data.recording.RecordingInput
+import me.kavishdevar.librepods.core.data.recording.RecordingStream
+import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -543,7 +548,7 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.MICROPHONE_STREAM -> {
                 try {
                     MicrophoneFrame.parsePacket(packet).forEach { frame ->
-                        device.emitMicrophoneFrame(frame)
+                        recordings.frame(frame)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to parse microphoneState packet", e)
@@ -989,6 +994,7 @@ class AACPManager(private val device: AppleDevice) {
         ticket = null
         session.close()
         diagnostics.clear()
+        recordings.disconnected()
         try {
             previous?.close()
         } catch (e: Exception) {
@@ -1031,7 +1037,42 @@ class AACPManager(private val device: AppleDevice) {
         return true
     }
 
-    fun requestMicrophoneStream(): Boolean {
+    private val recordings = RecordingStream { recording, microphone ->
+        device.updateState { it.copy(recordingState = recording, microphoneState = microphone) }
+    }
+    val recordingInputs get() = recordings.inputs
+
+    fun startRecording(output: Recording, expected: Long): Boolean = synchronized(writeLock) {
+        val (owner, input) = synchronized(lifecycleLock) {
+            if (device.connectionState.value != ConnectionState.CONNECTED || sessionId != expected) return false
+            val current = socket ?: return false
+            current to (recordings.reserve(output, expected) ?: return false)
+        }
+        val started = requestMicrophoneStream(owner)
+        val accepted = synchronized(lifecycleLock) {
+            recordings.accept(input, started && socket === owner && sessionId == expected)
+        }
+        if (!accepted && started) endMicrophoneStream(owner)
+        accepted
+    }
+
+    fun recordingProgress(input: RecordingInput, state: MicrophoneState) = recordings.progress(input, state)
+
+    fun stopRecording(id: String, expected: Long): Unit = synchronized(writeLock) {
+        val owner = socket ?: return
+        if (expected != sessionId) return
+        val input = recordings.stop(id, expected) ?: return
+        if (!endMicrophoneStream(owner)) input.error = RecordingError.STOP
+        if (socket === owner && sessionId == expected) device.reconnectA2dp()
+    }
+
+    fun recordingFinished(input: RecordingInput, error: RecordingError?) = synchronized(writeLock) {
+        // A failed decoder, timeout or full queue must also release the microphone.
+        stopRecording(input.recording.uuid.toString(), input.session)
+        recordings.complete(input, error)
+    }
+
+    private fun requestMicrophoneStream(owner: BluetoothSocket): Boolean {
         val payload = byteArrayOf(
             0x00, 0x00,
             0x09, 0x00, // length
@@ -1047,10 +1088,10 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload
         )
 
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
-    fun endMicrophoneStream(): Boolean {
+    private fun endMicrophoneStream(owner: BluetoothSocket): Boolean {
         val payload = byteArrayOf(
             0x00, 0x00,
             0x02, 0x00, // length
@@ -1062,7 +1103,7 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload
         )
 
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
     fun parseCapabilitiesResponse(packet: ByteArray): Set<CapabilityEntry> {

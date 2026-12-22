@@ -59,7 +59,6 @@ data class AppleUiState(
 
     val isPremium: Boolean = false,
     val vendorIdHook: Boolean = false,
-    val recordings: List<Recording> = emptyList(),
 
     val heartRateSamples: List<HeartRateSample> = emptyList(),
 
@@ -149,7 +148,7 @@ class AppleViewModel(
         viewModelScope.launch(Dispatchers.IO) { device.disconnect(session) }
     }
 
-    fun recordings(): List<Recording> = recordingRepository.recordings()
+    suspend fun recordings(): List<Recording> = withContext(Dispatchers.IO) { recordingRepository.recordings() }
 
     fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean =
         device.setControlCommand(identifier, value)
@@ -173,8 +172,20 @@ class AppleViewModel(
         viewModelScope.launch { device.att.request(handle, expected, data) { canAccess(handle) } }
     }
 
-    fun startRecording() = device.startRecording(recordingRepository.createRecording())
-    fun stopRecording() = device.stopRecording()
+    fun startRecording() {
+        val session = device.aacp.sessionId
+        viewModelScope.launch(Dispatchers.IO) {
+            device.aacp.startRecording(recordingRepository.createRecording(), session)
+        }
+    }
+
+    fun stopRecording() {
+        val session = device.aacp.sessionId
+        val recording = device.state.value.recordingState.recording ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            device.aacp.stopRecording(recording.uuid.toString(), session)
+        }
+    }
 
     fun toggleListeningMode(modeBit: Int) = device.toggleListeningMode(modeBit)
 

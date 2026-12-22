@@ -47,4 +47,16 @@
     <string name="debug_sent">已傳送</string>
     <string name="debug_failed">傳送失敗</string>
     <string name="debug_hidden">內容已隱藏 · %1$d 位元組</string>
+    <string name="recorder_active">正在錄音</string>
+    <string name="recorder_stop">停止錄音</string>
+    <string name="recorder_start">開始錄音</string>
+    <string name="recorder_wait">正在等待音訊…</string>
+    <string name="recorder_saving">正在儲存錄音…</string>
+    <string name="recorder_empty">儲存的錄音會顯示在這裡。</string>
+    <string name="recorder_open_failed">無法開啟此錄音，請檢查是否已安裝 WAV 播放器。</string>
+    <string name="recorder_start_failed">無法開始錄音，請重新連接耳機後再試一次。</string>
+    <string name="recorder_audio_failed">未收到音訊，請檢查耳機連線後再試一次。</string>
+    <string name="recorder_decode_failed">音訊處理已停止，錄音可能不完整。</string>
+    <string name="recorder_storage_failed">無法儲存完整錄音，請檢查剩餘儲存空間。</string>
+    <string name="recorder_stop_failed">本機已停止錄音，請重新連接耳機以重設麥克風。</string>
 </resources>

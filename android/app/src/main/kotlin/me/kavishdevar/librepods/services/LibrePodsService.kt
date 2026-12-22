@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.audio.MicrophoneRecorder
+import me.kavishdevar.librepods.core.data.recording.RecordingError
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import android.Manifest
@@ -60,8 +62,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.audio.EldDecoder
-import me.kavishdevar.librepods.audio.WavWriter
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
@@ -69,7 +69,6 @@ import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.apple.AppleCache
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
-import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -104,7 +103,6 @@ import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import me.kavishdevar.librepods.presentation.widgets.listeningLabel
 import me.kavishdevar.librepods.utils.AudioOwner
 import me.kavishdevar.librepods.utils.MediaController
-import me.kavishdevar.librepods.utils.calculateLevel
 
 private const val TAG = "LibrePodsService"
 
@@ -218,10 +216,6 @@ class LibrePodsService: Service() {
     private val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
     private val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
 
-    private val eldDecoder = EldDecoder()
-
-    private val wavWriters = mutableMapOf<Recording, WavWriter>()
-
     private val appleRepository by lazy {
         (application as LibrePodsApplication).appleRepository
     }
@@ -252,11 +246,6 @@ class LibrePodsService: Service() {
             irkMap = irkMap,
             encKeyMap = encKeyMap
         )
-    }
-
-    @Suppress("unused")
-    private val recordingRepository by lazy {
-        (application as LibrePodsApplication).recordingRepository
     }
 
     private val healthConnectClient by lazy {
@@ -442,6 +431,15 @@ class LibrePodsService: Service() {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { runCatching { MacAddress(it) }.getOrNull() }
                     val device = devices.value[macAddress]
                     device?.let(::requestConnection)
+                }
+                LibrePodsIntents.ACTION_STOP_RECORDING -> {
+                    val address = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)
+                        ?.let { runCatching { MacAddress(it) }.getOrNull() }
+                    val id = intent.getStringExtra(LibrePodsIntents.Extras.RECORDING)
+                    val session = intent.getLongExtra(LibrePodsIntents.Extras.SESSION, -1L)
+                    if (address != null && id != null) serviceCoroutineScope.launch {
+                        (devices.value[address] as? AppleDevice)?.aacp?.stopRecording(id, session)
+                    }
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -917,27 +915,7 @@ class LibrePodsService: Service() {
                 }
 
                 if (state.recordingState != previousState.recordingState) {
-                    Log.i(
-                        TAG,
-                        "recording state changed for device ${device.macAddress.toRedactedString()}"
-                    )
-                    Log.d(TAG, "recording state: ${state.recordingState}")
-                    if (previousState.recordingState.isRecording && !state.recordingState.isRecording) {
-                        previousState.recordingState.recording?.let { recording ->
-                            wavWriters[recording]?.close()
-                        }
-                    } else if (!previousState.recordingState.isRecording && state.recordingState.isRecording) {
-                        state.recordingState.recording?.let { recording ->
-                            try {
-                                val wavWriter = WavWriter(recording.file)
-                                wavWriters[recording] = wavWriter
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Failed to create WavWriter for recording: ${recording.file}", e)
-                            }
-                        }
-                    } else {
-                        Log.w(TAG, "Recording state changed but no action taken. previous: ${previousState.recordingState}, current: ${state.recordingState}")
-                    }
+                    withContext(Dispatchers.Main.immediate) { updateDeviceNotification(device) }
                 }
                 previousState = state
             }
@@ -985,25 +963,16 @@ class LibrePodsService: Service() {
     }
 
     private fun CoroutineScope.observeAppleMicrophoneFrames(device: AppleDevice) {
-        launch {
-            device.microphoneFrames.collect { frame ->
-                val state = device.state.value
-
-                if (state.recordingState.isRecording) {
-                    eldDecoder.decode(
-                        accessUnit = frame.accessUnit
-                    ) { pcm ->
-                        wavWriters[state.recordingState.recording]?.write(pcm)
-
-                        device.updateMicrophoneState {
-                            it.copy(
-                                isActive = true,
-                                packetsReceived = it.packetsReceived + 1,
-                                durationMs = it.durationMs + 30,
-                                level = calculateLevel(pcm)
-                            )
-                        }
+        launch(Dispatchers.IO) {
+            val controls = device.aacp
+            for (input in controls.recordingInputs) {
+                var error: RecordingError? = null
+                try {
+                    error = MicrophoneRecorder().record(input.frames, input.recording.file) {
+                        controls.recordingProgress(input, it)
                     }
+                } finally {
+                    controls.recordingFinished(input, error)
                 }
             }
         }
@@ -1139,9 +1108,24 @@ class LibrePodsService: Service() {
                         ))
                     }
                     if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        val target = listeningTarget(device.macAddress, session, device.metadata.value, device.state.value)
-                        for (mode in target.modes) {
-                            addButton(listeningIcon(mode), listeningLabel(mode), mode)
+                        val state = device.state.value
+                        val recording = state.recordingState.recording
+                        if (recording != null && state.recordingState.isRecording) {
+                            val stop = Intent(this, LibrePodsService::class.java).apply {
+                                action = LibrePodsIntents.ACTION_STOP_RECORDING
+                                identifier = "stop/${recording.uuid}"
+                                putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
+                                putExtra(LibrePodsIntents.Extras.SESSION, session)
+                                putExtra(LibrePodsIntents.Extras.RECORDING, recording.uuid.toString())
+                            }
+                            updatedNotificationBuilder.setContentText(getString(R.string.recorder_active))
+                                .setWhen(recording.createdAt.toEpochMilliseconds())
+                                .setUsesChronometer(true)
+                                .addAction(R.drawable.ic_power, getString(R.string.recorder_stop),
+                                    PendingIntent.getService(this, notificationId, stop, PendingIntent.FLAG_IMMUTABLE))
+                        } else {
+                            val target = listeningTarget(device.macAddress, session, device.metadata.value, state)
+                            for (mode in target.modes) addButton(listeningIcon(mode), listeningLabel(mode), mode)
                         }
                     } else {
                         addButton(R.drawable.ic_power, R.string.connect)

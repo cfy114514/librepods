@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <exclude domain="file" path="Recordings/" />
+    <exclude domain="external" path="Recordings/" />
     <exclude domain="sharedpref" path="ble_popup_runtime_v2.xml" />
 </full-backup-content>

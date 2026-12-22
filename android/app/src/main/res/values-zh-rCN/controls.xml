@@ -47,4 +47,16 @@
     <string name="debug_sent">已发送</string>
     <string name="debug_failed">发送失败</string>
     <string name="debug_hidden">内容已隐藏 · %1$d 字节</string>
+    <string name="recorder_active">正在录音</string>
+    <string name="recorder_stop">停止录音</string>
+    <string name="recorder_start">开始录音</string>
+    <string name="recorder_wait">正在等待音频…</string>
+    <string name="recorder_saving">正在保存录音…</string>
+    <string name="recorder_empty">保存的录音会显示在这里。</string>
+    <string name="recorder_open_failed">无法打开这段录音，请检查是否已安装 WAV 播放器。</string>
+    <string name="recorder_start_failed">无法开始录音，请重新连接耳机后重试。</string>
+    <string name="recorder_audio_failed">未收到音频，请检查耳机连接后重试。</string>
+    <string name="recorder_decode_failed">音频处理已停止，录音可能不完整。</string>
+    <string name="recorder_storage_failed">无法完整保存录音，请检查剩余存储空间。</string>
+    <string name="recorder_stop_failed">本机已停止录音，请重连耳机以重置麦克风。</string>
 </resources>

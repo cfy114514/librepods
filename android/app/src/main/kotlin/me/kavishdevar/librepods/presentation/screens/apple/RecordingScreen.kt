@@ -1,5 +1,11 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import android.widget.Toast
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextAlign
+import me.kavishdevar.librepods.core.data.recording.RecordingError
+import me.kavishdevar.librepods.core.devices.ConnectionState
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
@@ -55,11 +61,16 @@ fun RecordingScreenRoute(
     navigateBack: (() -> Unit)?
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val connection by viewModel.connection.collectAsState()
+    val recordings by produceState<List<Recording>>(emptyList(), viewModel, uiState.state.recordingState) {
+        if (uiState.state.recordingState.recording == null) value = viewModel.recordings()
+    }
 
     RecordingScreen(
         uiState = uiState,
         navigateBack = navigateBack,
-        recordings = viewModel.recordings(),
+        recordings = recordings,
+        connected = connection == ConnectionState.CONNECTED,
         startRecording = viewModel::startRecording,
         stopRecording = viewModel::stopRecording,
     )
@@ -70,25 +81,18 @@ fun RecordingScreen(
     uiState: AppleUiState,
     navigateBack: (() -> Unit)?,
     recordings: List<Recording>,
+    connected: Boolean,
     startRecording: () -> Unit,
     stopRecording: () -> Unit,
 ) {
     val state = uiState.state
 
     val locale = LocalLocale.current.platformLocale
-    val datePattern = DateFormat.getBestDateTimePattern(
-        locale,
-        "yMMMd"
-    )
-
-    val timePattern = DateFormat.getBestDateTimePattern(
-        locale,
-        "jms"
-    )
-
-    val formatter = DateTimeFormatter.ofPattern(
-        "$datePattern - $timePattern"
-    )
+    val formatter = remember(locale) {
+        val datePattern = DateFormat.getBestDateTimePattern(locale, "yMMMd")
+        val timePattern = DateFormat.getBestDateTimePattern(locale, "jms")
+        DateTimeFormatter.ofPattern("$datePattern · $timePattern", locale)
+    }
 
     val context = LocalContext.current
 
@@ -101,13 +105,13 @@ fun RecordingScreen(
         mutableStateListOf<Float>()
     }
 
-    LaunchedEffect(state.microphoneState.level) {
+    LaunchedEffect(state.recordingState.isRecording, state.microphoneState.packetsReceived) {
         if (!state.recordingState.isRecording) {
             history.clear()
             return@LaunchedEffect
         }
 
-        history += state.microphoneState.level
+        if (state.microphoneState.isActive) history += state.microphoneState.level
 
         while (history.size > 240) {
             history.removeAt(0)
@@ -134,7 +138,6 @@ fun RecordingScreen(
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        // AI-generated
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -189,20 +192,16 @@ fun RecordingScreen(
 
                         Spacer(Modifier.height(24.dp))
 
-//                        todo: duration is wrong, don't do +30ms
-//                        Text(
-//                            text = buildString {
-//                                val total = state.microphoneState.durationMs
-//
-//                                append((total / 60000).toString().padStart(2, '0'))
-//                                append(':')
-//
-//                                append(((total / 1000) % 60).toString().padStart(2, '0'))
-//                            },
-//                            modifier = Modifier.fillMaxWidth(),
-//                            textAlign = TextAlign.Center,
-//                            style = MaterialTheme.typography.displaySmall
-//                        )
+                        val seconds = state.microphoneState.durationMs / 1_000
+                        Text(
+                            text = if (state.microphoneState.isActive) {
+                                "%02d:%02d".format(locale, seconds / 60, seconds % 60)
+                            } else stringResource(R.string.recorder_wait),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            style = if (state.microphoneState.isActive) MaterialTheme.typography.displaySmall
+                            else MaterialTheme.typography.bodyMedium
+                        )
                     }
                 } else {
                     val scrollState = rememberScrollState()
@@ -221,41 +220,59 @@ fun RecordingScreen(
                                         supportingText = it.uuid.toString(),
                                         orientation = StyledListItemOrientation.Vertical,
                                         onClick = {
-                                            val uri = FileProvider.getUriForFile(
-                                                context,
-                                                "${BuildConfig.APPLICATION_ID}.provider",
-                                                it.file
-                                            )
-
-                                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                setDataAndType(uri, "audio/wav")
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            try {
+                                                val uri = FileProvider.getUriForFile(
+                                                    context, "${BuildConfig.APPLICATION_ID}.provider", it.file
+                                                )
+                                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, "audio/wav")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(Intent.createChooser(intent, null))
+                                            } catch (_: RuntimeException) {
+                                                Toast.makeText(context, R.string.recorder_open_failed, Toast.LENGTH_LONG).show()
                                             }
-
-                                            context.startActivity(
-                                                Intent.createChooser(intent, null)
-                                            )
                                         }
                                     )
                                 }
                             }
+                        } else if (!state.recordingState.finishing) {
+                            Text(
+                                stringResource(R.string.recorder_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                 }
             }
 
+            state.recordingState.error?.let { issue ->
+                val message = when (issue) {
+                    RecordingError.START -> R.string.recorder_start_failed
+                    RecordingError.NO_AUDIO -> R.string.recorder_audio_failed
+                    RecordingError.STORAGE -> R.string.recorder_storage_failed
+                    RecordingError.OVERFLOW, RecordingError.DECODE -> R.string.recorder_decode_failed
+                    RecordingError.STOP -> R.string.recorder_stop_failed
+                }
+                Text(
+                    stringResource(message),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             StyledButton(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = if (state.recordingState.isRecording) {
-                    stopRecording
-                } else {
-                    startRecording
-                }
+                enabled = connected && !state.recordingState.finishing,
+                onClick = if (state.recordingState.isRecording) stopRecording else startRecording
             ) {
                 Text(
-                    text = if (state.recordingState.isRecording) {
-                        "Stop Recording"
-                    } else "Start Recording",
+                    text = stringResource(when {
+                        state.recordingState.isRecording -> R.string.recorder_stop
+                        state.recordingState.finishing -> R.string.recorder_saving
+                        else -> R.string.recorder_start
+                    }),
                     style = MaterialTheme.typography.labelMedium
                 )
             }

@@ -1,76 +1,63 @@
 package me.kavishdevar.librepods.audio
 
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
-class WavWriter(
-    file: File,
-    private val sampleRate: Int = 64_000,
-    private val channels: Int = 1,
-    private val bitsPerSample: Int = 16
-) : AutoCloseable {
-
-    private val raf = try {
-        RandomAccessFile(file, "rw")
-    } catch (e: Exception) {
-        throw Exception("Failed to open file for writing", e)
-    }
-    private var dataSize = 0L
+/** Single-owner, little-endian 16-bit PCM. Lengths are derived from successfully written frames. */
+internal class WavWriter(file: File, val sampleRate: Int, val channels: Int) : AutoCloseable {
+    private val alignment = channels * 2
+    private val bytesPerSecond = sampleRate * alignment
+    private val output: RandomAccessFile
+    private var closed = false
+    private var bytes = 0L
+    val durationMs: Long get() = bytes * 1000L / bytesPerSecond
 
     init {
-        writeHeader()
+        require(sampleRate in 8_000..192_000 && channels in 1..2)
+        output = RandomAccessFile(file, "rw")
+        try {
+            output.setLength(0)
+            output.write(header())
+        } catch (error: Exception) {
+            output.close()
+            throw error
+        }
     }
 
     fun write(pcm: ByteArray) {
-        raf.write(pcm)
-        dataSize += pcm.size
+        check(!closed)
+        require(pcm.size % alignment == 0) { "Incomplete PCM frame" }
+        if (bytes + pcm.size > 0xffff_ffffL - 36) throw IOException("RIFF size limit reached")
+        output.write(pcm)
+        bytes += pcm.size
     }
 
     override fun close() {
-        raf.seek(4)
-        raf.writeIntLE((36 + dataSize).toInt())
-
-        raf.seek(40)
-        raf.writeIntLE(dataSize.toInt())
-
-        raf.close()
+        if (closed) return
+        closed = true
+        output.use {
+            it.setLength(44L + bytes)
+            it.seek(0)
+            it.write(header())
+            it.fd.sync()
+        }
     }
 
-    private fun writeHeader() {
-        raf.writeBytes("RIFF")
-        raf.writeIntLE(0)
-
-        raf.writeBytes("WAVE")
-
-        raf.writeBytes("fmt ")
-        raf.writeIntLE(16)
-        raf.writeShortLE(1)
-
-        raf.writeShortLE(channels.toShort())
-
-        raf.writeIntLE(sampleRate)
-
-        val byteRate = sampleRate * channels * bitsPerSample / 8
-        raf.writeIntLE(byteRate)
-
-        val blockAlign = channels * bitsPerSample / 8
-        raf.writeShortLE(blockAlign.toShort())
-
-        raf.writeShortLE(bitsPerSample.toShort())
-
-        raf.writeBytes("data")
-        raf.writeIntLE(0)
-    }
-}
-
-private fun RandomAccessFile.writeIntLE(value: Int) {
-    write(value and 0xff)
-    write((value ushr 8) and 0xff)
-    write((value ushr 16) and 0xff)
-    write((value ushr 24) and 0xff)
-}
-
-private fun RandomAccessFile.writeShortLE(value: Short) {
-    write(value.toInt() and 0xff)
-    write((value.toInt() ushr 8) and 0xff)
+    private fun header(): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+        put("RIFF".toByteArray())
+        putInt((36 + bytes).toInt())
+        put("WAVEfmt ".toByteArray())
+        putInt(16)
+        putShort(1)
+        putShort(channels.toShort())
+        putInt(sampleRate)
+        putInt(bytesPerSecond)
+        putShort(alignment.toShort())
+        putShort(16)
+        put("data".toByteArray())
+        putInt(bytes.toInt())
+    }.array()
 }
