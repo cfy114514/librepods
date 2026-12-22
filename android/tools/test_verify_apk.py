@@ -1,12 +1,30 @@
+import struct
 import unittest
 
-from verify_apk import RELEASE_CERTIFICATE, check_metadata, check_signer
+from verify_apk import RELEASE_CERTIFICATE, check_metadata, check_native_library, check_signer
 
 PACKAGE = "package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'"
 OTHER_KEY = "ad" * 32
 
 
+def arm64_library(align=16384, offset=0):
+    header = struct.pack("<16sHHIQQQIHHHHHH", b"\x7fELF\x02\x01", 3, 183, 1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    return header + struct.pack("<IIQQQQQQ", 1, 5, offset, 0, 0, 120, 120, align)
+
+
 class PackageChecks(unittest.TestCase):
+    def test_native_alignment_is_checked_inside_the_zip_entry(self):
+        check_native_library("arm64-v8a", "valid.so", arm64_library())
+        for lib in [b"", arm64_library(4096), arm64_library(24576), arm64_library(offset=1),
+                    arm64_library()[:-1], arm64_library().replace(b"ELF", b"BAD")]:
+            with self.assertRaises(ValueError):
+                check_native_library("arm64-v8a", "invalid.so", lib)
+
+    def test_library_must_match_the_directory(self):
+        for abi in ["x86", "x86_64", "armeabi-v7a"]:
+            with self.assertRaises(ValueError):
+                check_native_library(abi, "wrong.so", arm64_library())
+
     def test_sdk_certificate_formats(self):
         for signer in ["Signer #1", "V2 Signer:", "V3.1 Signer:"]:
             check_signer(f"{signer} certificate SHA-256 digest: {RELEASE_CERTIFICATE}", "release")

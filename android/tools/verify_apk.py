@@ -5,17 +5,52 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 from zipfile import ZipFile
 
 RELEASE_CERTIFICATE = "307239d0eba8708609ff4da13d45ebc59f48d14f641a94f3cbe999f375da5b1d"
-ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+# ELF class, machine and minimum PT_LOAD alignment for each Android ABI.
+ABIS = {
+    "arm64-v8a": (2, 183, 16384),
+    "armeabi-v7a": (1, 40, 4096),
+    "x86": (1, 3, 4096),
+    "x86_64": (2, 62, 16384),
+}
 LIBRARIES = ("liblibrepods_core.so", "libhiddenapi.so", "libfluoride_hooks.so")
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def check_native_library(abi, name, data):
+    """ZIP entry alignment and the loadable ELF segments are separate requirements."""
+    elf_class, machine, page = ABIS[abi]
+    wide = elf_class == 2
+    header = struct.Struct("<16sHHIQQQIHHHHHH" if wide else "<16sHHIIIIIHHHHHH")
+    program = struct.Struct("<IIQQQQQQ" if wide else "<IIIIIIII")
+    require(len(data) >= header.size, f"Truncated ELF header in {name}")
+    fields = header.unpack_from(data)
+    ident, kind, arch = fields[:3]
+    require(ident[:6] == b"\x7fELF" + bytes((elf_class, 1)) and arch == machine and kind == 3,
+            f"Expected a little-endian {abi} shared library in {name}")
+    offset, stride, count = fields[5], fields[9], fields[10]
+    require(stride == program.size and header.size <= offset and offset + count * stride <= len(data),
+            f"Invalid ELF program headers in {name}")
+    loads = 0
+    for i in range(count):
+        entry = program.unpack_from(data, offset + i * stride)
+        if entry[0] != 1:  # PT_LOAD
+            continue
+        loads += 1
+        start, address, _, size, memory = entry[2:7] if wide else entry[1:6]
+        align = entry[-1]
+        require(align >= page and align & (align - 1) == 0 and (start - address) % align == 0,
+                f"Invalid load alignment in {name} for {page}-byte pages")
+        require(size <= memory and start + size <= len(data), f"Truncated load segment in {name}")
+    require(loads > 0, f"No loadable segment in {name}")
 
 
 def check_metadata(metadata, kind):
@@ -50,10 +85,20 @@ def verify(apk, kind, *, checksums=None, tools=None):
         check_signer(cert, kind)
     subprocess.run([tools / "zipalign", "-c", "-P", "16", "4", apk], check=True)
     with ZipFile(apk) as package:
+        paths = set()
+        for entry in package.infolist():
+            path = entry.filename
+            if not path.startswith("lib/") or not path.endswith(".so"):
+                continue
+            require(path not in paths, f"Duplicate library {path}")
+            paths.add(path)
+            abi = path.split("/")[1]
+            require(abi in ABIS, f"Unexpected native ABI in {path}")
+            check_native_library(abi, path, package.read(entry))
         for abi in ABIS:
             for library in LIBRARIES:
                 path = f"lib/{abi}/{library}"
-                require(package.getinfo(path).file_size > 0, f"Empty library {path}")
+                require(path in paths, f"Missing library {path}")
         require(package.testzip() is None, "Damaged APK")
     metadata = subprocess.check_output([tools / "aapt2", "dump", "badging", apk], text=True)
     return check_metadata(metadata, kind)

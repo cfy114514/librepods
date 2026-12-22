@@ -99,6 +99,16 @@ jobs:
             2>&1 | tee build/ci-release.log
           python3 tools/verify_apk.py unsigned app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
 
+      - name: Compile the Play variant
+        id: play
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :app:compilePlayDebugKotlin \
+            2>&1 | tee build/ci-play.log
+
       - name: Run JVM and lifecycle regression tests
         id: tests
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
@@ -106,8 +116,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace :core:testDebugUnitTest :app:testFossDebugUnitTest \
+          export LIBREPODS_SCREENSHOT_DIR="$PWD/build/ui-snapshots"
+          ./gradlew --no-daemon --stacktrace :core:testDebugUnitTest :app:testFossDebugUnitTest --rerun \
             2>&1 | tee build/ci-rewrite-tests.log
+          for sdk in 33 37; do
+            for page in device-Apple device-Material live-listen live-translation; do
+              test -s "$LIBREPODS_SCREENSHOT_DIR/$page-sdk$sdk.png"
+            done
+          done
           cd ../android-legacy
           mkdir -p build
           (cd app/src/main/rust && cargo test --locked)
@@ -193,6 +209,8 @@ jobs:
           overwrite: true
           path: |
             android/core/build/reports/
+            android/build/ui-snapshots/
+            android-legacy/app/build/reports/tests/
             android-legacy/build/ci-*.log
             android/app/build/reports/
             android/app/build/test-results/
@@ -206,6 +224,7 @@ jobs:
           SDK_OUTCOME: ${{ steps.sdk.outcome }}
           APK_OUTCOME: ${{ steps.apk.outcome }}
           RELEASE_OUTCOME: ${{ steps.release.outcome }}
+          PLAY_OUTCOME: ${{ steps.play.outcome }}
           TEST_OUTCOME: ${{ steps.tests.outcome }}
           LINT_OUTCOME: ${{ steps.lint.outcome }}
         shell: bash
@@ -215,6 +234,7 @@ jobs:
             echo "SDK installation: ${SDK_OUTCOME}"
             echo "APK build: ${APK_OUTCOME}"
             echo "Minified FOSS release check: ${RELEASE_OUTCOME}"
+            echo "Play debug compilation: ${PLAY_OUTCOME}"
             echo "JVM and lifecycle regression tests: ${TEST_OUTCOME}"
             echo "Android Lint: ${LINT_OUTCOME}"
             echo "Checked-out commit: $(git rev-parse HEAD)"
