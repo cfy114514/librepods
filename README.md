@@ -90,7 +90,7 @@ Spatializing stereo sound is beyond this project's scope and will never be avail
 
 ### Android
 
-Available in the `android/rewrite` branch. [builds](https://github.com/librepods-org/librepods/actions/workflows/ci-android.yml?query=branch%3Aandroid%2Frewrite)
+Included in the [Android 2.x build](android/README.md).
 
 ### Linux
 
@@ -102,7 +102,7 @@ On iOS/iPadOS, you can continue using A2DP while AirPods send the hi-res (AAC-EL
 ### Android
 Record audio within the app using the AirPods' microphone without switching to Headset/Handsfree profile degrading the playback quality. But, making this available to other apps/telephony might need root, if possible at all.
 
-Recorder is work in progress; available in the `android/rewrite` branch. [builds](https://github.com/librepods-org/librepods/actions/workflows/ci-android.yml?query=branch%3Aandroid%2Frewrite)
+Recording is experimental in the [Android 2.x build](android/README.md).
 
 ### Linux
 

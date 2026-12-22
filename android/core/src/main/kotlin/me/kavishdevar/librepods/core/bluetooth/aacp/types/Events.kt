@@ -6,6 +6,8 @@ import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
 
 sealed interface AppleEvent {
     data class StemPress(
+        val session: Long,
+        val receivedAt: Long,
         val pressType: StemPressType,
         val bud: StemPressBud
     ): AppleEvent

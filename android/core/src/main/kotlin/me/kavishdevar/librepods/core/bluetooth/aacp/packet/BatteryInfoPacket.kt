@@ -1,6 +1,5 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
-import android.util.Log
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.Opcode
 import me.kavishdevar.librepods.core.devices.Battery
@@ -8,8 +7,6 @@ import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.PacketDestination
-
-private const val TAG = "BatteryInfoPacket"
 
 data class BatteryInfoPacket(
     val batteries: Set<Battery>,
@@ -26,26 +23,30 @@ data class BatteryInfoPacket(
         fun parse(
             packet: ByteArray,
         ): BatteryInfoPacket {
-            val payload = packet.sliceArray(6 until packet.size)
+            require(packet.size >= 7) { "Missing battery count" }
+            val payload = packet.copyOfRange(6, packet.size)
 
             var offset = 0
-            val batteryCount = payload[offset].toInt()
+            val batteryCount = payload[offset].toInt() and 0xff
+            require(batteryCount in 1..4 && payload.size >= 1 + 5 * batteryCount) {
+                "Invalid battery frame length"
+            }
             val batteries = mutableSetOf<Battery>()
             offset += 1
             for (i in 0 until batteryCount) {
                 val componentByte = payload[offset]
                 val component = BatteryComponent.fromAirPodsByte(componentByte)
                 val levelByte = payload[offset + 2]
-                val level = levelByte.toInt()
+                val level = levelByte.toInt() and 0xff
                 val statusByte = payload[offset + 3]
                 val status = BatteryStatus.fromAirPodsByte(statusByte)
 
-                Log.i(TAG, "parsed battery#$i: component=${component.name}, level=$level, status=${status.name}")
 
-                batteries.add(Battery(component, level, status, BatterySource.AACP, System.currentTimeMillis()))
+                require(batteries.none { it.component == component }) { "Duplicate battery component" }
+                require(level <= 100 || status == BatteryStatus.DISCONNECTED) { "Invalid battery level" }
+                batteries.add(Battery(component, if (level <= 100) level else -1, status, BatterySource.AACP, System.currentTimeMillis()))
                 offset += 5
             }
-            Log.i(TAG, "parsed Battery Info: $batteries")
 
             return BatteryInfoPacket(batteries, payload)
         }

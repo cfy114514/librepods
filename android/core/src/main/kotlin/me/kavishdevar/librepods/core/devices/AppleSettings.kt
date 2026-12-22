@@ -12,6 +12,8 @@ data class AppleSettings(
 
     val earDetectionEnabled: Boolean = true,
 
+    val showBatteryHistory: Boolean = true,
+    val batteryHistoryDays: Int = 7,
     val cacheDisconnectedComponentBattery: Boolean = true,
 
     val postureAlertEnabled: Boolean = true,
@@ -20,6 +22,8 @@ data class AppleSettings(
     val headGesturesEnabled: Boolean = true, // head_gestures_enabled
     val headTrackingInterval: Duration = 40.milliseconds,
 
+    val leftShortcut: String? = null,
+    val rightShortcut: String? = null,
     val leftLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // left_long_press_action
     val rightLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // right_long_press_action
 

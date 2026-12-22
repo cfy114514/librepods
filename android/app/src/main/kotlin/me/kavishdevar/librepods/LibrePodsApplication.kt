@@ -96,6 +96,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         GestureFeedback.init(this)
 
         super<Application>.onCreate()
+        me.kavishdevar.librepods.shortcuts.StemShortcutDispatcher.initialize(this)
 
     }
 

@@ -6,11 +6,13 @@ on:
       - '**'
     paths:
       - 'android/**'
+      - 'android-legacy/**'
       - 'root-module-manual/**'
       - '.github/workflows/ci-android.yml'
   pull_request:
     paths:
       - 'android/**'
+      - 'android-legacy/**'
       - 'root-module-manual/**'
       - '.github/workflows/ci-android.yml'
   workflow_dispatch:
@@ -43,7 +45,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: 21
+          java-version: 25
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -128,6 +130,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :core:testDebugUnitTest :app:testFossDebugUnitTest \
+            2>&1 | tee build/ci-rewrite-tests.log
+          cd ../android-legacy
+          mkdir -p build
+          (cd app/src/main/rust && cargo test --locked)
           python3 tests/test_sdp_hook.py \
             2>&1 | tee build/ci-sdp-hook.log
           ./gradlew --no-daemon --stacktrace testFossDebugUnitTest \
@@ -215,6 +222,8 @@ jobs:
         with:
           name: android-ci-reports-${{ github.run_id }}
           path: |
+            android/core/build/reports/
+            android-legacy/build/ci-*.log
             android/app/build/reports/
             android/app/build/test-results/
             android/build/ci-*.log

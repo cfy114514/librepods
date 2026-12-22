@@ -59,3 +59,14 @@ dependencies {
     implementation(libs.kotlinx.serialization.cbor)
     implementation(libs.protobuf.kotlin)
 }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
+
+val nativeTestDir = rootProject.layout.projectDirectory.dir("app/build/rust/host/libraries")
+tasks.withType<Test>().configureEach {
+    dependsOn(":app:buildHostRustCore")
+    inputs.dir(nativeTestDir)
+    systemProperty("java.library.path", nativeTestDir.asFile.path)
+}

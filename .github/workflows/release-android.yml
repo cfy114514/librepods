@@ -42,7 +42,7 @@ jobs:
           [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$RUNNER_TEMP/source-build.json"
           python3 - <<'PY'
-          import json, os
+          import json, os, subprocess
           from pathlib import Path
           run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'source-build.json').read_text())
           assert run['status'] == 'completed' and run['conclusion'] == 'success', 'Source build must pass'
@@ -107,14 +107,12 @@ jobs:
           apk.rename(destination / name)
           (destination / 'SHA256SUMS.txt').write_text(f'{digest}  {name}\n')
           (destination / 'notes.txt').write_text(
-              'LibrePods Android preview release with the upstream Android/Rust branch synchronized.\n\n'
-              '- Refines the Apple-style and Material settings surfaces, accessibility semantics, and troubleshooting flow.\n'
-              '- Fixes asynchronous settings state synchronization for Adaptive Audio, Hearing Aid, speed choices, and onboarding permissions.\n'
-              '- Verifies the Android build, JVM tests, Android regression matrix, and lint on the source CI run.\n'
-              '- Adds a documented research boundary for AirPods case Play Sound and Apple Find My instead of exposing an unverified control.\n\n'
-              '使用原包名与正式发布证书；源构建的单元测试、Lint、Debug/Release 构建全部通过。\n\n'
-              '未进行真实 AirPods 设备验证；受控 JVM 测试不等同于真实 Binder 或厂商系统验证。\n'
-              '十秒期限结束的是应用侧连接尝试，不代表设备已物理连接或底层注册已取消。\n\n'
+              'LibrePods Android 2.x preview based on the upstream Android rewrite.\n\n'
+              '- Adds manual scenes, battery trends and dated readings, connection diagnostics and long-press shortcuts.\n'
+              '- Imports selected 1.x settings for a matching device when it has no existing settings record.\n'
+              '- See docs/android-integration.md for migration limits and hardware checks.\n\n'
+              '新版采用上游重写界面。部分旧版设置和小组件行为仍有差异，具体见仓库中的迁移说明。\n'
+              '自动化测试无法验证真实耳机与厂商系统的行为。\n\n'
               f"构建记录：https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['BUILD_RUN_ID']}\n"
           )
           print(package)

@@ -67,6 +67,7 @@ class AppleDevice(
     val microphoneFrames = _microphoneFrames.asSharedFlow()
 
     private val _connectionNumber = MutableStateFlow(0)
+    override val audioProfiles = AudioProfiles(this)
     override val connectionNumber = _connectionNumber.asStateFlow()
 
     fun loadInitialState(state: AppleState, settings: AppleSettings, metadata: AppleMetadata) {
@@ -87,6 +88,12 @@ class AppleDevice(
     }
 
     // should use applestate.state which gives the actual state from proximity instead of creating our own ConnectionSTate.AVAILABLE... well
+    internal fun expireAvailability() =
+        _connectionState.compareAndSet(ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED)
+
+    internal fun markAvailable() =
+        _connectionState.compareAndSet(ConnectionState.DISCONNECTED, ConnectionState.AVAILABLE)
+
     internal fun updateConnectionState(
         connectionState: ConnectionState
     ) = _connectionState.update { connectionState }
@@ -133,36 +140,39 @@ class AppleDevice(
             )
         }
 
-        if (currentState == ConnectionState.AVAILABLE) {
-            connect()
-        }
     }
 
     override fun connect(): Boolean {
-        _connectionState.update {
-            ConnectionState.CONNECTING
-        }
+        val before = connectionState.value
+        if (before == ConnectionState.CONNECTED) return true
+        if (before == ConnectionState.CONNECTING || before == ConnectionState.DISCONNECTING ||
+            !_connectionState.compareAndSet(before, ConnectionState.CONNECTING)) return false
 
-        val success = aacp.connect() // && att.connect()
+        val success = aacp.connect()
+        if (!success) {
+            _connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.DISCONNECTED)
+            return false
+        }
+        val owner = aacp.sessionId
+        _connectionNumber.update { it + 1 }
+        if (!_connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.CONNECTED)) return false
 
         CoroutineScope(Dispatchers.IO).launch {
+            // Keep Bluetooth operations outside StateFlow.update, whose transform may be retried.
+            val reduction = readATTCharacteristic(ATTHandle.LOUD_SOUND_REDUCTION)?.firstOrNull()?.toInt() == 1
+            if (owner != aacp.sessionId) return@launch
+            val transparency = readATTCharacteristic(ATTHandle.TRANSPARENCY) ?: byteArrayOf()
+            if (owner != aacp.sessionId) return@launch
+            val hearing = readATTCharacteristic(ATTHandle.HEARING_AID) ?: byteArrayOf()
             _state.update {
-                it.copy(
-                    loudSoundReductionEnabled = readATTCharacteristic(ATTHandle.LOUD_SOUND_REDUCTION)?.getOrNull(0)?.toInt() == 1,
-                    transparencyData = readATTCharacteristic(ATTHandle.TRANSPARENCY)?: byteArrayOf(),
-                    hearingAidData = readATTCharacteristic(ATTHandle.HEARING_AID)?: byteArrayOf()
+                if (owner != aacp.sessionId) it else it.copy(
+                    loudSoundReductionEnabled = reduction,
+                    transparencyData = transparency,
+                    hearingAidData = hearing
                 )
             }
         }
-
-        _connectionState.update {
-            if (success) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED
-        }
-        _connectionNumber.update {
-            it + 1
-        }
-
-        return success
+        return true
     }
 
     override fun disconnect() {
@@ -287,7 +297,7 @@ class AppleDevice(
                 SensorServiceType.CMA_COMMAND
             }
             else -> {
-                if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+                if ((metadata.value.firmwareMajor ?: 8) >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
             }
         }
         aacp.setSensorServiceReportInterval(
@@ -308,7 +318,7 @@ class AppleDevice(
                 SensorServiceType.DEVMOTION6
             }
             else -> {
-                if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
+                if ((metadata.value.firmwareMajor ?: 8) >= 8) SensorServiceType.DEVMOTION6 else SensorServiceType.ACTIVITY
             }
         }
         aacp.setSensorServiceReportInterval(
@@ -371,7 +381,7 @@ class AppleDevice(
     // AACPManager sets hrmActive true when a valid reading is received
     fun startHr(): Boolean {
         val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
+            sensorServiceType = if ((metadata.value.firmwareMajor ?: 8) >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
             interval = 1.seconds
         )
         if (success) {
@@ -385,7 +395,7 @@ class AppleDevice(
     }
     fun stopHr(): Boolean {
         val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if (metadata.value.version3.ifBlank { "8" }.first().digitToInt() >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
+            sensorServiceType = if ((metadata.value.firmwareMajor ?: 8) >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
             interval = Duration.ZERO
         )
         if (state.value.hrmState != BuddyState.INACTIVE && success) _state.update {

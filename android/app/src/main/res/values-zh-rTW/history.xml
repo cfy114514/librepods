@@ -1,0 +1,7 @@
+<resources>
+    <string name="battery_history">上次回報的電量</string>
+    <string name="show_battery_history">顯示歷史電量</string>
+    <string name="battery_history_reading">%1$d%% · 回報時間 %2$s</string>
+    <string name="battery_history_expiry">超過以下時間後隱藏歷史讀數</string>
+    <string name="battery_history_days">%1$d 天</string>
+</resources>

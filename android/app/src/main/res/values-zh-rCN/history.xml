@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="battery_history">上次报告的电量</string>
+    <string name="show_battery_history">显示历史电量</string>
+    <string name="battery_history_reading">%1$d%% · 报告时间 %2$s</string>
+    <string name="battery_history_expiry">超过以下时间隐藏历史读数</string>
+    <string name="battery_history_days">%1$d 天</string>
+</resources>

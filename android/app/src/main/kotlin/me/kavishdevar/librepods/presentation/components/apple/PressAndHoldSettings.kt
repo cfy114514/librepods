@@ -35,13 +35,15 @@ fun PressAndHoldSettings(
     val leftActionText = when (leftAction) {
         StemAction.CYCLE_listening_mode_MODES -> stringResource(R.string.listening_mode)
         StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
-        else -> "INVALID!!"
+        StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
+        else -> stringResource(R.string.listening_mode)
     }
 
     val rightActionText = when (rightAction) {
         StemAction.CYCLE_listening_mode_MODES -> stringResource(R.string.listening_mode)
         StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
-        else -> "INVALID!!"
+        StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
+        else -> stringResource(R.string.listening_mode)
     }
 
     StyledList(

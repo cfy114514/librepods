@@ -20,16 +20,19 @@ interface AppleDao {
     @Upsert
     suspend fun upsert(device: AppleEntity)
 
+    @androidx.room3.Transaction
     suspend fun updateSettings(macAddress: MacAddress, settings: AppleSettings) {
         val device = get(macAddress)?: AppleEntity(macAddress = macAddress, settings = settings, metadata = AppleMetadata(), cache = AppleCache())
         upsert(device.copy(settings = settings))
     }
 
+    @androidx.room3.Transaction
     suspend fun updateMetadata(macAddress: MacAddress, metadata: AppleMetadata) {
         val device = get(macAddress)?: AppleEntity(macAddress = macAddress, settings = AppleSettings(), metadata = metadata, cache = AppleCache())
         upsert(device.copy(metadata = metadata))
     }
 
+    @androidx.room3.Transaction
     suspend fun saveCache(macAddress: MacAddress, cache: AppleCache) {
         val device = get(macAddress)?: AppleEntity(macAddress = macAddress, settings = AppleSettings(), metadata = AppleMetadata(), cache = cache)
         upsert(device.copy(cache = cache))

@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.EldDecoder
@@ -99,8 +100,8 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    val irkMap = mutableMapOf<MacAddress, ByteArray>()
-    val encKeyMap = mutableMapOf<MacAddress, ByteArray>()
+    val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
+    val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
 
     private val eldDecoder = EldDecoder()
 
@@ -257,7 +258,7 @@ class LibrePodsService: Service() {
                     TAG,
                     "Connecting to ${device.macAddress.toRedactedString()} (state state: $accessoryState) for $trigger"
                 )
-                device.connect()
+                requestConnection(device)
                 break
             }
         }
@@ -304,7 +305,7 @@ class LibrePodsService: Service() {
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { MacAddress(it) }
                     val device = devices.value[macAddress]
-                    device?.connect()
+                    device?.let(::requestConnection)
                 }
                 LibrePodsIntents.ACTION_SET_ANC_MODE -> {
                     val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
@@ -343,6 +344,7 @@ class LibrePodsService: Service() {
         unregisterBluetoothReceivers()
         bleManager.stop()
         serviceCoroutineScope.cancel("Service stopped")
+        devices.value.values.filterIsInstance<AppleDevice>().forEach { it.aacp.stopMonitoring() }
         super.onDestroy()
     }
 
@@ -361,52 +363,20 @@ class LibrePodsService: Service() {
             return
         }
 
-        when (device) {
-            is AppleDevice -> CoroutineScope(Dispatchers.IO).launch {
-                Log.i(TAG, "Loading device ${device.macAddress.toRedactedString()} from db")
+        requestConnection(device)
+    }
 
-                appleRepository.load(device.macAddress)?.let { entity ->
-                    val cache = entity.cache
-                    Log.i(
-                        TAG,
-                        "Loaded cached state for device ${device.macAddress.toRedactedString()}: $cache"
-                    )
-                    val settings = entity.settings
-                    Log.i(
-                        TAG,
-                        "Loaded settings for device ${device.macAddress.toRedactedString()}: $settings"
-                    )
-                    val metadata = entity.metadata
-                    Log.i(
-                        TAG,
-                        "Loaded metadata for device ${device.macAddress.toRedactedString()}: $metadata"
-                    )
+    // Restore settings and cached state before the first socket can publish live values.
+    private val initialization = java.util.concurrent.ConcurrentHashMap<MacAddress, Job>()
 
-                    device.loadInitialState(
-                        state = AppleState().copy(
-                            capabilities = cache.capabilities,
-                            magicKeys = cache.magicKeys,
-                            controlStates = cache.controlStates,
-                        ),
-                        settings = settings,
-                        metadata = metadata
-                    )
-
-                    if (device.settings.value.hrmAlertEnabled) {
-                        device.startHr()
-                    }
-                }
-            }
+    private fun requestConnection(device: Device<*, *, *>) {
+        val generation = (device as? AppleDevice)?.aacp?.sessionId
+        serviceCoroutineScope.launch {
+            initialization[device.macAddress]?.join()
+            if (devices.value[device.macAddress] !== device || device !is AppleDevice ||
+                device.aacp.sessionId != generation) return@launch
+            if (device.connect() && device.settings.value.hrmAlertEnabled) device.startHr()
         }
-
-        device.connect()
-
-        Log.i(
-            TAG,
-            "Device connected: ${device.macAddress.toRedactedString()} (${device.javaClass.simpleName})"
-        )
-
-        _devices.update { it + (device.macAddress to device) }
     }
 
     private fun onDeviceDisconnected(mac: MacAddress) {
@@ -431,7 +401,6 @@ class LibrePodsService: Service() {
                 )
                 notificationManager.createNotificationChannel(channel)
 
-                _devices.update { it + (device.macAddress to device) }
             }
         }
     }
@@ -447,6 +416,14 @@ class LibrePodsService: Service() {
 
             if (bluetoothDevice != null) {
                 when (action) {
+                    android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                    android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
+                        val device = devices.value[MacAddress(bluetoothDevice.address)] as? AppleDevice ?: return
+                        val profile = if (action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                            me.kavishdevar.librepods.data.HealthAudioProfile.MEDIA
+                        else me.kavishdevar.librepods.data.HealthAudioProfile.CALLS
+                        device.aacp.profileChanged(profile, intent.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1))
+                    }
                     BluetoothDevice.ACTION_ACL_CONNECTED -> {
                         if (bluetoothDevice.uuids == null) {
                             bluetoothDevice.fetchUuidsWithSdp()
@@ -469,6 +446,8 @@ class LibrePodsService: Service() {
 
     fun registerBluetoothReceivers() {
         val intentFilter = IntentFilter().apply {
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
             addAction("android.bluetooth.device.action.ACL_CONNECTED")
             addAction("android.bluetooth.device.action.ACL_DISCONNECTED")
             addAction("android.bluetooth.device.action.UUID")
@@ -507,11 +486,16 @@ class LibrePodsService: Service() {
             else -> null
         }
 
-        when (device) {
-            is AppleDevice -> CoroutineScope(Dispatchers.IO).launch {
-                Log.i(TAG, "Loading device ${device.macAddress.toRedactedString()} from db")
-
-                appleRepository.load(device.macAddress)?.let { entity ->
+        if (device is AppleDevice) {
+            val restore = serviceCoroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                val entity = appleRepository.load(device.macAddress)
+                if (entity == null) {
+                    val previous = getSharedPreferences("settings", MODE_PRIVATE).all
+                    me.kavishdevar.librepods.core.devices.legacySettings(device.macAddress.value, previous)?.let { imported ->
+                        device.updateSettings { imported }
+                        appleRepository.saveSettings(device.macAddress, imported)
+                    }
+                } else {
                     val cache = entity.cache
 
                     // load irk at the earliest so we can start parsing
@@ -529,20 +513,8 @@ class LibrePodsService: Service() {
                         Log.d(TAG, "Loaded ENC_KEY for device ${device.macAddress.toRedactedString()}")
                     }
 
-                    Log.i(
-                        TAG,
-                        "Loaded cached state for device ${device.macAddress.toRedactedString()}: $cache"
-                    )
                     val settings = entity.settings
-                    Log.i(
-                        TAG,
-                        "Loaded settings for device ${device.macAddress.toRedactedString()}: $settings"
-                    )
                     val metadata = entity.metadata
-                    Log.i(
-                        TAG,
-                        "Loaded metadata for device ${device.macAddress.toRedactedString()}: $metadata"
-                    )
 
                     device.loadInitialState(
                         state = AppleState().copy(
@@ -555,16 +527,28 @@ class LibrePodsService: Service() {
                     )
                 }
 
+                observeStemActions(device)
                 observeAppleState(device)
                 observeAppleSettings(device)
                 observeAppleMetadata(device)
                 observeAppleMicrophoneFrames(device)
+                observeConnectionState(device)
             }
+            initialization[device.macAddress] = restore
+            _devices.update { it + (device.macAddress to device) }
+            restore.start()
+            if (device.connectionState.value == ConnectionState.AVAILABLE) requestConnection(device)
         }
 
-        if (device != null) observeConnectionState(device)
-
         return device
+    }
+
+    private fun observeStemActions(device: AppleDevice) {
+        serviceCoroutineScope.launch {
+            me.kavishdevar.librepods.shortcuts.observeStems(
+                device, { devices.value[device.macAddress] === device && serviceCoroutineScope.isActive }
+            )
+        }
     }
 
     fun observeConnectionState(device: Device<*, *, *>) {
@@ -584,7 +568,7 @@ class LibrePodsService: Service() {
                                 System.currentTimeMillis() - state.lastDisconnected > 5_000
                             ) {
                                 Log.i(TAG, "device ${device.macAddress.toRedactedString()} is nearby and disconnected, connecting")
-                                device.connect()
+                                requestConnection(device)
                             }
                         }
                     }
@@ -659,7 +643,7 @@ class LibrePodsService: Service() {
                                         batteries = state.battery,
                                         spec = AirPodsSpecs.getSpec(device.metadata.value.model),
                                         onConnect = {
-                                            device.connect()
+                                            requestConnection(device)
                                         },
                                         airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                     )
@@ -670,7 +654,7 @@ class LibrePodsService: Service() {
                                     batteries = state.battery,
                                     spec = AirPodsSpecs.getSpec(device.metadata.value.model),
                                     onConnect = {
-                                        device.connect()
+                                        requestConnection(device)
                                     },
                                     airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                                 )
@@ -899,7 +883,6 @@ class LibrePodsService: Service() {
             device.settings.collect { settings ->
                 if (settings != previousSettings) {
                     Log.i(TAG, "settings changed for device ${device.macAddress.toRedactedString()}")
-                    Log.d(TAG, "settings: $settings")
 
                     appleRepository.saveSettings(device.macAddress, settings)
                 }

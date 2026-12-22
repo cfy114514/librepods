@@ -25,6 +25,9 @@ data class AppleMetadata(
 
     val color: DeviceColor = DeviceColor.Unknown
 ): DeviceMetadata {
+    val firmwareMajor: Int?
+        get() = version3.trimStart().takeWhile { it in '0'..'9' }.toIntOrNull()
+
     override val iconName: String
         get() = AirPodsSpecs.getSpec(model).genericIconName
 }

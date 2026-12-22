@@ -74,10 +74,19 @@ fun LongPress(
     val longPressAction = if (name == stringResource(R.string.left)) settings.leftLongPressAction else settings.rightLongPressAction
 
     val scrollState = rememberScrollState()
+    val picker = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     // ik enum would take like 1 minute to implement, idc
     val side = if (name == stringResource(R.string.left)) "left" else "right"
 
+    val selectedTarget = if (side == "left") settings.leftShortcut else settings.rightShortcut
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val description by androidx.compose.runtime.produceState<String?>(null, selectedTarget) {
+        val target = me.kavishdevar.librepods.data.StemShortcutCodec.decode(selectedTarget)
+        value = if (target == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            me.kavishdevar.librepods.data.AndroidStemShortcuts(context).describe(target).label
+        }
+    }
     StyledScaffold(
         title = name,
         navigateBack = navigateBack
@@ -114,8 +123,27 @@ fun LongPress(
                     },
                     enabled = uiState.isPremium
                 )
+                styledListItem(
+                    contentText = stringResource(R.string.stem_shortcut_custom),
+                    supportingText = description,
+                    selected = longPressAction == StemAction.CUSTOM_SHORTCUT,
+                    onClick = { picker.value = true },
+                    enabled = uiState.isPremium
+                )
             }
 
+            if (picker.value && uiState.isPremium) {
+                ShortcutPicker({ picker.value = false }) { target ->
+                    val value = me.kavishdevar.librepods.data.StemShortcutCodec.encode(target)
+                    if (value != null) {
+                        viewModel.updateSettings {
+                            if (side == "left") it.copy(leftLongPressAction = StemAction.CUSTOM_SHORTCUT, leftShortcut = value)
+                            else it.copy(rightLongPressAction = StemAction.CUSTOM_SHORTCUT, rightShortcut = value)
+                        }
+                        picker.value = false
+                    }
+                }
+            }
             if (!uiState.isPremium) {
                 Spacer(modifier = Modifier.height(24.dp))
                 StyledButton(

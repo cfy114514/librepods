@@ -117,6 +117,8 @@ fun AppleSettingsRoute(
 
     AppleSettingsScreen(
         uiState = uiState,
+        controls = viewModel.controls,
+        applyScene = { id -> viewModel.controls.applyScene(id) { viewModel.billingManager.provider.isPremium.value } },
 
         setControlCommandInt = { id, value -> viewModel.setControlCommand(id, value) },
         setControlCommandBoolean = { id, value -> viewModel.setControlCommand(id, value) },
@@ -155,6 +157,8 @@ fun AppleSettingsRoute(
 @Composable
 fun AppleSettingsScreen(
     uiState: AppleUiState,
+    controls: me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager? = null,
+    applyScene: (me.kavishdevar.librepods.data.ScenePresetId) -> Unit = {},
 
     setControlCommandInt: (ControlCommandIdentifier, Int) -> Unit,
     setControlCommandBoolean: (ControlCommandIdentifier, Boolean) -> Unit,
@@ -197,6 +201,15 @@ fun AppleSettingsScreen(
 
     val baseCapabilities = spec.baseCapabilities
 
+    val showScenes = remember(controls) { mutableStateOf(false) }
+    if (showScenes.value && controls != null) {
+        val application by controls.sceneResults.collectAsState()
+        val session by controls.batterySessions.collectAsState()
+        me.kavishdevar.librepods.presentation.components.ScenePresetsDialog(
+            baseCapabilities, uiState.isPremium, session.connected, application,
+            applyScene, { showScenes.value = false }
+        )
+    }
     val design = LocalDesign.current
     val debugMode = LocalDebugMode.current
 
@@ -255,6 +268,14 @@ fun AppleSettingsScreen(
                 )
             }
 
+            if (controls != null) {
+                item(key = "battery_session") {
+                    me.kavishdevar.librepods.presentation.components.BatterySessionCard(controls)
+                }
+            }
+            item(key = "history_settings") {
+                BatteryHistorySettings(settings, updateSettings)
+            }
             item(key = "spacer_name") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "name") {
                 StyledListItem(
@@ -285,6 +306,13 @@ fun AppleSettingsScreen(
             }
 
             if (baseCapabilities.contains(BaseCapability.LISTENING_MODE)) {
+                if (controls != null) {
+                    item(key = "scenes") {
+                        Spacer(Modifier.height(16.dp))
+                        StyledListItem(contentText = stringResource(R.string.scene_presets_title),
+                            onClick = { showScenes.value = true })
+                    }
+                }
                 item(key = "spacer_noise") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -355,7 +383,7 @@ fun AppleSettingsScreen(
                 }
             }
 
-            if (metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 8) {
+            if ((metadata.firmwareMajor ?: 0) >= 8) {
                 item(key = "spacer_recording") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -461,7 +489,7 @@ fun AppleSettingsScreen(
                     adaptiveVolumeCapability = adaptiveVolumeCapability,
                     conversationAwarenessCapability = conversationAwarenessCapability,
                     loudSoundReductionCapability = loudSoundReductionCapability,
-                    customEqCapability = metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 9,
+                    customEqCapability = (metadata.firmwareMajor ?: 0) >= 9,
                     adaptiveVolumeChecked = adaptiveVolumeChecked,
                     onAdaptiveVolumeCheckedChange = { checked ->
                         setControlCommandBoolean(
@@ -562,7 +590,7 @@ fun AppleSettingsScreen(
                 )
             }
 
-            if (baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && (metadata.version3.isNotBlank() && metadata.version3.first().digitToInt() >= 8)) {
+            if (baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && ((metadata.firmwareMajor ?: 0) >= 8)) {
                 item(key = "spacer_off_listening") { Spacer(modifier = Modifier.height(16.dp)) }
                 item(key = "off_listening") {
                     val id = ControlCommandIdentifier.ALLOW_OFF_OPTION
@@ -594,6 +622,16 @@ fun AppleSettingsScreen(
                 )
             }
 
+            if (controls != null) {
+                item(key = "connection_health") {
+                    me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard(
+                        controls.peer, controls.sessionId, System.identityHashCode(controls).toLong(),
+                        controls::healthSnapshot,
+                        modifier = Modifier.padding(top = 16.dp),
+                        onOpenDiagnostics = if (debugMode) navigateToDebugScreen else null
+                    )
+                }
+            }
             item(key = "spacer_disconnect") { Spacer(modifier = Modifier.height(28.dp)) }
             item(key = "disconnect_button") {
                 StyledButton(

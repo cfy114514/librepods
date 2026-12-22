@@ -1,3 +1,16 @@
+## Building the integrated Android app
+
+Open `android/` in Android Studio. Keep `android-legacy/` alongside it. The main build compiles the shared Rust crate from that directory. Only the new Compose UI, core and privileged modules are included in the 2.x Android project.
+
+The verified environment uses JDK 25, SDK 37.0, NDK 30.0.14904198, CMake 3.22.1 and rustup. The Rust toolchain file pins the compiler and four Android targets. Run these commands from `android/`.
+
+```sh
+./gradlew :app:assembleFossDebug :core:testDebugUnitTest :app:compilePlayDebugKotlin :app:lintFossDebug
+(cd ../android-legacy/app/src/main/rust && cargo test --locked)
+```
+
+The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. Use a separate test profile or device if the installed app has a different signer. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
+
 ## Root Requirement
 
 - Features requiring the VendorID hook ([the features marked with an asterisk here](https://github.com/kavishdevar/librepods#key-features)) will always require root regardless of your device/OS.

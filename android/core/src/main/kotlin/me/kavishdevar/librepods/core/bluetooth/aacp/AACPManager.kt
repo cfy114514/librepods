@@ -71,96 +71,149 @@ class AACPManager(private val device: AppleDevice) {
     private val macParts = device.macAddress.value.split(":")
     private val TAG = "AACPManager[${macParts[0]}:${macParts[1]}:${macParts[2]}]"
 
-    private var socket: BluetoothSocket? = null
+    @Volatile var sessionId = 0L
+        private set
+    val peer get() = device.macAddress.value
+    private val health = me.kavishdevar.librepods.services.ConnectionHealthMonitor(
+        android.os.SystemClock::elapsedRealtime
+    ).apply {
+        selectPeer(device.macAddress.value)
+        started()
+    }
+    private var ticket: me.kavishdevar.librepods.services.ConnectionHealthMonitor.ControlTicket? = null
+    fun healthSnapshot() = health.snapshot()
+    fun profileChanged(profile: me.kavishdevar.librepods.data.HealthAudioProfile, state: Int) {
+        val selection = health.selection() ?: return
+        val observed = when (state) {
+            android.bluetooth.BluetoothProfile.STATE_CONNECTED -> me.kavishdevar.librepods.data.HealthProfileState.CONNECTED
+            android.bluetooth.BluetoothProfile.STATE_DISCONNECTED -> me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTED
+            android.bluetooth.BluetoothProfile.STATE_CONNECTING -> me.kavishdevar.librepods.data.HealthProfileState.CONNECTING
+            android.bluetooth.BluetoothProfile.STATE_DISCONNECTING -> me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTING
+            else -> return
+        }
+        health.profileChanged(selection, profile, observed)
+    }
 
-    private val rtBuddyManager = RTBuddyManager(::sendPacket)
+    @Volatile private var stopped = false
 
-    private suspend fun sendDelayedInitPackets() {
-        socket?.let {
-            while (!it.isConnected) {
-                Log.i(TAG, "waiting for connection...")
-                delay(500.milliseconds)
+    fun stopMonitoring() {
+        stopped = true
+        device.audioProfiles.close()
+        health.close()
+        disconnect()
+        session.closeHistory()
+    }
+
+    private val session = me.kavishdevar.librepods.data.DeviceSession(device)
+    fun historicalReadings(days: Int) = session.historicalReadings(days)
+    val batterySessions = session.snapshots
+    val sceneResults = session.results
+    private val lifecycleLock = Any()
+    private val writeLock = Any()
+
+    fun applyScene(id: me.kavishdevar.librepods.data.ScenePresetId, premium: () -> Boolean) {
+        synchronized(lifecycleLock) {
+            val owner = socket ?: return
+            session.apply(id, premium) { identifier, value ->
+                synchronized(writeLock) {
+                    if (owner !== socket) false
+                    else writeControl(identifier, byteArrayOf(value.toByte()), owner)
+                }
             }
-            Log.i(TAG, "initializing connection")
-
-            connectService4()
-            delay(200.milliseconds)
-            sendSourceFeatureCapabilities()
-            delay(200.milliseconds)
-            sendNotificationRequest()
-            delay(200.milliseconds)
-            sendCountryCode()
-            delay(200.milliseconds)
-            sendRequestMagicKeys((MagicKeyType.IRK.value + MagicKeyType.ENC_KEY.value).toByte())
-        } ?: run {
-            Log.e(TAG, "socket is null after creation")
         }
     }
 
-    fun connect(): Boolean {
-        if (socket != null && socket!!.isConnected) {
-            Log.i(TAG, "Already connected")
-            return true
+    @Volatile private var socket: BluetoothSocket? = null
+
+    private val rtBuddyManager = RTBuddyManager(::sendPacket)
+
+    private suspend fun sendDelayedInitPackets(owner: BluetoothSocket) {
+        val steps = listOf<() -> Unit>(
+            { connectService4(owner) }, { sendSourceFeatureCapabilities(owner) },
+            { sendNotificationRequest(owner) }, { sendCountryCode(owner) },
+            { sendRequestMagicKeys(owner, (MagicKeyType.IRK.value + MagicKeyType.ENC_KEY.value).toByte()) }
+        )
+        for ((index, step) in steps.withIndex()) {
+            if (index > 0) delay(200.milliseconds)
+            synchronized(writeLock) {
+                if (socket !== owner || !owner.isConnected) return
+                step()
+            }
         }
-        try {
-            socket = device.createSocket(ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a"),  4097)
+    }
+
+    @Synchronized fun connect(): Boolean {
+        if (stopped) return false
+        if (socket?.isConnected == true) return true
+        val owner = try {
+            device.createSocket(ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a"), 4097)
         } catch (e: Exception) {
             Log.e(TAG, "failed to create socket", e)
             return false
         }
-
-        socket?.let { socket ->
-            try {
-                Log.i(TAG, "connecting...")
-                socket.connect()
-            } catch (e: Exception) {
-                Log.e(TAG, "failed to connect", e)
+        synchronized(lifecycleLock) {
+            if (stopped || device.connectionState.value != me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTING) {
+                runCatching { owner.close() }
                 return false
             }
-
-            if (socket.isConnected) {
-                Log.i(TAG, "connected!")
-            }
-
-            CoroutineScope(Dispatchers.IO).launch {
-                sendDelayedInitPackets()
-                delay(3.seconds) // just android stuff ig
-                sendDelayedInitPackets()
-            }
-
-            CoroutineScope(Dispatchers.IO).launch {
-                Log.i(TAG, "starting to read data...")
-
-                while (socket.isConnected) {
-                    try {
-                        val buffer = ByteArray(1024)
-                        val bytesRead = socket.inputStream.read(buffer)
-                        var data: ByteArray
-                        if (bytesRead > 0) {
-                            data = buffer.copyOfRange(0, bytesRead)
-                            try {
-                                processPacket(data)
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Error processing received packet: ${e.message}")
-                                e.printStackTrace()
-                            }
-
-                        } else if (bytesRead == -1) {
-                            Log.i("AirPodsService", "socket closed (bytesRead = -1)")
+            if (socket != null) disconnect()
+            socket = owner
+        }
+        try {
+            owner.connect()
+            check(owner.isConnected)
+        } catch (e: Exception) {
+            Log.e(TAG, "failed to connect", e)
+            retire(owner)
+            return false
+        }
+        synchronized(lifecycleLock) {
+            if (socket !== owner) return false
+            sessionId++
+            session.open()
+            ticket = health.selection()?.let(health::controlOpened)
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            sendDelayedInitPackets(owner)
+            delay(3.seconds)
+            sendDelayedInitPackets(owner)
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            val buffer = ByteArray(1024)
+            try {
+                while (owner.isConnected && socket === owner) {
+                    val count = owner.inputStream.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    synchronized(lifecycleLock) {
+                        if (socket !== owner) return@launch
+                        try {
+                            ticket?.let { health.controlPacket(it) }
+                            processPacket(buffer.copyOf(count))
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Invalid incoming packet", e)
                         }
-                    } catch (e: Exception) {
-                        Log.i(TAG, "Error reading data, we have probably disconnected.")
-                        e.printStackTrace()
                     }
                 }
+            } catch (e: Exception) {
+                if (socket === owner) Log.w(TAG, "Control channel closed", e)
+            } finally {
+                retire(owner)
             }
-        } ?: run {
-            Log.e(TAG, "socket is null after creation")
         }
         return true
     }
 
+    private fun retire(owner: BluetoothSocket) {
+        synchronized(lifecycleLock) {
+            if (socket !== owner) return
+            disconnect()
+            device.updateConnectionState(me.kavishdevar.librepods.core.devices.ConnectionState.DISCONNECTED)
+        }
+    }
+
     fun sendRawPacket(data: ByteArray): Boolean {
+        if (data.size < 6) return false
         val packet = AACPPacket.createUnknownPacket(
             opcode = MessageOpcode.fromByte(data[4]),
             payload = data.copyOfRange(6, data.size),
@@ -170,23 +223,24 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet)
     }
 
-    fun sendPacket(packet: AACPPacket): Boolean {
-        try {
-            Log.d(TAG, "Sending packet: ${packet.rawPacket.joinToString(" ") { "%02X".format(it) }}")
+    fun sendPacket(packet: AACPPacket): Boolean = sendPacket(packet, socket)
 
-            val socket = this.socket ?: run {
+    private fun sendPacket(packet: AACPPacket, expected: BluetoothSocket?): Boolean {
+        try {
+            val socket = expected ?: run {
                 Log.e(TAG, "Can't send packet: Socket is null")
                 return false
             }
 
             if (socket.isConnected) {
-                socket.outputStream?.write(packet.rawPacket)
-                socket.outputStream?.flush()
-
-                device.updateState {
-                    it.copy(
-                        aacpPackets = it.aacpPackets + packet
-                    )
+                synchronized(socket) {
+                    if (this.socket !== socket) return false
+                    socket.outputStream.write(packet.rawPacket)
+                    socket.outputStream.flush()
+                }
+                synchronized(lifecycleLock) {
+                    if (this.socket !== socket) return false
+                    device.updateState { it.copy(aacpPackets = it.aacpPackets.takeLast(255) + packet) }
                 }
 
                 return true
@@ -202,7 +256,7 @@ class AACPManager(private val device: AppleDevice) {
 
     @OptIn(ExperimentalStdlibApi::class)
     fun processPacket(packet: ByteArray) {
-        if (!packet.toHexString().startsWith("04000400")) {
+        if (packet.size < 6 || packet[0] != 4.toByte() || packet[1] != 0.toByte() || packet[2] != 4.toByte() || packet[3] != 0.toByte()) {
             Log.w(
                 TAG, "Received packet does not start with expected header: ${
                     packet.joinToString(" ") {
@@ -226,7 +280,7 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         primaryComponent = packet.primary,
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
@@ -240,13 +294,15 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         capabilities = parseCapabilitiesResponse(packet.rawPacket),
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
 
             MessageOpcode.BATTERY_INFO -> {
                 val batteryPacket = BatteryInfoPacket.parse(packet)
+                session.record(batteryPacket.batteries,
+                    complete = packet.size == 22 && packet[5].toInt() == 0 && packet[6].toInt() == 3)
                 val cacheDisconnectedComponentBattery =
                     device.settings.value.cacheDisconnectedComponentBattery
 
@@ -276,7 +332,7 @@ class AACPManager(private val device: AppleDevice) {
 
                     state.copy(
                         battery = merged,
-                        aacpPackets = state.aacpPackets + batteryPacket
+                        aacpPackets = state.aacpPackets.takeLast(255) + batteryPacket
                     )
                 }
             }
@@ -284,6 +340,7 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.CONTROL_COMMAND -> {
                 val controlCommandPacket = ControlCommandPacket.parse(packet)
                 val controlCommand = controlCommandPacket.controlCommand
+                controlCommand.value.firstOrNull()?.let { session.report(controlCommand.identifier, it) }
 
                 Log.i(TAG, "Received control command: ${controlCommand.identifier}, value: ${controlCommand.value.toHexString()}")
 
@@ -307,7 +364,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + controlCommandPacket
+                        aacpPackets = it.aacpPackets.takeLast(255) + controlCommandPacket
                     )
                 }
             }
@@ -318,7 +375,7 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         componentState = earDetectionResponsePacket.componentStates,
-                        aacpPackets = it.aacpPackets + earDetectionResponsePacket
+                        aacpPackets = it.aacpPackets.takeLast(255) + earDetectionResponsePacket
                     )
                 }
             }
@@ -332,7 +389,7 @@ class AACPManager(private val device: AppleDevice) {
                 device.updateState {
                     it.copy(
                         conversationAwarenessState = payload.getOrElse(3, {0}).toInt(),
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
@@ -357,7 +414,7 @@ class AACPManager(private val device: AppleDevice) {
 
 //                device.updateState {
 //                    it.copy(
-//                        aacpPackets = it.aacpPackets + packet
+//                        aacpPackets = it.aacpPackets.takeLast(255) + packet
 //                    )
 //                }
             }
@@ -371,17 +428,20 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
 
             MessageOpcode.STEM_PRESS -> {
                 val packet = StemPressPacket.parse(packet)
+                val source = sessionId
+                val received = android.os.SystemClock.elapsedRealtime()
 
                 CoroutineScope(Dispatchers.IO).launch {
                     device.emitEvent(
                         AppleEvent.StemPress(
+                            session = source, receivedAt = received,
                             pressType = packet.stemPressType,
                             bud = packet.stemPressBud
                         )
@@ -390,7 +450,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
@@ -402,7 +462,7 @@ class AACPManager(private val device: AppleDevice) {
                     device.updateState {
                         it.copy(
                             audioSource = packet.audioSource,
-                            aacpPackets = it.aacpPackets + packet
+                            aacpPackets = it.aacpPackets.takeLast(255) + packet
                         )
                     }
                 } catch (e: Exception) {
@@ -417,7 +477,7 @@ class AACPManager(private val device: AppleDevice) {
                     device.updateState {
                         it.copy (
                             connectedDevices = packet.connectedDevices,
-                            aacpPackets = it.aacpPackets + packet
+                            aacpPackets = it.aacpPackets.takeLast(255) + packet
                         )
                     }
                 } catch (e: Exception) {
@@ -476,7 +536,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
@@ -524,7 +584,7 @@ class AACPManager(private val device: AppleDevice) {
                         headphoneAccommodation = eqData,
                         headphoneAccommodationEnabledForMedia = eqOnMedia,
                         headphoneAccommodationEnabledForPhone = eqOnPhone,
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
             }
@@ -534,7 +594,7 @@ class AACPManager(private val device: AppleDevice) {
 
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + informationPacket
+                        aacpPackets = it.aacpPackets.takeLast(255) + informationPacket
                     )
                 }
                 device.updateMetadata { informationPacket.metadata }
@@ -549,7 +609,7 @@ class AACPManager(private val device: AppleDevice) {
                     device.updateState {
                         it.copy(
                             customEq = customEq,
-                            aacpPackets = it.aacpPackets + customEqPacket
+                            aacpPackets = it.aacpPackets.takeLast(255) + customEqPacket
                         )
                     }
                 } catch (e: Exception) {
@@ -575,7 +635,7 @@ class AACPManager(private val device: AppleDevice) {
                     Log.i(TAG, "Received MAC address packet: $macAddress, extra1: ${extra1.toHexString()}, extra2: ${extra2.toHexString()}")
                     device.updateState {
                         it.copy(
-                            aacpPackets = it.aacpPackets + AACPPacket.createUnknownPacket(
+                            aacpPackets = it.aacpPackets.takeLast(255) + AACPPacket.createUnknownPacket(
                                 opcode = MessageOpcode.MAC_ADDRESS,
                                 payload = packet.copyOfRange(6, packet.size)
                             )
@@ -593,7 +653,7 @@ class AACPManager(private val device: AppleDevice) {
                 )
                 device.updateState {
                     it.copy(
-                        aacpPackets = it.aacpPackets + packet
+                        aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }
                 Log.d(TAG, "Unhandled messageOpcode received: 0x${opcode.toHexString()}")
@@ -601,27 +661,28 @@ class AACPManager(private val device: AppleDevice) {
         }
     }
 
-    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean {
-        val controlCommand = ControlCommand(ControlCommandIdentifier.fromByte(identifier) ?: return false, value)
+    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean = synchronized(writeLock) {
+        val id = ControlCommandIdentifier.fromByte(identifier) ?: return false
+        val owner = socket ?: return false
+        session.supersede(id)
+        writeControl(id, value.copyOf(), owner)
+    }
 
-        val packet = ControlCommandPacket.create(controlCommand)
-
-        device.updateState {
-            it.copy(
-                controlStates = it.controlStates.toMutableMap().apply {
-                    put(ControlCommandIdentifier.fromByte(identifier) ?: return false, value)
-                }
-            )
+    private fun writeControl(id: ControlCommandIdentifier, value: ByteArray, owner: BluetoothSocket): Boolean {
+        val packet = ControlCommandPacket.create(ControlCommand(id, value))
+        if (!sendPacket(packet, owner)) return false
+        synchronized(lifecycleLock) {
+            if (socket !== owner) return false
+            device.updateState { it.copy(controlStates = it.controlStates + (id to value)) }
         }
-
-        return sendPacket(packet)
+        return true
     }
 
     fun sendControlCommand(identifier: Byte, value: Byte): Boolean = sendControlCommand(identifier, byteArrayOf(value))
     fun sendControlCommand(identifier: Byte, value: Boolean): Boolean = sendControlCommand(identifier, if (value) byteArrayOf(0x01) else byteArrayOf(0x02))
     fun sendControlCommand(identifier: Byte, value: Int): Boolean = sendControlCommand(identifier, byteArrayOf(value.toByte()))
 
-    fun sendRequestMagicKeys(type: Byte): Boolean {
+    private fun sendRequestMagicKeys(owner: BluetoothSocket, type: Byte): Boolean {
         Log.d(TAG, "Requesting proximity keys of type: ${type.toString(16)}")
 
         val payload = byteArrayOf(type, 0x00)
@@ -631,10 +692,10 @@ class AACPManager(private val device: AppleDevice) {
             payload
         )
 
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
-    fun sendNotificationRequest(): Boolean {
+    private fun sendNotificationRequest(owner: BluetoothSocket): Boolean {
         // note to self #1: third byte is 0xfd when ear detection is disabled
         // note to self #2: this can be sent any time, not just at the start of the aacp connection
         val payload = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
@@ -643,20 +704,20 @@ class AACPManager(private val device: AppleDevice) {
             payload
         )
 
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
     // todo: implement adaptive volume
-    fun sendSourceFeatureCapabilities(): Boolean {
+    private fun sendSourceFeatureCapabilities(owner: BluetoothSocket): Boolean {
         val payload = byteArrayOf(0xd7.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
         val packet = AACPPacket.createUnknownPacket(
             opcode = MessageOpcode.SOURCE_FEATURE_CAPABILITIES,
             payload
         )
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
-    fun connectService4(): Boolean {
+    private fun connectService4(owner: BluetoothSocket): Boolean {
         val payload = byteArrayOf(0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
         val packet = AACPPacket.createUnknownPacket(
             type = AACPPacketType.CONNECT,
@@ -664,7 +725,7 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload,
         )
 
-        return sendPacket(packet)
+        return sendPacket(packet, owner)
     }
 
     fun setSensorServiceReportInterval(sensorServiceType: SensorServiceType, interval: Duration): Boolean = rtBuddyManager.setSensorServiceReportInterval(sensorServiceType, interval)
@@ -1009,7 +1070,7 @@ class AACPManager(private val device: AppleDevice) {
         }
     }
 
-    fun sendCountryCode() {
+    private fun sendCountryCode(owner: BluetoothSocket) {
         val payload = byteArrayOf(
             0x00, 0xFF.toByte(),
             0xFF.toByte(), 0xFF.toByte(),
@@ -1022,10 +1083,14 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload
         )
 
-        sendPacket(packet)
+        sendPacket(packet, owner)
     }
 
-    fun disconnect() {
+    fun disconnect() = synchronized(lifecycleLock) {
+        sessionId++
+        ticket?.let(health::controlClosed)
+        ticket = null
+        session.close()
         try {
             socket?.close()
         } catch (e: Exception) {
@@ -1051,12 +1116,7 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     fun setCustomEq(customEq: CustomEq): Boolean {
-        device.updateState {
-            it.copy(
-                customEq = customEq
-            )
-        }
-
+        val owner = socket ?: return false
         val payload = customEq.toAACPPayload()
 
         val packet = AACPPacket.createUnknownPacket(
@@ -1064,7 +1124,12 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload
         )
 
-        return sendPacket(packet)
+        if (!sendPacket(packet, owner)) return false
+        synchronized(lifecycleLock) {
+            if (socket !== owner) return false
+            device.updateState { it.copy(customEq = customEq) }
+        }
+        return true
     }
 
     fun requestMicrophoneStream(): Boolean {

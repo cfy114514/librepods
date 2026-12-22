@@ -467,7 +467,9 @@ fun DeviceListScreen(
                                                 val deviceState = deviceState as AppleState
                                                 val deviceMetadata = deviceMetadata as AppleMetadata
 
-                                                if (deviceState.battery.isNotEmpty()) {
+                                                if (connectionState == ConnectionState.DISCONNECTED && device is AppleDevice) {
+                                                    BatteryHistorySummary(device)
+                                                } else if (deviceState.battery.isNotEmpty()) {
 
                                                     val batteryRichText =
                                                         createAirPodsBatteryRichText(

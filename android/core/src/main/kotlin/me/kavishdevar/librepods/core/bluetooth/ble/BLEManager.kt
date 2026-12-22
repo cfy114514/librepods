@@ -66,49 +66,47 @@ class BLEManager(
     private val lastSeenMap = mutableMapOf<MacAddress, Long>()
     private var connectionTimeoutJob: Job? = null
 
-    init {
-        startTimeoutChecker()
-    }
-
     private val timeoutDuration = 5.seconds
+    private var current: ScanCallback? = null
 
-    private fun startTimeoutChecker() {
-        connectionTimeoutJob = scope.launch {
-            while (isActive) {
-                delay(timeoutDuration / 2)
-                val currentTime = System.currentTimeMillis()
-
-                getDevices().values.forEach { device ->
-                    val lastSeen = lastSeenMap[device.macAddress] ?: 0L
-                    if (lastSeen > 0 && currentTime - lastSeen > timeoutDuration.inWholeMilliseconds) {
-                        when (device) {
-                            is AppleDevice -> {
-                                if (device.connectionState.value == ConnectionState.AVAILABLE) {
-                                    Log.i(
-                                        TAG,
-                                        "Device ${device.macAddress.toRedactedString()} timed out (no packets received). setting to DISCONNECTED"
-                                    )
-                                    device.updateConnectionState(ConnectionState.DISCONNECTED)
-                                }
-                            }
-                        }
-                    }
-                }
+    @Synchronized private fun expire(owner: ScanCallback, all: Boolean = false) {
+        if (current !== owner) return
+        val now = SystemClock.elapsedRealtime()
+        getDevices().values.filterIsInstance<AppleDevice>().forEach { device ->
+            val seen = lastSeenMap[device.macAddress] ?: return@forEach
+            if (all || now - seen > timeoutDuration.inWholeMilliseconds) {
+                lastSeenMap.remove(device.macAddress)
+                device.expireAvailability()
             }
+        }
+        if (all) {
+            lastSeenMap.clear()
+            current = null
+            flushJob?.cancel()
+            connectionTimeoutJob?.cancel()
         }
     }
 
-    private val scanCallback = object : ScanCallback() {
+    private fun callback() = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            processScanResult(result)
+            synchronized(this@BLEManager) {
+                if (current === this) processScanResult(result)
+            }
         }
 
         override fun onBatchScanResults(results: List<ScanResult?>?) {
-            results?.filterNotNull()?.forEach { processScanResult(it) }
+            results?.filterNotNull()?.sortedBy { it.timestampNanos }?.forEach { onScanResult(0, it) }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            expire(this, all = true)
+            Log.w(TAG, "BLE scan failed: $errorCode")
         }
     }
 
-    fun start() {
+    @Synchronized fun start() {
+        if (current != null) return
+        val scanCallback = callback()
         val bleScanner = bluetoothAdapter?.bluetoothLeScanner
         if (bleScanner == null) {
             Log.w(TAG, "error starting BLE scanner: not available")
@@ -140,19 +138,23 @@ class BLEManager(
             .build()
 
         try {
+            current = scanCallback
             bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
             Log.i(TAG, "started BLE scan: mode=${scanMode}, delay=${reportDelay}")
         } catch (e: Exception) {
-            if (e.message?.contains("too frequently") == true) {
-                scope.launch {
-                    delay(5.seconds)
-                    start()
-                }
-            } else {
-                Log.e(TAG, "error starting BLE scan", e)
+            expire(scanCallback, all = true)
+            Log.e(TAG, "error starting BLE scan", e)
+            return
+        }
+        if (current !== scanCallback) return
+        connectionTimeoutJob = scope.launch {
+            while (isActive) {
+                delay(timeoutDuration / 2)
+                expire(scanCallback)
             }
         }
-
+        // Immediate delivery has no pending batch to flush.
+        if (reportDelay <= 0) return
         flushJob = scope.launch {
             while (isActive) {
                 delay(reportDelay.milliseconds)
@@ -165,9 +167,9 @@ class BLEManager(
         }
     }
 
-    fun stop() {
-        flushJob?.cancel()
-        connectionTimeoutJob?.cancel()
+    @Synchronized fun stop() {
+        val scanCallback = current ?: return
+        expire(scanCallback, all = true)
         val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
         try {
             bleScanner.stopScan(scanCallback)
@@ -177,29 +179,31 @@ class BLEManager(
         }
     }
 
-    fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
+    @Synchronized fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
         this.irkMap = irkMap
         rejectedRandomMac.clear()
     }
 
-    fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
+    @Synchronized fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
         this.encKeyMap = encKeyMap
         rejectedRandomMac.clear()
     }
 
-    fun updateScanMode(scanMode: Int) {
+    @Synchronized fun updateScanMode(scanMode: Int) {
         stop()
         this.scanMode = scanMode
         start()
     }
 
-    fun updateReportDelay(reportDelay: Long) {
+    @Synchronized fun updateReportDelay(reportDelay: Long) {
         stop()
         this.reportDelay = reportDelay
         start()
     }
 
     private fun processScanResult(result: ScanResult) {
+        val received = result.timestampNanos / 1_000_000L
+        if (SystemClock.elapsedRealtime() - received !in 0L..timeoutDuration.inWholeMilliseconds) return
         val macAddress = MacAddress(result.device.address)
 
         if (rejectedRandomMac.contains(macAddress)) return
@@ -213,7 +217,8 @@ class BLEManager(
 
         val deviceMac = resolveDeviceMac(macAddress)
         if (deviceMac != null) {
-            handleResolvedAppleBudsAdvertisement(deviceMac, manufacturerData)
+            if (received < (lastSeenMap[deviceMac] ?: 0L)) return
+            handleResolvedAppleBudsAdvertisement(deviceMac, manufacturerData, received)
             return
         }
 
@@ -250,9 +255,10 @@ class BLEManager(
     @Suppress("unused", "UnusedVariable")
     private fun handleResolvedAppleBudsAdvertisement(
         publicMac: MacAddress,
-        data: ByteArray
+        data: ByteArray,
+        received: Long
     ) {
-        lastSeenMap[publicMac] = System.currentTimeMillis()
+        if (data.size < 27 || data[0].toInt() != 7 || data[2].toInt() != 1) return
         val encrypted = data.copyOfRange(data.size - 16, data.size)
 
         val plaintext = try {
@@ -266,8 +272,9 @@ class BLEManager(
         }
 
         if (plaintext == null) {
-            Log.e(TAG, "decrypted data is null for device ${publicMac.toRedactedString()}")
+            return
         }
+        lastSeenMap[publicMac] = received
 
         val paired = data[2].toInt() == 1
         val modelId = ((data[3].toInt() and 0xFF) shl 8) or (data[4].toInt() and 0xFF)
@@ -296,7 +303,7 @@ class BLEManager(
                 BatteryComponent.RIGHT to rightByteIndex
             )) {
                 val raw = plaintext[index].toInt() and 0xFF
-                if (raw == 0xFF) continue
+                if ((raw and 0x7F) > 100) continue
                 val charging = raw and 0x80 != 0
                 add(
                     Battery(
@@ -321,10 +328,10 @@ class BLEManager(
             val updates = batteries.associateBy { it.component }
             val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
 
-            val budInCase = batteries.find { it.component == BatteryComponent.LEFT }?.status != BatteryStatus.CHARGING ||
-                    batteries.find { it.component == BatteryComponent.LEFT }?.status != BatteryStatus.OPTIMIZED_CHARGING ||
-                    batteries.find { it.component == BatteryComponent.RIGHT }?.status != BatteryStatus.CHARGING ||
-                    batteries.find { it.component == BatteryComponent.RIGHT }?.status != BatteryStatus.OPTIMIZED_CHARGING
+            val budInCase = batteries.any {
+                it.component != BatteryComponent.CASE &&
+                    (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING)
+            }
 
             device.updateState { state ->
                 state.copy(
@@ -374,9 +381,7 @@ class BLEManager(
                 }
             }
 
-            if (device.connectionState.value == ConnectionState.DISCONNECTED) {
-                device.updateConnectionState(ConnectionState.AVAILABLE)
-            }
+            device.markAvailable()
 
             if (device.connectionState.value != ConnectionState.CONNECTED) {
                 val leftCharging = batteries.any { it.component == BatteryComponent.LEFT && it.status == BatteryStatus.CHARGING }
@@ -454,7 +459,7 @@ class BLEManager(
                             BatteryComponent.RIGHT to 5
                         )) {
                             val raw = plaintext[index].toInt() and 0xFF
-                            if (raw == 0xFF) continue
+                            if ((raw and 0x7F) > 100) continue
                             val charging = raw and 0x80 != 0
                             add(
                                 Battery(
@@ -506,7 +511,7 @@ class BLEManager(
         }
     }
 
-    fun getCandidateDevicesForProxConnect(): List<Pair<AppleDevice, AccessoryState>> {
+    @Synchronized fun getCandidateDevicesForProxConnect(): List<Pair<AppleDevice, AccessoryState>> {
         val now = SystemClock.elapsedRealtime()
         return getDevices().values
             .filterIsInstance<AppleDevice>()

@@ -72,6 +72,7 @@ class AppleViewModel(
 ) : ViewModel(), DeviceViewModel {
     val billingManager = BillingManager
 
+    val controls get() = device.aacp
     val events = device.events
 
     private var attObserveJob: Job? = null

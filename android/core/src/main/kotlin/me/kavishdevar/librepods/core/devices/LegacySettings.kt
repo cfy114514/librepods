@@ -1,0 +1,34 @@
+package me.kavishdevar.librepods.core.devices
+
+import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.data.StemShortcutCodec
+import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.data.batteryHistoryIdentity
+
+/** Import user choices only for the previous selected device. Never replay keys or device reports. */
+fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
+    val owner = batteryHistoryIdentity(values["mac_address"] as? String) ?: return null
+    if (owner != batteryHistoryIdentity(peer)) return null
+    val defaults = AppleSettings()
+    fun flag(name: String, fallback: Boolean) = values[name] as? Boolean ?: fallback
+    fun shortcut(side: StemShortcutSide) = (values[side.targetKey] as? String)
+        ?.takeIf { StemShortcutCodec.decode(it) != null }
+    fun action(side: StemShortcutSide): StemAction = when (values[side.actionKey]) {
+        "DIGITAL_ASSISTANT" -> StemAction.DIGITAL_ASSISTANT
+        "CUSTOM_SHORTCUT" if shortcut(side) != null -> StemAction.CUSTOM_SHORTCUT
+        else -> StemAction.CYCLE_listening_mode_MODES
+    }
+    return defaults.copy(
+        showBatteryHistory = flag("show_battery_history", true),
+        batteryHistoryDays = (values["battery_history_days"] as? Int)?.coerceIn(1, 30) ?: 7,
+        earDetectionEnabled = flag("automatic_ear_detection", defaults.earDetectionEnabled),
+        disconnectWhenNotWearing = flag("disconnect_when_not_wearing", false),
+        headGesturesEnabled = flag("head_gestures", defaults.headGesturesEnabled),
+        conversationAwarenessPauseMusicEnabled = flag("conversational_awareness_pause_music", false),
+        relativeConversationAwarenessVolumeEnabled = flag("relative_conversational_awareness_volume", true),
+        leftLongPressAction = action(StemShortcutSide.LEFT),
+        rightLongPressAction = action(StemShortcutSide.RIGHT),
+        leftShortcut = shortcut(StemShortcutSide.LEFT),
+        rightShortcut = shortcut(StemShortcutSide.RIGHT)
+    )
+}
