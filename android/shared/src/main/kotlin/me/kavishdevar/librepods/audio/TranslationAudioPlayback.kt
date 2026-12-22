@@ -15,12 +15,11 @@ import java.io.InputStream
 /** Plays one completed local synthesis to the explicitly selected output, then releases it. */
 internal class TranslationAudioPlayback(private val context: Context) {
     @SuppressLint("MissingPermission")
-    fun selectDevice(output: TranslationOutput): AudioDeviceInfo {
+    fun selectDevice(output: TranslationOutput, address: String?): AudioDeviceInfo {
         val manager = context.getSystemService(AudioManager::class.java)
-        val address = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("mac_address", "") ?: ""
         return manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
             when (output) {
-                TranslationOutput.AIRPODS -> address.isNotEmpty() && it.address.equals(address, true) &&
+                TranslationOutput.AIRPODS -> !address.isNullOrBlank() && it.address.equals(address, true) &&
                     it.type in listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET)
                 TranslationOutput.SPEAKER -> it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 TranslationOutput.CAPTIONS -> false

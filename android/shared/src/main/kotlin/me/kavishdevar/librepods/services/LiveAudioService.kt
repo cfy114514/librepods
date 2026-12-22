@@ -21,7 +21,6 @@ import android.os.Build
 import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import me.kavishdevar.librepods.MainActivity
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.CaptureLease
 import me.kavishdevar.librepods.audio.microphoneOwnership
@@ -72,7 +71,11 @@ internal enum class LiveAudioFeature(
     }
 
     fun intent(context: Context, action: String, id: Long): Intent =
-        Intent(context, service).setAction(action).putExtra("session", id)
+        Intent(context, service).setAction(action).putExtra("session", id).apply {
+            // Extras do not participate in PendingIntent identity. A stale notification must
+            // never gain the right to stop a later recording.
+            identifier = "$action/$id"
+        }
 }
 
 abstract class LiveAudioService internal constructor(private val feature: LiveAudioFeature) : Service() {
@@ -82,6 +85,8 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
     protected abstract fun routeLost()
     protected open fun becomingNoisy() = routeLost()
     private var callbacksRegistered = false
+    protected var latestCommandId = 0
+        private set
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) = becomingNoisy()
     }
@@ -94,18 +99,23 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(AudioManager::class.java)
-        registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED)
-        audioManager.registerAudioDeviceCallback(devices, mainHandler)
-        callbacksRegistered = true
+        try {
+            registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), RECEIVER_NOT_EXPORTED)
+            audioManager.registerAudioDeviceCallback(devices, mainHandler)
+            callbacksRegistered = true
+        } catch (_: RuntimeException) {
+            runCatching { unregisterReceiver(noisy) }
+            // Refuse capture if we cannot track the selected output.
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    protected fun unregisterRouteCallbacks(ignoreReceiverFailure: Boolean = false) {
-        if (ignoreReceiverFailure) runCatching { unregisterReceiver(noisy) }
-        else if (callbacksRegistered) unregisterReceiver(noisy) else return
-        audioManager.unregisterAudioDeviceCallback(devices)
+    protected fun unregisterRouteCallbacks() {
+        if (!callbacksRegistered) return
         callbacksRegistered = false
+        runCatching { unregisterReceiver(noisy) }
+        runCatching { audioManager.unregisterAudioDeviceCallback(devices) }
     }
 
     private var speechFocus: AudioFocusRequest? = null
@@ -122,11 +132,10 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
         return audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
-    protected fun releaseSpeechFocus(ignoreFailure: Boolean = false) {
+    protected fun releaseSpeechFocus() {
         val request = speechFocus ?: return
-        if (ignoreFailure) runCatching { audioManager.abandonAudioFocusRequest(request) }
-        else audioManager.abandonAudioFocusRequest(request)
         speechFocus = null
+        runCatching { audioManager.abandonAudioFocusRequest(request) }
     }
 
     private enum class State { STOPPED, STARTING, ACTIVE }
@@ -145,6 +154,9 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
         intent: Intent?, startId: Int, find: (Long) -> T?, finish: (T) -> Unit,
         permissionFailure: (T) -> Unit, currentLease: () -> T?, stop: () -> Unit
     ): T? {
+        // A notification stop (even a stale one) increments the Android start ID. Cleanup
+        // using only the original start ID can leave an idle Service alive indefinitely.
+        latestCommandId = startId
         val id = intent?.getLongExtra("session", -1) ?: -1L
         if (state == State.STOPPED) {
             try {
@@ -170,6 +182,11 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
         val session = find(id)
         if (intent?.action != feature.startAction || session == null || !session.active) {
             if (session != null && microphoneOwnership.cancelPending(session)) finish(session)
+        } else if (!callbacksRegistered) {
+            if (microphoneOwnership.cancelPending(session)) {
+                permissionFailure(session)
+                finish(session)
+            }
         } else if (microphoneOwnership.claim(session)) {
             return session
         }
@@ -177,16 +194,17 @@ abstract class LiveAudioService internal constructor(private val feature: LiveAu
         return null
     }
 
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     protected fun showForeground(id: Long, activeType: Int?) {
         val title = getString(feature.title)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(feature.channel, title, NotificationManager.IMPORTANCE_LOW))
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val stop = PendingIntent.getService(this, feature.stopRequest, feature.intent(this, feature.stopAction, id), flags)
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), flags)
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(this, 0, it, flags)
+        }
         val notification = NotificationCompat.Builder(this, feature.channel)
-            .setSmallIcon(R.drawable.airpods).setContentTitle(title)
+            .setSmallIcon(R.drawable.ic_live_audio).setContentTitle(title)
             .setContentText(getString(if (activeType == null) feature.starting else feature.active))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(0, getString(R.string.live_listen_stop), stop).build()

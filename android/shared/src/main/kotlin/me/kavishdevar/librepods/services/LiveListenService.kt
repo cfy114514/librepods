@@ -47,13 +47,13 @@ class LiveListenService : LiveAudioService(feature) {
                 if (lease === session) stopCapture(LiveListenError.FOCUS_LOST)
             }
             if (!granted) throw AudioRelayException(LiveListenError.FOCUS_LOST)
-            worker = Thread({ runRelay(session, startId) }, "LibrePods-LiveListen").apply {
+            worker = Thread({ runRelay(session) }, "LibrePods-LiveListen").apply {
                 isDaemon = true
                 start()
             }
         } catch (e: Exception) {
             session.stop(relayError(e))
-            finishOnMain(session, startId)
+            finishOnMain(session)
         }
         return START_NOT_STICKY
     }
@@ -65,7 +65,7 @@ class LiveListenService : LiveAudioService(feature) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun runRelay(session: LiveListenSessions.Lease, startId: Int) {
+    private fun runRelay(session: LiveListenSessions.Lease) {
         var recorder: AudioRecord? = null
         var player: AudioTrack? = null
         var routing: AudioRouting.OnRoutingChangedListener? = null
@@ -73,7 +73,7 @@ class LiveListenService : LiveAudioService(feature) {
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             if (!session.active) return
-            val address = getSharedPreferences("settings", MODE_PRIVATE).getString("mac_address", "") ?: ""
+            val address = session.address
             val output = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
                 address.isNotBlank() && it.address.equals(address, ignoreCase = true) &&
                     (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
@@ -156,13 +156,13 @@ class LiveListenService : LiveAudioService(feature) {
             runCatching { recorder?.release() }
             runCatching { player?.release() }
             // Release the global lease only after both native audio resources are gone.
-            mainHandler.post { finishOnMain(session, startId) }
+            mainHandler.post { finishOnMain(session) }
         }
     }
 
-    private fun finishOnMain(session: LiveListenSessions.Lease, startId: Int) {
+    private fun finishOnMain(session: LiveListenSessions.Lease) {
         if (lease === session) {
-            releaseSpeechFocus(ignoreFailure = true)
+            releaseSpeechFocus()
             lease = null
             routedOutputId = null
             worker = null
@@ -170,7 +170,7 @@ class LiveListenService : LiveAudioService(feature) {
         }
         microphoneOwnership.release(session)
         sessions.finish(session)
-        stopSelf(startId)
+        stopSelf(latestCommandId)
     }
 
     private fun stopCapture(reason: LiveListenError? = null) {
@@ -201,9 +201,13 @@ class LiveListenService : LiveAudioService(feature) {
         private const val SAMPLE_RATE = 48000
         private const val CHUNK_SAMPLES = 480
 
-        fun start(context: Context) = feature.start(context, { sessions.begin() }, bluetooth = true,
+        fun start(context: Context, address: String) = feature.start(context, { sessions.begin(address) }, bluetooth = true,
             reject = { session, error ->
-                session.stop(if (error == CaptureStartError.BUSY) LiveListenError.MICROPHONE_BUSY else LiveListenError.PERMISSION)
+                session.stop(when (error) {
+                    CaptureStartError.BUSY -> LiveListenError.MICROPHONE_BUSY
+                    CaptureStartError.PERMISSION -> LiveListenError.PERMISSION
+                    CaptureStartError.SERVICE -> LiveListenError.INITIALIZATION
+                })
             }, finish = { sessions.finish(it) })
 
         fun stop(context: Context) = feature.stop(context, { sessions.stop() }, { sessions.finish(it) })

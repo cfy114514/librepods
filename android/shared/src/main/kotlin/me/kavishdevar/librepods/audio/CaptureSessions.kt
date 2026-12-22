@@ -9,9 +9,13 @@ internal enum class CapturePhase { IDLE, STARTING, LISTENING, STOPPING }
 internal abstract class CaptureSessions<L : CaptureLease, S>(initial: S) {
     protected var current: L? = null
         private set
-    private var nextId = 0L
+    private var nextId = kotlin.random.Random.nextLong(1, Long.MAX_VALUE / 2)
     private val mutableState = MutableStateFlow(initial)
     val state = mutableState.asStateFlow()
+
+    @Synchronized protected fun updateIdle(transform: (S) -> S) {
+        if (current == null) mutableState.value = transform(mutableState.value)
+    }
 
     @Synchronized protected fun startSession(create: (Long) -> L, starting: () -> S): L? {
         if (current != null) return null

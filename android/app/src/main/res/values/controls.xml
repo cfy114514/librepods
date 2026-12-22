@@ -62,4 +62,17 @@
     <string name="permissions_grant_all">Grant all</string>
     <string name="permissions_continue">Continue</string>
     <string name="permission_overlay_unavailable">Open system settings to allow LibrePods to display over other apps.</string>
+    <string name="live_audio_title">Phone microphone</string>
+    <string name="live_audio_target">Headphones</string>
+    <string name="live_audio_output">Translation output</string>
+    <string name="live_audio_permission">Allow microphone access in app permissions to start.</string>
+    <string name="translation_speaker_warning">People nearby will hear the translation through your phone speaker.</string>
+    <string name="translation_clear">Clear subtitles</string>
+    <string name="translation_captions">Subtitles</string>
+    <string name="translation_settings_unavailable">The system could not open these settings.</string>
+    <string name="translation_swap">Swap languages</string>
+    <string name="translation_tools">Language services</string>
+    <string name="live_audio_applying">Awaiting microphone access…</string>
+    <string name="privacy_audio_title">Microphone, recordings and captions</string>
+    <string name="privacy_audio_content">Live Listen sends sound from the phone microphone to the selected headphones. Live Translation uses the installed on-device recognition, translation and speech services. LibrePods keeps up to 12 recent sentences in memory and does not save a conversation file. You can stop either feature from its page or notification. The separate recorder saves audio from your earbuds as WAV files in private app storage.</string>
 </resources>

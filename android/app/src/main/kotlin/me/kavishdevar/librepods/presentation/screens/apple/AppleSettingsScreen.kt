@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
@@ -111,6 +112,8 @@ fun AppleSettingsRoute(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    navigateToLiveListen: () -> Unit,
+    navigateToLiveTranslation: () -> Unit,
     navigateToDebugScreen: () -> Unit,
     navigateToHeartRateScreen: () -> Unit,
     navigateToOverlaySettings: () -> Unit,
@@ -150,6 +153,8 @@ fun AppleSettingsRoute(
         navigateToCallControlScreen = navigateToCallControlScreen,
         navigateToMicrophoneSettings = navigateToMicrophoneSettings,
         navigateToRecordingScreen = navigateToRecordingScreen,
+        navigateToLiveListen = navigateToLiveListen,
+        navigateToLiveTranslation = navigateToLiveTranslation,
         navigateToHeartRateScreen = navigateToHeartRateScreen,
         navigateToDebugScreen = navigateToDebugScreen,
         navigateToOverlaySettings = navigateToOverlaySettings,
@@ -193,6 +198,8 @@ fun AppleSettingsScreen(
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
+    navigateToLiveListen: () -> Unit,
+    navigateToLiveTranslation: () -> Unit,
     navigateToHeartRateScreen: () -> Unit,
     navigateToDebugScreen: () -> Unit,
     navigateToOverlaySettings: () -> Unit,
@@ -381,6 +388,11 @@ fun AppleSettingsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "live_audio") {
+                Spacer(modifier = Modifier.height(16.dp))
+                LiveAudioLinks(navigateToLiveListen, navigateToLiveTranslation)
             }
 
             if ((metadata.firmwareMajor ?: 0) >= 8) {
@@ -720,6 +732,8 @@ fun AppleSettingsScreenPreviewApple() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            navigateToLiveListen = {},
+            navigateToLiveTranslation = {},
             navigateToHeartRateScreen = {},
             navigateToDebugScreen = {},
             navigateToOverlaySettings = {},
@@ -760,6 +774,8 @@ fun AppleSettingsScreenPreviewMaterial() {
             navigateToCallControlScreen = {},
             navigateToMicrophoneSettings = {},
             navigateToRecordingScreen = {},
+            navigateToLiveListen = {},
+            navigateToLiveTranslation = {},
             navigateToHeartRateScreen = {},
             navigateToDebugScreen = {},
             navigateToOverlaySettings = {},

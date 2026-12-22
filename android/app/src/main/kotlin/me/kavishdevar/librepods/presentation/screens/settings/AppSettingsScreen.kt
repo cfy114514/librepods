@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.settings
 
+import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import android.content.Intent
 import android.net.Uri
@@ -90,6 +91,8 @@ fun AppSettingsScreen(
     navigateBack: (() -> Unit)?,
     navigateToPurchase: () -> Unit,
     navigateToOpenSourceLicenses: () -> Unit,
+    navigateToLiveListen: () -> Unit,
+    navigateToLiveTranslation: () -> Unit,
     navigateToReleaseNotesScreen: () -> Unit,
     navigateToBleSettingsScreen: () -> Unit,
     navigateToAppAppearanceScreen: () -> Unit,
@@ -171,6 +174,9 @@ fun AppSettingsScreen(
                     )
                 }
             }
+
+            LiveAudioLinks(navigateToLiveListen, navigateToLiveTranslation)
+            Spacer(modifier = Modifier.height(16.dp))
 
             if (state.state.hasConnectedToAACP) {
                 StyledListItem(

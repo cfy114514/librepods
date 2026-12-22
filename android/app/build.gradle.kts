@@ -65,6 +65,13 @@ kotlin {
 }
 
 android {
+    sourceSets {
+        getByName("main") {
+            kotlin.srcDir("../shared/src/main/kotlin")
+            res.directories += "../shared/src/main/res"
+        }
+        getByName("test").kotlin.srcDir("../shared/src/test/kotlin")
+    }
     signingConfigs {
         if (releaseSigningAvailable) {
             create("release") {

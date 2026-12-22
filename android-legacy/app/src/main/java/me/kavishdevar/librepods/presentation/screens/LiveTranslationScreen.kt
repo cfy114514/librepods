@@ -64,7 +64,8 @@ fun LiveTranslationScreen() {
         finally { loading = false }
     }
     val microphone = rememberMicrophoneStart<Pair<TranslationPair, TranslationOutput>> { (pair, mode) ->
-        LiveTranslationService.start(context, pair, mode)
+        val address = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getString("mac_address", null)
+        LiveTranslationService.start(context, pair, mode, address)
     }
     ScrollableSettingsPage {
         Text(stringResource(R.string.translation_description), style = MaterialTheme.typography.bodyMedium)

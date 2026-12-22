@@ -16,19 +16,23 @@ internal data class TranslationState(
     val phase: TranslationPhase = TranslationPhase.IDLE,
     val pair: TranslationPair? = null, val output: TranslationOutput = TranslationOutput.AIRPODS,
     val partial: String = "", val lines: List<TranslationLine> = emptyList(),
-    val error: TranslationError? = null, val skipped: Int = 0
+    val error: TranslationError? = null, val skipped: Int = 0, val address: String? = null
 )
 
 internal class TranslationSessions : CaptureSessions<TranslationSessions.Lease, TranslationState>(TranslationState()) {
-    class Lease internal constructor(override val id: Long, val pair: TranslationPair, val output: TranslationOutput) : CaptureLease {
+    class Lease internal constructor(override val id: Long, val pair: TranslationPair, val output: TranslationOutput, val address: String?) : CaptureLease {
         @Volatile override var active = true
             internal set
     }
 
-    fun begin(pair: TranslationPair, output: TranslationOutput): Lease? {
+    fun begin(pair: TranslationPair, output: TranslationOutput, address: String? = null): Lease? {
         if (pair.source.isBlank() || pair.target.isBlank() || pair.source == pair.target) return null
-        return startSession({ Lease(it, pair, output) }) { TranslationState(CapturePhase.STARTING, pair, output) }
+        val target = address.takeIf { output == TranslationOutput.AIRPODS }
+        return startSession({ Lease(it, pair, output, target) }) {
+            TranslationState(CapturePhase.STARTING, pair, output, address = target)
+        }
     }
+    fun clearTranscript() = updateIdle { it.copy(lines = emptyList(), skipped = 0, partial = "") }
     fun listening(lease: Lease) = updateActive(lease) { it.copy(phase = CapturePhase.LISTENING) }
     fun partial(lease: Lease, text: String) = updateActive(lease) { it.copy(partial = text.take(1000)) }
     fun addLine(lease: Lease, line: TranslationLine) = updateActive(lease) {
@@ -45,7 +49,7 @@ internal class TranslationSessions : CaptureSessions<TranslationSessions.Lease, 
         }
     fun finish(lease: Lease) = finishSession(lease) {
         lease.active = false
-        it.copy(phase = CapturePhase.IDLE, partial = "")
+        it.copy(phase = CapturePhase.IDLE, partial = "", address = null)
     }
 }
 

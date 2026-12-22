@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.navigation
 
+import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
+import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
@@ -150,6 +152,8 @@ fun RenderScreenContent(
                 navigateToCallControlScreen = { navigate(Screen.CallControl(screen.macAddress, it)) },
                 navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings(screen.macAddress)) },
                 navigateToRecordingScreen = { navigate(Screen.Recording(screen.macAddress)) },
+                navigateToLiveListen = { navigate(Screen.LiveListen(screen.macAddress)) },
+                navigateToLiveTranslation = { navigate(Screen.LiveTranslation(screen.macAddress)) },
                 navigateToHeartRateScreen = { navigate(Screen.HeartRate(screen.macAddress)) },
                 navigateToDebugScreen = { navigate(Screen.Debug(screen.macAddress)) },
                 navigateToOverlaySettings = { navigate(Screen.OverlaySettings(screen.macAddress)) },
@@ -170,6 +174,9 @@ fun RenderScreenContent(
             )
         }
 
+        is Screen.LiveListen -> LiveListenScreen(screen.initialDevice, devices, navigateBack)
+        is Screen.LiveTranslation -> LiveTranslationScreen(screen.initialDevice, devices, navigateBack)
+
         Screen.AppSettings -> {
             val factory = viewModelFactory {
                 initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
@@ -180,6 +187,8 @@ fun RenderScreenContent(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase,
+                navigateToLiveListen = { navigate(Screen.LiveListen()) },
+                navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
                 navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },

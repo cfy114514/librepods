@@ -62,4 +62,17 @@
     <string name="permissions_grant_all">全部授权</string>
     <string name="permissions_continue">继续</string>
     <string name="permission_overlay_unavailable">请前往系统设置，允许 LibrePods 在其他应用上层显示。</string>
+    <string name="live_audio_title">手机麦克风</string>
+    <string name="live_audio_target">播放耳机</string>
+    <string name="live_audio_output">译文输出</string>
+    <string name="live_audio_permission">请在应用权限中允许使用麦克风。</string>
+    <string name="translation_speaker_warning">译文将通过手机扬声器播放，周围的人也能听到。</string>
+    <string name="translation_clear">清除字幕</string>
+    <string name="translation_captions">字幕</string>
+    <string name="translation_settings_unavailable">系统无法打开此设置。</string>
+    <string name="translation_swap">交换语言</string>
+    <string name="translation_tools">语言服务</string>
+    <string name="live_audio_applying">正在等待麦克风授权…</string>
+    <string name="privacy_audio_title">麦克风、录音与字幕</string>
+    <string name="privacy_audio_content">实时聆听将手机麦克风采集的声音传到选中的耳机。实时翻译使用设备上已安装的本地识别、翻译和朗读服务。LibrePods 在内存中保留最近的 12 句字幕，不保存对话文件。两项功能都可从对应页面或通知中停止。单独的录音功能会把耳机采集的声音保存为应用私有目录中的 WAV 文件。</string>
 </resources>

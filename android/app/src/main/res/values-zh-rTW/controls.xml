@@ -62,4 +62,17 @@
     <string name="permissions_grant_all">全部授權</string>
     <string name="permissions_continue">繼續</string>
     <string name="permission_overlay_unavailable">請在系統設定中允許 LibrePods 顯示在其他應用程式上方。</string>
+    <string name="live_audio_title">手機麥克風</string>
+    <string name="live_audio_target">播放耳機</string>
+    <string name="live_audio_output">譯文輸出</string>
+    <string name="live_audio_permission">請在應用程式權限中允許使用麥克風。</string>
+    <string name="translation_speaker_warning">譯文將透過手機揚聲器播放，周圍的人也能聽到。</string>
+    <string name="translation_clear">清除字幕</string>
+    <string name="translation_captions">字幕</string>
+    <string name="translation_settings_unavailable">系統無法開啟此設定。</string>
+    <string name="translation_swap">交換語言</string>
+    <string name="translation_tools">語言服務</string>
+    <string name="live_audio_applying">正在等待麥克風授權…</string>
+    <string name="privacy_audio_title">麥克風、錄音與字幕</string>
+    <string name="privacy_audio_content">即時聆聽會將手機麥克風擷取的聲音傳送至所選耳機。即時翻譯使用裝置上已安裝的本機辨識、翻譯與朗讀服務。LibrePods 在記憶體中保留最近 12 句字幕，不會儲存對話檔案。兩項功能都能從對應頁面或通知停止。獨立的錄音功能會將耳機錄製的聲音儲存為應用程式私人目錄中的 WAV 檔案。</string>
 </resources>

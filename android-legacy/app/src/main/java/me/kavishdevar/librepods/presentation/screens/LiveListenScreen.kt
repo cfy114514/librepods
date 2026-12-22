@@ -31,9 +31,9 @@ fun LiveListenScreen() {
     val preferences = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     val state by LiveListenController.state.collectAsState()
     var gain by remember { mutableFloatStateOf(preferences.getFloat("live_listen_gain", 1f).takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f) }
-    val microphone = rememberMicrophoneStart(Unit) {
+    val microphone = rememberMicrophoneStart<Unit> {
         LiveListenController.gain = gain
-        LiveListenService.start(context)
+        LiveListenService.start(context, preferences.getString("mac_address", null).orEmpty())
     }
     ScrollableSettingsPage {
         Text(stringResource(R.string.live_listen_description), style = MaterialTheme.typography.bodyMedium)
@@ -88,16 +88,16 @@ fun LiveListenScreen() {
 
 internal class MicrophoneStart<T>(val denied: Boolean, val start: (T) -> Unit)
 
-/** A permission dialog can outlive the screen. Each service decides whether a restored grant may start it. */
+/** A permission dialog can outlive the screen. Never start a capture on a restored grant. */
 @Composable
-internal fun <T : Any> rememberMicrophoneStart(restoredRequest: T? = null, onStart: (T) -> Unit): MicrophoneStart<T> {
+internal fun <T : Any> rememberMicrophoneStart(onStart: (T) -> Unit): MicrophoneStart<T> {
     val context = LocalContext.current
     var denied by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<T?>(null) }
     val permission = Manifest.permission.RECORD_AUDIO
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
-        val request = pending ?: restoredRequest
+        val request = pending
         pending = null
         if (granted && request != null) onStart(request)
     }

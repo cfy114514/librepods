@@ -31,6 +31,12 @@ sealed interface Screen: NavKey {
     data object AppSettings: Screen
 
     @Serializable
+    data class LiveListen(val initialDevice: MacAddress? = null) : Screen
+
+    @Serializable
+    data class LiveTranslation(val initialDevice: MacAddress? = null) : Screen
+
+    @Serializable
     data class HeadTracking(
         override val macAddress: MacAddress
     ): DeviceScreen

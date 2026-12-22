@@ -71,7 +71,6 @@ class LiveTranslationService : LiveAudioService(feature) {
     private var recognitionFailures = 0
     private var cleanupStarted = false
     private var destroyed = false
-    private var startCommandId = 0
     private val sentences = TranslationSentenceQueue()
     private var speechIntent: Intent? = null
     override val routedOutputId get() = playbackDevice?.id
@@ -86,7 +85,6 @@ class LiveTranslationService : LiveAudioService(feature) {
             permissionFailure = { sessions.stop(it, TranslationError.PERMISSION) },
             currentLease = { lease }, stop = { requestStop() }) ?: return START_NOT_STICKY
         lease = session
-        startCommandId = startId
         initialization = launchTranslation({ if (it is SecurityException) TranslationError.PERMISSION else TranslationError.SERVICE }) {
             if (!hasCapturePermissions(session.output == TranslationOutput.AIRPODS))
                 throw TranslationException(TranslationError.PERMISSION)
@@ -110,7 +108,7 @@ class LiveTranslationService : LiveAudioService(feature) {
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             withTimeout(10_000) { checkSpeechLanguage(session.pair.source) }
             if (session.output != TranslationOutput.CAPTIONS) {
-                playbackDevice = TranslationAudioPlayback(this).selectDevice(session.output)
+                playbackDevice = TranslationAudioPlayback(this).selectDevice(session.output, session.address)
                 withTimeout(10_000) { initializeVoice(session.pair.target) }
                 val granted = requestSpeechFocus {
                     if (lease === session) requestStop(TranslationError.AUDIO)
@@ -340,7 +338,6 @@ class LiveTranslationService : LiveAudioService(feature) {
             releaseSpeechFocus()
             sentences.clear()
             removeForeground()
-            val finishedStartId = startCommandId
             lease = null
             initialization = null
             processing = null
@@ -349,7 +346,7 @@ class LiveTranslationService : LiveAudioService(feature) {
             cleanupStarted = false
             recognitionTurns.resume()
             microphoneOwnership.release(session)
-            if (!destroyed) stopSelf(finishedStartId)
+            if (!destroyed) stopSelf(latestCommandId)
             sessions.finish(session)
             // A new start may reach this same instance before Android destroys it.
             if (destroyed) scope.cancel()
@@ -365,7 +362,7 @@ class LiveTranslationService : LiveAudioService(feature) {
             scope.cancel()
             removeForeground()
         }
-        unregisterRouteCallbacks(ignoreReceiverFailure = true)
+        unregisterRouteCallbacks()
         super.onDestroy()
     }
 
@@ -373,8 +370,8 @@ class LiveTranslationService : LiveAudioService(feature) {
         private val feature = LiveAudioFeature.TRANSLATION
         private val sessions get() = LiveTranslationController.sessions
 
-        internal fun start(context: Context, pair: TranslationPair, output: TranslationOutput) =
-            feature.start(context, { sessions.begin(pair, output) }, bluetooth = output == TranslationOutput.AIRPODS,
+        internal fun start(context: Context, pair: TranslationPair, output: TranslationOutput, address: String?) =
+            feature.start(context, { sessions.begin(pair, output, address) }, bluetooth = output == TranslationOutput.AIRPODS,
                 reject = { session, error -> sessions.stop(session, when (error) {
                     CaptureStartError.BUSY -> TranslationError.MICROPHONE_BUSY
                     CaptureStartError.PERMISSION -> TranslationError.PERMISSION

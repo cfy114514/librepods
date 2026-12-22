@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission
@@ -130,6 +133,14 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".services.LiveListenService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|shortService" />
+        <service
+            android:name=".services.LiveTranslationService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback|shortService" />
         <service
             android:name=".services.LibrePodsService"
             android:enabled="true"

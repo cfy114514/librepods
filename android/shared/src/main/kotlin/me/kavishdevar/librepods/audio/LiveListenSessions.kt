@@ -5,11 +5,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal typealias LiveListenPhase = CapturePhase
 internal data class LiveListenState(
     val phase: LiveListenPhase = LiveListenPhase.IDLE,
-    val error: LiveListenError? = null
+    val error: LiveListenError? = null,
+    val address: String? = null
 )
 
 internal class LiveListenSessions : CaptureSessions<LiveListenSessions.Lease, LiveListenState>(LiveListenState()) {
-    internal class Lease(override val id: Long) : CaptureLease {
+    internal class Lease(override val id: Long, val address: String) : CaptureLease {
         private val running = AtomicBoolean(true)
         override val active: Boolean get() = running.get()
         @Volatile var error: LiveListenError? = null
@@ -20,14 +21,16 @@ internal class LiveListenSessions : CaptureSessions<LiveListenSessions.Lease, Li
         }
     }
 
-    fun begin(): Lease? = startSession(::Lease) { LiveListenState(CapturePhase.STARTING) }
+    fun begin(address: String = ""): Lease? = startSession({ Lease(it, address) }) {
+        LiveListenState(CapturePhase.STARTING, address = address)
+    }
 
-    fun listening(lease: Lease) = updateActive(lease) { LiveListenState(CapturePhase.LISTENING) }
+    fun listening(lease: Lease) = updateActive(lease) { it.copy(phase = CapturePhase.LISTENING) }
 
     @Synchronized fun stop(lease: Lease? = null, reason: LiveListenError? = null): Lease? =
         stopSession(lease ?: current) { session, _ ->
             session.stop(reason)
-            LiveListenState(CapturePhase.STOPPING)
+            LiveListenState(CapturePhase.STOPPING, address = session.address)
         }?.let { current }
 
     fun finish(lease: Lease) = finishSession(lease) { LiveListenState(error = lease.error) }

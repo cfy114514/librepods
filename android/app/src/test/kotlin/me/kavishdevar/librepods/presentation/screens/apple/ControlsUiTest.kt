@@ -1,5 +1,13 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
+import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
+import me.kavishdevar.librepods.translation.TranslationPair
+import me.kavishdevar.librepods.translation.TranslationOutput
+import me.kavishdevar.librepods.translation.TranslationLine
+import me.kavishdevar.librepods.translation.LiveTranslationController
+import me.kavishdevar.librepods.audio.CapturePhase
+import me.kavishdevar.librepods.audio.LiveListenController
 import me.kavishdevar.librepods.presentation.activities.WidgetDevicePickerContent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import android.Manifest
@@ -149,6 +157,8 @@ class ControlsUiTest {
                     navigateToCallControlScreen = {},
                     navigateToMicrophoneSettings = {},
                     navigateToRecordingScreen = {},
+                    navigateToLiveListen = {},
+                    navigateToLiveTranslation = {},
                     navigateToHeartRateScreen = {},
                     navigateToDebugScreen = {},
                     navigateToOverlaySettings = {},
@@ -220,6 +230,81 @@ class ControlsUiTest {
         }
         compose.onNodeWithText(activity.getString(R.string.recorder_storage_failed)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.recorder_start)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun liveListenChangingGainDoesNotAcquireTheMicrophone() {
+        val context = RuntimeEnvironment.getApplication()
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        val peer = adapter.getRemoteDevice("00:11:22:33:44:55")
+        val device = AppleDevice(context, adapter, peer, ConnectionState.DISCONNECTED)
+        val address = MacAddress(peer.address)
+        try {
+            render(DesignSystem.Apple) {
+                LiveListenScreen(address, mapOf(address to device), null)
+            }
+            compose.onNodeWithText(address.toRedactedString()).performScrollTo().assertIsDisplayed()
+            snapshot("live-listen")
+            compose.onNodeWithText("0.5×").performScrollTo().performClick()
+            compose.runOnIdle {
+                assertEquals(0.5f, LiveListenController.gain)
+                assertEquals(CapturePhase.IDLE, LiveListenController.state.value.phase)
+            }
+        } finally {
+            device.aacp.stopMonitoring()
+            LiveListenController.gain = 1f
+        }
+    }
+
+    @Test fun liveTranslationWithNoModelsCanRefreshAndNeverStartsByItself() {
+        val installed = listOf(TranslationPair("en", "zh"), TranslationPair("zh", "en"))
+        var available = emptyList<TranslationPair>()
+        render { LiveTranslationScreen(null, emptyMap(), null) { available } }
+        val activity = controller.get()
+        fun node(id: Int) = compose.onNodeWithText(activity.getString(id))
+        node(R.string.translation_no_translator).performScrollTo().assertIsDisplayed()
+        node(R.string.translation_swap).assertDoesNotExist()
+        available = installed
+        node(R.string.translation_refresh).performScrollTo().performClick()
+        node(R.string.translation_swap).performScrollTo().performClick()
+        node(R.string.translation_speaker_warning).assertDoesNotExist()
+        node(R.string.translation_output_speaker).performScrollTo().performClick()
+        node(R.string.translation_speaker_warning).performScrollTo().assertIsDisplayed()
+        node(R.string.translation_output_airpods).performScrollTo().performClick()
+        node(R.string.live_listen_no_headphones).performScrollTo().assertIsDisplayed()
+        node(R.string.translation_output_captions).performScrollTo().performClick()
+        node(R.string.live_listen_no_headphones).assertDoesNotExist()
+        assertEquals(CapturePhase.IDLE, LiveTranslationController.state.value.phase)
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun liveTranslationShowsThenClearsCompletedSubtitles() {
+        val sessions = LiveTranslationController.sessions
+        val pair = TranslationPair("en", "zh")
+        val session = sessions.begin(pair, TranslationOutput.CAPTIONS)!!
+        sessions.listening(session)
+        sessions.addLine(session, TranslationLine(1, "Good morning", "早上好"))
+        try {
+            render(DesignSystem.Apple) { LiveTranslationScreen(null, emptyMap(), null) { listOf(pair) } }
+            val activity = controller.get()
+            val clear = activity.getString(R.string.translation_clear)
+            compose.onNodeWithText(clear).assertDoesNotExist()
+            compose.onNodeWithText("早上好").assertIsDisplayed()
+            snapshot("live-translation")
+            compose.runOnIdle {
+                sessions.stop(session)
+                sessions.finish(session)
+            }
+            compose.onNodeWithText(clear).performScrollTo().performClick()
+            compose.onNodeWithText("早上好").assertDoesNotExist()
+            compose.onNodeWithText("Good morning").assertDoesNotExist()
+        } finally {
+            sessions.stop(session)
+            sessions.finish(session)
+            sessions.clearTranscript()
+        }
     }
 
     @Test fun batteryWidgetCanReturnToAutomaticAfterThePinnedDeviceIsGone() {
