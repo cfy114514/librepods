@@ -11,4 +11,23 @@
     <string name="conversation_initial">开始说话时 · %1$d%%</string>
     <string name="conversation_reduced">持续交谈时 · %1$d%%</string>
     <string name="conversation_restore_hint">交谈结束时恢复原音量。中途手动调节会保留你的选择。</string>
+    <string name="att_read">读取耳机设置</string>
+    <string name="att_reading">正在读取耳机设置…</string>
+    <string name="att_saving">正在保存并核对结果…</string>
+    <string name="att_unavailable">未能读取兼容的耳机设置，请检查连接后重试。</string>
+    <string name="att_changed">耳机上的设置已更改，请重新读取后再编辑。</string>
+    <string name="att_unverified">无法确认更改是否生效，请重新读取耳机设置。</string>
+    <string name="att_apply">保存到耳机</string>
+    <string name="att_undo">放弃修改</string>
+    <string name="att_unsupported">当前耳机或配置不支持此设置。</string>
+    <string name="att_frequency">%1$d Hz</string>
+    <string name="att_eq_range">每个频率请填写 0 到 100 dB HL 的数值。</string>
+    <string name="att_eq_side">%1$s · %2$d Hz</string>
+    <string name="att_enable_title">启用助听器？</string>
+    <string name="att_enable_message">启用助听器将关闭耳机调节和自定通透模式。</string>
+    <string name="att_enable">启用</string>
+    <string name="att_save_title">保存听力测试结果？</string>
+    <string name="att_save_message">这会替换耳机中的听力测试数值。保存前请核对左右耳各八个频率的数值。</string>
+    <string name="att_band">频段 %1$d · %2$.1f</string>
+    <string name="att_read_reduction">读取强音降低设置</string>
 </resources>

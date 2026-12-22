@@ -47,6 +47,7 @@ fun AudioSettings(
     onConversationAwarenessCheckedChange: (Boolean) -> Unit,
 
     loudSoundReductionChecked: Boolean,
+    loudSoundReady: Boolean,
     onLoudSoundReductionCheckedChange: (Boolean) -> Unit,
 
     navigateToEqualizer: () -> Unit,
@@ -82,7 +83,7 @@ fun AudioSettings(
                     description = stringResource(R.string.loud_sound_reduction_description),
                     checked = loudSoundReductionChecked,
                     onCheckedChange = onLoudSoundReductionCheckedChange,
-                    enabled = isPremium,
+                    enabled = isPremium && loudSoundReady,
                 )
             }
 

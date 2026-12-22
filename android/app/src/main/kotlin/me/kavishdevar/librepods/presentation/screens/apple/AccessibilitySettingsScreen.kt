@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.debounce
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
+import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
@@ -243,22 +244,24 @@ fun AccessibilitySettingsScreen(
                 enabled = uiState.isPremium
             )
 
-            if (AirPodsSpecs.getSpec(metadata.model).baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION) && uiState.vendorIdHook) {
+            if (uiState.vendorIdHook && ATTHandle.LOUD_SOUND_REDUCTION.supportedBy(uiState.metadata.model)) {
+                val handle = ATTHandle.LOUD_SOUND_REDUCTION
+                val reading = state.characteristics[handle]
                 StyledToggle(
                     label = stringResource(R.string.loud_sound_reduction),
                     description = stringResource(R.string.loud_sound_reduction_description),
                     checked = state.loudSoundReductionEnabled,
-                    onCheckedChange = {
-                        viewModel.writeATTCharacteristic(
-                            ATTHandle.LOUD_SOUND_REDUCTION,
-                            if (it) byteArrayOf(0x01) else byteArrayOf(0x00)
-                        )
+                    onCheckedChange = { enabled ->
+                        if (reading != null) viewModel.saveCharacteristic(handle, reading, byteArrayOf(if (enabled) 1 else 0))
                     },
-                    enabled = uiState.isPremium
+                    enabled = uiState.isPremium && reading?.status == AttStatus.READY
                 )
+                if (uiState.isPremium) CharacteristicStatus(handle, reading) {
+                    viewModel.readCharacteristic(handle)
+                }
             }
 
-            if (!hearingAidEnabled && uiState.vendorIdHook) {
+            if (!hearingAidEnabled && uiState.vendorIdHook && ATTHandle.TRANSPARENCY.supportedBy(metadata.model)) {
                 StyledListItem(
                     contentText = stringResource(R.string.customize_transparency_mode),
                     onClick = navigateToTransparencyCustomization,

@@ -18,142 +18,61 @@
 
 package me.kavishdevar.librepods.core.bluetooth.att
 
-import android.bluetooth.BluetoothSocket
 import android.os.ParcelUuid
-import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import me.kavishdevar.librepods.core.devices.Device
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.ConnectionState
 
-enum class ATTHandle(val value: Int) {
-    TRANSPARENCY(0x18),
-    LOUD_SOUND_REDUCTION(0x1B),
-    HEARING_AID(0x2A)
-}
-
-class ATTManager (
-    private val device: Device<*, *, *>
-) {
-    val macParts = device.macAddress.value.split(":")
-    private val TAG = "ATTManager[${macParts[0]}:${macParts[1]}:${macParts[2]}]"
-    private var socket: BluetoothSocket? = null
-    suspend fun readCharacteristic(handle: ATTHandle): ByteArray? {
-        // TODO
-        return null
-        if (socket != null) {
-            Log.d(TAG, "Closing existing socket before reading characteristic")
-            try {
-                socket!!.close()
-                Log.d(TAG, "Existing socket closed successfully")
-            } catch (e: Exception) {
-                e.printStackTrace()
+/** Read on demand. A permanent ATT connection can cause some models to drop AACP. */
+class ATTManager internal constructor(private val device: AppleDevice) {
+    private val requests = Mutex()
+    private val transport = AttExchange {
+        val socket = device.createSocket(ParcelUuid.fromString("00000000-0000-0000-0000-000000000000"), 31)
+        object : AttChannel {
+            override fun connect() = socket.connect()
+            override fun send(request: ByteArray) {
+                socket.outputStream.write(request)
+                socket.outputStream.flush()
             }
-            socket = null
+            override fun receive(buffer: ByteArray): Int = socket.inputStream.read(buffer)
+            override fun close() = socket.close()
         }
-
-        Log.d(TAG, "Creating new socket for reading characteristic")
-        socket = try {
-            device.createSocket(ParcelUuid.fromString("00000000-0000-0000-0000-000000000000"), 31)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error creating socket: ${e.message}")
-            return null
-        }
-
-        try {
-            socket?.connect()
-            Log.d(TAG, "Socket connected successfully")
-            val output = socket?.outputStream ?: return null
-            Log.d(TAG, "Sending read request for handle: ${handle.value}")
-            val pdu = byteArrayOf(0x0A, handle.value.toByte(), 0x00)
-
-            withContext(Dispatchers.IO) {
-                output.write(pdu)
-                Log.d(TAG, "Read request sent: ${pdu.joinToString(" ") { String.format("%02X", it) }}")
-                output.flush()
-                Log.d(TAG, "Output stream flushed after sending read request")
-            }
-
-            val buffer = ByteArray(1024)
-            val bytesRead = withContext(Dispatchers.IO) {
-                socket?.inputStream?.read(buffer)?: -1
-            }
-            Log.d(TAG, "Read response received, bytes read: ${buffer.copyOfRange(0, bytesRead).toHexString()}")
-            return if (bytesRead > 0) {
-                buffer.copyOfRange(1, bytesRead)
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            Log.e(TAG, "Error during read operation: ${e.message}")
-        } finally {
-            try {
-                Log.d(TAG, "Closing socket after read operation")
-                socket?.close()
-                socket = null
-                Log.d(TAG, "Socket closed successfully after read operation")
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-        return null
     }
 
-    suspend fun writeCharacteristic(handle: ATTHandle, data: ByteArray): Boolean {
-        return false
-        // todo
-        if (socket != null) {
-            Log.d(TAG, "Closing existing socket before writing characteristic")
+    internal fun disconnect() = transport.disconnect()
+
+    suspend fun request(
+        handle: ATTHandle,
+        expected: AttReading?,
+        update: ByteArray?,
+        allowed: () -> Boolean
+    ): Boolean {
+        val owner = device.aacp.sessionId
+        fun current() = owner == device.aacp.sessionId &&
+            device.connectionState.value == ConnectionState.CONNECTED &&
+            handle.supportedBy(device.metadata.value.model)
+
+        if (!current() || (update != null && expected?.status != AttStatus.READY)) return false
+        val payload = update?.copyOf()
+        return requests.withLock {
+            if (!current() || device.state.value.characteristics[handle] !== expected) return@withLock false
+            val pending = if (payload != null) AttReading(AttStatus.SAVING, expected?.bytes())
+                else AttReading(AttStatus.READING)
+            fun publish(previous: AttReading?, next: AttReading) {
+                device.updateState {
+                    if (!current() || it.characteristics[handle] !== previous) it
+                    else it.copy(characteristics = it.characteristics + (handle to next))
+                }
+            }
+            publish(expected, pending)
+            var result = AttReading(if (payload == null) AttStatus.UNAVAILABLE else AttStatus.UNVERIFIED)
             try {
-                socket!!.close()
-                Log.d(TAG, "Existing socket closed successfully")
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            socket = null
-        }
-
-        Log.d(TAG, "Creating new socket for writing characteristic")
-        socket = try {
-            device.createSocket(ParcelUuid.fromString("00000000-0000-0000-0000-000000000000"), 31)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return false
-        }
-        Log.d(TAG, "Socket created successfully, attempting to connect")
-
-        try {
-            socket?.connect()
-            Log.d(TAG, "Socket connected successfully")
-            val output = socket?.outputStream ?: return false
-            Log.d(TAG, "Sending write request for handle: ${handle.value}")
-            val pdu = byteArrayOf(0x12, handle.value.toByte(), 0x00) + data
-
-            withContext(Dispatchers.IO) {
-                output.write(pdu)
-                Log.d(TAG, "Write request sent: ${pdu.joinToString(" ") { String.format("%02X", it) }}")
-                output.flush()
-                Log.d(TAG, "Output stream flushed after sending write request")
-            }
-
-            val buffer = ByteArray(1024)
-            val bytesRead = withContext(Dispatchers.IO) {
-                socket?.inputStream?.read(buffer)?: -1
-            }
-            Log.d(TAG, "Write response received, bytes read: ${buffer.copyOfRange(0, bytesRead).toHexString()}")
-            return bytesRead > 0
-        } catch (e: Exception) {
-            e.printStackTrace()
-        } finally {
-            try {
-                Log.d(TAG, "Closing socket after write operation")
-                socket?.close()
-                socket = null
-                Log.d(TAG, "Socket closed successfully after write operation")
-            } catch (e: Exception) {
-                e.printStackTrace()
+                result = transport.exchange(handle, expected?.bytes(), payload) { current() && allowed() }
+                current() && result.status == AttStatus.READY
+            } finally {
+                publish(pending, result)
             }
         }
-        return false
     }
 }

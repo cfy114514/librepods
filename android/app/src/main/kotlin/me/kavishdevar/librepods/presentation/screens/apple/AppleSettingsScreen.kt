@@ -60,6 +60,8 @@ import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
+import me.kavishdevar.librepods.core.bluetooth.att.AttReading
+import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -125,7 +127,8 @@ fun AppleSettingsRoute(
 //            setControlCommandByte = { id, value -> viewModel.setControlCommand(id, value) },
 //            setControlCommandValue = { id, value -> viewModel.setControlCommand(id, value) },
 
-        writeATTCharacteristic = viewModel::writeATTCharacteristic,
+        readCharacteristic = viewModel::readCharacteristic,
+        saveCharacteristic = viewModel::saveCharacteristic,
 
         updateSettings = viewModel::updateSettings,
 
@@ -165,7 +168,8 @@ fun AppleSettingsScreen(
 //        setControlCommandByte: (ControlCommandIdentifier, Byte) -> Unit,
 //        setControlCommandValue: (ControlCommandIdentifier, ByteArray) -> Unit,
 
-    writeATTCharacteristic: (ATTHandle, ByteArray) -> Unit,
+    readCharacteristic: (ATTHandle) -> Unit = {},
+    saveCharacteristic: (ATTHandle, AttReading, ByteArray) -> Unit = { _, _, _ -> },
 
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
 
@@ -475,11 +479,13 @@ fun AppleSettingsScreen(
             item(key = "audio") {
                 val adaptiveVolumeCapability = baseCapabilities.contains(BaseCapability.ADAPTIVE_VOLUME)
                 val conversationAwarenessCapability = baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
-                val loudSoundReductionCapability = baseCapabilities.contains(BaseCapability.LOUD_SOUND_REDUCTION)
+                val loudSoundReductionCapability = ATTHandle.LOUD_SOUND_REDUCTION.supportedBy(metadata.model)
 
                 val adaptiveVolumeChecked = state.controlStates[ControlCommandIdentifier.ADAPTIVE_VOLUME_CONFIG]?.getOrNull(0) == 0x01.toByte()
                 val conversationAwarenessChecked = state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.getOrNull(0) == 0x01.toByte()
 
+                val handle = ATTHandle.LOUD_SOUND_REDUCTION
+                val reading = state.characteristics[handle]
                 AudioSettings(
                     adaptiveVolumeCapability = adaptiveVolumeCapability,
                     conversationAwarenessCapability = conversationAwarenessCapability,
@@ -500,16 +506,17 @@ fun AppleSettingsScreen(
                         )
                     },
                     loudSoundReductionChecked = state.loudSoundReductionEnabled,
+                    loudSoundReady = reading?.status == AttStatus.READY,
                     onLoudSoundReductionCheckedChange = { checked ->
-                        writeATTCharacteristic(
-                            ATTHandle.LOUD_SOUND_REDUCTION,
-                            byteArrayOf(if (checked) 0x01.toByte() else 0x00.toByte())
-                        )
+                        if (reading != null) saveCharacteristic(handle, reading, byteArrayOf(if (checked) 1 else 0))
                     },
                     navigateToEqualizer = navigateToEqualizer,
                     vendorIdHook = uiState.vendorIdHook,
                     isPremium = uiState.isPremium
                 )
+                if (loudSoundReductionCapability && uiState.vendorIdHook && uiState.isPremium) {
+                    CharacteristicStatus(handle, reading) { readCharacteristic(handle) }
+                }
             }
 
             if (uiState.isPremium && BaseCapability.CONVERSATION_AWARENESS in baseCapabilities &&
@@ -693,7 +700,6 @@ fun AppleSettingsScreenPreviewApple() {
 
             setControlCommandInt = { _, _ -> },
             setControlCommandBoolean = { _, _ -> },
-            writeATTCharacteristic = { _, _ -> },
 
             updateSettings = { _ -> },
 
@@ -734,7 +740,6 @@ fun AppleSettingsScreenPreviewMaterial() {
 
             setControlCommandInt = { _, _ -> },
             setControlCommandBoolean = { _, _ -> },
-            writeATTCharacteristic = { _, _ -> },
 
             updateSettings = { _ -> },
 

@@ -11,4 +11,23 @@
     <string name="conversation_initial">開始說話時 · %1$d%%</string>
     <string name="conversation_reduced">持續交談時 · %1$d%%</string>
     <string name="conversation_restore_hint">交談結束時恢復原音量。中途手動調整會保留你的選擇。</string>
+    <string name="att_read">讀取耳機設定</string>
+    <string name="att_reading">正在讀取耳機設定…</string>
+    <string name="att_saving">正在儲存並核對結果…</string>
+    <string name="att_unavailable">無法讀取相容的耳機設定，請檢查連線後再試。</string>
+    <string name="att_changed">耳機上的設定已變更，請重新讀取後再編輯。</string>
+    <string name="att_unverified">無法確認變更是否生效，請重新讀取耳機設定。</string>
+    <string name="att_apply">儲存至耳機</string>
+    <string name="att_undo">放棄修改</string>
+    <string name="att_unsupported">目前的耳機或配置不支援此設定。</string>
+    <string name="att_frequency">%1$d Hz</string>
+    <string name="att_eq_range">每個頻率請填寫 0 至 100 dB HL 的數值。</string>
+    <string name="att_eq_side">%1$s · %2$d Hz</string>
+    <string name="att_enable_title">啟用助聽器？</string>
+    <string name="att_enable_message">啟用助聽器將關閉耳機調節和自訂通透模式。</string>
+    <string name="att_enable">啟用</string>
+    <string name="att_save_title">儲存聽力測試結果？</string>
+    <string name="att_save_message">這會取代耳機中的聽力測試數值。儲存前請核對左右耳各八個頻率的數值。</string>
+    <string name="att_band">頻段 %1$d · %2$.1f</string>
+    <string name="att_read_reduction">讀取降低高音量設定</string>
 </resources>

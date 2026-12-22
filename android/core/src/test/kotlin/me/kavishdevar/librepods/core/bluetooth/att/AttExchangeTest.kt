@@ -1,0 +1,157 @@
+package me.kavishdevar.librepods.core.bluetooth.att
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.data.decodeHearingSettings
+import me.kavishdevar.librepods.data.encodeHearingSettings
+import me.kavishdevar.librepods.data.withLevels
+import org.junit.Assert.*
+import org.junit.Test
+
+class AttExchangeTest {
+    private val loud = ATTHandle.LOUD_SOUND_REDUCTION
+    private val custom = ATTHandle.TRANSPARENCY
+    private val aid = ATTHandle.HEARING_AID
+    private val off = byteArrayOf(0)
+    private val on = byteArrayOf(1)
+
+    private open class Fake(vararg replies: ByteArray) : AttChannel {
+        val writes = mutableListOf<ByteArray>()
+        val responses = ArrayDeque(replies.toList())
+        var closes = 0
+        override fun connect() {}
+        override fun close() { closes++ }
+        override fun send(request: ByteArray) { writes += request }
+        override fun receive(buffer: ByteArray): Int {
+            val data = responses.removeFirstOrNull() ?: return -1
+            data.copyInto(buffer)
+            return data.size
+        }
+    }
+
+    @Test fun shortReadIgnoresNotificationsAndCloses() = runBlocking {
+        val channel = Fake(byteArrayOf(0x1b, 0x18, 0, 1), byteArrayOf(0x0b, 1))
+        val result = AttExchange { channel }.exchange(loud, null, null) { true }
+        assertEquals(AttStatus.READY, result.status)
+        assertArrayEquals(on, result.bytes())
+        assertArrayEquals(byteArrayOf(0x0a, 0x1b, 0), channel.writes.single())
+        assertEquals(1, channel.closes)
+    }
+
+    @Test fun writeRequiresFreshBaselineAcknowledgementAndReadback() = runBlocking {
+        val channel = Fake(byteArrayOf(11, 0), byteArrayOf(19), byteArrayOf(11, 1))
+        val result = AttExchange { channel }.exchange(loud, off, on) { true }
+        assertEquals(AttStatus.READY, result.status)
+        assertEquals(listOf(10, 18, 10), channel.writes.map { it.first().toInt() })
+        assertArrayEquals(byteArrayOf(18, 27, 0, 1), channel.writes[1])
+        assertArrayEquals(on, result.bytes())
+        assertEquals(1, channel.closes)
+    }
+
+    @Test fun staleOrUnconfirmedWriteIsNotReportedAsApplied() = runBlocking {
+        val changed = Fake(byteArrayOf(11, 1))
+        assertEquals(AttStatus.CHANGED, AttExchange { changed }.exchange(loud, off, on) { true }.status)
+        assertEquals(1, changed.writes.size)
+        for (reply in listOf(byteArrayOf(1, 18, 27, 0, 5), byteArrayOf(19, 1), byteArrayOf(11), byteArrayOf(19))) {
+            val channel = Fake(byteArrayOf(11, 0), reply, byteArrayOf(11, 0))
+            val result = AttExchange { channel }.exchange(loud, off, on) { true }
+            assertEquals(AttStatus.UNVERIFIED, result.status)
+            assertNull(result.bytes())
+            assertEquals(1, channel.closes)
+        }
+    }
+
+    @Test fun invalidInputAndExpiredAccessCannotSend() = runBlocking {
+        val blocked = AttExchange { error("must not open a socket") }
+        assertEquals(AttStatus.UNAVAILABLE, blocked.exchange(loud, null, null) { false }.status)
+        assertEquals(AttStatus.UNVERIFIED, blocked.exchange(loud, off, byteArrayOf(2)) { true }.status)
+        val channel = Fake(byteArrayOf(11, 0))
+        val result = AttExchange { channel }.exchange(loud, off, on) { channel.writes.isEmpty() }
+        assertEquals(AttStatus.UNVERIFIED, result.status)
+        assertEquals(1, channel.writes.size)
+    }
+
+    @Test fun timeoutInterruptsBlockingReadAndReconnectUsesAnotherChannel() = runBlocking {
+        val entered = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val slow = object : Fake() {
+            override fun receive(buffer: ByteArray): Int {
+                entered.countDown()
+                stopped.await(3, TimeUnit.SECONDS)
+                return -1
+            }
+            override fun close() { super.close(); stopped.countDown() }
+        }
+        val next = Fake(byteArrayOf(11, 1))
+        val channels = ArrayDeque(listOf(slow, next))
+        val manager = AttExchange { channels.removeFirst() }
+        val first = async(Dispatchers.Default) { manager.exchange(loud, null, null, 250) { true } }
+        assertTrue(entered.await(2, TimeUnit.SECONDS))
+        assertTrue(stopped.await(2, TimeUnit.SECONDS))
+        assertEquals(AttStatus.UNAVAILABLE, first.await().status)
+        assertEquals(1, slow.closes)
+        assertArrayEquals(on, manager.exchange(loud, null, null) { true }.bytes())
+        assertEquals(1, next.closes)
+    }
+
+    @Test fun refuseUnknownModelsAndKeepProOneTransparency() {
+        for (handle in ATTHandle.entries) {
+            assertFalse(handle.supportedBy(AirPodsModel.UNKNOWN))
+            assertFalse(handle.supportedBy(AirPodsModel.AIRPODS_5))
+            assertFalse(handle.supportedBy(AirPodsModel.AIRPODS_5_WCC))
+        }
+        assertTrue(custom.supportedBy(AirPodsModel.AIRPODS_PRO_1))
+        assertFalse(aid.supportedBy(AirPodsModel.AIRPODS_PRO_1))
+        assertTrue(aid.supportedBy(AirPodsModel.AIRPODS_PRO_2_USBC))
+    }
+
+    @Test fun truncationNonfiniteAndWrongCharacteristicAreRejected() {
+        for (size in 0 until 100) {
+            assertNull(decodeHearingSettings(custom, ByteArray(size)))
+            assertNull(decodeHearingSettings(aid, ByteArray(size)))
+        }
+        assertNull(decodeHearingSettings(aid, ByteArray(104)))
+        assertNull(decodeHearingSettings(custom, ByteArray(103)))
+        val corrupt = ByteBuffer.allocate(104).order(ByteOrder.LITTLE_ENDIAN)
+        corrupt.putFloat(4, Float.NaN)
+        assertNull(decodeHearingSettings(custom, corrupt.array()))
+        assertNull(decodeHearingSettings(custom, aidFrame()))
+    }
+
+    private fun aidFrame() = byteArrayOf(2, 2, 0x64, 0) + ByteArray(100) + byteArrayOf(22, 33)
+
+    @Test fun preserveDistinctEarsAndFirmwareDataWithoutMutatingInput() {
+        val original = aidFrame()
+        ByteBuffer.wrap(original).order(ByteOrder.LITTLE_ENDIAN).putFloat(52, 17.5f)
+        val snapshot = original.copyOf()
+        val profile = checkNotNull(decodeHearingSettings(aid, original))
+        val draft = profile.withLevels(0.4f, 0.6f)
+        val encoded = checkNotNull(encodeHearingSettings(aid, original, draft))
+        assertArrayEquals(snapshot, original)
+        assertArrayEquals(byteArrayOf(22, 33), encoded.takeLast(2).toByteArray())
+        val saved = checkNotNull(decodeHearingSettings(aid, encoded))
+        assertEquals(0f, saved.left.eq[0])
+        assertEquals(17.5f, saved.right.eq[0])
+        assertEquals(0.4f, saved.netAmplification, 0.001f)
+        assertEquals(0.6f, saved.balance, 0.001f)
+        assertNull(encodeHearingSettings(aid, original, draft.copy(left = draft.left.copy(eq = FloatArray(7)))))
+    }
+
+    @Test fun transparencyRoundTripsBothFirmwareFormats() {
+        for (size in listOf(100, 104, 111)) {
+            val frame = ByteArray(size)
+            val profile = checkNotNull(decodeHearingSettings(custom, frame))
+            val encoded = checkNotNull(encodeHearingSettings(custom, frame, profile.copy(enabled = true)))
+            assertEquals(size, encoded.size)
+            assertTrue(checkNotNull(decodeHearingSettings(custom, encoded)).enabled)
+            assertFalse(profile.enabled)
+            assertEquals(size == 100, profile.ownVoiceAmplification == null)
+        }
+    }
+}

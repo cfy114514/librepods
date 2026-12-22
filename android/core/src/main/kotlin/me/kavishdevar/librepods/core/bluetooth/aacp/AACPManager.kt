@@ -1137,6 +1137,7 @@ class AACPManager(private val device: AppleDevice) {
 
     fun disconnect() = synchronized(lifecycleLock) {
         sessionId++
+        device.att.disconnect()
         connectionScope?.cancel()
         connectionScope = null
         motion = null
@@ -1161,6 +1162,7 @@ class AACPManager(private val device: AppleDevice) {
                 }.toSet(),
                 connectedDevices = emptyList(),
                 conversationAwarenessState = 0,
+                characteristics = emptyMap(),
                 controlStates = emptyMap(),
                 aacpPackets = emptyList(),
                 headTrackingState = BuddyState.INACTIVE,

@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +30,7 @@ import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
+import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.Recording
@@ -76,7 +76,12 @@ class AppleViewModel(
     val controls get() = device.aacp
     val events = device.events
 
-    private var attObserveJob: Job? = null
+    val connection get() = device.connectionState
+    private fun vendorEnabled() = runCatching {
+        XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false)
+    }.getOrDefault(false)
+    private fun canAccess(handle: ATTHandle) = vendorEnabled() &&
+        (handle == ATTHandle.HEARING_AID || billingManager.provider.isPremium.value)
 
     private val _heartRateRange = MutableStateFlow<ClosedRange<Long>?>(null)
 
@@ -119,10 +124,7 @@ class AppleViewModel(
             settings = settings,
             metadata = metadata,
             isPremium = isPremium,
-            vendorIdHook = XposedRemotePrefProvider.create().getBoolean(
-                "vendor_id_hook",
-                false
-            ), // TODO: make this a Flow (even if it means polling every few seconds?)
+            vendorIdHook = vendorEnabled(),
             heartRateRange = heartRateRange,
             heartRateSamples = heartRateSamples,
             appState = appState,
@@ -136,8 +138,7 @@ class AppleViewModel(
             settings = device.settings.value,
             metadata = device.metadata.value,
             isPremium = billingManager.provider.isPremium.value,
-            vendorIdHook = XposedRemotePrefProvider.create()
-                .getBoolean("vendor_id_hook", false)
+            vendorIdHook = vendorEnabled()
         )
     )
 
@@ -156,18 +157,14 @@ class AppleViewModel(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean =
         device.setControlCommand(identifier, value)
 
-    fun writeATTCharacteristic(handle: ATTHandle, value: ByteArray) {
-        viewModelScope.launch {
-            device.writeATTCharacteristic(handle, value)
-        }
+    fun readCharacteristic(handle: ATTHandle) {
+        val previous = device.state.value.characteristics[handle]
+        if (previous?.busy == true) return
+        viewModelScope.launch { device.att.request(handle, previous, null) { canAccess(handle) } }
     }
 
-    fun observeATTCharacteristic(handle: ATTHandle) {
-            attObserveJob = device.observeATTCharacteristic(handle)
-    }
-    fun stopObservingATTCharacteristic() {
-        attObserveJob?.cancel()
-        attObserveJob = null
+    fun saveCharacteristic(handle: ATTHandle, expected: AttReading, data: ByteArray) {
+        viewModelScope.launch { device.att.request(handle, expected, data) { canAccess(handle) } }
     }
 
     fun startRecording() = device.startRecording(recordingRepository.createRecording())

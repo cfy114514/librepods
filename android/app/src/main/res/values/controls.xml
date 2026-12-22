@@ -11,4 +11,23 @@
     <string name="conversation_initial">When speech starts · %1$d%%</string>
     <string name="conversation_reduced">During conversation · %1$d%%</string>
     <string name="conversation_restore_hint">Volume returns to its previous level when the conversation ends. Adjust it manually to keep your choice.</string>
+    <string name="att_read">Read from headphones</string>
+    <string name="att_reading">Reading headphone settings…</string>
+    <string name="att_saving">Saving and checking the result…</string>
+    <string name="att_unavailable">The headphones didn’t return compatible settings. Check the connection and try again.</string>
+    <string name="att_changed">Settings changed on the headphones. Reload before editing again.</string>
+    <string name="att_unverified">Couldn’t verify the change. Reload to check the settings on your headphones.</string>
+    <string name="att_apply">Save to headphones</string>
+    <string name="att_undo">Discard edits</string>
+    <string name="att_unsupported">This setting is unavailable for the current headphones or configuration.</string>
+    <string name="att_frequency">%1$d Hz</string>
+    <string name="att_eq_range">Enter a value from 0 to 100 dB HL for each frequency.</string>
+    <string name="att_eq_side">%1$s · %2$d Hz</string>
+    <string name="att_enable_title">Enable Hearing Aid?</string>
+    <string name="att_enable_message">Enabling Hearing Aid disables Headphone Accommodations and customized Transparency mode.</string>
+    <string name="att_enable">Enable</string>
+    <string name="att_save_title">Save hearing test results?</string>
+    <string name="att_save_message">This replaces the hearing test values stored on these headphones. Check both ears and all eight frequencies before saving.</string>
+    <string name="att_band">Band %1$d · %2$.1f</string>
+    <string name="att_read_reduction">Check Loud Sound Reduction</string>
 </resources>

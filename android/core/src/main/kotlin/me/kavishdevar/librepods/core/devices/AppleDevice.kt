@@ -9,23 +9,17 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
-import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.BuddyState
@@ -36,7 +30,6 @@ import me.kavishdevar.librepods.core.data.recording.RecordingState
 import me.kavishdevar.librepods.core.utils.GestureDetector
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "AppleDevice"
@@ -155,25 +148,9 @@ class AppleDevice(
             _connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.DISCONNECTED)
             return false
         }
-        val owner = aacp.sessionId
         _connectionNumber.update { it + 1 }
         if (!_connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.CONNECTED)) return false
 
-        CoroutineScope(Dispatchers.IO).launch {
-            // Keep Bluetooth operations outside StateFlow.update, whose transform may be retried.
-            val reduction = readATTCharacteristic(ATTHandle.LOUD_SOUND_REDUCTION)?.firstOrNull()?.toInt() == 1
-            if (owner != aacp.sessionId) return@launch
-            val transparency = readATTCharacteristic(ATTHandle.TRANSPARENCY) ?: byteArrayOf()
-            if (owner != aacp.sessionId) return@launch
-            val hearing = readATTCharacteristic(ATTHandle.HEARING_AID) ?: byteArrayOf()
-            _state.update {
-                if (owner != aacp.sessionId) it else it.copy(
-                    loudSoundReductionEnabled = reduction,
-                    transparencyData = transparency,
-                    hearingAidData = hearing
-                )
-            }
-        }
         return true
     }
 
@@ -194,7 +171,6 @@ class AppleDevice(
         }
 
         aacp.disconnect()
-//        att.disconnect()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             try {
@@ -213,36 +189,6 @@ class AppleDevice(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean = aacp.sendControlCommand(identifier.value, value)
-
-    suspend fun writeATTCharacteristic(handle: ATTHandle, value: ByteArray): Boolean {
-        val success = att.writeCharacteristic(handle, value)
-        if (success) {
-            when (handle) {
-                ATTHandle.LOUD_SOUND_REDUCTION -> _state.update { it.copy(loudSoundReductionEnabled = value.getOrNull(0)?.toInt() == 1) }
-                ATTHandle.TRANSPARENCY -> _state.update { it.copy(transparencyData = value) }
-                ATTHandle.HEARING_AID -> _state.update { it.copy(hearingAidData = value) }
-            }
-        }
-        return success
-    }
-
-    // can't use att notifications; keeping ATT connected causes airpods to disconnect every few seconds for some reason
-    // we will poll the characteristic every 1 seconds instead.
-    fun observeATTCharacteristic(handle: ATTHandle): Job = CoroutineScope(Dispatchers.IO).launch {
-        while (true) {
-            val value = readATTCharacteristic(handle)
-            if (value != null) {
-                when (handle) {
-                    ATTHandle.LOUD_SOUND_REDUCTION -> _state.update { it.copy(loudSoundReductionEnabled = value.getOrNull(0)?.toInt() == 1) }
-                    ATTHandle.TRANSPARENCY -> _state.update { it.copy(transparencyData = value) }
-                    ATTHandle.HEARING_AID -> _state.update { it.copy(hearingAidData = value) }
-                }
-            }
-            delay(1000.milliseconds)
-        }
-    }
-
-    suspend fun readATTCharacteristic(handle: ATTHandle): ByteArray? = att.readCharacteristic(handle)
 
     fun requestMicrophoneStream() = aacp.requestMicrophoneStream()
     fun endMicrophoneStream() {

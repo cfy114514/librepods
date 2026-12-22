@@ -38,6 +38,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
+import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
@@ -83,20 +84,22 @@ fun HearingProtectionScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            if (uiState.vendorIdHook) {
+            if (uiState.vendorIdHook && ATTHandle.LOUD_SOUND_REDUCTION.supportedBy(uiState.metadata.model)) {
+                val handle = ATTHandle.LOUD_SOUND_REDUCTION
+                val reading = state.characteristics[handle]
                 StyledToggle(
                     title = stringResource(R.string.environmental_noise),
                     label = stringResource(R.string.loud_sound_reduction),
                     description = stringResource(R.string.loud_sound_reduction_description),
                     checked = state.loudSoundReductionEnabled,
-                    onCheckedChange = {
-                        viewModel.writeATTCharacteristic(
-                            ATTHandle.LOUD_SOUND_REDUCTION,
-                            byteArrayOf(if (it) 1.toByte() else 0.toByte())
-                        )
+                    onCheckedChange = { enabled ->
+                        if (reading != null) viewModel.saveCharacteristic(handle, reading, byteArrayOf(if (enabled) 1 else 0))
                     },
-                    enabled = uiState.isPremium
+                    enabled = uiState.isPremium && reading?.status == AttStatus.READY
                 )
+                if (uiState.isPremium) CharacteristicStatus(handle, reading) {
+                    viewModel.readCharacteristic(handle)
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
             }

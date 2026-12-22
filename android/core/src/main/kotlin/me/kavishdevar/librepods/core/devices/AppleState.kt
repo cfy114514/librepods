@@ -9,6 +9,8 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.ConnectedDevice
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
+import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
+import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
@@ -39,9 +41,7 @@ data class AppleState(
 
     val headTrackingState: BuddyState = BuddyState.INACTIVE,
 
-    val loudSoundReductionEnabled: Boolean = false,
-    val transparencyData: ByteArray = byteArrayOf(),
-    val hearingAidData: ByteArray = byteArrayOf(),
+    val characteristics: Map<ATTHandle, AttReading> = emptyMap(),
 
     val customEq: CustomEq = CustomEq(1, 50, 50, 50),
 
@@ -63,5 +63,7 @@ data class AppleState(
 
     val aacpPackets: List<AACPPacket> = emptyList(),
 ): DeviceState {
+    val loudSoundReductionEnabled: Boolean
+        get() = characteristics[ATTHandle.LOUD_SOUND_REDUCTION]?.bytes()?.firstOrNull()?.toInt() == 1
     val caseLidOpen get() = lidReport?.open == true
 }
