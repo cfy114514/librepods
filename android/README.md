@@ -11,6 +11,8 @@ The verified environment uses JDK 25, SDK 37.0, NDK 30.0.14904198, CMake 3.22.1 
 
 The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. Use a separate test profile or device if the installed app has a different signer. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
 
+For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native libraries and 16 KB zip alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
+
 ## Root Requirement
 
 - Features requiring the VendorID hook ([the features marked with an asterisk here](https://github.com/kavishdevar/librepods#key-features)) will always require root regardless of your device/OS.

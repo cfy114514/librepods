@@ -26,10 +26,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false
 
       - name: Validate the dispatch ref
         shell: bash
-        run: test "$GITHUB_REF_NAME" = "main"
+        run: test "$GITHUB_REF" = "refs/heads/main"
 
       - name: Validate the source build
         id: source
@@ -43,14 +44,18 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$RUNNER_TEMP/source-build.json"
           python3 - <<'PY'
           import json, os, subprocess
+          def require(condition, reason):
+              if not condition:
+                  raise ValueError(reason)
+
           from pathlib import Path
           run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'source-build.json').read_text())
-          assert run['status'] == 'completed' and run['conclusion'] == 'success', 'Source build must pass'
-          assert run['path'] == '.github/workflows/ci-android.yml', 'Unexpected source workflow'
-          assert run['head_branch'] == 'main' and run['event'] == 'push', 'Release must come from a main push'
-          assert run['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY'], 'Unexpected source repository'
+          require(run['status'] == 'completed' and run['conclusion'] == 'success', 'Source build must pass')
+          require(run['path'] == '.github/workflows/ci-android.yml', 'Unexpected source workflow')
+          require(run['head_branch'] == 'main' and run['event'] == 'push', 'Release must come from a main push')
+          require(run['head_repository']['full_name'] == os.environ['GITHUB_REPOSITORY'], 'Unexpected source repository')
           checked_out_main = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-          assert run['head_sha'] == checked_out_main, 'Source build must match the checked-out main commit'
+          require(run['head_sha'] == checked_out_main, 'Source build must match the checked-out main commit')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f"sha={run['head_sha']}\n")
           PY
@@ -83,24 +88,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, os, re, subprocess
+          import hashlib, os
           from pathlib import Path
+          from android.tools.verify_apk import verify
           folder = Path('release-input')
           apk = folder / 'app-foss-release.apk'
+          version = verify(apk, 'release', checksums=folder / 'SHA256SUMS')
+          if os.environ['RELEASE_TAG'] != 'v' + version:
+              raise ValueError('Tag must match APK version')
           digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-          checksums = [line.split() for line in (folder / 'SHA256SUMS').read_text().splitlines()]
-          assert [digest, 'app-foss-release.apk'] in checksums, 'APK checksum mismatch'
-          tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0'
-          cert = subprocess.check_output([str(tools / 'apksigner'), 'verify', '--print-certs', str(apk)], text=True)
-          signer = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)', cert)
-          assert signer and signer[1].lower() == '307239d0eba8708609ff4da13d45ebc59f48d14f641a94f3cbe999f375da5b1d', 'Release certificate mismatch'
-          metadata = subprocess.check_output([str(tools / 'aapt'), 'dump', 'badging', str(apk)], text=True)
-          package = metadata.splitlines()[0]
-          assert "name='me.kavishdevar.librepods'" in package, 'Package name mismatch'
-          assert 'application-debuggable' not in metadata, 'Debug APK cannot be released'
-          version = re.search(r"versionName='([^']+)'", package)[1]
-          assert re.fullmatch(r'[0-9A-Za-z.-]+', version), 'Invalid APK version'
-          assert os.environ['RELEASE_TAG'] == 'v' + version, 'Tag must match APK version'
           destination = Path('release-output')
           destination.mkdir()
           name = f'LibrePods-{version}-foss-release.apk'
@@ -115,7 +111,7 @@ jobs:
               '自动化测试无法验证真实耳机与厂商系统的行为。\n\n'
               f"构建记录：https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['BUILD_RUN_ID']}\n"
           )
-          print(package)
+          print(version)
           print('Original release certificate and APK checksum verified.')
           PY
 

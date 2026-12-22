@@ -23,7 +23,7 @@ on:
         default: main
   workflow_call:
 
-# Build and validate APKs with optional existing signing, without publishing a release.
+# The build job never receives the release key. Only a verified main push is signed.
 permissions:
   contents: read
 
@@ -34,6 +34,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      release_artifact: ${{ steps.stage.outputs.artifact-id }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +67,7 @@ jobs:
           mkdir -p android/build
           sdkmanager --list --channel=3 > android/build/ci-sdk-packages.log 2>&1
           sdkmanager --channel=3 \
+            "build-tools;36.0.0" "build-tools;37.0.0" \
             "platforms;android-37.0" \
             "ndk;30.0.14904198" \
             "cmake;3.22.1" \
@@ -72,35 +75,6 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           test -f "$ANDROID_HOME/ndk/30.0.14904198/source.properties"
           test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
-
-      - name: Prepare release signing
-        id: signing
-        shell: bash
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${RELEASE_KEYSTORE_BASE64:-}" || -z "${RELEASE_STORE_PASSWORD:-}" || -z "${RELEASE_KEY_ALIAS:-}" || -z "${RELEASE_KEY_PASSWORD:-}" ]]; then
-            if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF_NAME}" == "main" ]]; then
-              echo "::error::Release signing secrets are required for a main push."
-              exit 1
-            fi
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "Release signing secrets are not configured; skipping signed Release APK."
-            exit 0
-          fi
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/librepods-release.jks"
-          cat > android/local.properties <<EOF
-          sdk.dir=$ANDROID_HOME
-          RELEASE_STORE_FILE=$RUNNER_TEMP/librepods-release.jks
-          RELEASE_STORE_PASSWORD=$RELEASE_STORE_PASSWORD
-          RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS
-          RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD
-          EOF
-          echo "available=true" >> "$GITHUB_OUTPUT"
 
       - name: Build FOSS debug APK
         id: apk
@@ -112,16 +86,18 @@ jobs:
           mkdir -p build
           ./gradlew --no-daemon --stacktrace assembleFossDebug \
             2>&1 | tee build/ci-apk.log
+          python3 -m unittest discover -s tools
+          python3 tools/verify_apk.py debug app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
-      - name: Build signed FOSS release APK
+      - name: Check minified FOSS release APK
         id: release
-        if: ${{ steps.signing.outputs.available == 'true' }}
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace assembleFossRelease \
             2>&1 | tee build/ci-release.log
+          python3 tools/verify_apk.py unsigned app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
 
       - name: Run JVM and lifecycle regression tests
         id: tests
@@ -179,7 +155,7 @@ jobs:
             2>&1 | tee build/ci-lint.log
 
       - name: Checksum debug APK
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         shell: bash
         run: |
           if [[ -f android/app/build/outputs/apk/foss/debug/app-foss-debug.apk ]]; then
@@ -187,40 +163,34 @@ jobs:
             sha256sum app-foss-debug.apk > SHA256SUMS
           fi
 
-      - name: Checksum release APK
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        shell: bash
-        run: |
-          cd android/app/build/outputs/apk/foss/release
-          sha256sum *.apk > SHA256SUMS
-
       - name: Upload debug APK
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: apk-foss-debug-${{ github.run_id }}
+          overwrite: true
           path: |
             android/app/build/outputs/apk/foss/debug/*.apk
             android/app/build/outputs/apk/foss/debug/SHA256SUMS
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload release APK
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+      - name: Stage the verified unsigned APK for signing
+        id: stage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: apk-foss-release-${{ github.run_id }}
-          path: |
-            android/app/build/outputs/apk/foss/release/*.apk
-            android/app/build/outputs/apk/foss/release/SHA256SUMS
+          name: unsigned-foss-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: android/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
       - name: Upload test reports and diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: android-ci-reports-${{ github.run_id }}
+          overwrite: true
           path: |
             android/core/build/reports/
             android-legacy/build/ci-*.log
@@ -235,8 +205,6 @@ jobs:
         env:
           SDK_OUTCOME: ${{ steps.sdk.outcome }}
           APK_OUTCOME: ${{ steps.apk.outcome }}
-          SIGNING_OUTCOME: ${{ steps.signing.outcome }}
-          SIGNING_AVAILABLE: ${{ steps.signing.outputs.available }}
           RELEASE_OUTCOME: ${{ steps.release.outcome }}
           TEST_OUTCOME: ${{ steps.tests.outcome }}
           LINT_OUTCOME: ${{ steps.lint.outcome }}
@@ -246,14 +214,66 @@ jobs:
             echo '## LibrePods Android debug validation'
             echo "SDK installation: ${SDK_OUTCOME}"
             echo "APK build: ${APK_OUTCOME}"
-            echo "Release signing setup: ${SIGNING_OUTCOME}"
-            echo "Existing release signing configured: ${SIGNING_AVAILABLE}"
-            echo "Signed Release APK: ${RELEASE_OUTCOME}"
+            echo "Minified FOSS release check: ${RELEASE_OUTCOME}"
             echo "JVM and lifecycle regression tests: ${TEST_OUTCOME}"
             echo "Android Lint: ${LINT_OUTCOME}"
             echo "Checked-out commit: $(git rev-parse HEAD)"
-            echo 'All three verification steps are required; no errors are ignored.'
-            echo 'Artifacts, when produced: debug and signed release APKs with SHA-256, unit test reports, lint reports, SDK installation logs, and Gradle logs.'
-            echo 'Existing signing secrets are used only when configured. No release or Discord notification is published by this build workflow.'
-            echo 'CI does not validate AirPods 5 Bluetooth behavior on real hardware.'
+            echo 'Only main pushes are signed after all build checks pass. Publishing is a separate workflow.'
+            echo 'CI does not validate Bluetooth behavior on real hardware.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  sign:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: android/tools
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;36.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.release_artifact }}
+          merge-multiple: true
+          path: unsigned
+      - name: Sign the tested APK
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_KEYSTORE_BASE64:?Missing release key}" "${RELEASE_STORE_PASSWORD:?Missing store password}"
+          : "${RELEASE_KEY_ALIAS:?Missing alias}" "${RELEASE_KEY_PASSWORD:?Missing key password}"
+          keystore=$(mktemp "$RUNNER_TEMP/librepods.XXXXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          mkdir signed
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$keystore" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+            --ks-pass env:RELEASE_STORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+            --out signed/app-foss-release.apk unsigned/app-foss-release-unsigned.apk
+      - name: Verify release identity and package contents
+        run: |
+          python3 android/tools/verify_apk.py release signed/app-foss-release.apk
+          cd signed
+          sha256sum app-foss-release.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-foss-release-${{ github.run_id }}
+          path: |
+            signed/app-foss-release.apk
+            signed/SHA256SUMS
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

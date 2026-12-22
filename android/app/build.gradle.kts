@@ -20,7 +20,7 @@ plugins {
 val localPropsFile = rootProject.file("local.properties")
 val props = Properties().apply {
     if (localPropsFile.exists()) {
-        load(localPropsFile.inputStream())
+        localPropsFile.inputStream().use(::load)
     }
 }
 
@@ -80,6 +80,7 @@ android {
 
     defaultConfig {
         applicationId = "me.kavishdevar.librepods"
+        minSdk = 33
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
@@ -99,18 +100,9 @@ android {
             if (releaseSigningAvailable) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            defaultConfig {
-                minSdk = 33
-            }
         }
         debug {
-            if (releaseSigningAvailable) {
-                signingConfig = signingConfigs.getByName("release")
-            }
             versionNameSuffix = "-debug"
-            defaultConfig {
-                minSdk = 33
-            }
         }
     }
     productFlavors {
