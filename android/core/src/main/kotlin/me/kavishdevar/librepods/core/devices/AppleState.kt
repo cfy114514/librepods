@@ -23,7 +23,7 @@ data class AppleState(
     val owns: Boolean = true,
 
     val state: AccessoryState = AccessoryState.Unknown, // from BLE
-    val caseLidOpen: Boolean = false,
+    val lidReport: LidReport? = null,
     val lastDisconnected: Long = -1L,
 
     val componentState: Set<DeviceComponentState> = emptySet(),
@@ -62,4 +62,6 @@ data class AppleState(
     val heartRateInterval: Duration = 1.seconds,
 
     val aacpPackets: List<AACPPacket> = emptyList(),
-): DeviceState
+): DeviceState {
+    val caseLidOpen get() = lidReport?.open == true
+}

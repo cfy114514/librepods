@@ -1,6 +1,8 @@
 package me.kavishdevar.librepods.presentation.activities
 
 import android.appwidget.AppWidgetManager
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -27,6 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,12 +61,11 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
     private val serviceConnection = object: ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service = (binder as LibrePodsService.LocalBinder).getService()
-            bound = true
+
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             service = null
-            bound = false
         }
     }
 
@@ -70,7 +76,7 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 
     override fun onStart() {
         Intent(this, LibrePodsService::class.java).also { intent ->
-            bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+            if (!isFinishing) bound = bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
         }
         super.onStart()
     }
@@ -93,7 +99,11 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
 
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val manager = AppWidgetManager.getInstance(this)
+        val provider = manager.getAppWidgetInfo(appWidgetId)?.provider
+        val battery = provider == ComponentName(this, BatteryWidget::class.java)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID ||
+            (!battery && provider != ComponentName(this, NoiseControlWidget::class.java))) {
             finish()
             return
         }
@@ -124,22 +134,22 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 
                         val widgetConfig = widgetConfigs.find { config -> config.appWidgetId == appWidgetId }
 
+                        var choice by rememberSaveable { mutableStateOf<String?>(null) }
+                        val selected = choice?.let { value -> MacAddress(value) } ?: widgetConfig?.macAddress
                         WidgetDevicePickerContent(
+                            battery = battery,
                             devices = devices,
-                            pickedDevice = widgetConfig?.macAddress,
-                            onDevicePicked = { macAddress ->
-                                val config = widgetConfig?.copy(macAddress = macAddress) ?: WidgetConfigEntity(
-                                    appWidgetId = appWidgetId,
-                                    macAddress = macAddress
-                                )
-                                widgetConfigRepository.setWidgetConfig(config)
-                            },
+                            pickedDevice = selected,
+                            onDevicePicked = { choice = it.value },
                             onDoneClicked = {
-                                val resultValue = Intent().apply {
-                                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                                if (selected != null && selected in devices) lifecycleScope.launch {
+                                    widgetConfigRepository.setWidgetConfig(WidgetConfigEntity(appWidgetId, selected))
+                                    val ids = intArrayOf(appWidgetId)
+                                    if (battery) BatteryWidget().onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
+                                    else NoiseControlWidget().onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
+                                    setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+                                    finish()
                                 }
-                                setResult(RESULT_OK, resultValue)
-                                finish()
                             },
                             onCancelClicked = {
                                 finish()
@@ -147,7 +157,7 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
                         )
                     } ?: run {
                         Text(
-                            text = "Service not available. Please ensure LibrePods is running and try again.",
+                            text = stringResource(R.string.widget_waiting),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -160,6 +170,7 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 
 @Composable
 private fun WidgetDevicePickerContent(
+    battery: Boolean,
     devices: Map<MacAddress, Device<*, *, *>>,
     pickedDevice: MacAddress?,
     onDevicePicked: (MacAddress) -> Unit,
@@ -174,12 +185,13 @@ private fun WidgetDevicePickerContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.size(topPadding))
             if (devices.isEmpty()) {
                 Text(
-                    text = "No devices found. Please ensure a compatible device is paired with your phone and try again.",
+                    text = stringResource(R.string.widget_no_devices),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -188,11 +200,16 @@ private fun WidgetDevicePickerContent(
                     onClick = onCancelClicked
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = stringResource(R.string.cancel),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             } else {
+                if (battery) Text(
+                    text = stringResource(R.string.widget_historical),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 StyledList(title = stringResource(R.string.devices)) {
                     devices.forEach { device ->
                         val metadata by device.value.metadata.collectAsState()
@@ -229,10 +246,10 @@ private fun WidgetDevicePickerContent(
                 StyledButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onDoneClicked,
-                    enabled = pickedDevice != null
+                    enabled = pickedDevice != null && pickedDevice in devices
                 ) {
                     Text(
-                        text = "Done",
+                        text = stringResource(R.string.widget_done),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

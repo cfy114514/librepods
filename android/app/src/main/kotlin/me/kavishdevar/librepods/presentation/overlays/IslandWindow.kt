@@ -112,29 +112,16 @@ class IslandWindow(
             return
         }
 
+        if (this.context === context) return
+        val previous = islandState
+        val reopen = composeView != null && previous != IslandState.CLOSE
+        if (composeView != null) cleanupAndRemoveView()
         this.context = context
-        this.usingAccessibilityService = context is LibrePodsAccessibilityService
-        this.windowManager = context.getSystemService(WindowManager::class.java)
-
-        updateWindowParams(islandState)
-
-        composeView?.let { view ->
-            if (view.parent != null) {
-                windowManager.removeView(view)
-            }
-        }
-
-        setupComposeView()
-
-        if (composeView?.parent == null) {
-            val params = createLayoutParams(islandState)
-            try {
-                lifecycleOwner?.start()
-                windowManager.addView(composeView, params)
-                composeView?.visibility = View.VISIBLE
-            } catch (e: Exception) {
-                Log.e("IslandWindow", "Error adding overlay view: $e")
-            }
+        usingAccessibilityService = context is LibrePodsAccessibilityService
+        windowManager = context.getSystemService(WindowManager::class.java)
+        if (reopen) {
+            islandState = previous
+            attachWindow()
         }
     }
 
@@ -182,9 +169,9 @@ class IslandWindow(
 
         showOffListeningMode: Boolean = this.showOffListeningMode,
         noiseControlModeValue: Int = this.noiseControlModeValue,
-        onNoiseControlModeChanged: (Int) -> Unit = this.onNoiseControlModeChanged,
+        onNoiseControlModeChanged: (Int) -> Unit = {},
         adaptiveStrength: Int = this.adaptiveStrength,
-        onAdaptiveStrengthChanged: (Int) -> Unit = this.onAdaptiveStrengthChanged,
+        onAdaptiveStrengthChanged: (Int) -> Unit = {},
 
         forcedState: IslandState? = null,
         keepOpen: Boolean = false
@@ -223,30 +210,37 @@ class IslandWindow(
             onAdaptiveStrengthChanged(it)
         }
 
-        if (composeView == null) {
-            setupComposeView()
+        islandState = forcedState ?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
+        attachWindow()
+        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
+        if (!keepOpen && composeView != null) resetTimer()
+    }
+
+    private fun attachWindow() {
+        if (composeView == null) setupComposeView()
+        if (composeView?.parent != null) {
+            updateWindowParams(islandState)
+            return
         }
-
-        if (composeView?.parent == null) {
-            val params = createLayoutParams(islandState)
-            try {
-                lifecycleOwner?.start()
-                windowManager.addView(composeView, params)
-                composeView?.visibility = View.VISIBLE
-            } catch (e: Exception) {
-                Log.e("IslandWindow", "Error adding overlay view: $e")
-            }
+        try {
+            lifecycleOwner?.start()
+            windowManager.addView(composeView, createLayoutParams())
+            composeView?.visibility = View.VISIBLE
+        } catch (e: Exception) {
+            Log.e("IslandWindow", "Error adding overlay view", e)
+            cleanupAndRemoveView()
         }
-
-        islandState = forcedState?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
-
-        if (!keepOpen) resetTimer()
     }
 
     private fun updateWindowParams(state: IslandState) {
         if (composeView?.parent != null) {
             val params = createLayoutParams(state)
-            windowManager.updateViewLayout(composeView, params)
+            try {
+                windowManager.updateViewLayout(composeView, params)
+            } catch (e: RuntimeException) {
+                Log.w("IslandWindow", "Overlay unavailable", e)
+                cleanupAndRemoveView()
+            }
         }
     }
 
@@ -279,6 +273,7 @@ class IslandWindow(
         lifecycleOwner = IslandLifecycleOwner()
 
         composeView = ComposeView(context).apply {
+            val ownerView = this
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 
             setViewTreeLifecycleOwner(lifecycleOwner)
@@ -320,14 +315,14 @@ class IslandWindow(
                             islandState = state
                             if (!updateBefore) updateWindowParams(state)
                         },
-                        onClosed = { cleanupAndRemoveView() },
+                        onClosed = { if (composeView === ownerView && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
                         resetTimer = { resetTimer() },
 
                         showOffListeningMode = showOffListeningMode,
                         noiseControlModeValue = noiseControlModeValue,
-                        onNoiseControlModeChanged = this@IslandWindow.onNoiseControlModeChanged,
+                        onNoiseControlModeChanged = { this@IslandWindow.onNoiseControlModeChanged(it) },
                         adaptiveStrength = this@IslandWindow.adaptiveStrength,
-                        onAdaptiveStrengthChanged = this@IslandWindow.onAdaptiveStrengthChanged
+                        onAdaptiveStrengthChanged = { this@IslandWindow.onAdaptiveStrengthChanged(it) }
                     )
                 }
             }
@@ -366,11 +361,11 @@ class IslandWindow(
                     windowManager.removeView(view)
                 }
             }
-            lifecycleOwner?.stop()
         } catch (e: Exception) {
             Log.e("IslandWindow", "Error removing view: $e")
         } finally {
             composeView = null
+            lifecycleOwner?.stop()
             lifecycleOwner = null
             islandState = IslandState.CLOSE
         }

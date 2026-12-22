@@ -75,6 +75,7 @@ import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.data.app.resolve
+import me.kavishdevar.librepods.presentation.components.apple.hasDisplayLevel
 import me.kavishdevar.librepods.presentation.components.apple.BatteryIndicator
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
@@ -109,8 +110,8 @@ fun ProximityCardContent(
         visibilityState.targetState = cardState == ProximityCardState.VISIBLE
     }
 
-    LaunchedEffect(visibilityState.isIdle, visibilityState.currentState) {
-        if (visibilityState.isIdle && !visibilityState.currentState) {
+    LaunchedEffect(cardState, visibilityState.isIdle, visibilityState.currentState) {
+        if (cardState == ProximityCardState.CLOSED && visibilityState.isIdle && !visibilityState.currentState) {
             onClosed()
         }
     }
@@ -329,11 +330,11 @@ private fun VideoBatteryLayout(
                 showIcon = false
             )
         } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT }
-            val case = batteryList.find { it.component == BatteryComponent.CASE }
+            val left = batteryList.find { it.component == BatteryComponent.LEFT && it.hasDisplayLevel() }
+            val right = batteryList.find { it.component == BatteryComponent.RIGHT && it.hasDisplayLevel() }
+            val case = batteryList.find { it.component == BatteryComponent.CASE && it.hasDisplayLevel() }
 
-            val singleDisplayed = left != null && right != null && left.status == right.status && (left.level - right.level).absoluteValue < 3
+            val singleDisplayed = left != null && right != null && left.status == right.status && (left.level == 0) == (right.level == 0) && (left.level - right.level).absoluteValue < 3
 
             Row(
                 modifier = Modifier
@@ -356,18 +357,18 @@ private fun VideoBatteryLayout(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            if (left != null && left.level > 0) {
+                            if (left != null) {
                                 BatteryIndicator(
                                     battery = left,
                                     surfaceColor = surfaceColor
                                 )
                             }
 
-                            if (left != null && right != null && left.level > 0 && right.level > 0) {
+                            if (left != null && right != null) {
                                 Spacer(modifier = Modifier.width(16.dp))
                             }
 
-                            if (right != null && right.level > 0) {
+                            if (right != null) {
                                 BatteryIndicator(
                                     battery = right,
                                     surfaceColor = surfaceColor

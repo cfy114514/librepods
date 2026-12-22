@@ -4,4 +4,9 @@
     <string name="battery_history_reading">%1$d%% · 回報時間 %2$s</string>
     <string name="battery_history_expiry">超過以下時間後隱藏歷史讀數</string>
     <string name="battery_history_days">%1$d 天</string>
+    <string name="widget_done">完成</string>
+    <string name="widget_no_devices">請先配對相容的耳機，再設定小工具。</string>
+    <string name="widget_waiting">正在連接 LibrePods…</string>
+    <string name="widget_historical">* 上次回報的電量</string>
+    <string name="widget_unknown">暫無近期讀數</string>
 </resources>

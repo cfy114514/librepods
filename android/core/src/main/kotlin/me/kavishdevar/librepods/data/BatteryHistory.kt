@@ -133,3 +133,15 @@ internal class BatteryHistoryPersistence(private val intervalMs: Long = 30_000) 
 
     fun isSaved(snapshot: BatteryHistorySnapshot): Boolean = snapshot == lastSaved
 }
+
+data class WidgetDevice(val address: String, val connected: Boolean, val readings: List<DisplayBattery>)
+
+/** A pinned widget never borrows another pair's readings, even when the pin is offline. */
+fun List<WidgetDevice>.widgetTarget(pin: String?): WidgetDevice? {
+    if (pin != null) return firstOrNull { it.address == pin }
+    return maxWithOrNull(compareBy<WidgetDevice> { device ->
+        if (device.readings.none { it.level != null && !it.historical }) 0
+        else if (device.connected) 2 else 1
+    }.thenBy { device -> device.readings.maxOfOrNull { it.observedAt ?: 0L } ?: 0L }
+        .thenBy { it.address })
+}

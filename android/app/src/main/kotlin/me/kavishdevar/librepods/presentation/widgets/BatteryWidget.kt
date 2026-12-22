@@ -19,6 +19,44 @@
 package me.kavishdevar.librepods.presentation.widgets
 
 import android.appwidget.AppWidgetProvider
-import kotlin.io.encoding.ExperimentalEncodingApi
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.widget.RemoteViews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.LibrePodsApplication
+import me.kavishdevar.librepods.R
 
-class BatteryWidget : AppWidgetProvider()
+abstract class DeviceWidget : AppWidgetProvider() {
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val result = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                (context.applicationContext as LibrePodsApplication).widgetConfigRepository.delete(appWidgetIds.toList())
+            } finally {
+                result.finish()
+            }
+        }
+    }
+}
+
+class BatteryWidget : DeviceWidget() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val app = context.applicationContext as LibrePodsApplication
+        val refresh = app.refreshBatteryWidgets
+        if (refresh != null) refresh() else {
+            val views = RemoteViews(context.packageName, R.layout.battery_widget)
+            views.setOnClickPendingIntent(R.id.battery_widget, openApp(context))
+            manager.updateAppWidget(ids, views)
+        }
+    }
+
+    companion object {
+        fun openApp(context: Context) = android.app.PendingIntent.getActivity(
+            context, 0, android.content.Intent(context,
+                me.kavishdevar.librepods.presentation.activities.MainActivity::class.java),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+}

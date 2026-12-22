@@ -19,8 +19,14 @@ Both merges landed on December 20, 2026 in UTC+8. The comparison from October in
 - Long press supports separate app or system targets on each ear. Background requests require notification interaction. A changed assignment, expired request or replaced connection invalidates the action.
 - On first load without a Room record, the app checks the legacy selected address before importing ear detection, disconnect behavior, head gestures, conversation options, history preferences and valid long-press assignments. Old history is read only for the same address. Legacy Bluetooth keys, billing data and global appearance preferences are excluded.
 
+## Overlays and home screen
+
+- Proximity cards use one lid counter per pair. A missing scan closes the card without replaying it on the next advertisement. A real close or a new counter re-arms it. Counter checkpoints apply to the current boot and are excluded from Android backup.
+- A battery widget can follow the connected pair automatically or be pinned through launcher settings. Automatic selection prefers live connected readings, then nearby readings, then the newest available history. A star marks a historical reading. A dash indicates no reading. Zero is a valid charge.
+- Each listening-mode button targets the pair configured for its widget. An offline or missing pair does not redirect the command to another device.
+
 ## Remaining differences and hardware checks
 
-The rewrite provides its own island, proximity card, widget, motion and microphone implementations. The 1.x popup replay checkpoints, historical battery widget markers, complete Rust protocol pipeline and all automatic audio takeover policies have not been ported. Legacy test harnesses exercise the 1.x implementation. Core JVM tests exercise the new build.
+The rewrite provides its own island, proximity card, widget, motion and microphone implementations. The complete 1.x Rust protocol pipeline and some automatic audio takeover policies remain specific to the legacy build. Legacy test harnesses exercise the 1.x implementation. Core JVM tests exercise the new build.
 
 Before a signed release, exercise a same-signature update with two paired devices. Confirm that history and shortcuts stay isolated, test a locked-screen shortcut, disconnect during a scene, cycle Bluetooth during scanning, and check media and calls after microphone use. Verify the island and widgets on the target launcher. English fallback applies to untranslated strings.

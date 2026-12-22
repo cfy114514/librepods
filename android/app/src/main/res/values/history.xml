@@ -4,4 +4,9 @@
     <string name="battery_history_reading">%1$d%% · reported %2$s</string>
     <string name="battery_history_expiry">Hide historical readings after</string>
     <string name="battery_history_days">%1$d days</string>
+    <string name="widget_done">Done</string>
+    <string name="widget_no_devices">Pair a compatible device to configure this widget.</string>
+    <string name="widget_waiting">Waiting for LibrePods…</string>
+    <string name="widget_historical">* Last reported battery</string>
+    <string name="widget_unknown">No recent reading</string>
 </resources>

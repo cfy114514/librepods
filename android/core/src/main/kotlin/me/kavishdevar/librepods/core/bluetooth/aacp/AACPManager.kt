@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacketType
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AudioSourcePacket
@@ -105,6 +106,8 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     private val session = me.kavishdevar.librepods.data.DeviceSession(device)
+    fun widgetReadings() = session.widgetReadings()
+    val historyChanges = session.historyUpdates.map { Unit }
     fun historicalReadings(days: Int) = session.historicalReadings(days)
     val batterySessions = session.snapshots
     val sceneResults = session.results
@@ -423,11 +426,8 @@ class AACPManager(private val device: AppleDevice) {
                 val packet = MagicKeyResponsePacket.parse(packet)
 
                 device.updateState {
-                    it.copy(magicKeys = packet.magicKeys)
-                }
-
-                device.updateState {
                     it.copy(
+                        magicKeys = it.magicKeys + packet.magicKeys,
                         aacpPackets = it.aacpPackets.takeLast(255) + packet
                     )
                 }

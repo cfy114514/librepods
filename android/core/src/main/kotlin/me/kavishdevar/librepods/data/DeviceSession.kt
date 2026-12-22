@@ -47,9 +47,8 @@ internal class DeviceSession(private val device: AppleDevice) {
         battery = null
     }
 
-    fun record(readings: Set<DeviceBattery>, complete: Boolean) {
-        val now = SystemClock.elapsedRealtime()
-        val values = readings.mapNotNull {
+    private fun convert(readings: Set<DeviceBattery>): List<Battery> =
+        readings.mapNotNull {
             val side = when (it.component) {
                 Component.LEFT -> BatteryComponent.LEFT
                 Component.RIGHT -> BatteryComponent.RIGHT
@@ -65,6 +64,24 @@ internal class DeviceSession(private val device: AppleDevice) {
             }
             Battery(side, it.level, status)
         }
+
+    fun widgetReadings(): List<DisplayBattery> {
+        val settings = device.settings.value
+        val active = device.connectionState.value
+        val readings = device.state.value.battery.filterTo(mutableSetOf()) {
+            active == me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTED ||
+                (active == me.kavishdevar.librepods.core.devices.ConnectionState.AVAILABLE &&
+                    it.source != me.kavishdevar.librepods.core.devices.BatterySource.AACP)
+        }
+        return displayBatteries(device.macAddress.value, convert(readings), true, history.snapshot(),
+            settings.showBatteryHistory, System.currentTimeMillis(), settings.batteryHistoryDays.coerceIn(1, 30) * 86_400_000L)
+    }
+
+    val historyUpdates get() = history.snapshots
+
+    fun record(readings: Set<DeviceBattery>, complete: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        val values = convert(readings)
         if (complete) battery?.recordReceived(values, now)
         if (values.isNotEmpty()) history.record(device.macAddress.value, values)
     }

@@ -175,6 +175,12 @@ class AppleDevice(
         return true
     }
 
+    fun adapterOff() {
+        _connectionState.value = ConnectionState.DISCONNECTED
+        aacp.disconnect()
+        _state.update { it.copy(lidReport = null, battery = emptySet(), componentState = emptySet()) }
+    }
+
     override fun disconnect() {
         _state.update {
             it.copy(

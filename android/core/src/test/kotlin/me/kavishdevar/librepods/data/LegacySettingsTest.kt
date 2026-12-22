@@ -14,6 +14,15 @@ class LegacySettingsTest {
         "right_long_press_action" to "DIGITAL_ASSISTANT"
     )
 
+    @Test fun preserveOverlayPreferencesIndependently() {
+        val settings = requireNotNull(legacySettings(peer, values + mapOf(
+            "show_island_popup" to false,
+            "show_bottom_sheet_popup" to true
+        )))
+        assertFalse(settings.showIslandPopup)
+        assertTrue(settings.showBottomSheetPopup)
+    }
+
     @Test fun requireAddressMatch() {
         assertNull(legacySettings("AA:BB:CC:DD:EE:02", values))
         assertNull(legacySettings(peer, values - "mac_address"))

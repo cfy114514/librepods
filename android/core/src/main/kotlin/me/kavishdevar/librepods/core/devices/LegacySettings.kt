@@ -21,6 +21,8 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
     return defaults.copy(
         showBatteryHistory = flag("show_battery_history", true),
         batteryHistoryDays = (values["battery_history_days"] as? Int)?.coerceIn(1, 30) ?: 7,
+        showIslandPopup = flag("show_island_popup", defaults.showIslandPopup),
+        showBottomSheetPopup = flag("show_bottom_sheet_popup", defaults.showBottomSheetPopup),
         earDetectionEnabled = flag("automatic_ear_detection", defaults.earDetectionEnabled),
         disconnectWhenNotWearing = flag("disconnect_when_not_wearing", false),
         headGesturesEnabled = flag("head_gestures", defaults.headGesturesEnabled),

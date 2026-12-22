@@ -94,9 +94,9 @@ fun BatteryView(
                 )
             }
         } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT }
-            val case = batteryList.find { it.component == BatteryComponent.CASE }
+            val left = batteryList.find { it.component == BatteryComponent.LEFT && it.hasDisplayLevel() }
+            val right = batteryList.find { it.component == BatteryComponent.RIGHT && it.hasDisplayLevel() }
+            val case = batteryList.find { it.component == BatteryComponent.CASE && it.hasDisplayLevel() }
 
             val singleDisplayed = remember { mutableStateOf(false) }
 
@@ -126,7 +126,7 @@ fun BatteryView(
                 ) {
                     if (
                         left != null && right != null &&
-                        left.status == right.status &&
+                        left.status == right.status && (left.level == 0) == (right.level == 0) &&
                         (left.level - right.level).absoluteValue < 3 &&
                         !LocalDebugMode.current
                     ) {
@@ -143,18 +143,18 @@ fun BatteryView(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            if (left != null && left.level > 0) {
+                            if (left != null) {
                                 BatteryIndicator(
                                     battery = left,
                                     surfaceColor = surfaceColor
                                 )
                             }
 
-                            if (left != null && left.level > 0 && right != null && right.level > 0) {
+                            if (left != null && right != null) {
                                 Spacer(modifier = Modifier.width(16.dp))
                             }
 
-                            if (right != null && right.level > 0) {
+                            if (right != null) {
                                 BatteryIndicator(
                                     battery = right,
                                     surfaceColor = surfaceColor

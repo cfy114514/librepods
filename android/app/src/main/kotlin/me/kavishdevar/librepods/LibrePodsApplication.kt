@@ -35,6 +35,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
     val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
+    internal var refreshBatteryWidgets: (() -> Unit)? = null
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }

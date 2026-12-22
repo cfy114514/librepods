@@ -1,6 +1,8 @@
 package me.kavishdevar.librepods.core.bluetooth.ble
 
 import android.annotation.SuppressLint
+import me.kavishdevar.librepods.core.devices.LidReport
+import me.kavishdevar.librepods.core.devices.mergeReadings
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
@@ -76,6 +78,7 @@ class BLEManager(
             val seen = lastSeenMap[device.macAddress] ?: return@forEach
             if (all || now - seen > timeoutDuration.inWholeMilliseconds) {
                 lastSeenMap.remove(device.macAddress)
+                device.updateState { it.copy(lidReport = null) }
                 device.expireAvailability()
             }
         }
@@ -107,7 +110,7 @@ class BLEManager(
     @Synchronized fun start() {
         if (current != null) return
         val scanCallback = callback()
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner
+        val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull()
         if (bleScanner == null) {
             Log.w(TAG, "error starting BLE scanner: not available")
             return
@@ -170,7 +173,7 @@ class BLEManager(
     @Synchronized fun stop() {
         val scanCallback = current ?: return
         expire(scanCallback, all = true)
-        val bleScanner = bluetoothAdapter?.bluetoothLeScanner ?: return
+        val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull() ?: return
         try {
             bleScanner.stopScan(scanCallback)
             Log.i(TAG, "stopped BLE scan")
@@ -180,12 +183,14 @@ class BLEManager(
     }
 
     @Synchronized fun updateIrkMap(irkMap: Map<MacAddress, ByteArray>) {
-        this.irkMap = irkMap
+        rpasByPublicMac.clear()
+        this.irkMap = irkMap.toMap()
         rejectedRandomMac.clear()
     }
 
     @Synchronized fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
-        this.encKeyMap = encKeyMap
+        caseAddressByPublicMac.clear()
+        this.encKeyMap = encKeyMap.toMap()
         rejectedRandomMac.clear()
     }
 
@@ -317,103 +322,39 @@ class BLEManager(
             }
         }
 
-        val caseCanBeOpen = (!isLeftInEar || !isRightInEar) && batteries.any { it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING }
-        val lidOpen = ((lid shr 3) and 0x01) == 0 && caseCanBeOpen
-
-        val device = (getDevices()[publicMac] as? AppleDevice)
-
-        if (device != null) {
-            val previousState = device.state.value
-
-            val updates = batteries.associateBy { it.component }
-            val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
-
-            val budInCase = batteries.any {
-                it.component != BatteryComponent.CASE &&
-                    (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING)
-            }
-
-            device.updateState { state ->
-                state.copy(
-                    battery = merged
-                )
-            }
-
-            if (!previousState.battery.hasSameState(merged)) {
-                Log.d(
-                    TAG,
-                    "battery changed for ${device.macAddress.toRedactedString()}: ${device.state.value.battery.format()}"
-                )
-            }
-
-            if ((previousState.primaryComponent != if (primaryLeft) DeviceComponent.LEFT else DeviceComponent.RIGHT) && !budInCase) {
-                device.updateState { state ->
-                    state.copy(
-                        primaryComponent = if (primaryLeft) DeviceComponent.LEFT else DeviceComponent.RIGHT
-                    )
-                }
-                Log.d(TAG, "primary component changed for ${device.macAddress.toRedactedString()}: ${if (primaryLeft) DeviceComponent.LEFT else DeviceComponent.RIGHT}")
-            }
-
-            if (previousState.state != state) {
-                device.updateState { appleState ->
-                    appleState.copy(
-                        state = state
-                    )
-                }
-                Log.d(TAG, "state changed for ${device.macAddress.toRedactedString()}: $state")
-            }
-
-            if (previousState.caseLidOpen != lidOpen) {
-                device.updateState {
-                    it.copy(
-                        caseLidOpen = lidOpen
-                    )
-                }
-                Log.d(TAG, "case lid open changed for ${device.macAddress.toRedactedString()}: $lidOpen")
-            }
-
-            if (device.metadata.value.color != color) {
-                device.updateMetadata {
-                    it.copy(
-                        color = color
-                    )
-                }
-            }
-
-            device.markAvailable()
-
-            if (device.connectionState.value != ConnectionState.CONNECTED) {
-                val leftCharging = batteries.any { it.component == BatteryComponent.LEFT && it.status == BatteryStatus.CHARGING }
-                val rightCharging = batteries.any { it.component == BatteryComponent.RIGHT && it.status == BatteryStatus.CHARGING }
-
-                device.updateState {
-                    it.copy(
-                        componentState = setOf(
-                            DeviceComponentState(
-                                component = DeviceComponent.LEFT,
-                                status = if (isLeftInEar) ComponentStatus.IN_EAR else if (leftCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
-                            ),
-                            DeviceComponentState(
-                                component = DeviceComponent.RIGHT,
-                                status = if (isRightInEar) ComponentStatus.IN_EAR else if (rightCharging) ComponentStatus.IN_CASE else ComponentStatus.OUT_OF_EAR
-                            )
-                        )
-                    )
-                }
-            }
-        } else {
-            Log.w(
-                TAG,
-                "that's weird! (device is not apple but has magic keys?)"
-            )
-            Log.d(
-                TAG,
-                "received advertisement from ${publicMac.toRedactedString()}: " +
-                    "lidOpen=$lidOpen, state=${if (state == AccessoryState.Unknown) data[10].toHexString() else state}, " +
-                    "isLeftInEar=$isLeftInEar, isRightInEar=$isRightInEar" + ", batteries=$batteries"
+        val device = getDevices()[publicMac] as? AppleDevice ?: return
+        fun inCase(part: BatteryComponent) = batteries.any {
+            it.component == part && (it.status == BatteryStatus.CHARGING || it.status == BatteryStatus.OPTIMIZED_CHARGING)
+        }
+        val report = LidReport(lid and 8 == 0, lid and 7,
+            !isLeftInEar && inCase(BatteryComponent.LEFT),
+            !isRightInEar && inCase(BatteryComponent.RIGHT))
+        fun status(worn: Boolean, docked: Boolean) = when {
+            worn -> ComponentStatus.IN_EAR
+            docked -> ComponentStatus.IN_CASE
+            else -> ComponentStatus.OUT_OF_EAR
+        }
+        val components = setOf(
+            DeviceComponentState(DeviceComponent.LEFT, status(isLeftInEar, report.leftInCase)),
+            DeviceComponentState(DeviceComponent.RIGHT, status(isRightInEar, report.rightInCase))
+        )
+        // Publish one coherent observation. Keep live control-channel ear detection authoritative.
+        device.updateState { current ->
+            current.copy(
+                state = state,
+                lidReport = report,
+                battery = current.battery.mergeReadings(batteries),
+                primaryComponent = when {
+                    report.leftInCase || report.rightInCase -> current.primaryComponent
+                    primaryLeft -> DeviceComponent.LEFT
+                    else -> DeviceComponent.RIGHT
+                },
+                componentState = if (device.connectionState.value == ConnectionState.CONNECTED)
+                    current.componentState else components
             )
         }
+        if (device.metadata.value.color != color) device.updateMetadata { it.copy(color = color) }
+        device.markAvailable()
     }
 
     private fun handleAppleCaseAdvertisement(caseMac: MacAddress, data: ByteArray): Boolean {
@@ -475,23 +416,7 @@ class BLEManager(
 
                     if (batteries.isNotEmpty()) {
                         val device = (getDevices()[publicMac] as? AppleDevice) ?: continue
-                        val previousState = device.state.value
-
-                        val updates = batteries.associateBy { it.component }
-                        val merged = (previousState.battery.filterNot { it.component in updates } + updates.values).toSet()
-
-                        device.updateState { state ->
-                            state.copy(
-                                battery = merged
-                            )
-                        }
-
-                        if (!previousState.battery.hasSameState(merged)) {
-                            Log.d(
-                                TAG,
-                                "battery changed for ${device.macAddress.toRedactedString()} from case: ${device.state.value.battery.format()}"
-                            )
-                        }
+                        device.updateState { it.copy(battery = it.battery.mergeReadings(batteries)) }
                     }
 
                     return true
