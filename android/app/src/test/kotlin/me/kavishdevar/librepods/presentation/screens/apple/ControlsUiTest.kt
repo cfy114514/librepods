@@ -1,5 +1,11 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.geometry.Offset
+import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import androidx.compose.ui.test.assertHasClickAction
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
@@ -651,6 +657,68 @@ class ControlsUiTest {
         }
         compose.runOnIdle { warn.value = false }
         compose.onNodeWithText(message).assertDoesNotExist()
+    }
+
+    @Test fun switchDragSendsOneChangeEvenBeforeTheDeviceConfirms() {
+        val writes = mutableListOf<Boolean>()
+        render(DesignSystem.Apple) {
+            StyledToggle(label = "Bluetooth control", checked = false, onCheckedChange = { writes += it })
+        }
+        compose.onNodeWithText("Bluetooth control").performTouchInput {
+            swipe(Offset(right - 58.dp.toPx(), centerY), Offset(right - 4.dp.toPx(), centerY), 320)
+        }
+        compose.runOnIdle { assertEquals(listOf(true), writes) }
+    }
+
+    @Test fun switchCancelledUnchangedAndDisabledDragsNeverWrite() {
+        val writes = mutableListOf<Boolean>()
+        val enabled = mutableStateOf(true)
+        render(DesignSystem.Apple) {
+            StyledToggle(label = "Test switch", enabled = enabled.value, onCheckedChange = { writes += it })
+        }
+        val row = compose.onNodeWithText("Test switch")
+        row.performTouchInput {
+            down(Offset(right - 58.dp.toPx(), centerY))
+            moveTo(Offset(right - 4.dp.toPx(), centerY), 160)
+            cancel()
+        }
+        row.performTouchInput {
+            val start = Offset(right - 58.dp.toPx(), centerY)
+            down(start)
+            moveTo(Offset(right - 4.dp.toPx(), centerY), 120)
+            moveTo(start, 120)
+            up()
+        }
+        compose.runOnIdle { enabled.value = false }
+        row.assertIsNotEnabled().performTouchInput {
+            swipe(Offset(right - 58.dp.toPx(), centerY), Offset(right - 4.dp.toPx(), centerY), 250)
+        }
+        compose.runOnIdle { assertEquals(emptyList<Boolean>(), writes) }
+    }
+
+    @Test fun switchRowUsesTheCurrentStateInApple() = checkSwitchActions(DesignSystem.Apple)
+
+    @Test fun switchRowUsesTheCurrentStateInMaterial() = checkSwitchActions(DesignSystem.Material)
+
+    private fun checkSwitchActions(system: DesignSystem) {
+        val active = mutableStateOf(true)
+        val checked = mutableStateOf(false)
+        val writes = mutableListOf<Boolean>()
+        render(system) {
+            StyledToggle(
+                label = "Control", checked = checked.value, enabled = active.value,
+                onCheckedChange = {
+                    writes += it
+                    checked.value = it
+                }
+            )
+        }
+        val row = compose.onNodeWithText("Control")
+        row.assertIsOff().performClick()
+        row.assertIsOn().performClick()
+        compose.runOnIdle { active.value = false }
+        row.assertIsOff().assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(listOf(true, false), writes) }
     }
 
     @Test fun styledListUpdatesRowsAndActionsInMaterial() = checkDynamicList(DesignSystem.Material)
