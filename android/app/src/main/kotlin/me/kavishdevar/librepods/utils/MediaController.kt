@@ -44,18 +44,13 @@ internal class MediaController(
     private var active = false
     private var ignoreUntil = 0L
     private val onStart = Runnable {
-        if (active && canTakeOver()) musicPlayed()
+        if (canTakeOver()) musicPlayed()
     }
 
     private val callback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
             if (closed) return
-            val playingMedia = configs.orEmpty().any {
-                val attributes = it.audioAttributes
-                attributes.usage == AudioAttributes.USAGE_MEDIA &&
-                    (attributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC ||
-                        attributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE)
-            }
+            val playingMedia = hasMedia(configs)
             if (playingMedia == active) return
             active = playingMedia
             handler.removeCallbacks(onStart)
@@ -66,8 +61,19 @@ internal class MediaController(
         }
     }
 
+    private fun hasMedia(configs: List<AudioPlaybackConfiguration>?) = configs.orEmpty().any {
+        val attributes = it.audioAttributes
+        attributes.usage == AudioAttributes.USAGE_MEDIA &&
+            (attributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC ||
+                attributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE)
+    }
+
     fun start() {
+        if (closed) return
         safely(Unit) { audio.registerAudioPlaybackCallback(callback, handler) }
+        // A service restart mid-track is not a new request to take over another host's call.
+        // If the initial query fails, wait for silence before treating playback as new.
+        active = safely(true) { hasMedia(audio.activePlaybackConfigurations) }
     }
 
     fun close() {
@@ -96,7 +102,7 @@ internal class MediaController(
     }
 
     fun canTakeOver(): Boolean {
-        if (closed || SystemClock.elapsedRealtime() < ignoreUntil || !playing()) return false
+        if (closed || !active || SystemClock.elapsedRealtime() < ignoreUntil || !playing()) return false
         return when (output()?.type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
             AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> true

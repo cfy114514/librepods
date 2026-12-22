@@ -148,4 +148,7 @@
     <string name="permission_bluetooth_recovery">在 LibrePods 的应用设置中打开「权限」，允许访问「附近的设备」后即可连接耳机。</string>
     <string name="clear_text">清空文字</string>
     <string name="headphones">耳机</string>
+    <string name="prox_call_phone">其他设备通话时，本机来电可接管耳机</string>
+    <string name="prox_call_media">其他设备通话时，本机开始播放可接管耳机</string>
+    <string name="prox_call_warning">这可能会打断另一台设备上的通话或响铃。</string>
 </resources>

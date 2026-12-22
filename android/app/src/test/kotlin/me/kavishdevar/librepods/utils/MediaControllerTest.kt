@@ -40,6 +40,21 @@ class MediaControllerTest {
 
     @After fun close() = controller.close()
 
+    @Test fun restartingDuringPlaybackDoesNotCountAsANewTrack() {
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        media(true)
+        controller.start()
+        media(true)
+        settle()
+        assertEquals(0, starts)
+        assertTrue(controller.canTakeOver()) // Only the less intrusive already-playing rules apply.
+        media(false)
+        assertFalse(controller.canTakeOver())
+        media(true)
+        settle()
+        assertEquals(1, starts)
+    }
+
     @Test fun sustainedMusicTriggersOnceAndTransientPlaybackDoesNot() {
         route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
         controller.start()
@@ -71,6 +86,7 @@ class MediaControllerTest {
         shadow.setActivePlaybackConfigurationsFor(listOf(alarm), true)
         settle()
         assertEquals(0, starts)
+        assertFalse(controller.canTakeOver())
     }
 
     @Test fun shutdownClearsDelayedWorkAndRestartUsesOnlyNewCallback() {

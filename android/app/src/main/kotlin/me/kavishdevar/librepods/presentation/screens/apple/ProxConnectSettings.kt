@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,88 +47,14 @@ fun ProxConnectSettingsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    ProxConnectSettingsScreen(
-        navigateBack = navigateBack,
-
-        alwaysConnectWhenAccessoryDisconnected = uiState.settings.alwaysConnectWhenAccessoryDisconnected,
-        onAlwaysConnectWhenAccessoryDisconnectedChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    alwaysConnectWhenAccessoryDisconnected = enabled
-                )
-            }
-        },
-        connectOnPhoneWhenAccessoryDisconnected = uiState.settings.connectOnPhoneWhenAccessoryDisconnected,
-        onConnectOnPhoneWhenAccessoryDisconnectedChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnPhoneWhenAccessoryDisconnected = enabled
-                )
-            }
-        },
-        connectOnPhoneWhenAccessoryIdle  = uiState.settings.connectOnPhoneWhenAccessoryIdle,
-        onConnectOnPhoneWhenAccessoryIdleChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnPhoneWhenAccessoryIdle = enabled
-                )
-            }
-        },
-        connectOnPhoneWhenAccessoryMusic  = uiState.settings.connectOnPhoneWhenAccessoryMusic,
-        onConnectOnPhoneWhenAccessoryMusicChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnPhoneWhenAccessoryMusic = enabled
-                )
-            }
-        },
-
-        connectOnMediaWhenAccessoryDisconnected = uiState.settings.connectOnMediaWhenAccessoryDisconnected,
-        onConnectOnMediaWhenAccessoryDisconnectedChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnMediaWhenAccessoryDisconnected = enabled
-                )
-            }
-        },
-        connectOnMediaWhenAccessoryIdle  = uiState.settings.connectOnMediaWhenAccessoryIdle,
-        onConnectOnMediaWhenAccessoryIdleChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnMediaWhenAccessoryIdle = enabled
-                )
-            }
-        },
-        connectOnMediaWhenAccessoryMusic  = uiState.settings.connectOnMediaWhenAccessoryMusic,
-        onConnectOnMediaWhenAccessoryMusicChanged = { enabled ->
-            viewModel.updateSettings {
-                it.copy(
-                    connectOnMediaWhenAccessoryMusic = enabled
-                )
-            }
-        },
-    )
+    ProxConnectSettingsScreen(navigateBack, uiState.settings, viewModel::updateSettings)
 }
+
 @Composable
-fun ProxConnectSettingsScreen(
+internal fun ProxConnectSettingsScreen(
     navigateBack: (() -> Unit)?,
-
-    alwaysConnectWhenAccessoryDisconnected: Boolean,
-    onAlwaysConnectWhenAccessoryDisconnectedChanged: (Boolean) -> Unit,
-
-    connectOnPhoneWhenAccessoryDisconnected: Boolean,
-    onConnectOnPhoneWhenAccessoryDisconnectedChanged: (Boolean) -> Unit,
-    connectOnPhoneWhenAccessoryIdle: Boolean,
-    onConnectOnPhoneWhenAccessoryIdleChanged: (Boolean) -> Unit,
-    connectOnPhoneWhenAccessoryMusic: Boolean,
-    onConnectOnPhoneWhenAccessoryMusicChanged: (Boolean) -> Unit,
-
-    connectOnMediaWhenAccessoryDisconnected: Boolean,
-    onConnectOnMediaWhenAccessoryDisconnectedChanged: (Boolean) -> Unit,
-    connectOnMediaWhenAccessoryIdle: Boolean,
-    onConnectOnMediaWhenAccessoryIdleChanged: (Boolean) -> Unit,
-    connectOnMediaWhenAccessoryMusic: Boolean,
-    onConnectOnMediaWhenAccessoryMusicChanged: (Boolean) -> Unit,
+    settings: AppleSettings,
+    update: ((AppleSettings) -> AppleSettings) -> Unit
 ) {
     val scrollState = rememberScrollState()
 
@@ -145,8 +73,8 @@ fun ProxConnectSettingsScreen(
             StyledToggle(
                 label = stringResource(R.string.always_connect_when_disconnected),
                 description = stringResource(R.string.always_connect_when_disconnected_description),
-                checked = alwaysConnectWhenAccessoryDisconnected,
-                onCheckedChange = onAlwaysConnectWhenAccessoryDisconnectedChanged
+                checked = settings.alwaysConnectWhenAccessoryDisconnected,
+                onCheckedChange = { enabled -> update { it.copy(alwaysConnectWhenAccessoryDisconnected = enabled) } }
             )
 
             StyledList(
@@ -155,24 +83,25 @@ fun ProxConnectSettingsScreen(
             ) {
                 styledListItem(
                     contentText = stringResource(R.string.prox_disconnected_label),
-                    selected = connectOnPhoneWhenAccessoryDisconnected,
-                    onClick = {
-                        onConnectOnPhoneWhenAccessoryDisconnectedChanged(!connectOnPhoneWhenAccessoryDisconnected)
-                    }
+                    selected = settings.connectOnPhoneWhenAccessoryDisconnected,
+                    onClick = { update { it.copy(connectOnPhoneWhenAccessoryDisconnected = !it.connectOnPhoneWhenAccessoryDisconnected) } }
                 )
                 styledListItem(
                     contentText = stringResource(R.string.prox_idle_label),
-                    selected = connectOnPhoneWhenAccessoryIdle,
-                    onClick = {
-                        onConnectOnPhoneWhenAccessoryIdleChanged(!connectOnPhoneWhenAccessoryIdle)
-                    }
+                    selected = settings.connectOnPhoneWhenAccessoryIdle,
+                    onClick = { update { it.copy(connectOnPhoneWhenAccessoryIdle = !it.connectOnPhoneWhenAccessoryIdle) } }
                 )
                 styledListItem(
                     contentText = stringResource(R.string.prox_music_label),
-                    selected = connectOnPhoneWhenAccessoryMusic,
-                    onClick = {
-                        onConnectOnPhoneWhenAccessoryMusicChanged(!connectOnPhoneWhenAccessoryMusic)
-                    }
+                    selected = settings.connectOnPhoneWhenAccessoryMusic,
+                    onClick = { update { it.copy(connectOnPhoneWhenAccessoryMusic = !it.connectOnPhoneWhenAccessoryMusic) } }
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.prox_call_phone),
+                    supportingText = stringResource(R.string.prox_call_warning),
+                    orientation = StyledListItemOrientation.Vertical,
+                    selected = settings.connectOnPhoneWhenAccessoryCall,
+                    onClick = { update { it.copy(connectOnPhoneWhenAccessoryCall = !it.connectOnPhoneWhenAccessoryCall) } }
                 )
             }
 
@@ -182,24 +111,25 @@ fun ProxConnectSettingsScreen(
             ) {
                 styledListItem(
                     contentText = stringResource(R.string.prox_disconnected_label),
-                    selected = connectOnMediaWhenAccessoryDisconnected,
-                    onClick = {
-                        onConnectOnMediaWhenAccessoryDisconnectedChanged(!connectOnMediaWhenAccessoryDisconnected)
-                    }
+                    selected = settings.connectOnMediaWhenAccessoryDisconnected,
+                    onClick = { update { it.copy(connectOnMediaWhenAccessoryDisconnected = !it.connectOnMediaWhenAccessoryDisconnected) } }
                 )
                 styledListItem(
                     contentText = stringResource(R.string.prox_idle_label),
-                    selected = connectOnMediaWhenAccessoryIdle,
-                    onClick = {
-                        onConnectOnMediaWhenAccessoryIdleChanged(!connectOnMediaWhenAccessoryIdle)
-                    }
+                    selected = settings.connectOnMediaWhenAccessoryIdle,
+                    onClick = { update { it.copy(connectOnMediaWhenAccessoryIdle = !it.connectOnMediaWhenAccessoryIdle) } }
                 )
                 styledListItem(
                     contentText = stringResource(R.string.prox_music_label),
-                    selected = connectOnMediaWhenAccessoryMusic,
-                    onClick = {
-                        onConnectOnMediaWhenAccessoryMusicChanged(!connectOnMediaWhenAccessoryMusic)
-                    }
+                    selected = settings.connectOnMediaWhenAccessoryMusic,
+                    onClick = { update { it.copy(connectOnMediaWhenAccessoryMusic = !it.connectOnMediaWhenAccessoryMusic) } }
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.prox_call_media),
+                    supportingText = stringResource(R.string.prox_call_warning),
+                    orientation = StyledListItemOrientation.Vertical,
+                    selected = settings.connectOnMediaWhenAccessoryCall,
+                    onClick = { update { it.copy(connectOnMediaWhenAccessoryCall = !it.connectOnMediaWhenAccessoryCall) } }
                 )
             }
 

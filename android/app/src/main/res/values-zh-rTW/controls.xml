@@ -148,4 +148,7 @@
     <string name="permission_bluetooth_recovery">在 LibrePods 的應用程式設定中開啟「權限」，允許存取「附近的裝置」後即可連接耳機。</string>
     <string name="clear_text">清除文字</string>
     <string name="headphones">耳機</string>
+    <string name="prox_call_phone">其他裝置通話時，本機來電可接手耳機</string>
+    <string name="prox_call_media">其他裝置通話時，本機開始播放可接手耳機</string>
+    <string name="prox_call_warning">這可能會中斷其他裝置上的通話或響鈴。</string>
 </resources>

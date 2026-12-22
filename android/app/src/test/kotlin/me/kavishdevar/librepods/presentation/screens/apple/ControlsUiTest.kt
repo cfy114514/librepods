@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import me.kavishdevar.librepods.database.Converters
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsOff
@@ -657,6 +660,37 @@ class ControlsUiTest {
         }
         compose.runOnIdle { warn.value = false }
         compose.onNodeWithText(message).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun proximityRulesKeepOtherCallsProtectedInApple() = checkCallSwitching(DesignSystem.Apple)
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun proximityRulesKeepOtherCallsProtectedInMaterial() = checkCallSwitching(DesignSystem.Material)
+
+    private fun checkCallSwitching(system: DesignSystem) {
+        // An empty CBOR map represents settings written before either call rule existed.
+        val original = Converters.bytesToAppleSettings(byteArrayOf(0xa0.toByte()))
+        assertFalse(original.connectOnPhoneWhenAccessoryCall || original.connectOnMediaWhenAccessoryCall)
+        val settings = mutableStateOf(original)
+        render(system) {
+            ProxConnectSettingsScreen({}, settings.value) { update -> settings.value = update(settings.value) }
+        }
+        val activity = controller.get()
+        fun option(label: Int) = compose.onNodeWithText(activity.getString(label)).performScrollTo()
+        option(R.string.prox_call_phone).assertIsNotSelected().performClick()
+        option(R.string.prox_call_phone).assertIsSelected()
+        option(R.string.prox_call_media).assertIsNotSelected().assertIsDisplayed()
+        snapshot("proximity-$system")
+        option(R.string.prox_call_media).performClick()
+        option(R.string.prox_call_media).assertIsSelected()
+        option(R.string.prox_call_phone).assertIsSelected().performClick()
+        compose.runOnIdle {
+            val loaded = Converters.bytesToAppleSettings(Converters.appleSettingsToBytes(settings.value))
+            assertEquals(original.copy(connectOnMediaWhenAccessoryCall = true), loaded)
+        }
     }
 
     @Test fun switchDragSendsOneChangeEvenBeforeTheDeviceConfirms() {

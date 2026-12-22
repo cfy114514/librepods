@@ -21,6 +21,7 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
     val disconnected = flag("takeover_when_disconnected", false)
     val idle = flag("takeover_when_idle", false)
     val music = flag("takeover_when_music", false)
+    val call = flag("takeover_when_call", false)
     val phoneTrigger = flag("takeover_when_ringing_call", false)
     val mediaTrigger = flag("takeover_when_media_start", false)
     val volume = (values["conversational_awareness_volume"] as? Int)?.coerceIn(0, 100)?.toFloat()
@@ -37,9 +38,11 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         connectOnPhoneWhenAccessoryDisconnected = phoneTrigger && disconnected,
         connectOnPhoneWhenAccessoryIdle = phoneTrigger && idle,
         connectOnPhoneWhenAccessoryMusic = phoneTrigger && music,
+        connectOnPhoneWhenAccessoryCall = phoneTrigger && call,
         connectOnMediaWhenAccessoryDisconnected = mediaTrigger && disconnected,
         connectOnMediaWhenAccessoryIdle = mediaTrigger && idle,
         connectOnMediaWhenAccessoryMusic = mediaTrigger && music,
+        connectOnMediaWhenAccessoryCall = mediaTrigger && call,
         conversationAwarenessVolume = volume,
         conversationAwarenessReducedVolume = minOf(volume, defaults.conversationAwarenessReducedVolume),
         conversationAwarenessPauseMusicEnabled = flag("conversational_awareness_pause_music", false),

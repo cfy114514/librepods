@@ -151,4 +151,7 @@
     <string name="permission_bluetooth_recovery">In LibrePods app settings, open Permissions and allow Nearby devices to connect to your headphones.</string>
     <string name="clear_text">Clear text</string>
     <string name="headphones">Headphones</string>
+    <string name="prox_call_phone">Switch on an incoming call even during another call</string>
+    <string name="prox_call_media">Switch when media starts even during another call</string>
+    <string name="prox_call_warning">This may interrupt a call or ringing on the other device.</string>
 </resources>

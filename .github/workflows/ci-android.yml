@@ -120,7 +120,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :core:testDebugUnitTest :app:testFossDebugUnitTest --rerun \
             2>&1 | tee build/ci-rewrite-tests.log
           for sdk in 33 37; do
-            for page in device-Apple device-Material live-listen live-translation; do
+            for page in device-Apple device-Material proximity-Apple proximity-Material live-listen live-translation; do
               test -s "$LIBREPODS_SCREENSHOT_DIR/$page-sdk$sdk.png"
             done
           done

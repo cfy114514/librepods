@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.core.devices.ProximityTrigger
+import me.kavishdevar.librepods.core.devices.singleProximityTarget
 import androidx.core.content.edit
 import me.kavishdevar.librepods.timer.runTimerTask
 import me.kavishdevar.librepods.timer.observeTimer
@@ -129,7 +131,7 @@ class LibrePodsService: Service() {
                 val device = devices.value[owner.address] as? AppleDevice
                 device?.aacp?.sessionId == owner.session && device.connectionState.value == ConnectionState.CONNECTED
             },
-            musicPlayed = { attemptConnect("media") }
+            musicPlayed = { attemptConnect(ProximityTrigger.MEDIA_STARTED) }
         )
     }
 
@@ -284,8 +286,9 @@ class LibrePodsService: Service() {
         override fun onCallStateChanged(state: Int) {
             if (!observingCalls) return
             val ringing = state == TelephonyManager.CALL_STATE_RINGING
-            if (ringing && !calls.ringing) attemptConnect("phone")
+            val incoming = ringing && !calls.ringing
             calls.setRinging(ringing)
+            if (incoming) attemptConnect(ProximityTrigger.INCOMING_CALL)
             refreshCallGestures()
         }
     }
@@ -348,33 +351,26 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun attemptConnect(trigger: String) {
-        val candidates = bleManager.getCandidateDevicesForProxConnect()
-        if (candidates.isEmpty()) {
-            Log.d(TAG, "No valid BLE candidates found for $trigger takeover")
-            return
-        }
+    private fun proximityTarget(trigger: ProximityTrigger): AppleDevice? =
+        bleManager.getCandidateDevicesForProxConnect().singleProximityTarget(trigger) { it.settings.value }
 
-        // Multiple worn pairs cannot be disambiguated by scan order.
-        val target = candidates.singleOrNull { (device, accessoryState) ->
-            val settings = device.settings.value
-
-            when (trigger) {
-                "phone" -> when (accessoryState) {
-                    AccessoryState.Disconnected -> settings.connectOnPhoneWhenAccessoryDisconnected
-                    AccessoryState.Idle -> settings.connectOnPhoneWhenAccessoryIdle
-                    AccessoryState.Music -> settings.connectOnPhoneWhenAccessoryMusic
-                    else -> false
-                }
-                "media" -> when (accessoryState) {
-                    AccessoryState.Disconnected -> settings.connectOnMediaWhenAccessoryDisconnected
-                    AccessoryState.Idle -> settings.connectOnMediaWhenAccessoryIdle
-                    AccessoryState.Music -> settings.connectOnMediaWhenAccessoryMusic
-                    else -> false
-                } else -> false
+    private fun attemptConnect(trigger: ProximityTrigger) {
+        val target = proximityTarget(trigger) ?: return
+        requestConnection(target) {
+            val stillActive = when (trigger) {
+                ProximityTrigger.INCOMING_CALL -> observingCalls && calls.ringing && canControlCalls()
+                ProximityTrigger.MEDIA_STARTED, ProximityTrigger.MEDIA_ALREADY_PLAYING -> media.canTakeOver()
             }
-        }?.first ?: return
-        requestConnection(target)
+            stillActive && proximityTarget(trigger) === target
+        }
+    }
+
+    private fun AppleDevice.canAutoConnect(): Boolean {
+        val report = state.value
+        return settings.value.alwaysConnectWhenAccessoryDisconnected &&
+            connectionState.value == ConnectionState.AVAILABLE &&
+            report.state == AccessoryState.Disconnected &&
+            System.currentTimeMillis() - report.lastDisconnected > 5_000
     }
 
     override fun onCreate() {
@@ -533,13 +529,17 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun requestConnection(device: Device<*, *, *>) {
+    private fun requestConnection(device: Device<*, *, *>, stillWanted: (() -> Boolean)? = null) {
         if (device !is AppleDevice || device.connectionState.value == ConnectionState.CONNECTED) return
         val generation = device.aacp.sessionId
         serviceCoroutineScope.launch {
             if (devices.value[device.macAddress] !== device || !hasBluetoothAccess() ||
                 device.aacp.sessionId != generation ||
                 runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
+            // Recheck after the Bluetooth permission and bond lookup. The user may have disabled
+            // the rule or another host may have started a call since the original event.
+            if (stillWanted != null && !withContext(Dispatchers.Main.immediate) { stillWanted() }) return@launch
+            if (devices.value[device.macAddress] !== device) return@launch
             if (device.connect(generation) && device.settings.value.hrmAlertEnabled) {
                 device.aacp.setHeartRateMonitoring(true, device.aacp.sessionId)
             }
@@ -841,21 +841,10 @@ class LibrePodsService: Service() {
 
                 if (previousConnectionState != state) updateDeviceNotification(device)
 
-                if (previousConnectionState == ConnectionState.DISCONNECTED && state == ConnectionState.AVAILABLE) {
-                    when (device) {
-                        is AppleDevice -> {
-                            val settings = device.settings.value
-                            val state = device.state.value
-                            if (
-                                settings.alwaysConnectWhenAccessoryDisconnected &&
-                                state.state == AccessoryState.Disconnected &&
-                                System.currentTimeMillis() - state.lastDisconnected > 5_000
-                            ) {
-                                Log.i(TAG, "device ${device.macAddress.toRedactedString()} is nearby and disconnected, connecting")
-                                requestConnection(device)
-                            }
-                        }
-                    }
+                if (previousConnectionState == ConnectionState.DISCONNECTED &&
+                    state == ConnectionState.AVAILABLE && device is AppleDevice && device.canAutoConnect()
+                ) {
+                    requestConnection(device) { device.canAutoConnect() }
                 }
 
                 previousConnectionState = state
@@ -893,16 +882,11 @@ class LibrePodsService: Service() {
             var previousState = device.state.value
 
             device.state.collect { state ->
-                val deviceSettings = device.settings.value
-
                 if (state.state != previousState.state) {
-                    if (state.state == AccessoryState.Disconnected &&
-                        deviceSettings.alwaysConnectWhenAccessoryDisconnected &&
-                        device.connectionState.value == ConnectionState.AVAILABLE &&
-                        System.currentTimeMillis() - state.lastDisconnected > 5_000) {
-                        requestConnection(device)
+                    if (device.canAutoConnect()) {
+                        requestConnection(device) { device.canAutoConnect() }
                     } else withContext(Dispatchers.Main.immediate) {
-                        if (media.canTakeOver()) attemptConnect("media")
+                        if (media.canTakeOver()) attemptConnect(ProximityTrigger.MEDIA_ALREADY_PLAYING)
                     }
                 }
 

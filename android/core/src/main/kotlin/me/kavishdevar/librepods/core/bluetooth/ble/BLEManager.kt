@@ -531,15 +531,15 @@ class BLEManager(
             .filterIsInstance<AppleDevice>()
             .mapNotNull { device ->
                 val lastSeen = lastSeenMap[device.macAddress] ?: return@mapNotNull null
-                val accState = device.state.value.state
+                val report = device.state.value
 
-                val isFresh = (now - lastSeen) <= timeoutDuration.inWholeMilliseconds
-                val isNotConnectedLocally = device.connectionState.value != ConnectionState.CONNECTED &&
-                    device.connectionState.value != ConnectionState.CONNECTING
-                val hasBudInEar = device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }
+                val isFresh = now - lastSeen in 0..timeoutDuration.inWholeMilliseconds
+                val local = device.connectionState.value
+                val isNotConnectedLocally = local == ConnectionState.AVAILABLE || local == ConnectionState.DISCONNECTED
+                val hasBudInEar = report.componentState.any { it.status == ComponentStatus.IN_EAR }
 
                 if (isFresh && isNotConnectedLocally && hasBudInEar) {
-                    device to accState
+                    device to report.state
                 } else {
                     null
                 }

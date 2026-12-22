@@ -41,10 +41,12 @@ data class AppleSettings(
     val connectOnPhoneWhenAccessoryDisconnected: Boolean = true,
     val connectOnPhoneWhenAccessoryIdle: Boolean = true,
     val connectOnPhoneWhenAccessoryMusic: Boolean = true,
+    val connectOnPhoneWhenAccessoryCall: Boolean = false,
 
     val connectOnMediaWhenAccessoryDisconnected: Boolean = true,
     val connectOnMediaWhenAccessoryIdle: Boolean = true,
     val connectOnMediaWhenAccessoryMusic: Boolean = false,
+    val connectOnMediaWhenAccessoryCall: Boolean = false,
 
     val conversationAwarenessPauseMusicEnabled: Boolean = false, // conversation_awareness_pause_music
     val relativeConversationAwarenessVolumeEnabled: Boolean = true, // relative_conversation_awareness_volume
