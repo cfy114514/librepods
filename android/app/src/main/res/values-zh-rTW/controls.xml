@@ -8,4 +8,7 @@
     <string name="storage_retry">重試</string>
     <string name="service_start_failed">無法啟動藍牙服務，請檢查「附近裝置」權限後重試。</string>
     <string name="widget_setup_required">開啟 LibrePods 完成設定</string>
+    <string name="conversation_initial">開始說話時 · %1$d%%</string>
+    <string name="conversation_reduced">持續交談時 · %1$d%%</string>
+    <string name="conversation_restore_hint">交談結束時恢復原音量。中途手動調整會保留你的選擇。</string>
 </resources>

@@ -23,6 +23,34 @@ class LegacySettingsTest {
         assertTrue(settings.showBottomSheetPopup)
     }
 
+    @Test fun honorBothLegacyTakeoverGatesAndVolumeBounds() {
+        val old = requireNotNull(legacySettings(peer, values + mapOf(
+            "takeover_when_media_start" to true, "takeover_when_idle" to true,
+            "takeover_when_disconnected" to false, "takeover_when_music" to true,
+            "conversational_awareness_pause_music" to true,
+            "relative_conversational_awareness_volume" to false,
+            "conversational_awareness_volume" to 12
+        )))
+        assertFalse(old.alwaysConnectWhenAccessoryDisconnected)
+        assertTrue(old.connectOnMediaWhenAccessoryIdle)
+        assertTrue(old.connectOnMediaWhenAccessoryMusic)
+        assertFalse(old.connectOnMediaWhenAccessoryDisconnected)
+        assertFalse(old.connectOnPhoneWhenAccessoryIdle)
+        assertFalse(old.connectOnPhoneWhenAccessoryMusic)
+        assertTrue(old.conversationAwarenessPauseMusicEnabled)
+        assertFalse(old.relativeConversationAwarenessVolumeEnabled)
+        assertEquals(12f, old.conversationAwarenessVolume)
+        assertEquals(12f, old.conversationAwarenessReducedVolume)
+    }
+
+    @Test fun noImplicitTakeoverOrInvalidVolumeOnImport() {
+        val old = requireNotNull(legacySettings(peer, values + ("conversational_awareness_volume" to "loud")))
+        assertEquals(43f, old.conversationAwarenessVolume)
+        assertFalse(old.alwaysConnectWhenAccessoryDisconnected)
+        assertFalse(old.connectOnMediaWhenAccessoryIdle)
+        assertFalse(old.connectOnPhoneWhenAccessoryDisconnected)
+    }
+
     @Test fun requireAddressMatch() {
         assertNull(legacySettings("AA:BB:CC:DD:EE:02", values))
         assertNull(legacySettings(peer, values - "mac_address"))

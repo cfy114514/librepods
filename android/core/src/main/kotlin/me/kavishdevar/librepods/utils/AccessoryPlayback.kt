@@ -1,0 +1,172 @@
+package me.kavishdevar.librepods.utils
+
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.devices.AppleSettings
+
+data class AudioOwner(val address: MacAddress, val session: Long)
+
+interface MediaOutput {
+    fun routedTo(owner: AudioOwner): Boolean
+    fun playing(): Boolean
+    fun pause(): Boolean
+    fun play()
+    fun volume(): Int
+    fun maximum(): Int
+    fun adjust(level: Int): Boolean
+}
+
+/**
+ * The music stream and media keys are shared by the entire phone. All events, including tick(),
+ * run on one thread. Only the current route may acquire or restore them.
+ */
+class AccessoryPlayback(private val output: MediaOutput, private val now: () -> Long) {
+    private data class Pause(val owner: AudioOwner, val at: Long, var forSpeech: Boolean, var waiting: Long? = null)
+    private data class Fade(
+        val owner: AudioOwner,
+        val base: Int,
+        var expected: Int,
+        var target: Int,
+        var restoring: Boolean = false
+    )
+
+    private var pause: Pause? = null
+    private var fade: Fade? = null
+    private var overridden: AudioOwner? = null
+    val ramping: Boolean get() = fade?.run { target != expected } == true
+
+    fun playbackStarted() {
+        // The user or another app has taken control. Never issue a later matching play.
+        pause = null
+    }
+
+    fun removed(owner: AudioOwner) {
+        if (fade?.owner == owner) releaseVolume()
+        val previous = pause
+        if (previous?.owner == owner) {
+            previous.forSpeech = false
+            previous.waiting = null
+        } else if (output.routedTo(owner) && output.playing() && output.pause()) {
+            pause = Pause(owner, now(), forSpeech = false)
+        }
+    }
+
+    fun inserted(owner: AudioOwner) {
+        val previous = pause?.takeIf { !it.forSpeech && it.owner == owner } ?: return
+        previous.waiting = now()
+        routeReady(owner)
+    }
+
+    fun routeReady(owner: AudioOwner) {
+        val previous = pause?.takeIf { it.owner == owner } ?: return
+        val waiting = previous.waiting ?: return
+        if (now() - waiting !in 0L..8_000L || now() - previous.at !in 0L..120_000L) {
+            pause = null
+            return
+        }
+        if (!output.routedTo(owner)) return
+        pause = null
+        if (!output.playing()) output.play()
+    }
+
+    fun conversation(owner: AudioOwner, phase: Int, settings: AppleSettings) {
+        when (phase) {
+            1, 2, 3 -> lower(owner, phase, settings)
+            0, 6, 7, 8, 9 -> finish(owner)
+        }
+    }
+
+    private fun lower(owner: AudioOwner, phase: Int, settings: AppleSettings) {
+        if (overridden == owner || !output.routedTo(owner)) return
+        if (pause?.owner == owner) return
+        if (fade?.owner != owner) {
+            fade = null
+            if (!output.playing()) return
+            if (settings.conversationAwarenessPauseMusicEnabled) {
+                if (output.pause()) pause = Pause(owner, now(), forSpeech = true)
+                return
+            }
+        }
+        val current = output.volume()
+        val maximum = output.maximum()
+        if (maximum <= 0 || current !in 0..maximum) return
+        val old = fade
+        if (old != null && current != old.expected) return manualOverride(owner)
+        val normal = settings.conversationAwarenessVolume.toInt().coerceIn(0, 100)
+        val percent = if (phase == 2) settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
+            else normal
+        val plan = VolumeRampPlan(NativeConversationVolume.lower(current, maximum, old?.base ?: -1,
+            percent, settings.relativeConversationAwarenessVolumeEnabled, old?.restoring == true))
+        fade = Fade(owner, old?.base ?: plan.start, plan.start, plan.target)
+    }
+
+    fun finish(owner: AudioOwner) {
+        if (overridden == owner) overridden = null
+        val paused = pause
+        if (paused?.owner == owner && paused.forSpeech) {
+            pause = null
+            if (now() - paused.at in 0L..120_000L && output.routedTo(owner) && !output.playing()) output.play()
+        }
+        val current = fade?.takeIf { it.owner == owner && !it.restoring } ?: return
+        if (!output.routedTo(owner) || output.volume() != current.expected) {
+            fade = null
+            return
+        }
+        val maximum = output.maximum()
+        if (maximum <= 0 || current.expected > maximum) {
+            fade = null
+            return
+        }
+        val plan = VolumeRampPlan(NativeConversationVolume.restore(current.expected, maximum, current.base))
+        current.target = plan.target
+        current.restoring = true
+        if (!ramping) fade = null
+    }
+
+    fun tick() {
+        val current = fade ?: return
+        if (!output.routedTo(current.owner)) {
+            fade = null
+            return
+        }
+        if (current.expected != output.volume()) return manualOverride(current.owner)
+        if (!ramping) return
+        val next = current.expected + current.target.compareTo(current.expected)
+        if (!output.adjust(next)) return manualOverride(current.owner)
+        current.expected = next
+        if (current.restoring && !ramping) fade = null
+    }
+
+    private fun manualOverride(owner: AudioOwner) {
+        if (fade?.restoring != true) overridden = owner
+        fade = null
+    }
+
+    private fun releaseVolume() {
+        val active = fade ?: return
+        fade = null
+        if (output.routedTo(active.owner) && output.volume() == active.expected && active.expected != active.base) {
+            val maximum = output.maximum()
+            if (maximum > 0) output.adjust(active.base.coerceAtMost(maximum))
+        }
+    }
+
+    /** Disconnect and service shutdown may restore volume on the same route, never start playback. */
+    fun release(address: MacAddress? = null) {
+        if (address == null || pause?.owner?.address == address) pause = null
+        if (address == null || overridden?.address == address) overridden = null
+        if (address == null || fade?.owner?.address == address) releaseVolume()
+    }
+}
+
+@JvmInline
+private value class VolumeRampPlan(private val packed: Long) {
+    val start: Int get() = packed.toInt() and Int.MAX_VALUE
+    val target: Int get() = (packed ushr 32).toInt() and Int.MAX_VALUE
+}
+
+private object NativeConversationVolume {
+    init { System.loadLibrary("librepods_core") }
+    external fun lower(current: Int, maximum: Int, previousBase: Int, percent: Int,
+        relative: Boolean, restoring: Boolean): Long
+    external fun restore(current: Int, maximum: Int, base: Int): Long
+}

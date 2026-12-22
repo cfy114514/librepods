@@ -40,11 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -57,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -73,6 +72,7 @@ import me.kavishdevar.librepods.presentation.components.apple.AudioSettings
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.apple.CallControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.ConnectionSettings
+import me.kavishdevar.librepods.presentation.components.apple.ConversationControls
 import me.kavishdevar.librepods.presentation.components.apple.HearingHealthSettings
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
@@ -347,28 +347,22 @@ fun AppleSettingsScreen(
                                 fadeOut() + slideOutVertically()
                             }
                         ) {
-                            val sliderValue = remember {
-                                mutableFloatStateOf(
-                                    100f - (state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(
-                                        0
-                                    )?.toFloat() ?: 50f)
-                                )
-                            }
-
-                            LaunchedEffect(sliderValue) {
-                                snapshotFlow { sliderValue.floatValue }
-                                    .debounce(100.milliseconds)
-                                    .collect { value ->
-                                        setControlCommandInt(
-                                            ControlCommandIdentifier.AUTO_ANC_STRENGTH,
-                                            (100 - value).toInt()
-                                        )
-                                    }
+                            val reported = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]
+                                ?.firstOrNull()?.toInt()?.coerceIn(0, 100) ?: 50
+                            var edited by remember(controls) { mutableStateOf<Int?>(null) }
+                            LaunchedEffect(edited, uiState.isPremium) {
+                                val desired = edited ?: return@LaunchedEffect
+                                if (uiState.isPremium && desired != reported) {
+                                    delay(100.milliseconds)
+                                    setControlCommandInt(ControlCommandIdentifier.AUTO_ANC_STRENGTH, desired)
+                                    delay(750.milliseconds)
+                                }
+                                edited = null
                             }
 
                             StyledSlider(
-                                value = sliderValue.floatValue,
-                                onValueChange = { sliderValue.floatValue = it },
+                                value = (100 - (edited ?: reported)).toFloat(),
+                                onValueChange = { edited = (100 - it.toInt()).coerceIn(0, 100) },
                                 valueRange = 0f..100f,
                                 snapPoints = listOf(0f, 50f, 100f),
                                 startImageVector = LocalIcons.current.SpeakerMin,
@@ -518,10 +512,19 @@ fun AppleSettingsScreen(
                 )
             }
 
+            if (uiState.isPremium && BaseCapability.CONVERSATION_AWARENESS in baseCapabilities &&
+                state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.firstOrNull() == 1.toByte()) {
+                item(key = "conversation_controls") {
+                    Spacer(Modifier.height(16.dp))
+                    ConversationControls(settings, updateSettings)
+                }
+            }
+
             item(key = "spacer_connection") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "connection") {
                 ConnectionSettings(
-                    automaticEarDetectionEnabled = state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.getOrNull(0) == 0x01.toByte() || settings.earDetectionEnabled,
+                    automaticEarDetectionEnabled = settings.earDetectionEnabled &&
+                        (state.controlStates[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.firstOrNull()?.toInt() ?: 1) == 1,
                     onAutomaticEarDetectionChanged = { enabled -> setControlCommandBoolean(ControlCommandIdentifier.EAR_DETECTION_CONFIG, enabled); updateSettings { it.copy(earDetectionEnabled = enabled) } },
                     automaticConnectionEnabled = state.controlStates[ControlCommandIdentifier.SMART_ROUTING_MODE]?.getOrNull(0) == 0x01.toByte(),
                     onAutomaticConnectionChanged = { setControlCommandBoolean(ControlCommandIdentifier.SMART_ROUTING_MODE, it) },

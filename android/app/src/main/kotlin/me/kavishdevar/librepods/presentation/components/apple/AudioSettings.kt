@@ -20,7 +20,12 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -85,6 +90,63 @@ fun AudioSettings(
                 styledListItem(
                     contentText = stringResource(R.string.equalizer),
                     onClick = navigateToEqualizer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ConversationControls(
+    settings: AppleSettings,
+    update: ((AppleSettings) -> AppleSettings) -> Unit
+) {
+    val pause = settings.conversationAwarenessPauseMusicEnabled
+    val normal = settings.conversationAwarenessVolume.toInt().coerceIn(0, 100)
+    val reduced = settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        StyledList(title = stringResource(R.string.conversation_awareness)) {
+            styledToggle(
+                label = stringResource(R.string.conversation_awareness_pause_music),
+                description = stringResource(R.string.conversation_awareness_pause_music_description),
+                checked = pause,
+                onCheckedChange = { enabled -> update { it.copy(conversationAwarenessPauseMusicEnabled = enabled) } }
+            )
+            if (!pause) {
+                styledToggle(
+                    label = stringResource(R.string.relative_conversation_awareness_volume),
+                    description = stringResource(R.string.relative_conversation_awareness_volume_description),
+                    checked = settings.relativeConversationAwarenessVolumeEnabled,
+                    onCheckedChange = { enabled -> update { it.copy(relativeConversationAwarenessVolumeEnabled = enabled) } }
+                )
+            }
+        }
+        if (!pause) {
+            StyledSlider(
+                independent = true,
+                label = stringResource(R.string.conversation_initial, normal),
+                value = normal.toFloat(),
+                valueRange = 0f..100f,
+                onValueChange = { value ->
+                    val percentage = value.toInt().coerceIn(0, 100).toFloat()
+                    update {
+                        it.copy(
+                            conversationAwarenessVolume = percentage,
+                            conversationAwarenessReducedVolume = minOf(percentage, it.conversationAwarenessReducedVolume)
+                        )
+                    }
+                }
+            )
+            if (normal > 0) {
+                StyledSlider(
+                    independent = true,
+                    label = stringResource(R.string.conversation_reduced, reduced),
+                    description = stringResource(R.string.conversation_restore_hint),
+                    value = reduced.toFloat(),
+                    valueRange = 0f..normal.toFloat(),
+                    onValueChange = { value ->
+                        update { it.copy(conversationAwarenessReducedVolume = value.toInt().coerceIn(0, normal).toFloat()) }
+                    }
                 )
             }
         }

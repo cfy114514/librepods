@@ -18,6 +18,13 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         "CUSTOM_SHORTCUT" if shortcut(side) != null -> StemAction.CUSTOM_SHORTCUT
         else -> StemAction.CYCLE_listening_mode_MODES
     }
+    val disconnected = flag("takeover_when_disconnected", false)
+    val idle = flag("takeover_when_idle", false)
+    val music = flag("takeover_when_music", false)
+    val phoneTrigger = flag("takeover_when_ringing_call", false)
+    val mediaTrigger = flag("takeover_when_media_start", false)
+    val volume = (values["conversational_awareness_volume"] as? Int)?.coerceIn(0, 100)?.toFloat()
+        ?: defaults.conversationAwarenessVolume
     return defaults.copy(
         showBatteryHistory = flag("show_battery_history", true),
         batteryHistoryDays = (values["battery_history_days"] as? Int)?.coerceIn(1, 30) ?: 7,
@@ -26,6 +33,15 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         earDetectionEnabled = flag("automatic_ear_detection", defaults.earDetectionEnabled),
         disconnectWhenNotWearing = flag("disconnect_when_not_wearing", false),
         headGesturesEnabled = flag("head_gestures", defaults.headGesturesEnabled),
+        alwaysConnectWhenAccessoryDisconnected = disconnected,
+        connectOnPhoneWhenAccessoryDisconnected = phoneTrigger && disconnected,
+        connectOnPhoneWhenAccessoryIdle = phoneTrigger && idle,
+        connectOnPhoneWhenAccessoryMusic = phoneTrigger && music,
+        connectOnMediaWhenAccessoryDisconnected = mediaTrigger && disconnected,
+        connectOnMediaWhenAccessoryIdle = mediaTrigger && idle,
+        connectOnMediaWhenAccessoryMusic = mediaTrigger && music,
+        conversationAwarenessVolume = volume,
+        conversationAwarenessReducedVolume = minOf(volume, defaults.conversationAwarenessReducedVolume),
         conversationAwarenessPauseMusicEnabled = flag("conversational_awareness_pause_music", false),
         relativeConversationAwarenessVolumeEnabled = flag("relative_conversational_awareness_volume", true),
         leftLongPressAction = action(StemShortcutSide.LEFT),

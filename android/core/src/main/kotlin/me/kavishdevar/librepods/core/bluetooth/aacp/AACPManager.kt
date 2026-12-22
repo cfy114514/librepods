@@ -1160,6 +1160,7 @@ class AACPManager(private val device: AppleDevice) {
                     )
                 }.toSet(),
                 connectedDevices = emptyList(),
+                conversationAwarenessState = 0,
                 controlStates = emptyMap(),
                 aacpPackets = emptyList(),
                 headTrackingState = BuddyState.INACTIVE,

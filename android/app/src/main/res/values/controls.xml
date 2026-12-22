@@ -8,4 +8,7 @@
     <string name="storage_retry">Retry</string>
     <string name="service_start_failed">Couldn’t start the Bluetooth service. Check Nearby devices permission and try again.</string>
     <string name="widget_setup_required">Open LibrePods to finish setup</string>
+    <string name="conversation_initial">When speech starts · %1$d%%</string>
+    <string name="conversation_reduced">During conversation · %1$d%%</string>
+    <string name="conversation_restore_hint">Volume returns to its previous level when the conversation ends. Adjust it manually to keep your choice.</string>
 </resources>
