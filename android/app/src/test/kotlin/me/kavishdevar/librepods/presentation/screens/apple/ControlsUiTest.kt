@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.utils.androidSdkLabel
+import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
+import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import me.kavishdevar.librepods.core.utils.PostureTracker
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
@@ -527,6 +530,54 @@ class ControlsUiTest {
         val activity = controller.get()
         compose.onNodeWithText(activity.getString(R.string.widget_auto)).assertDoesNotExist()
         compose.onNodeWithText(activity.getString(R.string.widget_no_devices)).assertIsDisplayed()
+    }
+
+    @Test fun onboardingExplainsCompatibilityAndHonorsBothBackActions() {
+        val app = RuntimeEnvironment.getApplication()
+        val preferences = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_SCAN)
+        render { OnboardingScreen { fail("Continued without scan permission") } }
+        val activity = controller.get()
+        fun icon(label: Int) = compose.onNodeWithContentDescription(activity.getString(label))
+        fun text(label: Int) = compose.onNodeWithText(activity.getString(label))
+        icon(R.string.onboarding_read_privacy).assertIsDisplayed().performClick()
+
+        assertEquals(Build.VERSION.SDK_INT.toString(), androidSdkLabel().substringBefore('.'))
+        val needsOverride = Build.VERSION.SDK_INT < 37
+        for (systemBack in listOf(false, true)) {
+            assertFalse(hasCompatibilityOverride(preferences))
+            if (!needsOverride || !systemBack) {
+                text(R.string.i_agree).performScrollTo().assertIsDisplayed().performClick()
+            }
+            if (needsOverride) {
+                text(R.string.bypass_compatibility_check).performScrollTo().assertIsDisplayed().performClick()
+            }
+            icon(R.string.permissions_continue).assertIsNotEnabled()
+            assertEquals(needsOverride, hasCompatibilityOverride(preferences))
+            if (systemBack) compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
+            else icon(R.string.back).performClick()
+            if (needsOverride) {
+                text(R.string.bypass_compatibility_check).performScrollTo().assertIsDisplayed()
+            } else {
+                text(R.string.i_agree).performScrollTo().assertIsDisplayed()
+            }
+            assertFalse(hasCompatibilityOverride(preferences))
+        }
+    }
+
+    @Test fun onboardingOnlyWarnsAboutCompatibilityWhenPairing() {
+        val prompt = mutableStateOf(DeviceListPrompt.LOADING)
+        val warn = mutableStateOf(true)
+        render { DeviceListGuide(prompt.value, warn.value) {} }
+        val message = controller.get().getString(R.string.compatibility_check_bypassed)
+        for (next in DeviceListPrompt.entries) {
+            compose.runOnIdle { prompt.value = next }
+            if (next == DeviceListPrompt.PAIR) compose.onNodeWithText(message).assertIsDisplayed()
+            else compose.onNodeWithText(message).assertDoesNotExist()
+        }
+        compose.runOnIdle { warn.value = false }
+        compose.onNodeWithText(message).assertDoesNotExist()
     }
 
     @Test fun setupContinuesWithConnectAndScanAlone() {

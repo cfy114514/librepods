@@ -1,0 +1,28 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="privacy_updated">上游隐私政策更新于 2026 年 6 月 20 日</string>
+    <string name="privacy_overview">概述</string>
+    <string name="privacy_practices">LibrePods 不会出于广告、分析、跟踪或用户画像的目的收集、存储、出售或共享个人信息。应用不包含数据分析、崩溃报告、遥测、广告 SDK 或跟踪服务。</string>
+    <string name="privacy_choices">数据默认保存在设备上。如果你主动联系我、提交 GitHub 议题，或通过第三方平台购买或赞助，相关平台会收到你提交的信息。</string>
+    <string name="privacy_third_party">第三方服务</string>
+    <string name="privacy_channels">你可以通过电子邮件、Discord 或 GitHub 议题联系我。</string>
+    <string name="privacy_email_form">如果你发邮件给我，我会收到你的邮箱地址和邮件中包含的信息。使用 LibrePods 内的联系表单时，应用会打开邮件客户端，填入收件地址以及你填写的主题和正文。正文还会附上 LibrePods 版本和设备信息，方便排查问题。</string>
+    <string name="privacy_email_edit">发送前，你可以修改或删除这些信息。</string>
+    <string name="privacy_discord_link">应用提供了 LibrePods Discord 服务器的链接。如果你选择加入，就需要遵守 Discord 的隐私政策。</string>
+    <string name="privacy_discord_data">我只能看到你在 Discord 服务器上公开的信息，例如用户名、加入日期、共同加入的服务器以及你发布的消息或内容。除非你在服务器上主动告诉我，否则 Discord 不会向我提供其他个人信息。</string>
+    <string name="privacy_issue_form">通过 LibrePods 创建 GitHub 议题时，表单会自动填入以下信息。</string>
+    <string name="privacy_issue_version">• LibrePods 版本名称和版本号</string>
+    <string name="privacy_issue_device">• 设备制造商和型号</string>
+    <string name="privacy_issue_android">• Android 系统版本信息</string>
+    <string name="privacy_issue_source">• 安装来源（Google Play 或 GitHub）</string>
+    <string name="privacy_issue_send">这些信息有助于排查问题和提供支持。应用不会自动提交这些信息。只有当你选择创建 GitHub 议题时，才会提交。</string>
+    <string name="privacy_payments">付款</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">在 Google Play 版本中，购买交易由 Google Play 处理。</string>
+    <string name="privacy_play_details">LibrePods 在设备上通过 Google Play 验证购买，不会使用我控制的远程服务器进行验证。Google Play 不会向我提供你的个人或购买信息。付款完全由 Google Play 处理，我无法获取你的付款信息。</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">在 GitHub 提供的开源版中，升级按钮会打开 GitHub Sponsors。如果你选择赞助 LibrePods，赞助款将由 GitHub 处理。</string>
+    <string name="privacy_sponsor_details">当你赞助 LibrePods 时，GitHub 会向我提供你的用户名和所在国家或地区。根据你的 GitHub Sponsors 隐私设置，我也可能收到你的邮箱地址。</string>
+    <string name="privacy_contact_details">如果你对本隐私政策有疑问，请发邮件至 privacy@kavish.xyz 联系我。</string>
+    <string name="privacy_local_title">健康数据、报告与换机迁移</string>
+    <string name="privacy_local_content">你可以选择是否在本机保存心率历史。每副耳机最多保留 120 条新读数。Health Connect 的授权和记录独立管理。你可以预览诊断报告并选择保存位置。换机时，Android 可能会将设置、录音和本机健康记录等应用数据迁移至新设备。</string>
+</resources>

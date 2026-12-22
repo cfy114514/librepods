@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens.onboarding
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -44,16 +46,15 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.utils.XposedState
-import me.kavishdevar.librepods.utils.bypassDeviceCheck
-import me.kavishdevar.librepods.utils.isSupported
+import me.kavishdevar.librepods.utils.hasCompatibilityOverride
+import me.kavishdevar.librepods.utils.isCompatibleDevice
+import me.kavishdevar.librepods.utils.setCompatibilityOverride
 
 @Composable
 fun OnboardingScreen(
     onOnboardingComplete: () -> Unit,
 ) {
     val sharedPreferences = LocalContext.current.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    val isSupported = isSupported(sharedPreferences) || XposedState.bluetoothScopeEnabled
 
     val state = rememberCarouselState(
         initialItem = 0,
@@ -72,12 +73,24 @@ fun OnboardingScreen(
 
     val animationScope = rememberCoroutineScope()
 
-    BackHandler(enabled = state.canScrollBackward) {
-        animationScope.launch {
-            val targetItem = if (isSupported && state.currentItem == 3) 1 else state.currentItem - 1
-            state.animateScrollToItem(targetItem)
+    fun goTo(item: Int) {
+        if (!state.isScrollInProgress) animationScope.launch { state.animateScrollToItem(item) }
+    }
+
+    fun goBack() {
+        if (state.isScrollInProgress) return
+        when (val current = state.currentItem) {
+            3 -> if (isCompatibleDevice()) {
+                goTo(1)
+            } else {
+                setCompatibilityOverride(sharedPreferences, false)
+                goTo(2)
+            }
+            in 1..2 -> goTo(current - 1)
         }
     }
+
+    BackHandler(enabled = state.canScrollBackward) { goBack() }
 
     LibrePodsTheme(
         design = Design(
@@ -131,7 +144,8 @@ fun OnboardingScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier
-                                            .fillMaxWidth(),
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState()),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
@@ -155,11 +169,7 @@ fun OnboardingScreen(
                                         )
                                         Spacer(modifier = Modifier.height(64.dp))
                                         FilledTonalIconButton(
-                                            onClick = {
-                                                animationScope.launch {
-                                                    state.animateScrollToItem(1)
-                                                }
-                                            },
+                                            onClick = { goTo(1) },
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .size(
@@ -171,7 +181,7 @@ fun OnboardingScreen(
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowForward,
-                                                contentDescription = "forward",
+                                                contentDescription = stringResource(R.string.onboarding_read_privacy),
                                                 modifier = Modifier.size(IconButtonDefaults.largeIconSize),
                                             )
                                         }
@@ -181,26 +191,23 @@ fun OnboardingScreen(
                             1 -> {
                                 PrivacyPolicyPage(
                                     onForward = {
-                                        animationScope.launch {
-                                            if (isSupported) state.animateScrollToItem(3) else state.animateScrollToItem(2)
-                                        }
+                                        goTo(if (isCompatibleDevice() || hasCompatibilityOverride(sharedPreferences)) 3 else 2)
                                     }
                                 )
                             }
                             2 -> {
                                 NotSupportedPage(
                                     bypassCompatibilityCheck = {
-                                        bypassDeviceCheck(sharedPreferences)
+                                        if (!state.isScrollInProgress) {
+                                            setCompatibilityOverride(sharedPreferences, true)
+                                            if (hasCompatibilityOverride(sharedPreferences)) goTo(3)
+                                        }
                                     }
                                 )
                             }
                             3 -> {
                                 PermissionsPage(
-                                    onBackward = {
-                                        animationScope.launch {
-                                            if (state.canScrollBackward) state.animateScrollToItem(if (isSupported) 1 else 2)
-                                        }
-                                    },
+                                    onBackward = ::goBack,
                                     onForward = onOnboardingComplete
                                 )
                             }

@@ -141,4 +141,5 @@
     <string name="motion_center">重新置中</string>
     <string name="motion_interval">動作取樣間隔 · %1$d 毫秒</string>
     <string name="motion_interval_help">AirPods 回報動作資料的時間間隔。</string>
+    <string name="onboarding_read_privacy">閱讀隱私權政策</string>
 </resources>

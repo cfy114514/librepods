@@ -144,4 +144,5 @@
     <string name="motion_center">Recenter</string>
     <string name="motion_interval">Motion interval · %1$d ms</string>
     <string name="motion_interval_help">How often AirPods send motion data.</string>
+    <string name="onboarding_read_privacy">Read the privacy policy</string>
 </resources>

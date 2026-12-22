@@ -4,6 +4,8 @@ The main Android project is [android](../android/README.md). Its Compose screens
 
 [android-legacy](../android-legacy/README.md) contains the fork’s previous UI and protocol implementation. Both builds compile the Rust crate in `android-legacy/app/src/main/rust` and share Kotlin audio services, resources and tests under `android/shared`. Keep both directories together. The 2.x build uses selected Rust codecs and the rewritten connection manager. A passing legacy harness only establishes behavior of its own source.
 
+The rewrite also incorporates the behavior of upstream 1.x changes `a7537f2`, `1783bb7` and `95ecc0e`. A FOSS user who explicitly proceeds after a compatibility warning reaches permission setup. Both back actions revoke that choice. The empty device list repeats the warning before pairing. A FOSS preference cannot override the Play compatibility check. Both builds require Bluetooth Connect and Scan before setup can finish.
+
 ## Weekend review
 
 The first-parent history shows two early commits and two PR merges. The first two were on Saturday, December 19, 2026 in UTC. All four were on Sunday, December 20 in UTC+8. The integration preserves the commits and applies specific corrections.

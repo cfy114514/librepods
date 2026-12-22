@@ -21,12 +21,17 @@ package me.kavishdevar.librepods.utils
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.content.edit
+import me.kavishdevar.librepods.BuildConfig
 
-fun isSupported(sharedPreferences: SharedPreferences): Boolean {
-    if (Build.VERSION.SDK_INT >= 37) return true
+private const val COMPATIBILITY_OVERRIDE = "bypass_device_check.v2"
 
-    val isBypassFlagActive = sharedPreferences.getBoolean("bypass_device_check.v2", false)
-    if (isBypassFlagActive) return true
+internal fun androidSdkLabel(): String {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return Build.VERSION.SDK_INT.toString()
+    return "${Build.VERSION.SDK_INT}.${Build.getMinorSdkVersion(Build.VERSION.SDK_INT_FULL)}"
+}
+
+internal fun isCompatibleDevice(): Boolean {
+    if (XposedState.bluetoothScopeEnabled || Build.VERSION.SDK_INT >= 37) return true
 
     val isPixel = Build.MANUFACTURER.lowercase() == "google"
     val isOppoFamily = Build.MANUFACTURER.lowercase() in listOf("oneplus", "oppo", "realme")
@@ -39,6 +44,13 @@ fun isSupported(sharedPreferences: SharedPreferences): Boolean {
     return false
 }
 
-fun bypassDeviceCheck(sharedPreferences: SharedPreferences) {
-    sharedPreferences.edit{ putBoolean("bypass_device_check.v2", true) }
+// A saved FOSS choice must never change the result of the platform check or enable a Play override.
+internal fun hasCompatibilityOverride(preferences: SharedPreferences): Boolean =
+    !BuildConfig.PLAY_BUILD && preferences.all[COMPATIBILITY_OVERRIDE] == true
+
+internal fun setCompatibilityOverride(preferences: SharedPreferences, enabled: Boolean) {
+    preferences.edit {
+        if (enabled && !BuildConfig.PLAY_BUILD) putBoolean(COMPATIBILITY_OVERRIDE, true)
+        else remove(COMPATIBILITY_OVERRIDE)
+    }
 }

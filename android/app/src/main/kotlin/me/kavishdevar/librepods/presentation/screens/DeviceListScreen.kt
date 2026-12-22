@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import android.content.Context
+import me.kavishdevar.librepods.utils.isCompatibleDevice
+import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.runtime.key
@@ -135,7 +138,7 @@ fun DeviceListScreen(
                         ) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = "settings",
+                            contentDescription = stringResource(R.string.settings),
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                         )
                     }
@@ -146,7 +149,7 @@ fun DeviceListScreen(
                     ) {
                         Icon(
                             imageVector = LocalIcons.current.Settings,
-                            contentDescription = "Settings",
+                            contentDescription = stringResource(R.string.settings),
                             tint = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(IconButtonDefaults.mediumIconSize)
                         )
@@ -176,7 +179,11 @@ fun DeviceListScreen(
                 loading -> DeviceListPrompt.LOADING
                 else -> DeviceListPrompt.PAIR
             }
-            if (prompt != null) DeviceListGuide(prompt) {
+            if (prompt != null) DeviceListGuide(
+                prompt,
+                showCompatibilityWarning = prompt == DeviceListPrompt.PAIR && !isCompatibleDevice() &&
+                    hasCompatibilityOverride(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
+            ) {
                 if (prompt == DeviceListPrompt.STORAGE) active?.retryDeviceLoad()
                 else if (prompt == DeviceListPrompt.UNSAVED) active?.retryDeviceSave()
                 else runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }

@@ -30,7 +30,11 @@ internal enum class DeviceListPrompt(val title: Int, val detail: Int? = null, va
 }
 
 @Composable
-internal fun DeviceListGuide(prompt: DeviceListPrompt, action: () -> Unit) {
+internal fun DeviceListGuide(
+    prompt: DeviceListPrompt,
+    showCompatibilityWarning: Boolean = false,
+    action: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(28.dp))
@@ -53,6 +57,14 @@ internal fun DeviceListGuide(prompt: DeviceListPrompt, action: () -> Unit) {
             Text(
                 stringResource(it), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (prompt == DeviceListPrompt.PAIR && showCompatibilityWarning) {
+            Text(
+                stringResource(R.string.compatibility_check_bypassed),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.error
             )
         }
         prompt.button?.let { button ->
