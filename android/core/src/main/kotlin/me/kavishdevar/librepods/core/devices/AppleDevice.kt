@@ -131,7 +131,8 @@ class AppleDevice(
     init {
         updateMetadata {
             it.copy(
-                name = bluetoothDevice.alias ?: bluetoothDevice.name ?: "Unknown"
+                name = runCatching { bluetoothDevice.alias }.getOrNull()
+                    ?: runCatching { bluetoothDevice.name }.getOrNull() ?: "AirPods"
             )
         }
 
@@ -158,6 +159,12 @@ class AppleDevice(
         _connectionState.value = ConnectionState.DISCONNECTED
         aacp.disconnect()
         _state.update { it.copy(lidReport = null, battery = emptySet(), componentState = emptySet()) }
+    }
+
+    fun linkLost() {
+        _connectionState.value = ConnectionState.DISCONNECTED
+        aacp.disconnect()
+        _state.update { it.copy(lastDisconnected = System.currentTimeMillis(), componentState = emptySet(), lidReport = null) }
     }
 
     override fun disconnect() {

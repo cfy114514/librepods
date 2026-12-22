@@ -26,6 +26,8 @@ import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.apple.ConversationControls
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
+import me.kavishdevar.librepods.presentation.screens.DeviceListGuide
+import me.kavishdevar.librepods.presentation.screens.DeviceListPrompt
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import org.junit.After
 import org.junit.Assert.*
@@ -55,6 +57,21 @@ class ControlsUiTest {
 
     @After fun cleanup() {
         if (::controller.isInitialized) controller.pause().stop().destroy()
+    }
+
+    @Test fun pairingGuideShowsTheRightRecoveryActionForEachState() {
+        val prompt = mutableStateOf(DeviceListPrompt.LOADING)
+        val actions = mutableListOf<DeviceListPrompt>()
+        render { DeviceListGuide(prompt.value) { actions += prompt.value } }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.devices_loading)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.devices_settings)).assertDoesNotExist()
+        for (case in DeviceListPrompt.entries.filter { it.button != null }) {
+            compose.runOnIdle { prompt.value = case }
+            compose.onNodeWithText(activity.getString(case.title)).assertIsDisplayed()
+            compose.onNodeWithText(activity.getString(checkNotNull(case.button))).assertIsDisplayed().performClick()
+            compose.runOnIdle { assertEquals(case, actions.last()) }
+        }
     }
 
     @Test fun openingEqualizerDoesNotWriteAndResetSendsOneChange() {

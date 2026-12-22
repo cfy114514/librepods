@@ -30,4 +30,14 @@
     <string name="att_save_message">这会替换耳机中的听力测试数值。保存前请核对左右耳各八个频率的数值。</string>
     <string name="att_band">频段 %1$d · %2$.1f</string>
     <string name="att_read_reduction">读取强音降低设置</string>
+    <string name="devices_loading">正在加载已配对的耳机…</string>
+    <string name="devices_load_failed">部分耳机加载失败</string>
+    <string name="devices_load_detail">无法读取已保存的设置，请重试以加载这些耳机。</string>
+    <string name="devices_bluetooth_off">蓝牙已关闭</string>
+    <string name="devices_bluetooth_detail">打开蓝牙即可重新连接耳机。</string>
+    <string name="devices_settings">蓝牙设置</string>
+    <string name="devices_pair">配对耳机</string>
+    <string name="devices_pair_detail">让 AirPods 进入配对模式，在系统蓝牙设置中选择它们。配对后，耳机会自动出现在这里。</string>
+    <string name="devices_save_failed">耳机更改尚未保存</string>
+    <string name="devices_save_detail">请检查可用存储空间。LibrePods 将自动重试保存。</string>
 </resources>

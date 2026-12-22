@@ -30,4 +30,14 @@
     <string name="att_save_message">This replaces the hearing test values stored on these headphones. Check both ears and all eight frequencies before saving.</string>
     <string name="att_band">Band %1$d · %2$.1f</string>
     <string name="att_read_reduction">Check Loud Sound Reduction</string>
+    <string name="devices_loading">Loading paired headphones…</string>
+    <string name="devices_load_failed">Some headphones couldn’t load</string>
+    <string name="devices_load_detail">Couldn’t read saved settings. Try again to restore these headphones.</string>
+    <string name="devices_bluetooth_off">Bluetooth is off</string>
+    <string name="devices_bluetooth_detail">Turn on Bluetooth to reconnect your headphones.</string>
+    <string name="devices_settings">Bluetooth settings</string>
+    <string name="devices_pair">Pair your headphones</string>
+    <string name="devices_pair_detail">Put your AirPods in pairing mode, then select them in Bluetooth settings. They’ll appear here automatically.</string>
+    <string name="devices_save_failed">Headphone changes aren’t saved yet</string>
+    <string name="devices_save_detail">Check available storage. LibrePods will try to save again.</string>
 </resources>

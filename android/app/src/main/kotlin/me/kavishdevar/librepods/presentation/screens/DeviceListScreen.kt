@@ -1,5 +1,13 @@
 package me.kavishdevar.librepods.presentation.screens
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import me.kavishdevar.librepods.LibrePodsApplication
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -52,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -92,6 +99,8 @@ fun DeviceListScreen(
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit
 ) {
+    val context = LocalContext.current
+    val service by (context.applicationContext as LibrePodsApplication).activeService.collectAsState()
     val design = LocalDesign.current
     val scrollState = rememberScrollState()
 
@@ -156,7 +165,28 @@ fun DeviceListScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            devices.forEach { (macAddress, device) ->
+            val active = service
+            val loading = active?.loadingDevices?.collectAsState()?.value ?: true
+            val failed = active?.deviceReadFailed?.collectAsState()?.value == true
+            val unsaved = active?.deviceWriteFailures?.collectAsState()?.value?.isNotEmpty() == true
+            val enabled = active?.bluetoothEnabled?.collectAsState()?.value ?: true
+            val prompt = when {
+                failed -> DeviceListPrompt.STORAGE
+                unsaved -> DeviceListPrompt.UNSAVED
+                !enabled -> DeviceListPrompt.BLUETOOTH
+                devices.isNotEmpty() -> null
+                loading -> DeviceListPrompt.LOADING
+                else -> DeviceListPrompt.PAIR
+            }
+            if (prompt != null) DeviceListGuide(prompt) {
+                if (prompt == DeviceListPrompt.STORAGE) active?.retryDeviceLoad()
+                else if (prompt == DeviceListPrompt.UNSAVED) active?.retryDeviceSave()
+                else runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+            }
+
+            DeviceRows(devices) { macAddress, device ->
+                val actions = rememberCoroutineScope()
                 val connectionState by device.connectionState.collectAsState()
                 val deviceState by device.state.collectAsState()
                 val deviceMetadata by device.metadata.collectAsState()
@@ -343,6 +373,11 @@ fun DeviceListScreen(
                     label = "iconColor"
                 )
 
+                val actionLabel = when (connectionState) {
+                    ConnectionState.CONNECTED -> stringResource(R.string.disconnect)
+                    ConnectionState.AVAILABLE -> stringResource(R.string.connect)
+                    else -> null
+                }
                 val path = remember { Path() }
                 val matrix = remember { Matrix() }
 
@@ -350,9 +385,11 @@ fun DeviceListScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StyledListItem(
-                        onClick = if (connectionState == ConnectionState.CONNECTED) {
-                            { navigateToDevice(macAddress) }
-                        } else null,
+                        onClick = when (connectionState) {
+                            ConnectionState.CONNECTED -> ({ navigateToDevice(macAddress) })
+                            ConnectionState.AVAILABLE -> ({ active?.toggleConnection(device) })
+                            else -> null
+                        },
                         content = {
                             Text(
                                 text = deviceMetadata.name,
@@ -364,22 +401,20 @@ fun DeviceListScreen(
                             Box(
                                 modifier = Modifier
                                     .size(72.dp)
-                                    .pointerInput(Unit) {
+                                    .semantics {
+                                        if (actionLabel != null) onClick(label = actionLabel) {
+                                            active?.toggleConnection(device)
+                                            active != null
+                                        }
+                                    }
+                                    .pointerInput(device, active, connectionState) {
                                         detectTapGestures(
                                             onPress = {
                                                 pressed = true
                                                 tryAwaitRelease()
                                                 pressed = false
                                             },
-                                            onTap = {
-                                                CoroutineScope(Dispatchers.IO).launch {
-                                                    when (connectionState) {
-                                                        ConnectionState.CONNECTED -> device.disconnect()
-                                                        ConnectionState.AVAILABLE -> device.connect()
-                                                        else -> {}
-                                                    }
-                                                }
-                                            }
+                                            onTap = { active?.toggleConnection(device) }
                                         )
                                     }
                                     .drawBehind {
@@ -506,6 +541,8 @@ fun DeviceListScreen(
                             is AppleState -> {
                                 val deviceState = deviceState as AppleState
                                 val deviceMetadata = deviceMetadata as AppleMetadata
+                                val controls = (device as AppleDevice).aacp
+                                val owner = controls.sessionId
 
                                 val listeningModeCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.LISTENING_MODE)
                                 val conversationAwarenessCapability = AirPodsSpecs.getSpec(deviceMetadata.model).baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
@@ -522,20 +559,18 @@ fun DeviceListScreen(
                                                         showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte(),
                                                         noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
-                                                            CoroutineScope(Dispatchers.IO).launch {
-                                                                (device as AppleDevice).setControlCommand(
-                                                                    ControlCommandIdentifier.LISTENING_MODE,
-                                                                    newMode.toByte()
-                                                                )
+                                                            actions.launch(Dispatchers.IO) {
+                                                                controls.selectListeningMode(newMode, owner)
                                                             }
                                                         },
                                                         adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.firstOrNull()?.toInt() ?: 50,
-                                                        onAdaptiveStrengthChanged = {
-                                                            CoroutineScope(Dispatchers.IO).launch {
-                                                                (device as AppleDevice).setControlCommand(
-                                                                    ControlCommandIdentifier.AUTO_ANC_STRENGTH,
-                                                                    it
-                                                                )
+                                                        onAdaptiveStrengthChanged = { strength ->
+                                                            actions.launch(Dispatchers.IO) {
+                                                                if (owner == controls.sessionId && isPremium) {
+                                                                    device.setControlCommand(
+                                                                        ControlCommandIdentifier.AUTO_ANC_STRENGTH, strength
+                                                                    )
+                                                                }
                                                             }
                                                         },
                                                         showLabels = false
@@ -546,17 +581,13 @@ fun DeviceListScreen(
                                         if (conversationAwarenessCapability) {
                                             styledToggle(
                                                 label = stringResource(R.string.conversation_awareness),
-                                                checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.get(
-                                                    0
-                                                ) == 1.toByte(),
+                                                checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]
+                                                    ?.firstOrNull() == 1.toByte(),
                                                 onCheckedChange = { newMode: Boolean ->
-                                                    CoroutineScope(
-                                                        Dispatchers.IO
-                                                    ).launch {
-                                                        (device as AppleDevice).setControlCommand(
-                                                            ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG,
-                                                            newMode
-                                                        )
+                                                    actions.launch(Dispatchers.IO) {
+                                                        if (owner == controls.sessionId && isPremium) {
+                                                            device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, newMode)
+                                                        }
                                                     }
                                                 },
                                                 enabled = isPremium
@@ -585,4 +616,12 @@ fun DeviceListScreen(
             Spacer(modifier = Modifier.padding(top = bottomPadding))
         }
     }
+}
+
+@Composable
+private fun DeviceRows(
+    devices: Map<MacAddress, Device<*, *, *>>,
+    row: @Composable (MacAddress, Device<*, *, *>) -> Unit
+) {
+    devices.forEach { (address, device) -> key(device) { row(address, device) } }
 }

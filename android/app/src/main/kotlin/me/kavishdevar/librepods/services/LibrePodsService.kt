@@ -42,7 +42,6 @@ import kotlin.time.Duration
 import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -50,7 +49,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -64,6 +65,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifi
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
+import me.kavishdevar.librepods.core.data.apple.AppleCache
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -84,7 +86,6 @@ import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
 import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.listeningLevel
-import me.kavishdevar.librepods.core.utils.redactMac
 import me.kavishdevar.librepods.data.ListeningTarget
 import me.kavishdevar.librepods.data.WidgetDevice
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
@@ -139,8 +140,8 @@ class LibrePodsService: Service() {
         islandWindow.close()
     }
 
-    private fun observeProximity(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeProximity(device: AppleDevice) {
+        launch {
             val checkpoint = getSharedPreferences("ble_popup_runtime_v2", MODE_PRIVATE)
             val boot = runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT) }.getOrNull()
             val key = device.macAddress.value
@@ -193,8 +194,8 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun observeListeningTarget(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeListeningTarget(device: AppleDevice) {
+        launch {
             combine(device.state, device.metadata, device.connectionState) { state, metadata, connection ->
                 if (connection == ConnectionState.CONNECTED) {
                     listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
@@ -212,8 +213,8 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
-    val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
+    private val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
+    private val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
 
     private val eldDecoder = EldDecoder()
 
@@ -309,8 +310,8 @@ class LibrePodsService: Service() {
             BaseCapability.HEAD_GESTURES in AirPodsSpecs.getSpec(metadata.value.model).baseCapabilities
     }
 
-    private fun observeGestureEligibility(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeGestureEligibility(device: AppleDevice) {
+        launch {
             combine(device.state, device.settings, device.metadata, device.connectionState) { _, _, _, _ ->
                 device.gestureSession()
             }.distinctUntilChanged().collect {
@@ -475,71 +476,113 @@ class LibrePodsService: Service() {
         cardOwner?.let(::closeCard)
         islandOwner?.let(::closeIsland)
         if (started) media.close()
+        registry.close()
         serviceCoroutineScope.cancel("Service stopped")
-        devices.value.values.filterIsInstance<AppleDevice>().forEach { it.aacp.stopMonitoring() }
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun onDeviceConnected(bluetoothDevice: BluetoothDevice) {
-        if (devices.value[MacAddress(bluetoothDevice.address)]?.connectionState?.value == ConnectionState.CONNECTED) {
-            Log.d(TAG, "Device already connected: ${bluetoothDevice.address}")
-            return
+    private val registry = AccessoryRegistry<AppleDevice>(
+        parent = serviceCoroutineScope,
+        restore = ::restoreDevice,
+        publish = ::publishDevice,
+        connect = ::requestConnection,
+        retire = ::retireDevice,
+        failed = { Log.w(TAG, "Could not restore saved accessory state", it) }
+    )
+
+    private val _bluetoothEnabled = MutableStateFlow(false)
+    internal val bluetoothEnabled = _bluetoothEnabled.asStateFlow()
+    private val deviceSaves = me.kavishdevar.librepods.repository.DeviceSaves {
+        Log.w(TAG, "Unable to save device settings", it)
+    }
+    internal val deviceWriteFailures get() = deviceSaves.failures
+    internal fun retryDeviceSave() = deviceSaves.retry()
+    internal val loadingDevices get() = registry.loading
+    internal val deviceReadFailed get() = registry.readFailed
+    internal fun retryDeviceLoad() = registry.retry()
+
+    private val pendingUuids = mutableSetOf<MacAddress>()
+    private val aacpUuid = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
+
+    private fun discover(bluetoothDevice: BluetoothDevice, connected: Boolean) {
+        if (bluetoothDevice.bondState != BluetoothDevice.BOND_BONDED) return
+        val address = MacAddress(bluetoothDevice.address)
+        registry.discover(address, connected) create@{
+            val uuids = bluetoothDevice.uuids
+            if (uuids == null) {
+                if (connected && pendingUuids.add(address) && !bluetoothDevice.fetchUuidsWithSdp()) {
+                    pendingUuids.remove(address)
+                }
+                return@create null
+            }
+            if (aacpUuid !in uuids) return@create null
+            val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return@create null
+            AppleDevice(this, adapter, bluetoothDevice, ConnectionState.DISCONNECTED)
         }
-
-        val device = devices.value[MacAddress(bluetoothDevice.address)] ?: createDevice(bluetoothDevice)
-
-        if (device == null) {
-            Log.d(TAG, "Unsupported device connected: ${bluetoothDevice.address}")
-            return
-        }
-
-        requestConnection(device)
     }
 
-    // Restore settings and cached state before the first socket can publish live values.
-    private val initialization = java.util.concurrent.ConcurrentHashMap<MacAddress, Job>()
-
     private fun requestConnection(device: Device<*, *, *>) {
-        val generation = (device as? AppleDevice)?.aacp?.sessionId
+        if (device !is AppleDevice || device.connectionState.value == ConnectionState.CONNECTED) return
+        val generation = device.aacp.sessionId
         serviceCoroutineScope.launch {
-            initialization[device.macAddress]?.join()
-            if (devices.value[device.macAddress] !== device || device !is AppleDevice ||
-                device.aacp.sessionId != generation) return@launch
+            if (devices.value[device.macAddress] !== device || !hasBluetoothAccess() ||
+                device.aacp.sessionId != generation ||
+                runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
             if (device.connect() && device.settings.value.hrmAlertEnabled) device.startHr()
         }
     }
 
-    private fun onDeviceDisconnected(mac: MacAddress) {
-        Log.i(TAG, "Device disconnected: $mac")
-        val device = devices.value[mac] ?: return
-        shownConnections.remove(mac)
-        media.release(mac)
-        if (device is AppleDevice) {
-            closeCard(device)
-            closeIsland(device)
+    internal fun toggleConnection(device: Device<*, *, *>) {
+        if (devices.value[device.macAddress] !== device) return
+        when (device.connectionState.value) {
+            ConnectionState.CONNECTED -> {
+                val generation = device.connectionNumber.value
+                serviceCoroutineScope.launch {
+                    if (devices.value[device.macAddress] === device && generation == device.connectionNumber.value &&
+                        device.connectionState.value == ConnectionState.CONNECTED) device.disconnect()
+                }
+            }
+            ConnectionState.AVAILABLE -> requestConnection(device)
+            else -> Unit
         }
-        device.disconnect()
-        updateDeviceNotification(device = device)
     }
 
+    private fun onDeviceDisconnected(mac: MacAddress) {
+        pendingUuids.remove(mac)
+        registry.disconnected(mac)
+        val device = devices.value[mac] as? AppleDevice ?: return
+        shownConnections.remove(mac)
+        media.release(mac)
+        closeCard(device)
+        closeIsland(device)
+        device.linkLost()
+        updateDeviceNotification(device)
+    }
+
+    private fun BluetoothDevice.connectedForAudio(): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            isConnected(BluetoothDevice.TRANSPORT_BREDR)
+        } else {
+            BluetoothDevice::class.java.getMethod("isConnected").invoke(this) == true
+        }
+    }.getOrDefault(false)
+
     private fun loadDevices() {
-        val bluetoothAdapter = getSystemService(BluetoothManager::class.java).adapter
-        val bondedDevices = runCatching { bluetoothAdapter.bondedDevices }.getOrNull() ?: return
-
-        bondedDevices.forEach { bluetoothDevice ->
-            if (devices.value.containsKey(MacAddress(bluetoothDevice.address))) return@forEach
-            val device = createDevice(bluetoothDevice)
-            if (device != null) {
-                val notificationManager = getSystemService(NotificationManager::class.java)
-                val channel = NotificationChannel(
-                    "device_${device.macAddress}",
-                    "Device ${device.metadata.value.name}",
-                    NotificationManager.IMPORTANCE_LOW
-                )
-                notificationManager.createNotificationChannel(channel)
-
+        val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return
+        _bluetoothEnabled.value = runCatching { adapter.isEnabled }.getOrDefault(false)
+        if (!_bluetoothEnabled.value) return
+        val bonded = runCatching { adapter.bondedDevices }.getOrNull() ?: return
+        registry.reconcile(bonded.mapTo(mutableSetOf()) { MacAddress(it.address) })
+        for (pair in bonded) {
+            try {
+                discover(pair, pair.connectedForAudio())
+            } catch (_: SecurityException) {
+                return
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Skipping inaccessible Bluetooth device", e)
             }
         }
     }
@@ -547,6 +590,20 @@ class LibrePodsService: Service() {
     private val bluetoothReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context?, intent: Intent) {
+            if (!hasBluetoothAccess()) {
+                stopSelf()
+                return
+            }
+            try {
+                onBluetoothEvent(intent)
+            } catch (_: SecurityException) {
+                stopSelf()
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Invalid Bluetooth event", e)
+            }
+        }
+
+        private fun onBluetoothEvent(intent: Intent) {
             if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
                     BluetoothAdapter.STATE_ON -> {
@@ -554,10 +611,13 @@ class LibrePodsService: Service() {
                         bleManager.start()
                     }
                     BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
+                        _bluetoothEnabled.value = false
                         bleManager.stop()
                         cardOwner?.let(::closeCard)
                         islandOwner?.let(::closeIsland)
                         media.release()
+                        pendingUuids.clear()
+                        registry.adapterOff()
                         shownConnections.clear()
                         devices.value.values.filterIsInstance<AppleDevice>().forEach { it.adapterOff() }
                         updateWidgets()
@@ -589,21 +649,24 @@ class LibrePodsService: Service() {
                             }
                         }
                     }
-                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                        if (bluetoothDevice.uuids == null) {
-                            bluetoothDevice.fetchUuidsWithSdp()
-                        } else {
-                            onDeviceConnected(bluetoothDevice)
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> discover(bluetoothDevice, connected = true)
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> onDeviceDisconnected(MacAddress(bluetoothDevice.address))
+                    BluetoothDevice.ACTION_UUID -> {
+                        val address = MacAddress(bluetoothDevice.address)
+                        if (bluetoothDevice.uuids != null) {
+                            discover(bluetoothDevice, pendingUuids.remove(address) || bluetoothDevice.connectedForAudio())
+                        } else pendingUuids.remove(address)
+                    }
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val mac = MacAddress(bluetoothDevice.address)
+                        when (bluetoothDevice.bondState) {
+                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice, bluetoothDevice.connectedForAudio())
+                            BluetoothDevice.BOND_NONE -> {
+                                pendingUuids.remove(mac)
+                                registry.remove(mac)
+                            }
                         }
                     }
-
-                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> onDeviceDisconnected(
-                        MacAddress(
-                            bluetoothDevice.address
-                        )
-                    )
-
-                    BluetoothDevice.ACTION_UUID -> onDeviceConnected(bluetoothDevice)
                 }
             }
         }
@@ -614,9 +677,10 @@ class LibrePodsService: Service() {
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
-            addAction("android.bluetooth.device.action.ACL_CONNECTED")
-            addAction("android.bluetooth.device.action.ACL_DISCONNECTED")
-            addAction("android.bluetooth.device.action.UUID")
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothDevice.ACTION_UUID)
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         }
 
         registerReceiver(bluetoothReceiver, intentFilter, RECEIVER_EXPORTED)
@@ -626,103 +690,112 @@ class LibrePodsService: Service() {
         unregisterReceiver(bluetoothReceiver)
     }
 
-    private fun createDevice(
-        bluetoothDevice: BluetoothDevice
-    ): Device<*, *, *>? {
-
-        val aacpUuid = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
-
-        val bluetoothManager = getSystemService(BluetoothManager::class.java)
-        val bluetoothAdapter = bluetoothManager.adapter
-
-        val isConnectedMethod = BluetoothDevice::class.java.getMethod("isConnected")
-        isConnectedMethod.isAccessible = true
-
-        val device = when {
-            bluetoothDevice.uuids?.contains(aacpUuid) == true -> {
-                Log.i(TAG, "Apple device detected: ${bluetoothDevice.address.redactMac()}")
-                AppleDevice(
-                    context = this,
-                    bluetoothAdapter = bluetoothAdapter,
-                    bluetoothDevice = bluetoothDevice,
-                    currentState = if (isConnectedMethod.invoke(bluetoothDevice) as Boolean) ConnectionState.AVAILABLE else ConnectionState.DISCONNECTED
-                )
+    private suspend fun restoreDevice(device: AppleDevice) {
+        val entity = appleRepository.load(device.macAddress)
+        if (entity == null) {
+            val previous = getSharedPreferences("settings", MODE_PRIVATE).all
+            me.kavishdevar.librepods.core.devices.legacySettings(device.macAddress.value, previous)?.let { imported ->
+                appleRepository.saveSettings(device.macAddress, imported)
+                device.updateSettings { imported }
             }
-
-            else -> null
+        } else {
+            val cache = entity.cache
+            device.loadInitialState(
+                state = AppleState(
+                    capabilities = cache.capabilities,
+                    magicKeys = cache.magicKeys,
+                    controlStates = cache.controlStates
+                ),
+                settings = entity.settings,
+                metadata = entity.metadata.takeIf { it.name.isNotBlank() }
+                    ?: entity.metadata.copy(name = device.metadata.value.name)
+            )
         }
-
-        if (device is AppleDevice) {
-            val restore = serviceCoroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-                val entity = appleRepository.load(device.macAddress)
-                if (entity == null) {
-                    val previous = getSharedPreferences("settings", MODE_PRIVATE).all
-                    me.kavishdevar.librepods.core.devices.legacySettings(device.macAddress.value, previous)?.let { imported ->
-                        device.updateSettings { imported }
-                        appleRepository.saveSettings(device.macAddress, imported)
-                    }
-                } else {
-                    val cache = entity.cache
-
-                    // load irk at the earliest so we can start parsing
-                    val irk = entity.cache.magicKeys[MagicKeyType.IRK]
-                    if (irk != null) {
-                        irkMap[device.macAddress] = irk
-                        bleManager.updateIrkMap(irkMap)
-                        Log.d(TAG, "Loaded IRK for device ${device.macAddress.toRedactedString()}")
-                    }
-
-                    val encKey = entity.cache.magicKeys[MagicKeyType.ENC_KEY]
-                    if (encKey != null) {
-                        encKeyMap[device.macAddress] = encKey
-                        bleManager.updateEncKeyMap(encKeyMap)
-                        Log.d(TAG, "Loaded ENC_KEY for device ${device.macAddress.toRedactedString()}")
-                    }
-
-                    val settings = entity.settings
-                    val metadata = entity.metadata
-
-                    device.loadInitialState(
-                        state = AppleState().copy(
-                            capabilities = cache.capabilities,
-                            magicKeys = cache.magicKeys,
-                            controlStates = cache.controlStates,
-                        ),
-                        settings = settings,
-                        metadata = metadata
-                    )
-                }
-
-                observeProximity(device)
-                observeListeningTarget(device)
-                observeGestureEligibility(device)
-                observeStemActions(device)
-                observeAudio(device)
-                observeAppleState(device)
-                observeAppleSettings(device)
-                observeAppleMetadata(device)
-                observeAppleMicrophoneFrames(device)
-                observeConnectionState(device)
-            }
-            initialization[device.macAddress] = restore
-            _devices.update { it + (device.macAddress to device) }
-            restore.start()
-            if (device.connectionState.value == ConnectionState.AVAILABLE) requestConnection(device)
-        }
-
-        return device
     }
 
-    private fun observeStemActions(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun updateScanKeys(device: AppleDevice) {
+        if (devices.value[device.macAddress] !== device) return
+        val keys = device.state.value.magicKeys
+        keys[MagicKeyType.IRK]?.let { irkMap[device.macAddress] = it }
+        keys[MagicKeyType.ENC_KEY]?.let { encKeyMap[device.macAddress] = it }
+        bleManager.updateIrkMap(irkMap)
+        bleManager.updateEncKeyMap(encKeyMap)
+    }
+
+    private fun publishDevice(device: AppleDevice, scope: CoroutineScope) {
+        val channel = NotificationChannel(
+            "device_${device.macAddress}", device.metadata.value.name, NotificationManager.IMPORTANCE_LOW
+        )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        _devices.update { it + (device.macAddress to device) }
+        with(scope) {
+            observeStorage(device)
+            observeProximity(device)
+            observeListeningTarget(device)
+            observeGestureEligibility(device)
+            observeStemActions(device)
+            observeAudio(device)
+            observeAppleState(device)
+            observeAppleSettings(device)
+            observeAppleMetadata(device)
+            observeAppleMicrophoneFrames(device)
+            observeConnectionState(device)
+        }
+        updateScanKeys(device)
+    }
+
+    private fun retireDevice(device: AppleDevice) {
+        val mac = device.macAddress
+        media.release(mac)
+        _devices.update { it - mac }
+        _listeningTargets.update { it - mac }
+        shownConnections.remove(mac)
+        closeCard(device)
+        closeIsland(device)
+        irkMap.remove(mac)
+        encKeyMap.remove(mac)
+        bleManager.forget(mac)
+        device.aacp.stopMonitoring()
+        getSystemService(NotificationManager::class.java).cancel(mac.toNotificationId())
+        refreshCallGestures()
+        updateWidgets()
+    }
+
+    private fun CoroutineScope.observeStorage(device: AppleDevice) {
+        deviceSaves.follow(this, device.settings.value, device.settings) {
+            appleRepository.saveSettings(device.macAddress, it)
+        }
+        deviceSaves.follow(this, device.metadata.value, device.metadata) {
+            appleRepository.saveMetadata(device.macAddress, it)
+        }
+        fun cache(state: AppleState) = AppleCache(state.capabilities, state.magicKeys, state.controlStates)
+        val initial = cache(device.state.value)
+        val updates = device.state.map(::cache).runningFold(initial) { previous, latest ->
+            // Disconnect clears the live controls. Keep the last usable snapshot on disk.
+            if (latest.controlStates.isEmpty() && previous.controlStates.isNotEmpty()) {
+                latest.copy(controlStates = previous.controlStates)
+            } else latest
+        }.distinctUntilChanged { before, after ->
+            before.capabilities == after.capabilities && before.magicKeys == after.magicKeys &&
+                before.controlStates.size == after.controlStates.size && before.controlStates.all { (id, bytes) ->
+                    bytes.contentEquals(after.controlStates[id])
+                }
+        }.filter { it.controlStates.isNotEmpty() || it.magicKeys.isNotEmpty() || it.capabilities.isNotEmpty() }
+        deviceSaves.follow(this, initial, updates) {
+            appleRepository.saveCache(device.macAddress, it)
+        }
+    }
+
+    private fun CoroutineScope.observeStemActions(device: AppleDevice) {
+        launch {
             me.kavishdevar.librepods.shortcuts.observeStems(
                 device, { devices.value[device.macAddress] === device && serviceCoroutineScope.isActive }
             )
         }
     }
 
-    fun observeConnectionState(device: Device<*, *, *>) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeConnectionState(device: Device<*, *, *>) {
+        launch {
             var previousConnectionState = ConnectionState.DISCONNECTED
             device.connectionState.collect { state ->
                 withContext(Dispatchers.Main.immediate) {
@@ -765,9 +838,9 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppleState(device: AppleDevice) {
-        serviceCoroutineScope.launch { device.aacp.historyChanges.collect { updateWidgets() } }
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeAppleState(device: AppleDevice) {
+        launch { device.aacp.historyChanges.collect { updateWidgets() } }
+        launch {
             var previousState = device.state.value
 
             device.state.collect { state ->
@@ -794,16 +867,7 @@ class LibrePodsService: Service() {
                 }
 
                 val keysChanged = state.magicKeys != previousState.magicKeys
-                if (keysChanged) {
-                    state.magicKeys[MagicKeyType.IRK]?.let { irkMap[device.macAddress] = it }
-                    state.magicKeys[MagicKeyType.ENC_KEY]?.let { encKeyMap[device.macAddress] = it }
-                    bleManager.updateIrkMap(irkMap)
-                    bleManager.updateEncKeyMap(encKeyMap)
-                }
-                if (keysChanged || (state.capabilities.isNotEmpty() && state.capabilities != previousState.capabilities) ||
-                    (state.controlStates.isNotEmpty() && state.controlStates != previousState.controlStates)) {
-                    appleRepository.saveCacheFromState(device.macAddress, state)
-                }
+                if (keysChanged) withContext(Dispatchers.Main.immediate) { updateScanKeys(device) }
 
                 val batteryChanged = !state.battery.hasSameState(previousState.battery)
                 if (batteryChanged) {
@@ -882,15 +946,14 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppleSettings(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeAppleSettings(device: AppleDevice) {
+        launch {
             var previousSettings = device.settings.value
 
             device.settings.collect { settings ->
                 if (settings != previousSettings) {
                     Log.i(TAG, "settings changed for device ${device.macAddress.toRedactedString()}")
 
-                    appleRepository.saveSettings(device.macAddress, settings)
                     if (!settings.showIslandPopup) withContext(Dispatchers.Main.immediate) { closeIsland(device) }
                     if (settings.showBatteryHistory != previousSettings.showBatteryHistory ||
                         settings.batteryHistoryDays != previousSettings.batteryHistoryDays) updateWidgets()
@@ -900,32 +963,31 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun observeAppleMetadata(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeAppleMetadata(device: AppleDevice) {
+        launch {
             var previousMetadata = device.metadata.value
 
             device.metadata.collect { metadata ->
                 if (metadata != previousMetadata) {
                     Log.i(TAG, "metadata changed for device ${device.macAddress.toRedactedString()}")
-                    Log.d(TAG, "metadata: $metadata")
-
-                    appleRepository.saveMetadata(device.macAddress, metadata)
 
                     setAppleBluetoothMetadata(device)
 
                     val notificationManager = getSystemService(NotificationManager::class.java)
                     val channel =
                         notificationManager.getNotificationChannel("device_${device.macAddress}")
-                    channel?.name = "Device ${metadata.name}"
-                    notificationManager.createNotificationChannel(channel)
+                    if (channel != null && devices.value[device.macAddress] === device) {
+                        channel.name = metadata.name
+                        notificationManager.createNotificationChannel(channel)
+                    }
                 }
                 previousMetadata = metadata
             }
         }
     }
 
-    fun observeAppleMicrophoneFrames(device: AppleDevice) {
-        serviceCoroutineScope.launch {
+    private fun CoroutineScope.observeAppleMicrophoneFrames(device: AppleDevice) {
+        launch {
             device.microphoneFrames.collect { frame ->
                 val state = device.state.value
 
@@ -1031,6 +1093,7 @@ class LibrePodsService: Service() {
     fun updateDeviceNotification(
         device: Device<*, *, *>
     ) {
+        if (devices.value[device.macAddress] !== device) return
         val notificationManager = getSystemService(NotificationManager::class.java)
 
         val notificationIntent = Intent(this, MainActivity::class.java)
@@ -1215,8 +1278,8 @@ class LibrePodsService: Service() {
     }
 
     // Audio events must not queue behind a Room cache write or a notification refresh.
-    private fun observeAudio(device: AppleDevice) {
-        serviceCoroutineScope.launch(Dispatchers.Main.immediate) {
+    private fun CoroutineScope.observeAudio(device: AppleDevice) {
+        launch(Dispatchers.Main.immediate) {
             var owner: AudioOwner? = null
             var presence = EarPresence.NONE
             var speech = 0
