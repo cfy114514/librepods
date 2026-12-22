@@ -28,6 +28,7 @@ qt_add_executable(librepods
     trayiconmanager.h
     enums.h
     battery.hpp
+    bluetoothattempt.hpp
     BluetoothMonitor.cpp
     BluetoothMonitor.h
     autostartmanager.hpp
@@ -110,3 +111,12 @@ qt_add_translations(librepods
 # Install translation files
 install(FILES ${QM_FILES}
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/librepods/translations")
+
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(bluetooth-attempt-test tests/bluetoothattempt_test.cpp)
+    target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME bluetooth-attempt COMMAND bluetooth-attempt-test)
+endif()

@@ -96,7 +96,7 @@ void MediaController::followMediaChanges() {
 
 bool MediaController::isActiveOutputDeviceAirPods() {
   QString defaultSink = m_pulseAudio->getDefaultSink();
-  LOG_DEBUG("Default sink: " << defaultSink);
+  LOG_DEBUG("Read default sink");
   return defaultSink.contains(connectedDeviceMacAddress);
 }
 
@@ -245,7 +245,7 @@ void MediaController::setConnectedDeviceMacAddress(const QString &macAddress) {
   connectedDeviceMacAddress = macAddress;
   m_deviceOutputName = getAudioDeviceName();
   m_cachedA2dpProfile.clear();
-  LOG_INFO("Device output name set to: " << m_deviceOutputName);
+  LOG_INFO("Updated device output name");
 }
 
 MediaController::MediaState MediaController::mediaStateFromPlayerctlOutput(
@@ -413,7 +413,7 @@ QString MediaController::getAudioDeviceName()
 
   QString cardName = m_pulseAudio->getCardNameForDevice(connectedDeviceMacAddress);
   if (cardName.isEmpty()) {
-    LOG_ERROR("No matching Bluetooth card found for MAC address: " << connectedDeviceMacAddress);
+    LOG_ERROR("No matching Bluetooth card found");
   }
   return cardName;
 }

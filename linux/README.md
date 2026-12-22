@@ -46,7 +46,7 @@ A native Linux application to control your AirPods, with support for:
    sudo pacman -S qt6-base qt6-connectivity qt6-multimedia-ffmpeg qt6-multimedia
 
    # For Debian
-   sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev qt6-multimedia-dev \
+   sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools \
         qml6-module-qtquick-controls qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
         qml6-module-qtquick-window qml6-module-qtquick-layouts
 
@@ -100,7 +100,10 @@ A native Linux application to control your AirPods, with support for:
    cd build
    cmake ..
    make -j $(nproc)
+   ctest --output-on-failure
    ```
+
+   The Qt tests exercise retries, cancelled callbacks and short writes without a display or Bluetooth hardware. Use `cmake -DBUILD_TESTING=OFF ..` for a build without Qt Test.
 
 2. Run the application:
 

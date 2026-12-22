@@ -108,7 +108,7 @@ bool BluetoothMonitor::checkAlreadyConnectedDevices()
                     QString macAddress = deviceProps["Address"].toString();
                     QString deviceName = deviceProps["Name"].toString();
                     emit deviceConnected(macAddress, deviceName);
-                    LOG_DEBUG("Found already connected AirPods: " << macAddress << " Name: " << deviceName);
+                    LOG_DEBUG("Found already connected AirPods");
                     deviceFound = true;
                 }
             }
@@ -150,12 +150,12 @@ void BluetoothMonitor::onPropertiesChanged(const QString &interface, const QVari
         if (connected)
         {
             emit deviceConnected(macAddress, deviceName);
-            LOG_DEBUG("AirPods device connected:" << macAddress << " Name:" << deviceName);
+            LOG_DEBUG("AirPods device connected");
         }
         else
         {
             emit deviceDisconnected(macAddress, deviceName);
-            LOG_DEBUG("AirPods device disconnected:" << macAddress << " Name:" << deviceName);
+            LOG_DEBUG("AirPods device disconnected");
         }
     }
 }
