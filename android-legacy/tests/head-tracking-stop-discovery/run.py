@@ -8,6 +8,18 @@ from regression_jvm import between, print_sources, render, replace_once, run
 from regression_sources import battery_identity_source, virtual_time_sources
 
 
+def packet_admission(source):
+    start = "        val current = { isCurrentDeviceSession(generation) && canReceive() }\n"
+    start += "        fun receiver() = if (current()) callback else null"
+    if source.count(start) != 1:
+        raise ValueError("Expected a single receivePacket admission guard")
+    first = source.index(start)
+    guard = "        if (!current()) return"
+    stop = source.index("\n    }", first)
+    end = source.index("\n" + guard + "\n", first + len(start), stop + 1)
+    return source[first:end + 1 + len(guard)]
+
+
 def collect_sources(here, source, args, build):
     service_path = source / "services/AirPodsService.kt"
     aacp_path = source / "bluetooth/AACPManager.kt"
@@ -26,23 +38,9 @@ def collect_sources(here, source, args, build):
     enqueue = replace_once(enqueue, "private fun enqueueHeadTrackingCommand", "fun enqueueHeadTrackingCommand")
     guard = replace_once(guard, "private fun headTrackingRequestCurrent", "fun headTrackingRequestCurrent")
     discovery = replace_once(discovery, "override fun", "fun")
-    # The production packet parser may wrap the dispatch body in a try block.
-    # The harness only needs the session admission guard, so stop before that
-    # wrapper instead of copying an unmatched try into the generated substitute.
-    admission_start = "        val current = { isCurrentDeviceSession(generation) && canReceive() }\n"
-    admission_start += "        fun receiver() = if (current()) callback else null"
-    admission_start_index = aacp.index(admission_start)
-    wrapper_index = aacp.find("        try {", admission_start_index + len(admission_start))
-    if wrapper_index >= 0:
-        admission = aacp[admission_start_index:wrapper_index].rstrip()
-    else:
-        admission_end = next(marker for marker in (
-            "        val decodedBattery = if (packet.size",
-            "        val frame = NativeAacp.inspectFrame(packet)",
-            "        val opcode = NativeAacp.receivedOpcode(packet)",
-            "        if (!hasExpectedHeader(packet))",
-        ) if marker in aacp)
-        admission = between(aacp, admission_start, admission_end)
+    # Copy only the real admission guard. A later try block (including one in
+    # another method) must never be pulled into the generated Kotlin stub.
+    admission = packet_admission(aacp)
     receive_end = ("    internal fun sendStartupRequest(" if "    internal fun sendStartupRequest(" in aacp
                    else "    fun sendNotificationRequest(")
     receive = between(aacp, "    private fun receiveHeadTracking(", receive_end)
