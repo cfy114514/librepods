@@ -40,4 +40,11 @@
     <string name="devices_pair_detail">Put your AirPods in pairing mode, then select them in Bluetooth settings. They’ll appear here automatically.</string>
     <string name="devices_save_failed">Headphone changes aren’t saved yet</string>
     <string name="devices_save_detail">Check available storage. LibrePods will try to save again.</string>
+    <string name="debug_packets">Packets (%1$d)</string>
+    <string name="debug_title">Diagnostics</string>
+    <string name="debug_hex_data">Hexadecimal data</string>
+    <string name="debug_send">Send packet</string>
+    <string name="debug_sent">Sent</string>
+    <string name="debug_failed">Couldn’t send packet</string>
+    <string name="debug_hidden">Payload hidden · %1$d bytes</string>
 </resources>

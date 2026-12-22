@@ -342,7 +342,6 @@ class AppleDevice(
         return success
     }
 
-    fun sendRawPacket(data: ByteArray): Boolean = aacp.sendRawPacket(data)
 
 ////    private val _cameraAction = MutableStateFlow(
 ////        sharedPreferences.getString("camera_action", null)

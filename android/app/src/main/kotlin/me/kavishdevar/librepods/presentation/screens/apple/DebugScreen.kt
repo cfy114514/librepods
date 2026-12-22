@@ -1,6 +1,11 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import android.util.Log
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.PacketSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,13 +31,6 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacketType
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.BatteryInfoPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.ControlCommandPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.EarDetectionResponsePacket
-import me.kavishdevar.librepods.core.bluetooth.aacp.packet.MagicKeyResponsePacket
-import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
-import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RenamePacket
-import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
-import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
-import me.kavishdevar.librepods.core.bluetooth.aacp.types.RTBuddyDescriptor
-import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.PacketDestination
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
@@ -42,7 +40,6 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.icons.richText
-import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.utils.nonScaledSp
 
@@ -51,10 +48,10 @@ fun DebugRoute(
     viewModel: AppleViewModel,
     navigateBack: (() -> Unit)?
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val packets by viewModel.controls.packetTrace.collectAsState()
 
     DebugScreen(
-        uiState = uiState,
+        packets = packets,
         navigateBack = navigateBack,
         sendPacket = viewModel::sendRawPacket,
     )
@@ -62,16 +59,15 @@ fun DebugRoute(
 
 @Composable
 fun DebugScreen(
-    uiState: AppleUiState,
+    packets: List<AACPPacket>,
     navigateBack: (() -> Unit)?,
-    sendPacket: (ByteArray) -> Boolean,
+    sendPacket: suspend (ByteArray) -> Boolean,
 ) {
-    val state = uiState.state
-
-//    Log.d("DebugScreen", "Screen ${state.aacpPackets.size}")
+    val scope = rememberCoroutineScope()
+    val sending = remember { mutableStateOf(false) }
 
     StyledScaffold(
-        title = "debug",
+        title = stringResource(R.string.debug_title),
         navigateBack = navigateBack
     ) { topPadding, bottomPadding ->
         Column(
@@ -92,49 +88,37 @@ fun DebugScreen(
                 focusRequester.requestFocus()
             }
 
-            LaunchedEffect(inputState.text) {
-                val inputText = inputState.text
-                if (inputText.isNotEmpty()) {
-                    val hexRegex = Regex("^[0-9A-Fa-f ]+$")
-                    if (!hexRegex.matches(inputText)) {
-                        inputState.edit {
-                            delete(inputText.length - 1, inputText.length)
-                        }
-                    }
-                }
-            }
+            val hex = inputState.text.toString().replace(" ", "")
+            val valid = hex.length in 12..2048 && hex.length % 2 == 0 &&
+                hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
             StyledInputField(
                 inputState = inputState,
                 focusRequester = focusRequester,
-                placeholder = "data (in hex)",
+                placeholder = stringResource(R.string.debug_hex_data),
             )
 
             StyledButton(
                 modifier = Modifier
                     .fillMaxWidth(),
                 onClick = {
-                    val inputText = inputState.text
-                    if (inputText.isNotEmpty()) {
-                        firstPacketSent.value = true
-
-                        val hexString = inputText.toString().replace(" ", "")
-                        if (hexString.length % 2 != 0) {
-                            Log.d("DebugScreen", "Invalid hex string length: ${hexString.length}")
-                            success.value = false
-                            return@StyledButton
+                    if (valid && !sending.value) {
+                        val data = hex.hexToByteArray()
+                        sending.value = true
+                        firstPacketSent.value = false
+                        scope.launch {
+                            try {
+                                success.value = sendPacket(data)
+                                firstPacketSent.value = true
+                            } finally {
+                                sending.value = false
+                            }
                         }
-
-                        val byteArray = hexString.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-
-                        Log.d("DebugScreen", "Sending packet: ${byteArray.toHexString()}")
-
-                        success.value = sendPacket(byteArray)
                     }
                 },
-                enabled = inputState.text.isNotEmpty() && inputState.text.toString().replace(" ", "").length % 2 == 0 && inputState.text.matches(Regex("^[0-9A-Fa-f ]+$"))
+                enabled = valid && !sending.value
             ) {
-                val text = richText("\\icon{Send,onPrimary} Send Packet")
+                val text = richText("\\icon{Send,onPrimary} " + stringResource(R.string.debug_send))
                 Text(
                     text = text.text,
                     inlineContent = text.inlineContent,
@@ -146,7 +130,7 @@ fun DebugScreen(
 
             if (firstPacketSent.value) {
                 Text(
-                    text = if (success.value) "Sent" else "Failed",
+                    text = stringResource(if (success.value) R.string.debug_sent else R.string.debug_failed),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (success.value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),
@@ -158,9 +142,9 @@ fun DebugScreen(
                 modifier = Modifier
                     .weight(1f),
                 scrollEnabled = true,
-                title = "Packets ${state.aacpPackets.size}",
+                title = stringResource(R.string.debug_packets, packets.size),
             ) {
-                state.aacpPackets.reversed().forEach { packet ->
+                packets.asReversed().forEach { packet ->
                     styledListItem(
                         content = {
                             val text = richText(
@@ -188,70 +172,6 @@ fun DebugScreen(
                                             "Battery Info"
                                         }
 
-                                        is RenamePacket -> {
-                                            "Rename to ${packet.name}"
-                                        }
-
-                                        is MagicKeyResponsePacket -> {
-                                            "Magic Keys (${packet.magicKeys.size})"
-                                        }
-
-                                        is RTBuddyPacket -> {
-                                            val rtBuddyPayload = packet.rtBuddyPayload
-                                            when (rtBuddyPayload.descriptor) {
-                                                RTBuddyDescriptor.SENSOR_DATA_WX -> {
-                                                    val sensorDataWxBuddyPayload =
-                                                        rtBuddyPayload as SensorDataWxBuddyPayload
-                                                    val data = sensorDataWxBuddyPayload.data
-
-                                                    if (data.hasCommand()) {
-                                                        when (data.command.service) {
-                                                            SensorServiceType.ACTIVITY, SensorServiceType.DEVMOTION6 -> {
-                                                                val payload = data.command.payload.toByteArray()
-
-                                                                fun i16(offset: Int): Int =
-                                                                    (payload[offset].toInt() and 0xFF) or
-                                                                        ((payload[offset + 1].toInt() and 0xFF) shl 8)
-                                                                            .let { value ->
-                                                                                if (value and 0x8000 != 0) value - 0x10000 else value
-                                                                            }
-
-                                                                fun vec3(offset: Int): String =
-                                                                    "(${i16(offset)}, ${i16(offset + 2)}, ${i16(offset + 4)})"
-
-                                                                """
-                                                                DEVMOTION
-                                                                  v0:  ${vec3(20)}
-                                                                  v1:  ${vec3(26)}
-                                                                  v2:  ${vec3(32)}
-                                                                  v3:  ${vec3(38)}
-                                                                  v4:  ${vec3(44)}
-                                                                """.trimIndent()
-                                                            }
-
-                                                            SensorServiceType.HEARTRATEv2 -> {
-                                                                val payload = data.command.payload.toByteArray()
-
-                                                                if (payload.size >= 11) {
-                                                                    val heartRate = payload[1].toInt() and 0xFF
-
-                                                                    "Possible HR: $heartRate, payload=${payload.toHexString()}"
-                                                                }  else "???"
-                                                            }
-
-                                                            else -> {
-                                                                "Unhandled sensor command service: ${data.command.service}"
-                                                            }
-                                                        }
-                                                    } else "?????"
-                                                }
-
-                                                else -> {
-                                                    "Unhandled descriptor: ${rtBuddyPayload.descriptor}"
-                                                }
-                                            }
-                                        }
-
                                         else -> packet.opcode.toString()
                                     }
                                 } else {
@@ -274,11 +194,7 @@ fun DebugScreen(
                                             append("${battery.component} ${battery.status} ${battery.level}\n")
                                         }
                                     }
-                                    is MagicKeyResponsePacket -> buildString {
-                                        packet.magicKeys.entries.forEach { (key, value) ->
-                                            append("${key.name}: ${value.toHexString()}\n")
-                                        }
-                                    }
+                                    is PacketSummary -> stringResource(R.string.debug_hidden, packet.byteCount)
                                     else -> packet.payload.toHexString()
                                 }
                             )
@@ -304,7 +220,7 @@ fun DebugScreen(
                             )
                         },
                         orientation = StyledListItemOrientation.Vertical,
-                        onClick = if (packet.destination == PacketDestination.DEVICE || packet.opcode == MessageOpcode.CONTROL_COMMAND) {
+                        onClick = if (packet is ControlCommandPacket) {
                             {
                                 inputState.edit {
                                     delete(0, inputState.text.length)

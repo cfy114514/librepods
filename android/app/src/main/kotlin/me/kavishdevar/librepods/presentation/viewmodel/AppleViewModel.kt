@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.viewmodel
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.Flow
@@ -201,5 +203,10 @@ class AppleViewModel(
         device.updateSettings(transform)
     }
 
-    fun sendRawPacket(data: ByteArray): Boolean = device.sendRawPacket(data)
+    suspend fun sendRawPacket(data: ByteArray): Boolean {
+        val session = device.aacp.sessionId
+        return withContext(Dispatchers.IO) {
+            appDataRepository.settings.value.debugMode && device.aacp.sendRawPacket(data, session)
+        }
+    }
 }

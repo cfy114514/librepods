@@ -67,3 +67,15 @@ data class UnknownAACPPacket (
     override val payload: ByteArray,
     override val destination: PacketDestination
 ): AACPPacket
+
+/** A diagnostic entry with no reference to the original packet, even for unknown opcodes. */
+data class PacketSummary(
+    override val opcode: Opcode,
+    override val destination: PacketDestination,
+    val byteCount: Int,
+    override val type: AACPPacketType = AACPPacketType.MESSAGE,
+    override val service: Byte = 0x04,
+) : AACPPacket {
+    override val payload: ByteArray get() = byteArrayOf()
+    override val rawPacket: ByteArray get() = byteArrayOf()
+}

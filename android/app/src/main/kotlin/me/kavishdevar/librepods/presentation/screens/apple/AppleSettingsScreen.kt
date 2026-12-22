@@ -242,12 +242,11 @@ fun AppleSettingsScreen(
             ) {
                 Text(
                     text = "[debug]" +
-                        "\n${state.aacpPackets.size} aacp packets" +
                         "\nstate: ${state.state}" +
                         "\ncase lid: ${state.caseLidOpen}" +
                         "\nbattery: ${state.battery.format()}" +
-                        "\nconnectedDevices: ${state.connectedDevices.joinToString(separator = ",") { it.macAddress.value }}" +
-                        "\naudioSource: ${state.audioSource.mac} (${state.audioSource.type})" +
+                        "\nconnectedDevices: ${state.connectedDevices.size}" +
+                        "\naudioSource: ${state.audioSource.type}" +
                         "\nprimary: ${state.primaryComponent}",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 8.sp),
                     color = MaterialTheme.colorScheme.onSurface,

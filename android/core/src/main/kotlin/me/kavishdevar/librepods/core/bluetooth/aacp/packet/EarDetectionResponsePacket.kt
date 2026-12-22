@@ -1,13 +1,10 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
-import android.util.Log
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.PacketDestination
-
-private const val TAG = "EarDetectionResponsePacket"
 
 data class EarDetectionResponsePacket(
     val componentStates: Set<DeviceComponentState>,
@@ -33,10 +30,7 @@ data class EarDetectionResponsePacket(
             isLeftPrimary: Boolean
         ): EarDetectionResponsePacket {
             val payload = packet.copyOfRange(6, packet.size)
-            Log.d(
-                TAG,
-                "parsing Ear Detection Response: ${packet.joinToString(" ") { "%02X".format(it) }}"
-            )
+            require(payload.size >= 2) { "Missing ear status" }
 
             val primaryStatus = payload[0]
             val secondaryStatus = payload[1]
@@ -71,7 +65,6 @@ data class EarDetectionResponsePacket(
                 )
             }
 
-            Log.i(TAG, "parsed Ear Detection Response: $componentStates")
 
             return EarDetectionResponsePacket(componentStates, isLeftPrimary)
         }

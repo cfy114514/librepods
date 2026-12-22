@@ -1,13 +1,10 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
-import android.util.Log
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.PacketDestination
-
-private const val TAG = "InformationPacket"
 
 data class InformationPacket(
     val metadata: AppleMetadata,
@@ -41,11 +38,11 @@ data class InformationPacket(
                 strings.add(str)
             }
 
-            Log.i(TAG, "parse: strings: $strings")
 
+            require(strings.size >= 3 && strings[2].isNotBlank()) { "Incomplete device information" }
             strings.removeAt(0)
 
-            val model = AirPodsModel.fromModelNumber(strings.getOrNull(1)?: "A3063")
+            val model = AirPodsModel.fromModelNumber(strings[1])
 
             return InformationPacket(
                 metadata = AppleMetadata(

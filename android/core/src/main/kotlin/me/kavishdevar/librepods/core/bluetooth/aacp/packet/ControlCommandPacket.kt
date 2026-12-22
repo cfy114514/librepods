@@ -20,9 +20,11 @@ data class ControlCommandPacket(
             data: ByteArray,
             destination: PacketDestination = PacketDestination.HOST
         ): ControlCommandPacket {
-            val payload = if (data.toHexString().startsWith("040004000900")) {
-                data.copyOfRange(6, data.size)
-            } else data
+            val payload = if (data.size >= 6 && data[0] == 4.toByte() &&
+                data[1] == 0.toByte() && data[2] == 4.toByte() && data[3] == 0.toByte() &&
+                data[4] == MessageOpcode.CONTROL_COMMAND.value && data[5] == 0.toByte()
+            ) data.copyOfRange(6, data.size) else data
+            require(payload.size in 2..5) { "Invalid control command length" }
 
             val controlCommand = ControlCommand.fromAACPPayload(payload)
 

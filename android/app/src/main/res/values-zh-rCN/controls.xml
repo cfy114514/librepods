@@ -40,4 +40,11 @@
     <string name="devices_pair_detail">让 AirPods 进入配对模式，在系统蓝牙设置中选择它们。配对后，耳机会自动出现在这里。</string>
     <string name="devices_save_failed">耳机更改尚未保存</string>
     <string name="devices_save_detail">请检查可用存储空间。LibrePods 将自动重试保存。</string>
+    <string name="debug_packets">数据包（%1$d）</string>
+    <string name="debug_title">诊断</string>
+    <string name="debug_hex_data">十六进制数据</string>
+    <string name="debug_send">发送数据包</string>
+    <string name="debug_sent">已发送</string>
+    <string name="debug_failed">发送失败</string>
+    <string name="debug_hidden">内容已隐藏 · %1$d 字节</string>
 </resources>

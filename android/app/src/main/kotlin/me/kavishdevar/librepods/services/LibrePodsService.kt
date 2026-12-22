@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.services
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -841,19 +843,25 @@ class LibrePodsService: Service() {
     private fun CoroutineScope.observeAppleState(device: AppleDevice) {
         launch { device.aacp.historyChanges.collect { updateWidgets() } }
         launch {
+            appDataRepository.settings.map { it.debugMode }.distinctUntilChanged()
+                .collect(device.aacp::setPacketTracing)
+        }
+        launch {
+            val saved = appDataRepository.state.value
+            if (saved.hasConnectedToAACP && saved.firstSuccessfulConnectionTime != null) return@launch
+            val receivedAt = device.aacp.firstResponse.filterNotNull().first()
+            appDataRepository.updateState {
+                it.copy(
+                    hasConnectedToAACP = true,
+                    firstSuccessfulConnectionTime = it.firstSuccessfulConnectionTime ?: receivedAt
+                )
+            }
+        }
+        launch {
             var previousState = device.state.value
 
             device.state.collect { state ->
                 val deviceSettings = device.settings.value
-
-                if (state.aacpPackets != previousState.aacpPackets) {
-                    if (!appDataRepository.state.value.hasConnectedToAACP) {
-                        appDataRepository.updateState { it.copy(hasConnectedToAACP = true) }
-                    }
-                    if (appDataRepository.state.value.firstSuccessfulConnectionTime == null) {
-                        appDataRepository.updateState { it.copy(firstSuccessfulConnectionTime = System.currentTimeMillis()) }
-                    }
-                }
 
                 if (state.state != previousState.state) {
                     if (state.state == AccessoryState.Disconnected &&
@@ -901,15 +909,6 @@ class LibrePodsService: Service() {
 
                 if (state.currentHeartRate?.timestamp != previousState.currentHeartRate?.timestamp) {
                     state.currentHeartRate?.let { heartRateSample ->
-                        Log.i(
-                            TAG,
-                            "current heart rate changed from device ${device.macAddress.toRedactedString()}"
-                        )
-                        Log.d(
-                            TAG,
-                            "current heart rate: ${heartRateSample.bpm} bpm, timestamp: ${heartRateSample.timestamp.toJavaInstant()}. processing."
-                        )
-
                         processHeartRateSample(
                             heartRateSample = heartRateSample,
                             interval = state.heartRateInterval,

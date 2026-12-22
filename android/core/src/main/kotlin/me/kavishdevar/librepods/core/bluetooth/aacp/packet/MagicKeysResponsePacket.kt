@@ -1,11 +1,8 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
-import android.util.Log
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.devices.PacketDestination
-
-private const val TAG = "MagicKeyResponsePacket"
 
 data class MagicKeyResponsePacket(
     val magicKeys: Map<MagicKeyType, ByteArray>,
@@ -23,30 +20,23 @@ data class MagicKeyResponsePacket(
             packet: ByteArray,
         ): MagicKeyResponsePacket {
             val payload = packet.copyOfRange(6, packet.size)
-            val keyCount = payload[0].toInt()
+            require(payload.isNotEmpty())
+            val keyCount = payload[0].toInt() and 0xff
             val keys = mutableMapOf<MagicKeyType, ByteArray>()
             var offset = 1
-            for (i in 0 until keyCount) {
-                Log.d(TAG, "Parsing Proximity Key $i")
-                if (offset + 3 >= payload.size) {
-                    throw IllegalArgumentException("Data array too short to parse Proximity Keys Response")
-                }
-                val keyType = payload[offset]
-                val keyLength = payload[offset + 2].toInt()
-                Log.d(TAG, "Key Type: ${keyType.toString(16)}, Key Length: $keyLength")
+            for (index in 0 until keyCount) {
+                // Firmware 9A348 can overstate the count at a complete record boundary.
+                if (offset == payload.size && keys.isNotEmpty()) break
+                require(offset + 4 <= payload.size) { "Incomplete proximity key header" }
+                val type = MagicKeyType.entries.find { it.value == payload[offset] }
+                val length = payload[offset + 2].toInt() and 0xff
                 offset += 4
-                if (offset + keyLength > payload.size) {
-                    throw IllegalArgumentException("Data array too short to parse Proximity Keys Response")
+                require(offset + length <= payload.size) { "Incomplete proximity key data" }
+                if (type != null) {
+                    require(length == 16) { "Invalid proximity key record" }
+                    keys[type] = payload.copyOfRange(offset, offset + length)
                 }
-                val key = ByteArray(keyLength)
-                System.arraycopy(payload, offset, key, 0, keyLength)
-                try {
-                    keys[MagicKeyType.fromByte(keyType)] = key
-                } catch (e: Exception) {
-                    Log.e(TAG, "incorrect key type received: $keyType, ${key.toHexString()}", e)
-                }
-                offset += keyLength
-                Log.d(TAG, "Parsed Proximity Key: Type: ${keyType}, Length: $keyLength, Key: ${key.toHexString()}")
+                offset += length
             }
 
             return MagicKeyResponsePacket(keys, payload)
