@@ -1,11 +1,12 @@
+#include "localcontrol.hpp"
 #include <QCoreApplication>
-#include <QLocalSocket>
 #include <QTextStream>
 
-int main(int argc, char *argv[]) {
+int main(int argc, char *argv[])
+{
     QCoreApplication app(argc, argv);
-
-    if (argc < 2) {
+    const QByteArray command = argc == 2 ? argv[1] : "";
+    if (LocalControl::noiseMode(command) < 0) {
         QTextStream(stderr) << "Usage: librepods-ctl <command>\n"
                             << "Commands:\n"
                             << "  noise:off           Disable noise control\n"
@@ -15,17 +16,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    QLocalSocket socket;
-    socket.connectToServer("app_server");
-
-    if (!socket.waitForConnected(500)) {
-        QTextStream(stderr) << "Could not connect to librepods (is it running?)\n";
-        return 1;
+    switch (LocalControl::send(LocalControl::endpoint(), command)) {
+    case LocalControl::Reply::Accepted:
+        return 0;
+    case LocalControl::Reply::Rejected:
+        QTextStream(stderr) << "LibrePods could not queue the command. Check your AirPods connection.\n";
+        break;
+    case LocalControl::Reply::NoResponse:
+        QTextStream(stderr) << "No response from LibrePods. Check that the desktop app is running.\n";
+        break;
     }
-
-    socket.write(QByteArray(argv[1]));
-    socket.flush();
-    socket.waitForBytesWritten(200);
-    socket.disconnectFromServer();
-    return 0;
+    return 1;
 }

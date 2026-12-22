@@ -1,6 +1,5 @@
 #include <QSettings>
-#include <QLocalServer>
-#include <QLocalSocket>
+#include "localcontrol.hpp"
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -178,25 +177,27 @@ public slots:
         connectToDevice(device);
     }
 
-    void setNoiseControlMode(NoiseControlMode mode)
+    bool setNoiseControlMode(NoiseControlMode mode)
     {
+        if (!areAirpodsConnected())
+            return false;
         if (m_deviceInfo->noiseControlMode() == mode)
         {
             LOG_INFO("Noise control mode is already set to: " << static_cast<int>(mode));
-            return;
+            return true;
         }
         LOG_INFO("Setting noise control mode to: " << mode);
         QByteArray packet = AirPodsPackets::NoiseControl::getPacketForMode(mode);
-        writePacketToSocket(packet, "Noise control mode packet written: ");
+        return writePacketToSocket(packet, "Noise control mode packet written: ");
     }
-    void setNoiseControlModeInt(int mode)
+    bool setNoiseControlModeInt(int mode)
     {
         if (mode < 0 || mode > static_cast<int>(NoiseControlMode::Adaptive))
         {
             LOG_ERROR("Invalid noise control mode: " << mode);
-            return;
+            return false;
         }
-        setNoiseControlMode(static_cast<NoiseControlMode>(mode));
+        return setNoiseControlMode(static_cast<NoiseControlMode>(mode));
     }
 
     void setConversationalAwareness(bool enabled)
@@ -377,7 +378,7 @@ public slots:
 
     bool writePacketToSocket(const QByteArray &packet, const QString &logMessage)
     {
-        if (!areAirpodsConnected() || !m_attempt->write(*socket, packet))
+        if (!areAirpodsConnected() || !m_attempt || !m_attempt->write(*socket, packet))
         {
             LOG_ERROR("Bluetooth command was not fully queued");
             return false;
@@ -435,29 +436,8 @@ private slots:
         }
     }
 
-    void onOpenApp()
-    {
-        QObject *rootObject = parent->rootObjects().first();
-        if (rootObject) {
-            QMetaObject::invokeMethod(rootObject, "reopen", Q_ARG(QVariant, "app"));
-        }
-        else
-        {
-            loadMainModule();
-        }
-    }
-
-    void onOpenSettings()
-    {
-        QObject *rootObject = parent->rootObjects().first();
-        if (rootObject) {
-            QMetaObject::invokeMethod(rootObject, "reopen", Q_ARG(QVariant, "settings"));
-        }
-        else
-        {
-            loadMainModule();
-        }
-    }
+    void onOpenApp() { reopen("app"); }
+    void onOpenSettings() { reopen("settings"); }
 
     void sendHandshake() {
         LOG_INFO("Connected to device, sending initial packets");
@@ -947,6 +927,14 @@ public:
         }
     }
 
+    bool reopen(const QString &page)
+    {
+        if (parent->rootObjects().isEmpty())
+            loadMainModule();
+        auto *window = parent->rootObjects().value(0);
+        return window && QMetaObject::invokeMethod(window, "reopen", Q_ARG(QVariant, QVariant(page)));
+    }
+
     void loadMainModule() {
         parent->load(QUrl(QStringLiteral("qrc:/linux/Main.qml")));
     }
@@ -1010,25 +998,21 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    QLocalServer::removeServer("app_server");
-
-    QFile stale("/tmp/app_server");
-    if (stale.exists())
-        stale.remove();
-
-    QLocalSocket socket_check;
-    socket_check.connectToServer("app_server");
-
-    if (socket_check.waitForConnected(300)) {
-        LOG_INFO("Another instance already running! Reopening window...");
-
-        socket_check.write("reopen");
-        socket_check.flush();
-        socket_check.waitForBytesWritten(200);
-        socket_check.disconnectFromServer();
-
-        return 0;
+    QLocalServer server;
+    const auto path = LocalControl::endpoint();
+    switch (LocalControl::start(server, path)) {
+    case LocalControl::Startup::AlreadyRunning:
+        if (LocalControl::send(path, "reopen") == LocalControl::Reply::Accepted)
+            return 0;
+        LOG_ERROR("The running instance did not confirm the reopen request");
+        return 1;
+    case LocalControl::Startup::Failed:
+        LOG_ERROR("Unable to open the desktop control socket");
+        return 1;
+    case LocalControl::Startup::Primary:
+        break;
     }
+
     app.setDesktopFileName("me.kavishdevar.librepods");
     app.setQuitOnLastWindowClosed(false);
 
@@ -1060,77 +1044,10 @@ int main(int argc, char *argv[]) {
     engine.addImageProvider("qrcode", new QRCodeImageProvider());
     trayApp->loadMainModule();
 
-    QLocalServer server;
-    QLocalServer::removeServer("app_server");
-
-    if (!server.listen("app_server"))
-    {
-        LOG_ERROR("Unable to start the listening server");
-        LOG_DEBUG("Server error: " << server.errorString());
-    }
-    else
-    {
-        LOG_DEBUG("Server started, waiting for connections...");
-    }
-    QObject::connect(&server, &QLocalServer::newConnection, [&]() {
-        QLocalSocket* socket = server.nextPendingConnection();
-        // Handles Proper Connection
-        QObject::connect(socket, &QLocalSocket::readyRead, [socket, &engine, &trayApp]() {
-            QString msg = socket->readAll();
-            // Check if the message is "reopen", if so, trigger onOpenApp function
-            if (msg == "reopen") {
-                LOG_INFO("Reopening app window");
-                QObject *rootObject = engine.rootObjects().first();
-                if (rootObject) {
-                    QMetaObject::invokeMethod(rootObject, "reopen", Q_ARG(QVariant, "app"));
-                }
-                else
-                {
-                    trayApp->loadMainModule();
-                }
-            }
-            else if (msg == "noise:off") {
-                trayApp->setNoiseControlModeInt(0);
-            }
-            else if (msg == "noise:anc") {
-                trayApp->setNoiseControlModeInt(1);
-            }
-            else if (msg == "noise:transparency") {
-                trayApp->setNoiseControlModeInt(2);
-            }
-            else if (msg == "noise:adaptive") {
-                trayApp->setNoiseControlModeInt(3);
-            }
-            else
-            {
-                LOG_ERROR("Unknown message received: " << msg);
-            }
-            socket->disconnectFromServer();
-        });
-        // Handles connection errors
-        QObject::connect(socket, &QLocalSocket::errorOccurred, [socket]() {
-            LOG_ERROR("Failed to connect to the duplicate app instance");
-            LOG_DEBUG("Connection error: " << socket->errorString());
-        });
-
-        // Handle server-level errors
-        QObject::connect(&server, &QLocalServer::serverError, [&]() {
-            LOG_ERROR("Server failed to accept a new connection");
-            LOG_DEBUG("Server error: " << server.errorString());
-        });
-    });
-
-    QObject::connect(&app, &QCoreApplication::aboutToQuit, [&]() {
-        LOG_DEBUG("Application quitting. Cleaning up local server...");
-
-        if (server.isListening()) {
-            server.close();
-        }
-
-        QLocalServer::removeServer("app_server");
-        QFile stale("/tmp/app_server");
-        if (stale.exists())
-            stale.remove();
+    LocalControl::serve(server, [trayApp](const QByteArray &command) {
+        if (command == "reopen")
+            return trayApp->reopen("app");
+        return trayApp->setNoiseControlModeInt(LocalControl::noiseMode(command));
     });
     return app.exec();
 }

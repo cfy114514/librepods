@@ -4,7 +4,7 @@ project(linux VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick Widgets Bluetooth DBus LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Quick Widgets Bluetooth DBus Network LinguistTools)
 find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
@@ -76,7 +76,7 @@ qt_add_resources(librepods "resources"
 )
 
 target_link_libraries(librepods
-    PRIVATE Qt6::Quick Qt6::Widgets Qt6::Bluetooth Qt6::DBus OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
+    PRIVATE Qt6::Quick Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
 )
 
 qt_add_executable(librepods-ctl
@@ -119,4 +119,10 @@ if(BUILD_TESTING)
     target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME bluetooth-attempt COMMAND bluetooth-attempt-test)
+
+    add_executable(local-control-test tests/localcontrol_test.cpp)
+    target_include_directories(local-control-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(local-control-test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+    add_dependencies(local-control-test librepods-ctl)
+    add_test(NAME local-control COMMAND local-control-test)
 endif()

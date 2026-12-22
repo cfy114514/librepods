@@ -172,6 +172,8 @@ systemctl --user enable --now mpris-proxy
 librepods-ctl
 ```
 
+Install the desktop app and command-line tool together. Both use a private local socket in the current user’s runtime directory. Starting the app again asks the existing window to reopen. A successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
+
 ### Commands
 
 | Command | Description |
