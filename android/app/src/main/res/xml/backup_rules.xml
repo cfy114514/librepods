@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <!-- Device data includes pairing material, recordings and local health history. -->
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="logs/" />
     <exclude domain="file" path="Recordings/" />
     <exclude domain="external" path="Recordings/" />
-    <exclude domain="sharedpref" path="ble_popup_runtime_v2.xml" />
 </full-backup-content>

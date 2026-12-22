@@ -1380,16 +1380,23 @@ class LibrePodsService: Service() {
             }
         }
         launch(Dispatchers.IO) {
-            samples.filterNotNull().buffer(32).collect { sample ->
-                try {
-                    heartRateRepository.insert(sample)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    Log.w(TAG, "Could not store a heart rate sample")
+            samples.filterNotNull()
+                .map { it to device.settings.value.keepHeartRateHistory }
+                .buffer(32)
+                .collect { (sample, saveLocally) ->
+                    if (saveLocally) {
+                        try {
+                            heartRateRepository.insert(device.macAddress, sample) {
+                                device.settings.value.keepHeartRateHistory
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            Log.w(TAG, "Could not store a heart rate sample")
+                        }
+                    }
+                    syncHeartRate(sample, device.state.value.heartRateInterval)
                 }
-                syncHeartRate(sample, device.state.value.heartRateInterval)
-            }
         }
     }
 

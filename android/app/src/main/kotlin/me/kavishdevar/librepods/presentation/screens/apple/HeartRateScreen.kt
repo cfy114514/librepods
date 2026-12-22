@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
@@ -71,13 +72,15 @@ fun HeartRateRoute(
     navigateBack: (() -> Unit)?
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val history by viewModel.heartRateHistory.collectAsState(initial = emptyList())
 
     HeartRateScreen(
         uiState = uiState,
         navigateBack = navigateBack,
         startHr = viewModel::startHr,
         stopHr = viewModel::stopHr,
-        setHrRange = viewModel::setHrRange,
+        history = history,
+        clearHistory = viewModel::clearHeartRateHistory,
         updateSettings = viewModel::updateSettings
     )
 }
@@ -88,7 +91,8 @@ fun HeartRateScreen(
     navigateBack: (() -> Unit)?,
     startHr: () -> Unit,
     stopHr: () -> Unit,
-    setHrRange: (ClosedRange<Long>) -> Unit,
+    history: List<HeartRateSample>?,
+    clearHistory: suspend () -> Unit,
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
 ) {
     val design = LocalDesign.current
@@ -122,7 +126,9 @@ fun HeartRateScreen(
                         ) {
                             Icon(
                                 imageVector = it,
-                                contentDescription = "Start/Stop",
+                                contentDescription = stringResource(
+                                    if (state.hrmState == BuddyState.INACTIVE) R.string.hrm_start else R.string.hrm_stop
+                                ),
                                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                             )
                         }
@@ -137,7 +143,9 @@ fun HeartRateScreen(
                         ) {
                             Icon(
                                 imageVector = it,
-                                contentDescription = "Start/Stop",
+                                contentDescription = stringResource(
+                                    if (state.hrmState == BuddyState.INACTIVE) R.string.hrm_start else R.string.hrm_stop
+                                ),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
@@ -227,7 +235,7 @@ fun HeartRateScreen(
                                     locale,
                                     "jms"
                                 )
-                                val formatter = DateTimeFormatter.ofPattern(timePattern)
+                                val formatter = DateTimeFormatter.ofPattern(timePattern, locale)
 
                                 val timeString = formatter.format(
                                     Instant.ofEpochMilli(
@@ -255,7 +263,7 @@ fun HeartRateScreen(
                                 ) {
                                     Icon(
                                         imageVector = LocalIcons.current.VitalSigns,
-                                        contentDescription = "vital signs",
+                                        contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -285,7 +293,7 @@ fun HeartRateScreen(
                         ) {
                             Icon(
                                 imageVector = LocalIcons.current.VitalSigns,
-                                contentDescription = "vital signs",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
@@ -349,16 +357,12 @@ fun HeartRateScreen(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
 
-            // TODO: graph or something
-//            Column(
-//                modifier = Modifier
-//                    .fillMaxWidth()
-//                    .heightIn(min = 350.dp)
-//                    .background(
-//                        MaterialTheme.colorScheme.surfaceContainerHigh,
-//                        RoundedCornerShape(28.dp)
-//                    )
-//            ) { }
+            HeartRateHistory(
+                enabled = settings.keepHeartRateHistory,
+                samples = history,
+                onEnabledChange = { enabled -> updateSettings { it.copy(keepHeartRateHistory = enabled) } },
+                onClear = clearHistory,
+            )
 
             Spacer(modifier = Modifier.height(bottomPadding))
         }

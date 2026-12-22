@@ -96,4 +96,18 @@
     <string name="sleep_timer_waiting">等待这副耳机连接并切换到%1$s</string>
     <string name="sleep_timer_detail">仅切换这副耳机的聆听模式，播放会继续。到时若耳机未连接，最多等待 30 秒。系统延迟超过 30 秒后任务会过期。</string>
     <string name="sleep_timer_unavailable">这副耳机没有可用的聆听模式。</string>
+    <string name="hrm_start">开始监测心率</string>
+    <string name="hrm_stop">停止监测心率</string>
+    <string name="hrm_keep">在本机记录心率</string>
+    <string name="hrm_keep_description">只保留这副耳机最近 %1$d 次读数。监测开关和 Health Connect 权限需单独设置。</string>
+    <string name="hrm_history_summary">%1$d 次读数 · 平均 %2$d 次/分</string>
+    <string name="hrm_history_detail">最低 %1$d · 最高 %2$d 次/分</string>
+    <string name="hrm_history_empty">还没有这副耳机的心率记录</string>
+    <string name="hrm_history_unavailable">无法读取本机心率记录</string>
+    <string name="hrm_history_clear">清除本机心率记录</string>
+    <string name="hrm_history_clear_hint">停止在本机记录并删除这副耳机在本机的心率记录吗？其他耳机和 Health Connect 中的数据都会保留。</string>
+    <string name="hrm_history_clear_failure">清除失败，请重试。</string>
+    <string name="hrm_history_clear_action">清除</string>
+    <string name="hrm_history_start">最早</string>
+    <string name="hrm_history_end">最新</string>
 </resources>

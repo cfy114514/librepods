@@ -96,4 +96,18 @@
     <string name="sleep_timer_waiting">等待這副耳機連線並切換至%1$s</string>
     <string name="sleep_timer_detail">僅切換這副耳機的聆聽模式，播放會繼續。時間到時若耳機未連線，最多等待 30 秒。系統延遲超過 30 秒後工作會過期。</string>
     <string name="sleep_timer_unavailable">這副耳機沒有可用的聆聽模式。</string>
+    <string name="hrm_start">開始監測心率</string>
+    <string name="hrm_stop">停止監測心率</string>
+    <string name="hrm_keep">在此手機記錄心率</string>
+    <string name="hrm_keep_description">只保留這副耳機最近 %1$d 次讀數。監測開關及 Health Connect 權限需另外設定。</string>
+    <string name="hrm_history_summary">%1$d 次讀數 · 平均每分鐘 %2$d 次</string>
+    <string name="hrm_history_detail">最低 %1$d · 最高每分鐘 %2$d 次</string>
+    <string name="hrm_history_empty">還沒有這副耳機的心率記錄</string>
+    <string name="hrm_history_unavailable">無法讀取本機心率記錄</string>
+    <string name="hrm_history_clear">清除本機心率記錄</string>
+    <string name="hrm_history_clear_hint">要停止在本機記錄並刪除這副耳機在本機的心率記錄嗎？其他耳機及 Health Connect 中的資料都會保留。</string>
+    <string name="hrm_history_clear_failure">清除失敗，請再試一次。</string>
+    <string name="hrm_history_clear_action">清除</string>
+    <string name="hrm_history_start">最早</string>
+    <string name="hrm_history_end">最新</string>
 </resources>

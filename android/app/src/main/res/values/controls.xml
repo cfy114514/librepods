@@ -96,4 +96,18 @@
     <string name="sleep_timer_waiting">Waiting for these AirPods to switch to %1$s</string>
     <string name="sleep_timer_detail">Only these AirPods will change mode. Playback continues. If the earbuds are offline or Android delays the alarm by more than 30 seconds, the timer expires.</string>
     <string name="sleep_timer_unavailable">No listening modes are available for these AirPods.</string>
+    <string name="hrm_start">Start heart rate monitoring</string>
+    <string name="hrm_stop">Stop heart rate monitoring</string>
+    <string name="hrm_keep">Save heart rate on this phone</string>
+    <string name="hrm_keep_description">Keep the latest %1$d readings for these AirPods. Monitoring and Health Connect are controlled separately.</string>
+    <string name="hrm_history_summary">%1$d readings · Average %2$d bpm</string>
+    <string name="hrm_history_detail">Low %1$d · High %2$d bpm</string>
+    <string name="hrm_history_empty">No readings saved for these AirPods yet</string>
+    <string name="hrm_history_unavailable">Unable to read local heart rate history</string>
+    <string name="hrm_history_clear">Clear local heart rate history</string>
+    <string name="hrm_history_clear_hint">Stop local saving and delete the readings for these AirPods on this phone? Other devices and Health Connect will be unaffected.</string>
+    <string name="hrm_history_clear_failure">Could not clear the readings. Try again.</string>
+    <string name="hrm_history_clear_action">Clear</string>
+    <string name="hrm_history_start">Oldest</string>
+    <string name="hrm_history_end">Latest</string>
 </resources>

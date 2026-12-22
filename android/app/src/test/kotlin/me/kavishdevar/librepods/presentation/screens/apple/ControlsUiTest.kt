@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingScreen
 import me.kavishdevar.librepods.presentation.screens.settings.SupportReport
 import me.kavishdevar.librepods.data.HealthBackgroundPolicy
@@ -200,6 +201,32 @@ class ControlsUiTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun heartHistoryShowsReadingsAndRequiresConfirmationBeforeClearing() {
+        val actions = mutableListOf<String>()
+        render(DesignSystem.Apple) {
+            Column {
+                HeartRateHistory(
+                    enabled = true,
+                    samples = listOf(73, 77, 69).map { HeartRateSample(it, kotlin.time.Instant.fromEpochMilliseconds(0)) },
+                    onEnabledChange = { actions += "local:$it" },
+                    onClear = { actions += "clear" }
+                )
+            }
+        }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.hrm_history_summary, 3, 73)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.hrm_history_detail, 69, 77)).assertIsDisplayed()
+        val clear = activity.getString(R.string.hrm_history_clear)
+        compose.onNodeWithText(clear).performClick()
+        compose.onNodeWithText(activity.getString(R.string.cancel)).performClick()
+        compose.runOnIdle { assertEquals(emptyList<String>(), actions) }
+        compose.onNodeWithText(clear).performClick()
+        compose.onNodeWithText(activity.getString(R.string.hrm_history_clear_action)).performClick()
+        compose.runOnIdle { assertEquals(listOf("local:false", "clear"), actions) }
     }
 
     @Test fun materialRecorderRequiresUserActionAndShowsElapsedAudio() = checkRecorder(DesignSystem.Material)

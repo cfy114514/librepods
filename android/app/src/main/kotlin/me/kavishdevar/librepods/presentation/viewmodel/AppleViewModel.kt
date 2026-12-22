@@ -22,19 +22,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.StemAction
-import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -47,7 +43,6 @@ import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
 import kotlin.time.Duration
-import kotlin.time.Instant
 
 data class AppleUiState(
     val state: AppleState = AppleState(),
@@ -59,10 +54,6 @@ data class AppleUiState(
 
     val isPremium: Boolean = false,
     val vendorIdHook: Boolean = false,
-
-    val heartRateSamples: List<HeartRateSample> = emptyList(),
-
-    val heartRateRange: ClosedRange<Long>? = null,
 )
 
 class AppleViewModel(
@@ -84,19 +75,9 @@ class AppleViewModel(
     private fun canAccess(handle: ATTHandle) = vendorEnabled() &&
         (handle == ATTHandle.HEARING_AID || billingManager.provider.isPremium.value)
 
-    private val _heartRateRange = MutableStateFlow<ClosedRange<Long>?>(null)
+    val heartRateHistory = heartRateRepository.recent(device.macAddress)
 
-    private val heartRateSamples: Flow<List<HeartRateSample>> = _heartRateRange
-        .transformLatest { range ->
-            if (range == null) {
-                emit(emptyList())
-            } else {
-                val startInstant = Instant.fromEpochMilliseconds(range.start)
-                val endInstant = Instant.fromEpochMilliseconds(range.endInclusive)
-                val samples = heartRateRepository.get(startInstant, endInstant)
-                emit(samples)
-            }
-        }
+    suspend fun clearHeartRateHistory() = heartRateRepository.clear(device.macAddress)
 
     private val deviceDetails = combine(
         device.state,
@@ -116,18 +97,14 @@ class AppleViewModel(
     val uiState = combine(
         deviceDetails,
         appData,
-        billingManager.provider.isPremium,
-        _heartRateRange,
-        heartRateSamples
-    ) { (state, settings, metadata), (appState, appSettings), isPremium, heartRateRange, heartRateSamples ->
+        billingManager.provider.isPremium
+    ) { (state, settings, metadata), (appState, appSettings), isPremium ->
         AppleUiState(
             state = state,
             settings = settings,
             metadata = metadata,
             isPremium = isPremium,
             vendorIdHook = vendorEnabled(),
-            heartRateRange = heartRateRange,
-            heartRateSamples = heartRateSamples,
             appState = appState,
             appSettings = appSettings
         )
@@ -214,10 +191,6 @@ class AppleViewModel(
     private fun monitorHeartRate(enabled: Boolean) {
         val session = device.aacp.sessionId
         viewModelScope.launch(Dispatchers.IO) { device.aacp.setHeartRateMonitoring(enabled, session) }
-    }
-
-    fun setHrRange(range: ClosedRange<Long>) {
-        _heartRateRange.value = range
     }
 
     fun updateSettings( transform : (AppleSettings) -> AppleSettings) {
