@@ -59,4 +59,7 @@
     <string name="recorder_decode_failed">音频处理已停止，录音可能不完整。</string>
     <string name="recorder_storage_failed">无法完整保存录音，请检查剩余存储空间。</string>
     <string name="recorder_stop_failed">本机已停止录音，请重连耳机以重置麦克风。</string>
+    <string name="permissions_grant_all">全部授权</string>
+    <string name="permissions_continue">继续</string>
+    <string name="permission_overlay_unavailable">请前往系统设置，允许 LibrePods 在其他应用上层显示。</string>
 </resources>

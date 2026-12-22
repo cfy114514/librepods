@@ -1,5 +1,11 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import android.Manifest
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import org.robolectric.Shadows.shadowOf
+import me.kavishdevar.librepods.services.hasBluetoothAccess
+import me.kavishdevar.librepods.presentation.screens.onboarding.PermissionsPage
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -212,6 +218,32 @@ class ControlsUiTest {
         }
         compose.onNodeWithText(activity.getString(R.string.recorder_storage_failed)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.recorder_start)).assertIsDisplayed()
+    }
+
+    @Test fun setupContinuesWithConnectAndScanAlone() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).denyPermissions(
+            Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.BLUETOOTH_ADVERTISE
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        assertTrue(app.hasBluetoothAccess())
+        var continued = false
+        render { PermissionsPage({}, { continued = true }) }
+        val activity = controller.get()
+        compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue))
+            .assertIsEnabled().performClick()
+        compose.runOnIdle { assertTrue(continued) }
+    }
+
+    @Test fun setupRequiresBothConnectAndScan() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_SCAN)
+        assertFalse(app.hasBluetoothAccess())
+        render { PermissionsPage({}, { fail("Onboarding advanced without scan access") }) }
+        compose.onNodeWithContentDescription(controller.get().getString(R.string.permissions_continue))
+            .assertIsNotEnabled()
     }
 
     @Test fun pairingGuideShowsTheRightRecoveryActionForEachState() {

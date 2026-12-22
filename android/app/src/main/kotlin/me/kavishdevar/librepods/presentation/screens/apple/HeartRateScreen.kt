@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -42,10 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.HeartRateRecord
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
@@ -158,7 +155,7 @@ fun HeartRateScreen(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            val healthPermissions = rememberPermissionState(HealthPermission.getWritePermission(HeartRateRecord::class))
+            val healthPermissions = rememberHealthWritePermission()
 
             val defaultSpatialSpecFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
@@ -270,10 +267,10 @@ fun HeartRateScreen(
                 }
             }
 
-            AnimatedVisibility(visible = !healthPermissions.status.isGranted) {
+            AnimatedVisibility(visible = healthPermissions.available && !healthPermissions.granted) {
                 StyledListItem(
                     contentText = stringResource(R.string.permission_healthconnect),
-                    onClick = { healthPermissions.launchPermissionRequest() },
+                    onClick = { healthPermissions.request() },
                     supportingText = stringResource(R.string.permission_description_healthconnect),
                     leadingContent = {
                         Box(

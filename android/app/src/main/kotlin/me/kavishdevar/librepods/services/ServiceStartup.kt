@@ -8,9 +8,14 @@ import android.util.Log
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.repository.LoadStatus
 
-internal fun Context.hasBluetoothAccess() =
-    checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-        checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+internal val requiredBluetoothPermissions = listOf(
+    Manifest.permission.BLUETOOTH_CONNECT,
+    Manifest.permission.BLUETOOTH_SCAN
+)
+
+internal fun Context.hasBluetoothAccess() = requiredBluetoothPermissions.all {
+    checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+}
 
 /** Check again at each entry point. A package update can arrive before onboarding or after revocation. */
 internal fun Context.startAccessoryService(): Boolean {

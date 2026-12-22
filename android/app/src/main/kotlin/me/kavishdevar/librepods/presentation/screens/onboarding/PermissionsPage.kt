@@ -1,5 +1,10 @@
 package me.kavishdevar.librepods.presentation.screens.onboarding
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import me.kavishdevar.librepods.services.requiredBluetoothPermissions
+import android.widget.Toast
+import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
@@ -40,8 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.HeartRateRecord
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -61,61 +64,53 @@ fun PermissionsPage(
     onForward: () -> Unit
 ) {
 
-    var grantingAll = false
-
+    var grantingAll by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val canDrawOverlays = remember { mutableStateOf(Settings.canDrawOverlays(context)) }
 
-    val healthPermissions = rememberPermissionState(
-        HealthPermission.getWritePermission(HeartRateRecord::class)
-    ) {
-        if (grantingAll) {
-            if (!canDrawOverlays.value) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    "package:${context.packageName}".toUri()
-                )
-                context.startActivity(intent)
-            }
+    fun requestOverlay() {
+        grantingAll = false
+        if (Settings.canDrawOverlays(context)) return
+        try {
+            context.startActivity(Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()
+            ))
+        } catch (_: RuntimeException) {
+            Toast.makeText(context, R.string.permission_overlay_unavailable, Toast.LENGTH_LONG).show()
         }
+    }
+
+    val healthPermissions = rememberHealthWritePermission {
+        if (grantingAll) requestOverlay()
+    }
+
+    fun requestOptionalHealth() {
+        if (healthPermissions.available && !healthPermissions.granted) healthPermissions.request()
+        else requestOverlay()
     }
 
     val phonePermissionState = rememberMultiplePermissionsState(
-        listOf(
-            "android.permission.READ_PHONE_STATE",
-            "android.permission.ANSWER_PHONE_CALLS"
-        )
+        listOf("android.permission.READ_PHONE_STATE", "android.permission.ANSWER_PHONE_CALLS")
     ) {
-        if (grantingAll) {
-            if (!healthPermissions.status.isGranted) healthPermissions.launchPermissionRequest()
-            else if (!canDrawOverlays.value) canDrawOverlays.value = Settings.canDrawOverlays(context)
-        }
+        if (grantingAll) requestOptionalHealth()
     }
 
+    fun requestCalls() {
+        if (!phonePermissionState.allPermissionsGranted) phonePermissionState.launchMultiplePermissionRequest()
+        else requestOptionalHealth()
+    }
 
     val notificationPermissionState = rememberPermissionState("android.permission.POST_NOTIFICATIONS") {
-        if (grantingAll) {
-            if (!phonePermissionState.allPermissionsGranted) phonePermissionState.launchMultiplePermissionRequest()
-            else if (!healthPermissions.status.isGranted) healthPermissions.launchPermissionRequest()
-            else if (!canDrawOverlays.value) canDrawOverlays.value = Settings.canDrawOverlays(context)
-        }
+        if (grantingAll) requestCalls()
     }
 
-    val bluetoothPermissionsState = rememberMultiplePermissionsState(
-        listOf(
-            "android.permission.BLUETOOTH_CONNECT",
-            "android.permission.BLUETOOTH_SCAN",
-            "android.permission.BLUETOOTH",
-            "android.permission.BLUETOOTH_ADMIN",
-            "android.permission.BLUETOOTH_ADVERTISE"
-        )
-    ) {
-        if (grantingAll) {
-            if (!notificationPermissionState.status.isGranted) notificationPermissionState.launchPermissionRequest()
-            else if (!phonePermissionState.allPermissionsGranted) phonePermissionState.launchMultiplePermissionRequest()
-            else if (!healthPermissions.status.isGranted) healthPermissions.launchPermissionRequest()
-            else if (!canDrawOverlays.value) canDrawOverlays.value = Settings.canDrawOverlays(context)
-        }
+    fun requestNotifications() {
+        if (!notificationPermissionState.status.isGranted) notificationPermissionState.launchPermissionRequest()
+        else requestCalls()
+    }
+
+    val bluetoothPermissionsState = rememberMultiplePermissionsState(requiredBluetoothPermissions) {
+        if (grantingAll) requestNotifications()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -267,38 +262,40 @@ fun PermissionsPage(
                 )
             }
 
-            val animatedHealthConnectIconColor by animateColorAsState(if (healthPermissions.status.isGranted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            val animatedHealthConnectContainerColor by animateColorAsState(if (healthPermissions.status.isGranted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+            if (healthPermissions.available) {
+                val animatedHealthConnectIconColor by animateColorAsState(if (healthPermissions.granted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                val animatedHealthConnectContainerColor by animateColorAsState(if (healthPermissions.granted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
 
-            StyledListItem(
-                contentText = stringResource(R.string.permission_healthconnect),
-                onClick = if (!healthPermissions.status.isGranted) {
-                    {
-                        grantingAll = false
-                        healthPermissions.launchPermissionRequest()
+                StyledListItem(
+                    contentText = stringResource(R.string.permission_healthconnect),
+                    onClick = if (!healthPermissions.granted) {
+                        {
+                            grantingAll = false
+                            healthPermissions.request()
+                        }
+                    } else null,
+                    supportingText = stringResource(R.string.permission_description_healthconnect),
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(
+                                    animatedHealthConnectContainerColor,
+                                    MaterialShapes.SoftBurst.normalized()
+                                        .toShape()
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = MaterialIcons.VitalSigns,
+                                contentDescription = "vital signs",
+                                modifier = Modifier.size(24.dp),
+                                tint = animatedHealthConnectIconColor
+                            )
+                        }
                     }
-                } else null,
-                supportingText = stringResource(R.string.permission_description_healthconnect),
-                leadingContent = {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(
-                                animatedHealthConnectContainerColor,
-                                MaterialShapes.SoftBurst.normalized()
-                                    .toShape()
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = MaterialIcons.VitalSigns,
-                            contentDescription = "vital signs",
-                            modifier = Modifier.size(24.dp),
-                            tint = animatedHealthConnectIconColor
-                        )
-                    }
-                }
-            )
+                )
+            }
 
             val animatedOverlayIconColor by animateColorAsState(if (canDrawOverlays.value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
             val animatedOverlayContainerColor by animateColorAsState(if (canDrawOverlays.value) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
@@ -307,12 +304,7 @@ fun PermissionsPage(
                 contentText = stringResource(R.string.permission_overlay),
                 onClick = if (!canDrawOverlays.value) {
                     {
-                        grantingAll = false
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            "package:${context.packageName}".toUri()
-                        )
-                        context.startActivity(intent)
+                        requestOverlay()
                     }
                 } else null,
                 supportingText = stringResource(R.string.permission_description_overlay),
@@ -353,26 +345,26 @@ fun PermissionsPage(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Default.ArrowBack,
-                        contentDescription = "backward",
+                        contentDescription = stringResource(R.string.back),
                         modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                     )
                 }
                 Button(
                     onClick = {
                         grantingAll = true
-                        if (!bluetoothPermissionsState.allPermissionsGranted) bluetoothPermissionsState.launchMultiplePermissionRequest()
-                        else if (!notificationPermissionState.status.isGranted) notificationPermissionState.launchPermissionRequest()
-                        else if (!phonePermissionState.allPermissionsGranted) phonePermissionState.launchMultiplePermissionRequest()
-                        else if (!canDrawOverlays.value) canDrawOverlays.value =
-                            Settings.canDrawOverlays(context)
+                        if (!bluetoothPermissionsState.allPermissionsGranted) {
+                            bluetoothPermissionsState.launchMultiplePermissionRequest()
+                        } else requestNotifications()
                     },
                     modifier = Modifier
                         .height(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Narrow).height)
                         .weight(1f),
-                    enabled = !bluetoothPermissionsState.allPermissionsGranted || !notificationPermissionState.status.isGranted || !phonePermissionState.allPermissionsGranted || !canDrawOverlays.value
+                    enabled = !bluetoothPermissionsState.allPermissionsGranted ||
+                        !notificationPermissionState.status.isGranted || !phonePermissionState.allPermissionsGranted ||
+                        (healthPermissions.available && !healthPermissions.granted) || !canDrawOverlays.value
                 ) {
                     Text(
-                        text = "Grant all",
+                        text = stringResource(R.string.permissions_grant_all),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -388,7 +380,7 @@ fun PermissionsPage(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Default.ArrowForward,
-                        contentDescription = "forward",
+                        contentDescription = stringResource(R.string.permissions_continue),
                         modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                     )
                 }

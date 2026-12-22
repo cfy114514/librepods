@@ -59,4 +59,7 @@
     <string name="recorder_decode_failed">Audio processing stopped. The recording may be incomplete.</string>
     <string name="recorder_storage_failed">Couldn’t save the full recording. Check available storage.</string>
     <string name="recorder_stop_failed">Recording ended locally. Reconnect your headphones to reset the microphone.</string>
+    <string name="permissions_grant_all">Grant all</string>
+    <string name="permissions_continue">Continue</string>
+    <string name="permission_overlay_unavailable">Open system settings to allow LibrePods to display over other apps.</string>
 </resources>
