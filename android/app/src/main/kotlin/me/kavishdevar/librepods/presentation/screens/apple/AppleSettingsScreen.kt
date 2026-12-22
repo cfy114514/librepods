@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -396,7 +397,7 @@ fun AppleSettingsScreen(
                 }
             }
 
-            if (baseCapabilities.contains(BaseCapability.HRM)) {
+            if (metadata.model.supportsHeartRate()) {
                 val showAlertDisabledMessage = state.hrmState != BuddyState.ACTIVE && settings.hrmAlertEnabled
                 item(key = "spacer_heart_rate") {
                     Spacer(modifier = Modifier.height(16.dp))

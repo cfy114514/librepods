@@ -1,5 +1,10 @@
 package me.kavishdevar.librepods.services
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.delay
+import me.kavishdevar.librepods.core.data.heartrate.alertSample
 import me.kavishdevar.librepods.audio.MicrophoneRecorder
 import me.kavishdevar.librepods.core.data.recording.RecordingError
 import kotlinx.coroutines.flow.first
@@ -27,7 +32,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
-import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
@@ -530,7 +534,9 @@ class LibrePodsService: Service() {
             if (devices.value[device.macAddress] !== device || !hasBluetoothAccess() ||
                 device.aacp.sessionId != generation ||
                 runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
-            if (device.connect(generation) && device.settings.value.hrmAlertEnabled) device.startHr()
+            if (device.connect(generation) && device.settings.value.hrmAlertEnabled) {
+                device.aacp.setHeartRateMonitoring(true, device.aacp.sessionId)
+            }
         }
     }
 
@@ -735,6 +741,7 @@ class LibrePodsService: Service() {
             observeStemActions(device)
             observeAudio(device)
             observeAppleState(device)
+            observeHeartRate(device)
             observeAppleSettings(device)
             observeAppleMetadata(device)
             observeAppleMicrophoneFrames(device)
@@ -902,16 +909,6 @@ class LibrePodsService: Service() {
                 }
                 if (batteryChanged) {
                     updateDeviceNotification(device)
-                }
-
-                if (state.currentHeartRate?.timestamp != previousState.currentHeartRate?.timestamp) {
-                    state.currentHeartRate?.let { heartRateSample ->
-                        processHeartRateSample(
-                            heartRateSample = heartRateSample,
-                            interval = state.heartRateInterval,
-                            alertThreshold = deviceSettings.hrmAlertThreshold
-                        )
-                    }
                 }
 
                 if (state.recordingState != previousState.recordingState) {
@@ -1331,73 +1328,89 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun processHeartRateSample(heartRateSample: HeartRateSample, interval: Duration, alertThreshold: Int) {
-        CoroutineScope(Dispatchers.IO).launch {
-            Log.d(TAG, "inserting to local db")
-            heartRateRepository.insert(heartRateSample)
-        }
-
-        CoroutineScope(Dispatchers.Default).launch {
-            val notificationManager = getSystemService(NotificationManager::class.java)
-
-            if (heartRateSample.bpm > alertThreshold) {
-                val notification = NotificationCompat.Builder(this@LibrePodsService, "hrm_alert")
-                    .setSmallIcon(R.drawable.ic_pulse_alert)
-                    .setContentTitle(getString(R.string.high_heart_rate))
-                    .setContentText(
-                        getString(
-                            R.string.high_heart_rate_notification_text,
-                            heartRateSample.bpm
-                        )
-                    )
-                    .setPriority(NotificationCompat.PRIORITY_MAX)
-                    .setOngoing(true)
-                    .build()
-
-                notificationManager.notify(999, notification)
-            } else {
-                if (notificationManager.activeNotifications.any { it.id == 999 }) {
-                    notificationManager.cancel(999)
+    private fun CoroutineScope.observeHeartRate(device: AppleDevice) {
+        val samples = device.state.map { it.currentHeartRate }.distinctUntilChanged()
+        launch {
+            samples.collectLatest { sample ->
+                if (sample != null) {
+                    delay(15_000)
+                    device.aacp.expireHeartRate(sample)
                 }
             }
         }
+        // The initial generation is unique per registered pair and stays stable across reconnects.
+        val tag = "hrm/${device.aacp.sessionId}"
+        launch(Dispatchers.Main.immediate) {
+            val manager = getSystemService(NotificationManager::class.java)
+            try {
+                combine(device.state, device.settings, device.connectionState) { state, settings, connection ->
+                    state.alertSample(settings, connection == ConnectionState.CONNECTED)
+                }.distinctUntilChanged().collect { sample ->
+                    if (devices.value[device.macAddress] !== device) return@collect
+                    if (sample == null) manager.cancel(tag, 999) else showHeartRateAlert(tag, device, sample)
+                }
+            } finally {
+                manager.cancel(tag, 999)
+            }
+        }
+        launch(Dispatchers.IO) {
+            samples.filterNotNull().buffer(32).collect { sample ->
+                try {
+                    heartRateRepository.insert(sample)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Log.w(TAG, "Could not store a heart rate sample")
+                }
+                syncHeartRate(sample, device.state.value.heartRateInterval)
+            }
+        }
+    }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= 7) {
-                if (checkSelfPermission(HealthPermission.getWritePermission(HeartRateRecord::class)) != PackageManager.PERMISSION_GRANTED) return@launch
-                val healthConnectHeartRateSample = HeartRateRecord.Sample(
-                    time = heartRateSample.timestamp.toJavaInstant(),
-                    beatsPerMinute = heartRateSample.bpm.toLong()
-                )
+    private fun showHeartRateAlert(tag: String, device: AppleDevice, sample: HeartRateSample) {
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val notification = NotificationCompat.Builder(this, "hrm_alert")
+            .setSmallIcon(R.drawable.ic_pulse_alert)
+            .setContentTitle(getString(R.string.high_heart_rate))
+            .setContentText(getString(R.string.high_heart_rate_notification_text, sample.bpm))
+            .setSubText(device.metadata.value.name)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(15_000)
+            .build()
+        try {
+            getSystemService(NotificationManager::class.java).notify(tag, 999, notification)
+        } catch (_: SecurityException) {
+            Log.w(TAG, "Heart rate notification permission revoked")
+        }
+    }
 
-                val zoneOffset =
-                    ZoneOffset.systemDefault().rules.getOffset(heartRateSample.timestamp.toJavaInstant())
-
-                val heartRateRecord = HeartRateRecord(
-                    startTime = (heartRateSample.timestamp - interval).toJavaInstant(),
-                    endTime = heartRateSample.timestamp.toJavaInstant(),
-                    startZoneOffset = zoneOffset,
-                    endZoneOffset = zoneOffset,
-                    samples = listOf(healthConnectHeartRateSample),
-                    metadata = androidx.health.connect.client.records.metadata.Metadata.autoRecorded(
-                        device = androidx.health.connect.client.records.metadata.Device(type = androidx.health.connect.client.records.metadata.Device.TYPE_HEARABLE)
+    private suspend fun syncHeartRate(sample: HeartRateSample, interval: Duration) {
+        try {
+            val client = healthConnectClient ?: return
+            val permission = HealthPermission.getWritePermission(HeartRateRecord::class)
+            if (permission !in client.permissionController.getGrantedPermissions()) return
+            val observed = sample.timestamp.toJavaInstant()
+            val offset = ZoneOffset.systemDefault().rules.getOffset(observed)
+            val end = observed.plusMillis(1)
+            val record = HeartRateRecord(
+                startTime = end.minusMillis(interval.inWholeMilliseconds.coerceAtLeast(1)),
+                endTime = end,
+                startZoneOffset = offset,
+                endZoneOffset = offset,
+                samples = listOf(HeartRateRecord.Sample(time = observed, beatsPerMinute = sample.bpm.toLong())),
+                metadata = androidx.health.connect.client.records.metadata.Metadata.autoRecorded(
+                    device = androidx.health.connect.client.records.metadata.Device(
+                        type = androidx.health.connect.client.records.metadata.Device.TYPE_HEARABLE
                     )
                 )
-
-                if (healthConnectClient != null) {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        try {
-                            healthConnectClient!!.insertRecords(listOf(heartRateRecord))
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error inserting heart rate record", e)
-                        }
-                    }
-                } else {
-                    Log.w(TAG, "Health Connect client not available")
-                }
-            } else {
-                Log.d(TAG, "U SDK Extension <7")
-            }
+            )
+            client.insertRecords(listOf(record))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Log.w(TAG, "Health Connect write unavailable")
         }
     }
 

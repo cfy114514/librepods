@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.data.heartrate.withHeartRateReport
+import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
+import me.kavishdevar.librepods.core.data.heartrate.expireHeartRate
 import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.data.recording.RecordingError
 import me.kavishdevar.librepods.core.data.recording.RecordingInput
@@ -638,7 +641,40 @@ class AACPManager(private val device: AppleDevice) {
         return sendPacket(packet, owner)
     }
 
-    fun setSensorServiceReportInterval(sensorServiceType: SensorServiceType, interval: Duration): Boolean = rtBuddyManager?.setSensorServiceReportInterval(sensorServiceType, interval) == true
+    private var heartRateService: SensorServiceType? = null
+
+    fun setHeartRateMonitoring(enabled: Boolean, expected: Long): Boolean = synchronized(writeLock) {
+        val sensors: RTBuddyManager
+        val service: SensorServiceType
+        synchronized(lifecycleLock) {
+            if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED) return false
+            sensors = rtBuddyManager ?: return false
+            val metadata = device.metadata.value
+            if (enabled && !metadata.model.supportsHeartRate()) return false
+            if (enabled == (heartRateService != null)) return true
+            service = heartRateService ?: if ((metadata.firmwareMajor ?: 8) >= 9) {
+                SensorServiceType.HEARTRATE_COMMAND
+            } else SensorServiceType.HEARTRATE
+            if (!enabled) {
+                // Stop local collection immediately, even if the accessory fails to accept the write.
+                heartRateService = null
+                device.updateState { it.copy(hrmState = BuddyState.INACTIVE, currentHeartRate = null) }
+            }
+        }
+        val accepted = sensors.setSensorServiceReportInterval(service, if (enabled) 1.seconds else Duration.ZERO)
+        synchronized(lifecycleLock) {
+            if (rtBuddyManager !== sensors || sessionId != expected || !accepted) return false
+            if (enabled) {
+                heartRateService = service
+                device.updateState { it.copy(hrmState = BuddyState.WAITING, currentHeartRate = null) }
+            }
+            true
+        }
+    }
+
+    fun expireHeartRate(sample: HeartRateSample) {
+        device.updateState { it.expireHeartRate(sample) }
+    }
 
     fun sendRename(name: String): Boolean {
         val packet = RenamePacket.create(name)
@@ -989,6 +1025,7 @@ class AACPManager(private val device: AppleDevice) {
         connectionScope = null
         motion = null
         rtBuddyManager = null
+        heartRateService = null
         device.resetMotion()
         ticket?.let(health::controlClosed)
         ticket = null
@@ -1156,40 +1193,11 @@ class AACPManager(private val device: AppleDevice) {
             when (data.command.service) {
                 SensorServiceType.HEARTRATE,
                 SensorServiceType.HEARTRATEv2 -> {
+                    if (heartRateService == null) return
                     val payload = data.command.payload.toByteArray()
                     val timestamp = Clock.System.now()
-                    if (payload.size == 18) {
-                        if (payload[17].toInt() != 0) return
-
-                        val heartRate = payload[1].toInt() and 0xFF
-
-                        if (device.state.value.hrmState != BuddyState.ACTIVE) {
-                            device.updateState {
-                                it.copy(
-                                    hrmState = BuddyState.ACTIVE
-                                )
-                            }
-                        }
-
-                        val heartRateSample = HeartRateSample(
-                            bpm = heartRate,
-                            timestamp = timestamp
-                        )
-
-                        device.updateState {
-                            it.copy(
-                                currentHeartRate = heartRateSample
-                            )
-                        }
-
-                    } else {
-                        Log.w(
-                            TAG,
-                            "Unexpected heart rate report length"
-                        )
-                    }
+                    device.updateState { it.withHeartRateReport(payload, timestamp) }
                 }
-
                 else -> Unit
             }
         }

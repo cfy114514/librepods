@@ -208,8 +208,14 @@ class AppleViewModel(
     fun setPostureAlertEnabled(enabled: Boolean) = device.setPostureAlertEnabled(enabled)
     fun setPostureAlertThreshold(threshold: Int) = device.setPostureAlertThreshold(threshold)
 
-    fun startHr() = device.startHr()
-    fun stopHr() = device.stopHr()
+    fun startHr() = monitorHeartRate(true)
+    fun stopHr() = monitorHeartRate(false)
+
+    private fun monitorHeartRate(enabled: Boolean) {
+        val session = device.aacp.sessionId
+        viewModelScope.launch(Dispatchers.IO) { device.aacp.setHeartRateMonitoring(enabled, session) }
+    }
+
     fun setHrRange(range: ClosedRange<Long>) {
         _heartRateRange.value = range
     }

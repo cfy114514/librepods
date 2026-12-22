@@ -113,7 +113,7 @@ fun HeartRateScreen(
                 }
                 if (design.system == DesignSystem.Material) {
                     FilledTonalIconToggleButton(
-                        checked = state.hrmState == BuddyState.ACTIVE,
+                        checked = state.hrmState != BuddyState.INACTIVE,
                         onCheckedChange = { if (it) startHr() else stopHr() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -323,7 +323,7 @@ fun HeartRateScreen(
                 )
             }
 
-            val sliderValue = remember { mutableFloatStateOf(settings.hrmAlertThreshold.toFloat()) }
+            val sliderValue = remember { mutableFloatStateOf(settings.hrmAlertThreshold.coerceIn(120, 200).toFloat()) }
 
             LaunchedEffect(sliderValue) {
                 snapshotFlow { sliderValue.floatValue }

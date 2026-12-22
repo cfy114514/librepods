@@ -19,16 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
-import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
 import me.kavishdevar.librepods.core.data.StemAction
-import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.utils.GestureDetector
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "AppleDevice"
 
@@ -253,36 +250,6 @@ class AppleDevice(
         require(high in 0..100)
         aacp.setCustomEq(_state.value.customEq.copy(low = low, mid = mid, high = high))
     }
-
-    // AACPManager sets hrmActive true when a valid reading is received
-    fun startHr(): Boolean {
-        val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if ((metadata.value.firmwareMajor ?: 8) >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
-            interval = 1.seconds
-        )
-        if (success) {
-            _state.update {
-                it.copy(
-                    hrmState = BuddyState.WAITING
-                )
-            }
-        }
-        return success
-    }
-    fun stopHr(): Boolean {
-        val success = aacp.setSensorServiceReportInterval(
-            sensorServiceType = if ((metadata.value.firmwareMajor ?: 8) >= 9) SensorServiceType.HEARTRATE_COMMAND else SensorServiceType.HEARTRATE,
-            interval = Duration.ZERO
-        )
-        if (state.value.hrmState != BuddyState.INACTIVE && success) _state.update {
-            it.copy(
-                hrmState = BuddyState.INACTIVE,
-                currentHeartRate = null
-            )
-        }
-        return success
-    }
-
 
 ////    private val _cameraAction = MutableStateFlow(
 ////        sharedPreferences.getString("camera_action", null)
