@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.core.devices
 
+import me.kavishdevar.librepods.data.listeningTarget
+import me.kavishdevar.librepods.data.toggledListeningMask
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -273,14 +275,11 @@ class AppleDevice(
     }
 
     fun toggleListeningMode(modeBit: Int) {
-        val currentByte = state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
-        val newValue = if ((currentByte and modeBit) != 0) {
-            val temp = currentByte and modeBit.inv()
-            if (countEnabledModes(temp) >= 2) temp else currentByte
-        } else {
-            currentByte or modeBit
-        }
-        setControlCommand(ControlCommandIdentifier.LISTENING_MODE_CONFIGS, newValue)
+        val current = state.value
+        val mask = current.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt() ?: return
+        val target = listeningTarget(macAddress, aacp.sessionId, metadata.value, current)
+        val changed = toggledListeningMask(mask, modeBit, target.modes) ?: return
+        setControlCommand(ControlCommandIdentifier.LISTENING_MODE_CONFIGS, changed)
     }
 
     fun setLongPressAction(side: String, action: StemAction) {
@@ -429,13 +428,4 @@ class AppleDevice(
 ////        _cameraAction.value = action
 ////    }
 
-}
-
-private fun countEnabledModes(byteValue: Int): Int {
-    var count = 0
-    if ((byteValue and 0x01) != 0) count++
-    if ((byteValue and 0x02) != 0) count++
-    if ((byteValue and 0x04) != 0) count++
-    if ((byteValue and 0x08) != 0) count++
-    return count
 }

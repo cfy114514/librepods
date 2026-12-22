@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import me.kavishdevar.librepods.services.LibrePodsService
 import android.app.Application
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
@@ -35,7 +37,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
     val appleRepository by lazy { AppleRepository(database.appleDao()) }
     val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
-    internal var refreshBatteryWidgets: (() -> Unit)? = null
+    internal val activeService = MutableStateFlow<LibrePodsService?>(null)
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }

@@ -84,6 +84,8 @@ class IslandWindow(
     private var reversed by mutableStateOf(false)
     private var otherDeviceName by mutableStateOf(null as String?)
 
+    private var supportsListening by mutableStateOf(true)
+    private var supportsAdaptive by mutableStateOf(true)
     private var showOffListeningMode by mutableStateOf(false)
     private var noiseControlModeValue by mutableIntStateOf(4)
     private var adaptiveStrength by mutableIntStateOf(30)
@@ -174,13 +176,15 @@ class IslandWindow(
         onAdaptiveStrengthChanged: (Int) -> Unit = {},
 
         forcedState: IslandState? = null,
-        keepOpen: Boolean = false
+        keepOpen: Boolean = false,
+        supportsListening: Boolean = true,
+        supportsAdaptive: Boolean = true
     ) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post {
                 show(name, batteryLevel, type, reversed, otherDeviceName, onReverseAction,
                     openApp, showOffListeningMode, noiseControlModeValue, onNoiseControlModeChanged,
-                    adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen)
+                    adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen, supportsListening, supportsAdaptive)
             }
             return
         }
@@ -196,6 +200,8 @@ class IslandWindow(
 
         this.openApp = openApp
 
+        this.supportsListening = supportsListening
+        this.supportsAdaptive = supportsAdaptive
         this.showOffListeningMode = showOffListeningMode
         this.noiseControlModeValue = noiseControlModeValue
         this.adaptiveStrength = adaptiveStrength
@@ -318,6 +324,8 @@ class IslandWindow(
                         onClosed = { if (composeView === ownerView && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
                         resetTimer = { resetTimer() },
 
+                        supportsListening = supportsListening,
+                        supportsAdaptive = supportsAdaptive,
                         showOffListeningMode = showOffListeningMode,
                         noiseControlModeValue = noiseControlModeValue,
                         onNoiseControlModeChanged = { this@IslandWindow.onNoiseControlModeChanged(it) },

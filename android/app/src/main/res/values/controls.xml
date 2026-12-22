@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="select_listening_device">Choose a device</string>
+    <string name="listening_tile_description">%1$s · %2$s</string>
+    <string name="listening_widget_selected">%1$s · %2$s selected</string>
+    <string name="listening_not_supported">Listening modes unavailable</string>
+</resources>

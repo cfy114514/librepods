@@ -86,6 +86,8 @@ fun IslandContent(
     onClosed: () -> Unit = {},
     resetTimer: () -> Unit = {},
 
+    supportsListening: Boolean = true,
+    supportsAdaptive: Boolean = true,
     showOffListeningMode: Boolean,
     noiseControlModeValue: Int,
     onNoiseControlModeChanged: (Int) -> Unit,
@@ -193,7 +195,7 @@ fun IslandContent(
         }
     }
 
-    val listeningModeControlHeight = with(density) { if (islandSettings.showListeningModeControl) 72.dp.toPx() else 0f }
+    val listeningModeControlHeight = with(density) { if (supportsListening && islandSettings.showListeningModeControl) 72.dp.toPx() else 0f }
 
     val bottomAlign = islandSettings.expandedHeight - listeningModeControlHeight > 200f &&
         islandSettings.offsetY < 150f
@@ -423,7 +425,7 @@ fun IslandContent(
             }
 
             AnimatedVisibility(
-                visible = islandSettings.showListeningModeControl && islandState == IslandState.EXPANDED,
+                visible = supportsListening && islandSettings.showListeningModeControl && islandState == IslandState.EXPANDED,
                 enter = fadeIn(animationSpec = tween(180, delayMillis = 80)),
                 exit = fadeOut(animationSpec = tween(100)),
                 modifier = Modifier
@@ -437,6 +439,7 @@ fun IslandContent(
                 ){
                     NoiseControlSettings(
                         modifier = Modifier.fillMaxHeight(),
+                        supportsAdaptive = supportsAdaptive,
                         showOffListeningMode = showOffListeningMode,
                         noiseControlModeValue = noiseControlModeValue,
                         onNoiseControlModeChanged = onNoiseControlModeChanged,

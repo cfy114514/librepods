@@ -3,14 +3,6 @@ package me.kavishdevar.librepods.data
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier as ControlCommandIdentifiers
 import me.kavishdevar.librepods.core.devices.BaseCapability as Capability
 
-private fun availableListeningModes(capabilities: Set<Capability>, allowOff: Boolean) = buildList {
-    if (Capability.LISTENING_MODE !in capabilities) return@buildList
-    if (allowOff) add(1)
-    add(2)
-    add(3)
-    if (Capability.ADAPTIVE_AUDIO in capabilities) add(4)
-}
-
 enum class SceneGroup { FOCUS, TRAVEL, CONVERSATION }
 enum class ScenePresetId { DEEP_FOCUS, BALANCED_FOCUS, QUIET_JOURNEY, AWARE_JOURNEY, TALK_NEARBY }
 enum class SceneSetting(internal val identifier: ControlCommandIdentifiers, internal val capability: Capability) {

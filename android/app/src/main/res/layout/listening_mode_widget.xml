@@ -1,14 +1,15 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     style="@style/Widget.LibrePods.AppWidget.Container"
-    android:id="@+id/listening_mode_widget"
+    android:id="@android:id/background"
+    android:background="@drawable/bg_widget"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:theme="@style/Theme.LibrePods.AppWidgetContainer"
     tools:ignore="ContentDescription,NestedWeights">
 
     <LinearLayout
-        android:id="@android:id/background"
+        android:id="@+id/listening_buttons"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
@@ -18,19 +19,20 @@
             android:id="@+id/widget_off_button"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
-            android:layout_marginStart="12dp"
+            android:layout_marginVertical="4dp"
+            android:layout_marginStart="4dp"
             android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:background="@drawable/shape_widget_button_start"
             android:clickable="true"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="2dp">
 
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:src="@drawable/ic_noise_cancellation"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_listening_off"
                 android:tint="@color/white" />
 
             <TextView
@@ -42,24 +44,29 @@
                 android:shadowRadius="12"
                 android:text="@string/off"
                 android:textColor="@color/white"
-                android:textSize="12sp" />
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeMaxTextSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_transparency_button"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            android:layout_marginVertical="4dp"
             android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:background="@drawable/shape_widget_button_middle"
             android:clickable="true"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="2dp">
 
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:src="@drawable/ic_transparency"
                 android:tint="@color/white" />
 
@@ -72,26 +79,30 @@
                 android:shadowRadius="12"
                 android:text="@string/transparency"
                 android:textColor="@color/white"
-                android:textSize="12sp"
-                tools:ignore="NestedWeights" />
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeMaxTextSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_adaptive_button"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            android:layout_marginVertical="4dp"
             android:layout_marginStart="2dp"
             android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:background="@drawable/shape_widget_button_middle"
             android:clickable="true"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="2dp">
 
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:src="@drawable/ic_adaptive"
                 android:textSize="12sp"
                 android:tint="@color/white" />
@@ -105,26 +116,30 @@
                 android:shadowRadius="12"
                 android:text="@string/adaptive"
                 android:textColor="@color/white"
-                android:textSize="12sp"
-                tools:ignore="NestedWeights" />
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeMaxTextSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_anc_button"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginVertical="12dp"
+            android:layout_marginVertical="4dp"
             android:layout_marginStart="2dp"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/shape_widget_button_end"
             android:clickable="true"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="2dp">
 
             <ImageView
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:src="@drawable/ic_noise_cancellation"
                 android:tint="@color/white" />
 
@@ -137,8 +152,20 @@
                 android:shadowRadius="12"
                 android:text="@string/noise_cancellation"
                 android:textColor="@color/white"
-                android:textSize="12sp"
-                tools:ignore="NestedWeights" />
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeMaxTextSize="12sp" />
         </LinearLayout>
     </LinearLayout>
+    <TextView
+        android:id="@+id/listening_offline"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:padding="8dp"
+        android:textColor="@color/white"
+        android:textSize="14sp"
+        android:visibility="gone" />
 </RelativeLayout>

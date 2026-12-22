@@ -44,8 +44,8 @@ abstract class DeviceWidget : AppWidgetProvider() {
 class BatteryWidget : DeviceWidget() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val app = context.applicationContext as LibrePodsApplication
-        val refresh = app.refreshBatteryWidgets
-        if (refresh != null) refresh() else {
+        val service = app.activeService.value
+        if (service != null) service.updateWidgets() else {
             val views = RemoteViews(context.packageName, R.layout.battery_widget)
             views.setOnClickPendingIntent(R.id.battery_widget, openApp(context))
             manager.updateAppWidget(ids, views)

@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.data.listeningTarget
 import android.bluetooth.BluetoothSocket
 import android.os.ParcelUuid
 import android.util.Log
@@ -659,6 +660,18 @@ class AACPManager(private val device: AppleDevice) {
                 Log.d(TAG, "Unhandled messageOpcode received: 0x${opcode.toHexString()}")
             }
         }
+    }
+
+    /** Validate again under the writer lock, since the accessory may have reconnected. */
+    fun selectListeningMode(mode: Int, session: Long, cycleFrom: Int? = null): Boolean = synchronized(writeLock) {
+        val owner = socket ?: return false
+        val target = listeningTarget(device.macAddress, sessionId, device.metadata.value, device.state.value)
+        if (target.sessionId != session || mode !in target.modes ||
+            (cycleFrom != null && target.current != cycleFrom) ||
+            device.connectionState.value != me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTED) return false
+        val identifier = ControlCommandIdentifier.LISTENING_MODE
+        this.session.supersede(identifier)
+        writeControl(identifier, byteArrayOf(mode.toByte()), owner)
     }
 
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean = synchronized(writeLock) {

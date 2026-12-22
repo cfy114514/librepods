@@ -1,5 +1,11 @@
 package me.kavishdevar.librepods.services
 
+import me.kavishdevar.librepods.data.ListeningTarget
+import me.kavishdevar.librepods.data.listeningTarget
+import me.kavishdevar.librepods.data.tileTarget
+import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
+import me.kavishdevar.librepods.presentation.widgets.listeningLabel
+import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -167,6 +173,35 @@ class LibrePodsService: Service() {
 
     private val _devices = MutableStateFlow<Map<MacAddress, Device<*, *, *>>>(emptyMap())
     val devices = _devices.asStateFlow()
+
+    private val _listeningTargets = MutableStateFlow<Map<MacAddress, ListeningTarget>>(emptyMap())
+    internal val listeningTargets = _listeningTargets.asStateFlow()
+
+    internal fun cycleListeningMode(target: ListeningTarget) {
+        val mode = target.next() ?: return
+        serviceCoroutineScope.launch {
+            if (listeningTargets.value.values.tileTarget() != target) return@launch
+            val device = devices.value[target.address] as? AppleDevice ?: return@launch
+            device.aacp.selectListeningMode(mode, target.sessionId, target.current)
+        }
+    }
+
+    private fun observeListeningTarget(device: AppleDevice) {
+        serviceCoroutineScope.launch {
+            combine(device.state, device.metadata, device.connectionState) { state, metadata, connection ->
+                if (connection == ConnectionState.CONNECTED) {
+                    listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
+                } else null
+            }.distinctUntilChanged().collect { target ->
+                if (devices.value[device.macAddress] !== device) return@collect
+                _listeningTargets.update {
+                    if (target == null) it - device.macAddress else it + (device.macAddress to target)
+                }
+                updateWidgets()
+                if (target != null) updateDeviceNotification(device)
+            }
+        }
+    }
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -337,14 +372,14 @@ class LibrePodsService: Service() {
     override fun onCreate() {
         super.onCreate()
 
-        (application as LibrePodsApplication).refreshBatteryWidgets = ::updateWidgets
+        (application as LibrePodsApplication).activeService.value = this
         serviceCoroutineScope.launch {
             for (request in widgetRefresh) {
                 try {
-                    renderBatteryWidgets()
+                    renderWidgets()
                 } catch (e: Exception) {
                     if (!isActive) throw e
-                    Log.w(TAG, "Could not refresh battery widgets", e)
+                    Log.w(TAG, "Could not refresh widgets", e)
                 }
             }
         }
@@ -394,14 +429,17 @@ class LibrePodsService: Service() {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { runCatching { MacAddress(it) }.getOrNull() }
 
                     val ancMode = intent.getIntExtra(LibrePodsIntents.Extras.ANC_MODE, -1)
-                    if (ancMode in 1..4) serviceCoroutineScope.launch {
-                        val address = if (intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID)) {
-                            widgetConfigRepository.configs().firstOrNull { it.appWidgetId == appWidgetId }?.macAddress
-                        } else macAddress
-                        val device = devices.value[address ?: return@launch] as? AppleDevice ?: return@launch
-                        if (device.connectionState.value == ConnectionState.CONNECTED) {
-                            device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, ancMode)
+                    val session = intent.getLongExtra(LibrePodsIntents.Extras.SESSION, -1L)
+                    if (ancMode in 1..4 && macAddress != null) serviceCoroutineScope.launch {
+                        if (intent.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID)) {
+                            val config = widgetConfigRepository.configs().firstOrNull { it.appWidgetId == appWidgetId }
+                            if (config?.macAddress != macAddress) {
+                                updateWidgets()
+                                return@launch
+                            }
                         }
+                        val device = devices.value[macAddress] as? AppleDevice ?: return@launch
+                        if (!device.aacp.selectListeningMode(ancMode, session)) updateWidgets()
                     }
                 }
             }
@@ -411,7 +449,7 @@ class LibrePodsService: Service() {
     }
 
     override fun onDestroy() {
-        (application as LibrePodsApplication).refreshBatteryWidgets = null
+        (application as LibrePodsApplication).activeService.compareAndSet(this, null)
         widgetRefresh.close()
         unregisterBluetoothReceivers()
         bleManager.stop()
@@ -640,6 +678,7 @@ class LibrePodsService: Service() {
                 }
 
                 observeProximity(device)
+                observeListeningTarget(device)
                 observeStemActions(device)
                 observeAppleState(device)
                 observeAppleSettings(device)
@@ -798,7 +837,20 @@ class LibrePodsService: Service() {
                     }
                 }
 
-                if (batteryChanged || state.controlStates != previousState.controlStates) {
+                if (state.controlStates != previousState.controlStates) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (islandOwner === device && islandWindow.isVisible) {
+                            val controls = state.controlStates
+                            val mode = controls[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()
+                            if (mode != null) islandWindow.updateNoiseControl(
+                                mode,
+                                controls[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.firstOrNull()?.toInt() ?: 50,
+                                controls[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()
+                            )
+                        }
+                    }
+                }
+                if (batteryChanged) {
                     updateDeviceNotification(device)
                 }
 
@@ -982,6 +1034,7 @@ class LibrePodsService: Service() {
                     Log.i(TAG, "Showing island for device ${device.macAddress.toRedactedString()}")
 
                     val batteryPercentage = state.battery.listeningLevel() ?: return
+                    val target = listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
                     islandWindow.show(
                         name = metadata.name,
                         batteryLevel = batteryPercentage,
@@ -999,12 +1052,12 @@ class LibrePodsService: Service() {
                             startActivity(intent)
                         },
 
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
+                        supportsListening = target.modes.isNotEmpty(),
+                        supportsAdaptive = 4 in target.modes,
+                        showOffListeningMode = 1 in target.modes,
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
-                        onNoiseControlModeChanged = {
-                            device.setControlCommand(
-                                ControlCommandIdentifier.LISTENING_MODE, it
-                            )
+                        onNoiseControlModeChanged = { mode ->
+                            serviceCoroutineScope.launch { device.aacp.selectListeningMode(mode, target.sessionId) }
                         },
                         adaptiveStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
                         onAdaptiveStrengthChanged = {
@@ -1062,15 +1115,17 @@ class LibrePodsService: Service() {
                             .setCategory(Notification.CATEGORY_STATUS)
                             .setPriority(NotificationCompat.PRIORITY_LOW)
                             .setOngoing(true)
+                    val session = device.aacp.sessionId
                     fun addButton(icon: Int, label: Int, mode: Int? = null) {
                         val request = Intent(this, LibrePodsService::class.java).apply {
-                            identifier = "notification/${device.macAddress.value}/${mode ?: 0}"
+                            identifier = "notification/${device.macAddress.value}/$session/${mode ?: 0}"
                             putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
                             if (mode == null) {
                                 action = LibrePodsIntents.ACTION_CONNECT
                             } else {
                                 action = LibrePodsIntents.ACTION_SET_ANC_MODE
                                 putExtra(LibrePodsIntents.Extras.ANC_MODE, mode)
+                                putExtra(LibrePodsIntents.Extras.SESSION, session)
                             }
                         }
                         updatedNotificationBuilder.addAction(icon, getString(label), PendingIntent.getService(
@@ -1078,12 +1133,10 @@ class LibrePodsService: Service() {
                         ))
                     }
                     if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        if (device.state.value.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()) {
-                            addButton(R.drawable.ic_noise_cancellation, R.string.off, 1)
+                        val target = listeningTarget(device.macAddress, session, device.metadata.value, device.state.value)
+                        for (mode in target.modes) {
+                            addButton(listeningIcon(mode), listeningLabel(mode), mode)
                         }
-                        addButton(R.drawable.ic_transparency, R.string.transparency, 3)
-                        addButton(R.drawable.ic_adaptive, R.string.adaptive, 4)
-                        addButton(R.drawable.ic_noise_cancellation, R.string.noise_cancellation, 2)
                     } else {
                         addButton(R.drawable.ic_power, R.string.connect)
                     }
@@ -1147,11 +1200,18 @@ class LibrePodsService: Service() {
         widgetRefresh.trySend(Unit)
     }
 
-    private suspend fun renderBatteryWidgets() {
+    private suspend fun renderWidgets() {
         val manager = AppWidgetManager.getInstance(this)
         val ids = manager.getAppWidgetIds(ComponentName(this, BatteryWidget::class.java))
-        if (ids.isEmpty()) return
+        val controlIds = manager.getAppWidgetIds(ComponentName(this, NoiseControlWidget::class.java))
+        if (ids.isEmpty() && controlIds.isEmpty()) return
         val configs = widgetConfigRepository.configs().associateBy { it.appWidgetId }
+        val targets = listeningTargets.value
+        for (id in controlIds) {
+            val target = configs[id]?.let { targets[it.macAddress] }
+            manager.updateAppWidget(id, NoiseControlWidget.views(this, id, target))
+        }
+        if (ids.isEmpty()) return
         val candidates = devices.value.values.filterIsInstance<AppleDevice>().map {
             WidgetDevice(it.macAddress.value, it.connectionState.value == ConnectionState.CONNECTED, it.aacp.widgetReadings())
         }

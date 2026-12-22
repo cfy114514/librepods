@@ -1,235 +1,92 @@
-/*
-    LibrePods - AirPods liberated from Apple’s ecosystem
-    Copyright (C) 2025 LibrePods contributors
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
-
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.services
 
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
-import android.content.Context
+import android.app.PendingIntent
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.SharedPreferences
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.AirPodsNotifications
-import me.kavishdevar.librepods.core.devices.NoiseControlMode
-import kotlin.io.encoding.ExperimentalEncodingApi
+import me.kavishdevar.librepods.data.ListeningTarget
+import me.kavishdevar.librepods.data.tileTarget
+import me.kavishdevar.librepods.presentation.activities.MainActivity
+import me.kavishdevar.librepods.presentation.widgets.listeningIcon
+import me.kavishdevar.librepods.presentation.widgets.listeningLabel
 
+/** Observe the running service only while System UI is displaying the tile. */
 class AirPodsQSService : TileService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val activeService get() = (application as LibrePodsApplication).activeService
+    private var listener: Job? = null
+    private var displayed: ListeningTarget? = null
 
-    private lateinit var sharedPreferences: SharedPreferences
-    private var currentAncMode: Int = NoiseControlMode.OFF.ordinal + 1
-    private var isAirPodsConnected: Boolean = false
-
-    private val ancStatusReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == AirPodsNotifications.ANC_DATA.action) {
-                val newMode = intent.getIntExtra("data", NoiseControlMode.OFF.ordinal + 1)
-                Log.d("AirPodsQSService", "Received ANC update: $newMode")
-                currentAncMode = newMode
-                updateTile()
-            }
-        }
-    }
-
-    private val availabilityReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                AirPodsNotifications.AIRPODS_CONNECTED.action -> {
-                    Log.d("AirPodsQSService", "Received AIRPODS_CONNECTED")
-                    isAirPodsConnected = true
-                    currentAncMode = 3
-//                    currentAncMode = ServiceManager.getService()?.getANC() ?: (NoiseControlMode.OFF.ordinal + 1)
-                    updateTile()
-                }
-                AirPodsNotifications.AIRPODS_DISCONNECTED.action -> {
-                    Log.d("AirPodsQSService", "Received AIRPODS_DISCONNECTED")
-                    isAirPodsConnected = false
-                    updateTile()
-                }
-            }
-        }
-    }
-
-    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "off_listening_mode") {
-            Log.d("AirPodsQSService", "Preference changed: $key")
-            if (currentAncMode == NoiseControlMode.OFF.ordinal + 1 && !isOffModeEnabled()) {
-                currentAncMode = NoiseControlMode.TRANSPARENCY.ordinal + 1
-            }
-            updateTile()
-        }
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        sharedPreferences = getSharedPreferences("settings", MODE_PRIVATE)
-    }
-
-    @SuppressLint("InlinedApi", "UnspecifiedRegisterReceiverFlag")
     override fun onStartListening() {
         super.onStartListening()
-        Log.d("AirPodsQSService", "onStartListening")
-
-//        val service = ServiceManager.getService()
-//        isAirPodsConnected =
-//        currentAncMode = service?.getANC() ?: (NoiseControlMode.OFF.ordinal + 1)
-
-        if (currentAncMode == NoiseControlMode.OFF.ordinal + 1 && !isOffModeEnabled()) {
-             currentAncMode = NoiseControlMode.TRANSPARENCY.ordinal + 1
+        listener?.cancel()
+        listener = scope.launch {
+            activeService.collectLatest { service ->
+                if (service == null) render(emptyList())
+                else service.listeningTargets.collect { render(it.values) }
+            }
         }
-
-        val ancIntentFilter = IntentFilter(AirPodsNotifications.ANC_DATA.action)
-        val availabilityIntentFilter = IntentFilter().apply {
-            addAction(AirPodsNotifications.AIRPODS_CONNECTED.action)
-            addAction(AirPodsNotifications.AIRPODS_DISCONNECTED.action)
-        }
-
-        try {
-            registerReceiver(ancStatusReceiver, ancIntentFilter, RECEIVER_EXPORTED)
-            registerReceiver(availabilityReceiver, availabilityIntentFilter, RECEIVER_EXPORTED)
-            sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
-            Log.d("AirPodsQSService", "Receivers registered")
-        } catch (e: Exception) {
-            Log.e("AirPodsQSService", "Error registering receivers: $e")
-        }
-
-        updateTile()
     }
 
     override fun onStopListening() {
+        listener?.cancel()
+        listener = null
+        displayed = null
         super.onStopListening()
-        Log.d("AirPodsQSService", "onStopListening")
-        try {
-            unregisterReceiver(ancStatusReceiver)
-            unregisterReceiver(availabilityReceiver)
-            sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
-            Log.d("AirPodsQSService", "Receivers unregistered")
-        } catch (e: IllegalArgumentException) {
-            Log.e("AirPodsQSService", "Receiver not registered or already unregistered: $e")
-        } catch (e: Exception) {
-            Log.e("AirPodsQSService", "Error unregistering receivers: $e")
-        }
     }
 
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun render(devices: Collection<ListeningTarget>) {
+        val tile = qsTile ?: return
+        val target = devices.tileTarget()
+        displayed = target
+        val mode = target?.current
+        tile.state = when {
+            target == null && devices.none { it.modes.isNotEmpty() } -> Tile.STATE_UNAVAILABLE
+            mode == null || mode == 1 -> Tile.STATE_INACTIVE
+            else -> Tile.STATE_ACTIVE
+        }
+        tile.label = getString(listeningLabel(mode))
+        tile.subtitle = target?.name ?: getString(
+            if (tile.state == Tile.STATE_UNAVAILABLE) R.string.not_connected else R.string.select_listening_device
+        )
+        tile.contentDescription = getString(R.string.listening_tile_description, tile.subtitle, tile.label)
+        tile.icon = Icon.createWithResource(this, listeningIcon(mode))
+        tile.updateTile()
+    }
+
+    @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()
-        Log.d("AirPodsQSService", "onClick - Current state: $isAirPodsConnected, Current mode: $currentAncMode")
-        if (!isAirPodsConnected) {
-            Log.d("AirPodsQSService", "Tile clicked but AirPods not connected.")
-            return
-        }
-
-        cycleAncMode()
-    }
-
-    private fun cycleAncMode() {
-//        val service = ServiceManager.getService()
-//        if (service == null) {
-//            Log.d("AirPodsQSService", "Tile clicked (cycle mode) but service is null.")
-//            return
-//        }
-//        val nextMode = getNextAncMode()
-//        Log.d("AirPodsQSService", "Cycling ANC mode to: $nextMode")
-//        service.aacpManager.sendControlCommand(
-//            ControlCommandIdentifier.LISTENING_MODE.value,
-//            nextMode
-//        )
-    }
-
-    private fun updateTile() {
-        val tile = qsTile ?: return
-        Log.d("AirPodsQSService", "updateTile - Connected: $isAirPodsConnected, Mode: $currentAncMode")
-
-        val deviceName = sharedPreferences.getString("name", "AirPods") ?: "AirPods"
-
-        if (isAirPodsConnected) {
-            tile.state = Tile.STATE_ACTIVE
-            tile.label = getModeLabel(currentAncMode)
-            tile.subtitle = deviceName
-            tile.icon = Icon.createWithResource(this, getModeIcon(currentAncMode))
+        val service = activeService.value ?: return
+        val target = displayed
+        val devices = service.listeningTargets.value.values
+        if (target == null) {
+            if (devices.none { it.modes.isNotEmpty() }) return
+            val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= 34) {
+                startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+            } else startActivityAndCollapse(intent)
+        } else if (target == devices.tileTarget()) {
+            service.cycleListeningMode(target)
         } else {
-            tile.state = Tile.STATE_UNAVAILABLE
-            tile.label = "AirPods"
-            tile.subtitle = "Disconnected"
-            tile.icon = Icon.createWithResource(this, R.drawable.ic_airpods)
+            // A late click must never control a replacement device.
+            render(devices)
         }
-
-        try {
-            tile.updateTile()
-            Log.d("AirPodsQSService", "Tile updated successfully")
-        } catch (e: Exception) {
-            Log.e("AirPodsQSService", "Error updating tile: $e")
-        }
-    }
-
-    private fun isOffModeEnabled(): Boolean {
-        return sharedPreferences.getBoolean("off_listening_mode", true)
-    }
-
-    private fun getAvailableModes(): List<Int> {
-        val modes = mutableListOf(
-            NoiseControlMode.TRANSPARENCY.ordinal + 1,
-            NoiseControlMode.ADAPTIVE.ordinal + 1,
-            NoiseControlMode.NOISE_CANCELLATION.ordinal + 1
-        )
-        if (isOffModeEnabled()) {
-            modes.add(0, NoiseControlMode.OFF.ordinal + 1)
-        }
-        return modes
-    }
-
-    private fun getNextAncMode(): Int {
-        val availableModes = getAvailableModes()
-        Log.d("AirPodsQSService", "availableModes: $availableModes, currentAncMode: $currentAncMode")
-        val currentIndex = availableModes.indexOf(currentAncMode)
-        val nextIndex = (currentIndex + 1) % availableModes.size
-        Log.d("AirPodsQSService", "nextIndex: $nextIndex")
-        return availableModes[nextIndex]
-    }
-
-    private fun getModeLabel(mode: Int): String {
-        return when (mode) {
-            NoiseControlMode.OFF.ordinal + 1 -> "Off"
-            NoiseControlMode.TRANSPARENCY.ordinal + 1 -> "Transparency"
-            NoiseControlMode.ADAPTIVE.ordinal + 1 -> "Adaptive"
-            NoiseControlMode.NOISE_CANCELLATION.ordinal + 1 -> "Noise Cancellation"
-            else -> "Unknown"
-        }
-    }
-
-     private fun getModeIcon(mode: Int): Int {
-         return when (mode) {
-             NoiseControlMode.OFF.ordinal + 1 -> R.drawable.ic_noise_cancellation
-             NoiseControlMode.TRANSPARENCY.ordinal + 1 -> R.drawable.ic_transparency
-             NoiseControlMode.ADAPTIVE.ordinal + 1 -> R.drawable.ic_adaptive
-             NoiseControlMode.NOISE_CANCELLATION.ordinal + 1 -> R.drawable.ic_noise_cancellation
-             else -> R.drawable.ic_airpods
-         }
-     }
-
-    override fun onTileAdded() {
-        super.onTileAdded()
-        Log.d("AirPodsQSService", "Tile added")
     }
 }

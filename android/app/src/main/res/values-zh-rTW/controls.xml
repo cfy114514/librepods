@@ -1,0 +1,6 @@
+<resources>
+    <string name="select_listening_device">選擇裝置</string>
+    <string name="listening_tile_description">%1$s · %2$s</string>
+    <string name="listening_widget_selected">%1$s · 已選取%2$s</string>
+    <string name="listening_not_supported">此裝置不支援聆聽模式</string>
+</resources>

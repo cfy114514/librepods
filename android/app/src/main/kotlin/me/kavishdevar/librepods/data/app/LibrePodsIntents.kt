@@ -6,6 +6,7 @@ object LibrePodsIntents {
 
     object Extras {
         const val MAC_ADDRESS = "me.kavishdevar.librepods.extra.MAC_ADDRESS"
+        const val SESSION = "me.kavishdevar.librepods.extra.SESSION"
         const val ANC_MODE = "me.kavishdevar.librepods.extra.ANC_MODE"
     }
 }
