@@ -144,7 +144,11 @@ class AppleViewModel(
         )
     )
 
-    fun disconnect() = device.disconnect()
+    fun disconnect() {
+        val session = device.aacp.sessionId
+        viewModelScope.launch(Dispatchers.IO) { device.disconnect(session) }
+    }
+
     fun recordings(): List<Recording> = recordingRepository.recordings()
 
     fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean =

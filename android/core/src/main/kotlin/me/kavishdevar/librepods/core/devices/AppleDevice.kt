@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.core.devices
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.toggledListeningMask
@@ -138,46 +140,41 @@ class AppleDevice(
 
     }
 
-    override fun connect(): Boolean {
+    private val connectionAttempt = Mutex()
+
+    override suspend fun connect(expected: Long): Boolean = connectionAttempt.withLock {
+        if (aacp.sessionId != expected) return false
         val before = connectionState.value
         if (before == ConnectionState.CONNECTED) return true
         if (before == ConnectionState.CONNECTING || before == ConnectionState.DISCONNECTING ||
             !_connectionState.compareAndSet(before, ConnectionState.CONNECTING)) return false
 
-        val success = aacp.connect()
-        if (!success) {
+        try {
+            aacp.connect(expected)
+        } finally {
+            // Includes creation failure, cancellation and expiry before socket registration.
             _connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.DISCONNECTED)
-            return false
         }
-        _connectionNumber.update { it + 1 }
-        if (!_connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.CONNECTED)) return false
+    }
 
-        return true
+    internal fun connected() {
+        _connectionNumber.update { it + 1 }
+        _connectionState.value = ConnectionState.CONNECTED
     }
 
     fun adapterOff() {
-        _connectionState.value = ConnectionState.DISCONNECTED
         aacp.disconnect()
         _state.update { it.copy(lidReport = null, battery = emptySet(), componentState = emptySet()) }
     }
 
     fun linkLost() {
-        _connectionState.value = ConnectionState.DISCONNECTED
         aacp.disconnect()
         _state.update { it.copy(lastDisconnected = System.currentTimeMillis(), componentState = emptySet(), lidReport = null) }
     }
 
-    override fun disconnect() {
-        _state.update {
-            it.copy(
-                lastDisconnected = System.currentTimeMillis()
-            )
-        }
-        _connectionState.update {
-            ConnectionState.DISCONNECTING
-        }
-
-        aacp.disconnect()
+    override fun disconnect(expected: Long) {
+        if (!aacp.disconnect(expected)) return
+        _state.update { it.copy(lastDisconnected = System.currentTimeMillis()) }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             try {
@@ -187,9 +184,7 @@ class AppleDevice(
             }
         }
 
-        _connectionState.update {
-            ConnectionState.DISCONNECTED
-        }
+        _connectionState.compareAndSet(ConnectionState.DISCONNECTING, ConnectionState.DISCONNECTED)
     }
 
     fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean = aacp.sendControlCommand(identifier.value, value)

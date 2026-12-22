@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.devices.ConnectionState
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import me.kavishdevar.librepods.bluetooth.RtBuddyHeadTracking
@@ -83,7 +84,7 @@ class AACPManager(private val device: AppleDevice) {
         if (diagnostics.record(packet)) ticket?.let { health.controlPacket(it) }
     }
 
-    @Volatile var sessionId = 0L
+    @Volatile var sessionId = nextControlSession()
         private set
     val peer get() = device.macAddress.value
     private val health = me.kavishdevar.librepods.services.ConnectionHealthMonitor(
@@ -170,9 +171,8 @@ class AACPManager(private val device: AppleDevice) {
         }
     }
 
-    @Synchronized fun connect(): Boolean {
-        if (stopped) return false
-        if (socket?.isConnected == true) return true
+    internal suspend fun connect(expected: Long): Boolean {
+        if (stopped || sessionId != expected) return false
         val owner = try {
             device.createSocket(ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a"), 4097)
         } catch (e: Exception) {
@@ -180,24 +180,25 @@ class AACPManager(private val device: AppleDevice) {
             return false
         }
         synchronized(lifecycleLock) {
-            if (stopped || device.connectionState.value != me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTING) {
+            if (stopped || sessionId != expected || socket != null ||
+                device.connectionState.value != ConnectionState.CONNECTING) {
                 runCatching { owner.close() }
                 return false
             }
-            if (socket != null) disconnect()
             socket = owner
         }
-        try {
-            owner.connect()
-            check(owner.isConnected)
-        } catch (e: Exception) {
-            Log.e(TAG, "failed to connect", e)
-            retire(owner)
-            return false
-        }
+        if (!connectWithin(abort = { retire(owner) }) {
+                owner.connect()
+                owner.isConnected
+            }) return false
+
         val scope = synchronized(lifecycleLock) {
             if (socket !== owner) return false
-            sessionId++
+            if (stopped || sessionId != expected || device.connectionState.value != ConnectionState.CONNECTING) {
+                retire(owner)
+                return false
+            }
+            sessionId = nextControlSession()
             session.open()
             ticket = health.selection()?.let(health::controlOpened)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -215,6 +216,7 @@ class AACPManager(private val device: AppleDevice) {
                     }
                 }
             }
+            device.connected()
             scope
         }
         scope.launch {
@@ -251,7 +253,6 @@ class AACPManager(private val device: AppleDevice) {
         synchronized(lifecycleLock) {
             if (socket !== owner) return
             disconnect()
-            device.updateConnectionState(me.kavishdevar.librepods.core.devices.ConnectionState.DISCONNECTED)
         }
     }
 
@@ -559,7 +560,7 @@ class AACPManager(private val device: AppleDevice) {
         val target = listeningTarget(device.macAddress, sessionId, device.metadata.value, device.state.value)
         if (target.sessionId != session || mode !in target.modes ||
             (cycleFrom != null && target.current != cycleFrom) ||
-            device.connectionState.value != me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTED) return false
+            device.connectionState.value != ConnectionState.CONNECTED) return false
         val identifier = ControlCommandIdentifier.LISTENING_MODE
         this.session.supersede(identifier)
         writeControl(identifier, byteArrayOf(mode.toByte()), owner)
@@ -970,8 +971,14 @@ class AACPManager(private val device: AppleDevice) {
         sendPacket(packet, owner)
     }
 
-    fun disconnect() = synchronized(lifecycleLock) {
-        sessionId++
+    internal fun disconnect(expected: Long? = null): Boolean = synchronized(lifecycleLock) {
+        if (expected != null && (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED)) {
+            return false
+        }
+        val previous = socket
+        socket = null
+        sessionId = nextControlSession()
+        device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)
         device.att.disconnect()
         connectionScope?.cancel()
         connectionScope = null
@@ -983,12 +990,10 @@ class AACPManager(private val device: AppleDevice) {
         session.close()
         diagnostics.clear()
         try {
-            socket?.close()
+            previous?.close()
         } catch (e: Exception) {
             Log.e(TAG, "Error closing socket", e)
         }
-        Log.i(TAG, "disconnected")
-        socket = null
         device.updateState {
             it.copy(
                 battery = it.battery.map { battery ->
@@ -997,6 +1002,7 @@ class AACPManager(private val device: AppleDevice) {
                     )
                 }.toSet(),
                 connectedDevices = emptyList(),
+                componentState = emptySet(),
                 conversationAwarenessState = 0,
                 characteristics = emptyMap(),
                 controlStates = emptyMap(),
@@ -1005,6 +1011,7 @@ class AACPManager(private val device: AppleDevice) {
                 currentHeartRate = null
             )
         }
+        true
     }
 
     fun setCustomEq(customEq: CustomEq): Boolean {

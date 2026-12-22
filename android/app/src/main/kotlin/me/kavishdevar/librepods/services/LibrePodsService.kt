@@ -532,18 +532,17 @@ class LibrePodsService: Service() {
             if (devices.value[device.macAddress] !== device || !hasBluetoothAccess() ||
                 device.aacp.sessionId != generation ||
                 runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
-            if (device.connect() && device.settings.value.hrmAlertEnabled) device.startHr()
+            if (device.connect(generation) && device.settings.value.hrmAlertEnabled) device.startHr()
         }
     }
 
     internal fun toggleConnection(device: Device<*, *, *>) {
-        if (devices.value[device.macAddress] !== device) return
+        if (device !is AppleDevice || devices.value[device.macAddress] !== device) return
         when (device.connectionState.value) {
             ConnectionState.CONNECTED -> {
-                val generation = device.connectionNumber.value
+                val generation = device.aacp.sessionId
                 serviceCoroutineScope.launch {
-                    if (devices.value[device.macAddress] === device && generation == device.connectionNumber.value &&
-                        device.connectionState.value == ConnectionState.CONNECTED) device.disconnect()
+                    if (devices.value[device.macAddress] === device) device.disconnect(generation)
                 }
             }
             ConnectionState.AVAILABLE -> requestConnection(device)

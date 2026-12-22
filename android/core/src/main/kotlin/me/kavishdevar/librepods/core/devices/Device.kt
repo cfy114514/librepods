@@ -27,9 +27,9 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
     val audioProfiles: AudioProfiles
     val connectionNumber: StateFlow<Int>
 
-    fun connect(): Boolean
+    suspend fun connect(expected: Long): Boolean
 
-    fun disconnect()
+    fun disconnect(expected: Long)
 
     fun createSocket(uuid: ParcelUuid, psm: Int) = createBluetoothSocket(
         adapter = bluetoothAdapter,
