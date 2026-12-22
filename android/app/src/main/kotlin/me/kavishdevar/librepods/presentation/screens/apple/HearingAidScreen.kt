@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,9 @@ fun HearingAidScreen(
 
     val showDialog = remember { mutableStateOf(false) }
     val failed = remember { mutableStateOf(false) }
+    val saving = remember { mutableStateOf(false) }
+    val operation = rememberCoroutineScope()
+    val session = viewModel.controls.sessionId
 
     val uiState by viewModel.uiState.collectAsState()
 
@@ -75,10 +80,15 @@ fun HearingAidScreen(
         me.kavishdevar.librepods.core.bluetooth.att.ATTHandle.HEARING_AID.supportedBy(uiState.metadata.model)
 
     fun change(enabled: Boolean) {
-        if (!allowed) return
-        val value: Byte = if (enabled) 1 else 2
-        failed.value = !viewModel.setControlCommand(aid, byteArrayOf(1, value)) ||
-            !viewModel.setControlCommand(assist, value)
+        if (!allowed || saving.value) return
+        saving.value = true
+        operation.launch {
+            try {
+                failed.value = !viewModel.setHearingEnabled(enabled, session)
+            } finally {
+                saving.value = false
+            }
+        }
     }
 
     StyledScaffold(
@@ -105,13 +115,13 @@ fun HearingAidScreen(
                 styledToggle(
                     label = stringResource(R.string.hearing_aid),
                     checked = hearingAidEnabled,
-                    enabled = allowed,
+                    enabled = allowed && !saving.value,
                     onCheckedChange = { if (it) showDialog.value = true else change(false) },
                 )
                 styledListItem(
                     contentText = stringResource(R.string.adjustments),
                     onClick = navigateToHearingAidAdjustments,
-                    enabled = allowed,
+                    enabled = allowed && !saving.value,
                 )
             }
 
@@ -126,7 +136,7 @@ fun HearingAidScreen(
             StyledListItem(
                 contentText = stringResource(R.string.update_hearing_test),
                 onClick = navigateToHearingTest,
-                enabled = allowed,
+                enabled = allowed && !saving.value,
             )
 
             Spacer(modifier = Modifier.height(bottomPadding))

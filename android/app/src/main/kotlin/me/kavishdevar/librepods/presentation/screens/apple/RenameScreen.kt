@@ -18,6 +18,21 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.key
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RenameProblem
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.renameProblem
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +59,30 @@ fun RenameScreen(
     viewModel: AppleViewModel,
     navigateBack: (() -> Unit)?
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+    val connection by viewModel.connection.collectAsState()
+    val session = viewModel.controls.sessionId
+    key(viewModel, session) {
+        RenameEditor(uiState.metadata.name, connection == ConnectionState.CONNECTED, navigateBack) {
+            viewModel.renameDevice(it, session)
+        }
+    }
+}
+
+@Composable
+internal fun RenameEditor(
+    current: String,
+    connected: Boolean,
+    navigateBack: (() -> Unit)?,
+    save: suspend (String) -> Boolean,
+) {
+    val text = rememberTextFieldState(initialText = current)
+    val name = text.text.toString()
+    val issue = remember(name) { renameProblem(name) }
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -52,9 +91,6 @@ fun RenameScreen(
         keyboardController?.show()
     }
 
-    val uiState by viewModel.uiState.collectAsState()
-    val metadata = uiState.metadata
-
     StyledScaffold(
         title = stringResource(R.string.name),
         navigateBack = navigateBack
@@ -62,19 +98,50 @@ fun RenameScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            val textFieldState = rememberTextFieldState(initialText = metadata.name)
+            StyledInputField(text, focusRequester)
 
-            LaunchedEffect(textFieldState.text) {
-                viewModel.renameDevice(textFieldState.text.toString())
+            val hint = when {
+                !connected -> R.string.not_connected
+                issue == RenameProblem.EMPTY -> R.string.rename_empty
+                issue == RenameProblem.TOO_LONG -> R.string.rename_too_long
+                issue == RenameProblem.INVALID -> R.string.rename_invalid
+                pending -> R.string.rename_sending
+                failed == name -> R.string.rename_failed
+                submitted == name -> R.string.rename_sent
+                else -> null
             }
-
-            StyledInputField(
-                textFieldState,
-                focusRequester
+            if (hint != null) Text(
+                text = stringResource(hint),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (issue != null || failed == name) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val ready = connected && !pending && issue == null && name != current && submitted != name
+            StyledListItem(
+                contentText = stringResource(R.string.rename_save),
+                enabled = ready,
+                onClick = {
+                    if (ready && !pending) {
+                        pending = true
+                        failed = null
+                        keyboardController?.hide()
+                        scope.launch {
+                            try {
+                                if (save(name)) submitted = name else failed = name
+                            } finally {
+                                pending = false
+                            }
+                        }
+                    }
+                }
             )
 
             Spacer(modifier = Modifier.height(bottomPadding))

@@ -972,6 +972,12 @@ class LibrePodsService: Service() {
                     Log.i(TAG, "metadata changed for device ${device.macAddress.toRedactedString()}")
 
                     setAppleBluetoothMetadata(device)
+                    withContext(Dispatchers.Main.immediate) {
+                        if (islandOwner === device && islandWindow.isVisible) {
+                            val current = listeningTarget(device.macAddress, device.aacp.sessionId, metadata, device.state.value)
+                            islandWindow.updateAccessory(current.sessionId, metadata, current.modes)
+                        }
+                    }
 
                     val notificationManager = getSystemService(NotificationManager::class.java)
                     val channel =
@@ -1035,6 +1041,8 @@ class LibrePodsService: Service() {
                     val target = listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
                     islandWindow.show(
                         name = metadata.name,
+                        model = metadata.model,
+                        session = target.sessionId,
                         batteryLevel = batteryPercentage,
                         type = type,
                         reversed = reversed,
@@ -1055,12 +1063,14 @@ class LibrePodsService: Service() {
                         showOffListeningMode = 1 in target.modes,
                         noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
                         onNoiseControlModeChanged = { mode ->
-                            serviceCoroutineScope.launch { device.aacp.selectListeningMode(mode, target.sessionId) }
+                            device.aacp.queueControl(
+                                ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(mode.toByte()), target.sessionId
+                            )
                         },
                         adaptiveStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
-                        onAdaptiveStrengthChanged = {
-                            device.setControlCommand(
-                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, it
+                        onAdaptiveStrengthChanged = { strength ->
+                            device.aacp.queueControl(
+                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, byteArrayOf(strength.toByte()), target.sessionId
                             )
                         }
                     )

@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -68,11 +70,11 @@ import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettin
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import me.kavishdevar.librepods.core.R as coreR
 
 @Composable
 fun IslandContent(
     name: String,
+    model: AirPodsModel,
     type: IslandType,
     batteryLevel: Int,
     reversed: Boolean,
@@ -291,6 +293,7 @@ fun IslandContent(
                 verticalAlignment = if (bottomAlign && islandState == IslandState.EXPANDED) Alignment.Bottom else Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val spec = AirPodsSpecs.getSpec(model)
                 val useMonochrome = when (islandState) {
                     IslandState.EXPANDED -> islandSettings.expandedUseMonochrome
                     IslandState.COMPACT -> islandSettings.compactUseMonochrome
@@ -299,16 +302,18 @@ fun IslandContent(
                 AnimatedContent(
                     targetState = useMonochrome,
                 ) {
-                    if (it) {
+                    if (it || model == AirPodsModel.UNKNOWN) {
+                        val icons = LocalIcons.current
                         Icon(
-                            imageVector = LocalIcons.current.AirPodsPro3,
+                            imageVector = if (model == AirPodsModel.UNKNOWN) icons.Headphones
+                                else icons.fromName(spec.genericIconName) ?: icons.Headphones,
                             contentDescription = null,
                             tint = textColor,
                             modifier = Modifier.fillMaxHeight(0.8f)
                         )
                     } else {
                         Image(
-                            bitmap = ImageBitmap.imageResource(coreR.drawable.img_airpods_pro_2_buds), // TODO: use correct icon for model
+                            bitmap = ImageBitmap.imageResource(spec.primaryImageRes),
                             contentDescription = null,
                             modifier = Modifier
                                 .heightIn(max = 64.dp)
@@ -457,7 +462,8 @@ fun IslandContent(
 @Composable
 fun IslandContentPreview(){
     IslandContent(
-        name = "Kavish's AirPods Pro 3",
+        name = "AirPods Pro 3",
+        model = AirPodsModel.AIRPODS_PRO_3,
         type = IslandType.CONNECTED,
         batteryLevel = 75,
         reversed = false,

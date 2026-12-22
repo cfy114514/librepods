@@ -3,7 +3,6 @@ package me.kavishdevar.librepods.presentation.screens
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
@@ -60,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -186,7 +184,6 @@ fun DeviceListScreen(
             }
 
             DeviceRows(devices) { macAddress, device ->
-                val actions = rememberCoroutineScope()
                 val connectionState by device.connectionState.collectAsState()
                 val deviceState by device.state.collectAsState()
                 val deviceMetadata by device.metadata.collectAsState()
@@ -559,19 +556,17 @@ fun DeviceListScreen(
                                                         showOffListeningMode = deviceState.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte(),
                                                         noiseControlModeValue = deviceState.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() ?: 2,
                                                         onNoiseControlModeChanged = { newMode ->
-                                                            actions.launch(Dispatchers.IO) {
-                                                                controls.selectListeningMode(newMode, owner)
-                                                            }
+                                                            controls.queueControl(
+                                                                ControlCommandIdentifier.LISTENING_MODE,
+                                                                byteArrayOf(newMode.toByte()), owner
+                                                            )
                                                         },
                                                         adaptiveStrength = deviceState.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.firstOrNull()?.toInt() ?: 50,
                                                         onAdaptiveStrengthChanged = { strength ->
-                                                            actions.launch(Dispatchers.IO) {
-                                                                if (owner == controls.sessionId && isPremium) {
-                                                                    device.setControlCommand(
-                                                                        ControlCommandIdentifier.AUTO_ANC_STRENGTH, strength
-                                                                    )
-                                                                }
-                                                            }
+                                                            controls.queueControl(
+                                                                ControlCommandIdentifier.AUTO_ANC_STRENGTH,
+                                                                byteArrayOf(strength.toByte()), owner
+                                                            ) { BillingManager.provider.isPremium.value }
                                                         },
                                                         showLabels = false
                                                     )
@@ -584,11 +579,10 @@ fun DeviceListScreen(
                                                 checked = deviceState.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]
                                                     ?.firstOrNull() == 1.toByte(),
                                                 onCheckedChange = { newMode: Boolean ->
-                                                    actions.launch(Dispatchers.IO) {
-                                                        if (owner == controls.sessionId && isPremium) {
-                                                            device.setControlCommand(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, newMode)
-                                                        }
-                                                    }
+                                                    controls.queueControl(
+                                                        ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG,
+                                                        byteArrayOf(if (newMode) 1 else 2), owner
+                                                    ) { BillingManager.provider.isPremium.value }
                                                 },
                                                 enabled = isPremium
                                             )

@@ -110,4 +110,11 @@
     <string name="hrm_history_clear_action">Clear</string>
     <string name="hrm_history_start">Oldest</string>
     <string name="hrm_history_end">Latest</string>
+    <string name="rename_empty">Enter a name.</string>
+    <string name="rename_invalid">Use a name without invalid characters.</string>
+    <string name="rename_too_long">Use a shorter name. The limit is 255 UTF-8 bytes.</string>
+    <string name="rename_failed">Could not send the new name. Check the connection and try again.</string>
+    <string name="rename_save">Save name</string>
+    <string name="rename_sending">Sending name…</string>
+    <string name="rename_sent">Name sent. Android may show the old name until you reconnect.</string>
 </resources>

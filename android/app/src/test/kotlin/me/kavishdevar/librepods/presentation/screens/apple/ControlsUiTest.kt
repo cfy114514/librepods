@@ -92,6 +92,7 @@ class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass)
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
             .doNotAcquirePackage("me.kavishdevar.librepods.data.Native")
+            .doNotAcquirePackage("me.kavishdevar.librepods.bluetooth.NativeAacp")
             .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeCameraShortcut")
             .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeSleepTimer")
             .build()
@@ -227,6 +228,30 @@ class ControlsUiTest {
         compose.onNodeWithText(clear).performClick()
         compose.onNodeWithText(activity.getString(R.string.hrm_history_clear_action)).performClick()
         compose.runOnIdle { assertEquals(listOf("local:false", "clear"), actions) }
+    }
+
+    @Test fun renameRequiresExplicitSaveAndCanRetryAfterFailedWrite() {
+        val writes = mutableListOf<String>()
+        render {
+            RenameEditor("Original", true, null) { name ->
+                writes += name
+                writes.size > 1
+            }
+        }
+        val activity = controller.get()
+        val save = activity.getString(R.string.rename_save)
+        compose.onNodeWithText(save).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("听".repeat(86))
+        compose.onNodeWithText(activity.getString(R.string.rename_too_long)).assertIsDisplayed()
+        compose.onNodeWithText(save).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextReplacement("工作 🎧")
+        compose.runOnIdle { assertEquals(emptyList<String>(), writes) }
+        compose.onNodeWithText(save).performClick()
+        compose.onNodeWithText(activity.getString(R.string.rename_failed)).assertIsDisplayed()
+        compose.onNodeWithText(save).performClick()
+        compose.onNodeWithText(activity.getString(R.string.rename_sent)).assertIsDisplayed()
+        compose.onNodeWithText(save).assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(listOf("工作 🎧", "工作 🎧"), writes) }
     }
 
     @Test fun materialRecorderRequiresUserActionAndShowsElapsedAudio() = checkRecorder(DesignSystem.Material)

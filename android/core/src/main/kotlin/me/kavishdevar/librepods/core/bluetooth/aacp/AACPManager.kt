@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.renameProblem
+import me.kavishdevar.librepods.data.toggledListeningMask
 import me.kavishdevar.librepods.core.data.heartrate.withHeartRateReport
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import me.kavishdevar.librepods.core.data.heartrate.expireHeartRate
@@ -133,6 +135,7 @@ class AACPManager(private val device: AppleDevice) {
     val sceneResults = session.results
     private val lifecycleLock = Any()
     private val writeLock = Any()
+    @Volatile private var uiWrites: SessionWrites? = null
 
     fun applyScene(id: me.kavishdevar.librepods.data.ScenePresetId, premium: () -> Boolean) {
         synchronized(lifecycleLock) {
@@ -211,6 +214,7 @@ class AACPManager(private val device: AppleDevice) {
             ticket = health.selection()?.let(health::controlOpened)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             connectionScope = scope
+            uiWrites = SessionWrites(scope, sessionId)
             val sensors = RTBuddyManager { sendPacket(it, owner) }
             rtBuddyManager = sensors
             val stream = MotionStream()
@@ -579,6 +583,68 @@ class AACPManager(private val device: AppleDevice) {
         writeControl(identifier, byteArrayOf(mode.toByte()), owner)
     }
 
+    private fun enqueue(expected: Long, slider: Any? = null, send: (BluetoothSocket) -> Unit) {
+        val queue = uiWrites ?: return
+        val accepted = queue.offer(expected, slider) {
+            synchronized(writeLock) {
+                val owner = socket ?: return@synchronized
+                if (sessionId == expected && device.connectionState.value == ConnectionState.CONNECTED) send(owner)
+            }
+        }
+        if (!accepted) Log.w(TAG, "Dropped an expired or excess UI command")
+    }
+
+    /** Slider updates can supersede each other. Distinct actions stay in user order. */
+    fun queueControl(
+        id: ControlCommandIdentifier,
+        value: ByteArray,
+        expected: Long = sessionId,
+        permitted: () -> Boolean = { true },
+    ) {
+        val bytes = value.copyOf()
+        val slider = when (id) {
+            ControlCommandIdentifier.AUTO_ANC_STRENGTH, ControlCommandIdentifier.CHIME_VOLUME -> id
+            else -> null
+        }
+        enqueue(expected, slider) { owner ->
+            if (!permitted()) return@enqueue
+            if (id == ControlCommandIdentifier.LISTENING_MODE) {
+                selectListeningMode(bytes.singleOrNull()?.toInt() ?: return@enqueue, expected)
+                return@enqueue
+            }
+            if (id == ControlCommandIdentifier.AUTO_ANC_STRENGTH) {
+                val target = listeningTarget(device.macAddress, expected, device.metadata.value, device.state.value)
+                if (4 !in target.modes || (bytes.singleOrNull()?.toInt() ?: -1) !in 0..100) return@enqueue
+            }
+            session.supersede(id)
+            writeControl(id, bytes, owner)
+        }
+    }
+
+    internal fun toggleListeningMode(bit: Int) {
+        val expected = sessionId
+        enqueue(expected) { owner ->
+            val id = ControlCommandIdentifier.LISTENING_MODE_CONFIGS
+            val state = device.state.value
+            val mask = state.controlStates[id]?.firstOrNull()?.toInt() ?: return@enqueue
+            val target = listeningTarget(device.macAddress, expected, device.metadata.value, state)
+            val changed = toggledListeningMask(mask, bit, target.modes) ?: return@enqueue
+            session.supersede(id)
+            writeControl(id, byteArrayOf(changed.toByte()), owner)
+        }
+    }
+
+    fun setHearingEnabled(enabled: Boolean, expected: Long, permitted: () -> Boolean): Boolean = synchronized(writeLock) {
+        val owner = socket ?: return false
+        if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED || !permitted()) return false
+        val value: Byte = if (enabled) 1 else 2
+        val aid = ControlCommandIdentifier.HEARING_AID
+        val assist = ControlCommandIdentifier.HEARING_ASSIST_CONFIG
+        session.supersede(aid)
+        session.supersede(assist)
+        writeControl(aid, byteArrayOf(1, value), owner) && writeControl(assist, byteArrayOf(value), owner)
+    }
+
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean = synchronized(writeLock) {
         val id = ControlCommandIdentifier.fromByte(identifier) ?: return false
         val owner = socket ?: return false
@@ -681,10 +747,11 @@ class AACPManager(private val device: AppleDevice) {
         device.updateState { it.expireHeartRate(sample) }
     }
 
-    fun sendRename(name: String): Boolean {
-        val packet = RenamePacket.create(name)
-
+    fun sendRename(name: String, expected: Long): Boolean = synchronized(writeLock) {
         val owner = socket ?: return false
+        if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED ||
+            renameProblem(name) != null) return false
+        val packet = RenamePacket.create(name)
         if (!sendPacket(packet, owner)) return false
         synchronized(lifecycleLock) {
             if (socket !== owner) return false
@@ -1026,6 +1093,7 @@ class AACPManager(private val device: AppleDevice) {
         sessionId = nextControlSession()
         device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)
         device.att.disconnect()
+        uiWrites = null
         connectionScope?.cancel()
         connectionScope = null
         motion = null
@@ -1062,8 +1130,13 @@ class AACPManager(private val device: AppleDevice) {
         true
     }
 
-    fun setCustomEq(customEq: CustomEq): Boolean {
-        val owner = socket ?: return false
+    internal fun updateCustomEq(slider: Boolean, transform: (CustomEq) -> CustomEq) {
+        enqueue(sessionId, if (slider) CustomEq::class else null) { owner ->
+            sendCustomEq(transform(device.state.value.customEq), owner)
+        }
+    }
+
+    private fun sendCustomEq(customEq: CustomEq, owner: BluetoothSocket): Boolean {
         val payload = customEq.toAACPPayload()
 
         val packet = AACPPacket.createUnknownPacket(

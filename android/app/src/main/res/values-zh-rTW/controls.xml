@@ -110,4 +110,11 @@
     <string name="hrm_history_clear_action">清除</string>
     <string name="hrm_history_start">最早</string>
     <string name="hrm_history_end">最新</string>
+    <string name="rename_empty">請輸入名稱。</string>
+    <string name="rename_invalid">名稱含有無效字元，請修改。</string>
+    <string name="rename_too_long">名稱太長，上限為 255 個 UTF-8 位元組。</string>
+    <string name="rename_failed">無法傳送新名稱，請檢查連線後再試。</string>
+    <string name="rename_save">儲存名稱</string>
+    <string name="rename_sending">正在傳送名稱…</string>
+    <string name="rename_sent">名稱已傳送。Android 可能要在重新連線後才會顯示新名稱。</string>
 </resources>

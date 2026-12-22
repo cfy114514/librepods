@@ -3,8 +3,6 @@ package me.kavishdevar.librepods.core.devices
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
-import me.kavishdevar.librepods.data.listeningTarget
-import me.kavishdevar.librepods.data.toggledListeningMask
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -165,22 +163,12 @@ class AppleDevice(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean = aacp.sendControlCommand(identifier.value, value)
 
-    fun toggleListeningMode(modeBit: Int) {
-        val current = state.value
-        val mask = current.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt() ?: return
-        val target = listeningTarget(macAddress, aacp.sessionId, metadata.value, current)
-        val changed = toggledListeningMask(mask, modeBit, target.modes) ?: return
-        setControlCommand(ControlCommandIdentifier.LISTENING_MODE_CONFIGS, changed)
-    }
+    fun toggleListeningMode(modeBit: Int) = aacp.toggleListeningMode(modeBit)
 
     fun setLongPressAction(side: String, action: StemAction) {
         _settings.update {
             if (side.lowercase() == "left") it.copy(leftLongPressAction = action) else it.copy(rightLongPressAction = action)
         }
-    }
-
-    fun renameDevice(newName: String) {
-        aacp.sendRename(newName)
     }
 
     fun startHeadTracking() {
@@ -241,14 +229,14 @@ class AppleDevice(
     }
 
     fun setCustomEqEnabled(enabled: Boolean) {
-        aacp.setCustomEq(_state.value.customEq.copy(state = if(enabled) 2 else 1))
+        aacp.updateCustomEq(slider = false) { it.copy(state = if (enabled) 2 else 1) }
     }
 
     fun setCustomEq(low: Int, mid: Int, high: Int) {
         require(low in 0..100)
         require(mid in 0..100)
         require(high in 0..100)
-        aacp.setCustomEq(_state.value.customEq.copy(low = low, mid = mid, high = high))
+        aacp.updateCustomEq(slider = true) { it.copy(low = low, mid = mid, high = high) }
     }
 
 }

@@ -1,7 +1,19 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
+import me.kavishdevar.librepods.bluetooth.NativeAacp
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.devices.PacketDestination
+
+enum class RenameProblem { EMPTY, TOO_LONG, INVALID }
+
+fun renameProblem(name: String): RenameProblem? {
+    if (name.isBlank()) return RenameProblem.EMPTY
+    return when (NativeAacp.validateRename(name)) {
+        0 -> null
+        1 -> RenameProblem.TOO_LONG
+        else -> RenameProblem.INVALID
+    }
+}
 
 data class RenamePacket(
     val name: String,
@@ -12,7 +24,10 @@ data class RenamePacket(
 
     override val opcode = MessageOpcode.RENAME
 
-    override val payload: ByteArray = byteArrayOf(0x01, name.length.toByte()) + name.toByteArray() + byteArrayOf(0x00)
+    init { require(renameProblem(name) == null) }
+
+    override val rawPacket = NativeAacp.encodeRename(name)
+    override val payload get() = rawPacket.copyOfRange(6, rawPacket.size)
 
     companion object {
         fun create(

@@ -18,6 +18,10 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleMetadata
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -78,7 +82,9 @@ class IslandWindow(
 
     private var currentAppSettings by mutableStateOf(appSettings)
 
-    private var name by mutableStateOf("[Test] AirPods Pro")
+    private var name by mutableStateOf("AirPods Pro 3")
+    private var model by mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
+    private var sourceSession by mutableLongStateOf(0L)
     private var type by mutableStateOf(IslandType.CONNECTED)
     private var batteryLevel by mutableIntStateOf(70)
     private var reversed by mutableStateOf(false)
@@ -139,6 +145,15 @@ class IslandWindow(
         updateWindowParams(islandState)
     }
 
+    fun updateAccessory(session: Long, metadata: AppleMetadata, modes: List<Int>) {
+        if (sourceSession != session) return
+        name = metadata.name
+        model = metadata.model
+        supportsListening = modes.isNotEmpty()
+        supportsAdaptive = 4 in modes
+        showOffListeningMode = 1 in modes
+    }
+
     fun updateBattery(batteryPercentage: Int) {
         this.batteryLevel = batteryPercentage
     }
@@ -178,13 +193,15 @@ class IslandWindow(
         forcedState: IslandState? = null,
         keepOpen: Boolean = false,
         supportsListening: Boolean = true,
-        supportsAdaptive: Boolean = true
+        supportsAdaptive: Boolean = true,
+        model: AirPodsModel = this.model,
+        session: Long = 0L,
     ) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post {
                 show(name, batteryLevel, type, reversed, otherDeviceName, onReverseAction,
                     openApp, showOffListeningMode, noiseControlModeValue, onNoiseControlModeChanged,
-                    adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen, supportsListening, supportsAdaptive)
+                    adaptiveStrength, onAdaptiveStrengthChanged, forcedState, keepOpen, supportsListening, supportsAdaptive, model, session)
             }
             return
         }
@@ -194,6 +211,8 @@ class IslandWindow(
         this.batteryLevel = batteryLevel
 
         this.name = name
+        this.model = model
+        sourceSession = session
         this.type = type
         this.reversed = reversed
         this.otherDeviceName = otherDeviceName
@@ -207,13 +226,17 @@ class IslandWindow(
         this.adaptiveStrength = adaptiveStrength
 
         this.onNoiseControlModeChanged = {
-            this.noiseControlModeValue = it
-            onNoiseControlModeChanged(it)
+            if (sourceSession == session) {
+                if (session == 0L) this.noiseControlModeValue = it
+                onNoiseControlModeChanged(it)
+            }
         }
 
         this.onAdaptiveStrengthChanged = {
-            this.adaptiveStrength = it
-            onAdaptiveStrengthChanged(it)
+            if (sourceSession == session) {
+                if (session == 0L) this.adaptiveStrength = it
+                onAdaptiveStrengthChanged(it)
+            }
         }
 
         islandState = forcedState ?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
@@ -304,34 +327,38 @@ class IslandWindow(
                     fontSettings = currentAppSettings.fontSettings,
                     darkTheme = darkTheme
                 ) {
-                    IslandContent(
-                        name = name,
-                        type = type,
-                        batteryLevel = batteryLevel,
-                        reversed = reversed,
-                        otherDeviceName = otherDeviceName,
+                    // A drag that began on another pair must not follow the new callbacks.
+                    key(sourceSession) {
+                        IslandContent(
+                            name = name,
+                            model = model,
+                            type = type,
+                            batteryLevel = batteryLevel,
+                            reversed = reversed,
+                            otherDeviceName = otherDeviceName,
 
-                        islandSettings = currentAppSettings.islandSettings,
-                        islandState = islandState,
+                            islandSettings = currentAppSettings.islandSettings,
+                            islandState = islandState,
 
-                        openApp = { openApp() },
-                        changeState = { state, updateBefore ->
-                            if (updateBefore) updateWindowParams(state)
-                            Log.d("Island", "Changing state: $islandState -> $state")
-                            islandState = state
-                            if (!updateBefore) updateWindowParams(state)
-                        },
-                        onClosed = { if (composeView === ownerView && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
-                        resetTimer = { resetTimer() },
+                            openApp = { openApp() },
+                            changeState = { state, updateBefore ->
+                                if (updateBefore) updateWindowParams(state)
+                                Log.d("Island", "Changing state: $islandState -> $state")
+                                islandState = state
+                                if (!updateBefore) updateWindowParams(state)
+                            },
+                            onClosed = { if (composeView === ownerView && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
+                            resetTimer = { resetTimer() },
 
-                        supportsListening = supportsListening,
-                        supportsAdaptive = supportsAdaptive,
-                        showOffListeningMode = showOffListeningMode,
-                        noiseControlModeValue = noiseControlModeValue,
-                        onNoiseControlModeChanged = { this@IslandWindow.onNoiseControlModeChanged(it) },
-                        adaptiveStrength = this@IslandWindow.adaptiveStrength,
-                        onAdaptiveStrengthChanged = { this@IslandWindow.onAdaptiveStrengthChanged(it) }
-                    )
+                            supportsListening = supportsListening,
+                            supportsAdaptive = supportsAdaptive,
+                            showOffListeningMode = showOffListeningMode,
+                            noiseControlModeValue = noiseControlModeValue,
+                            onNoiseControlModeChanged = this@IslandWindow.onNoiseControlModeChanged,
+                            adaptiveStrength = this@IslandWindow.adaptiveStrength,
+                            onAdaptiveStrengthChanged = this@IslandWindow.onAdaptiveStrengthChanged
+                        )
+                    }
                 }
             }
         }

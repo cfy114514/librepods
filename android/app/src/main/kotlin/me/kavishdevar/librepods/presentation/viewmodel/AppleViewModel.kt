@@ -127,17 +127,23 @@ class AppleViewModel(
 
     suspend fun recordings(): List<Recording> = withContext(Dispatchers.IO) { recordingRepository.recordings() }
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray) =
+        controls.queueControl(identifier, value)
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Byte) =
+        setControlCommand(identifier, byteArrayOf(value))
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Int) =
+        setControlCommand(identifier, value.toByte())
 
-    fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean =
-        device.setControlCommand(identifier, value)
+    fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean) =
+        setControlCommand(identifier, if (value) 1 else 2)
+
+    suspend fun setHearingEnabled(enabled: Boolean, expected: Long) = withContext(Dispatchers.IO) {
+        controls.setHearingEnabled(enabled, expected) {
+            canAccess(ATTHandle.HEARING_AID) && ATTHandle.HEARING_AID.supportedBy(device.metadata.value.model)
+        }
+    }
 
     fun readCharacteristic(handle: ATTHandle) {
         val previous = device.state.value.characteristics[handle]
@@ -168,8 +174,9 @@ class AppleViewModel(
 
     fun setLongPressAction(side: String, action: StemAction) = device.setLongPressAction(side, action)
 
-    fun renameDevice(newName: String) = device.renameDevice(newName)
-
+    suspend fun renameDevice(newName: String, expected: Long) = withContext(Dispatchers.IO) {
+        controls.sendRename(newName, expected)
+    }
 
     fun startHeadTracking() = device.startHeadTracking()
     fun stopHeadTracking() = device.stopHeadTracking()
