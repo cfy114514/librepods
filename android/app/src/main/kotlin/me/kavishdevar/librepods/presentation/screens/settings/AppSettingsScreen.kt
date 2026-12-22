@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.presentation.screens.settings
 
 import me.kavishdevar.librepods.utils.androidSdkLabel
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.widget.Toast
@@ -110,6 +109,7 @@ fun AppSettingsScreen(
     val backdrop = rememberLayerBackdrop()
 
     val contactBottomSheet = remember { mutableStateOf(false) }
+    val issueBottomSheet = remember { mutableStateOf(false) }
     val subjectState = remember { TextFieldState() }
     val descriptionState = remember { TextFieldState() }
     val subjectFocusRequester = remember { FocusRequester() }
@@ -162,7 +162,7 @@ fun AppSettingsScreen(
                                     "Please enter your GitHub username to restore your premium access:\n\nGitHub username: "
                                 )
                             }
-                            context.startActivity(emailIntent)
+                            context.openContactIntent(emailIntent, R.string.contact_email_unavailable)
                         }
                 ) {
                     Text(
@@ -319,64 +319,23 @@ fun AppSettingsScreen(
                     onClick = { contactBottomSheet.value = true },
                 )
 
-                val errorOpeningDiscordInviteText = stringResource(R.string.error_opening_discord_invite)
-
                 styledListItem(
-                    contentText =  stringResource(R.string.discord),
+                    contentText = stringResource(R.string.discord),
                     supportingText = stringResource(R.string.contact_discord_supporting_text),
                     orientation = StyledListItemOrientation.Vertical,
                     onClick = {
-                        try {
-                            val intent =
-                                Intent(Intent.ACTION_VIEW, "https://discord.gg/Ts4wupXcmc".toUri())
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            Toast.makeText(
-                                context,
-                                errorOpeningDiscordInviteText,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
+                        context.openContactIntent(
+                            Intent(Intent.ACTION_VIEW, "https://discord.gg/Ts4wupXcmc".toUri()),
+                            R.string.error_opening_discord_invite
+                        )
+                    }
                 )
 
-                val errorOpeningGitHubLink = stringResource(R.string.error_opening_github_link)
-
                 styledListItem(
-                    contentText =  stringResource(R.string.github_issues),
+                    contentText = stringResource(R.string.github_issues),
                     supportingText = stringResource(R.string.contact_github_supporting_text),
                     orientation = StyledListItemOrientation.Vertical,
-                    onClick = {
-                        try {
-                            val appVersion =
-                                Uri.encode("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                            val device = Uri.encode("${Build.MANUFACTURER} ${Build.MODEL}")
-                            val androidVersion = Uri.encode("${Build.ID} (${Build.DISPLAY})")
-                            val appSource = Uri.encode(
-                                when {
-                                    BuildConfig.PLAY_BUILD -> "Play"
-                                    else -> "GitHub"
-                                }
-                            )
-                            val url = "https://github.com/kavishdevar/librepods/issues/new" +
-                                "?template=01-bug-report-android.yml" +
-                                "&app-source=$appSource" +
-                                "&app-version=$appVersion" +
-                                "&device=$device" +
-                                "&android-version=$androidVersion"
-
-                            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            Toast.makeText(
-                                context,
-                                errorOpeningGitHubLink,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
+                    onClick = { issueBottomSheet.value = true }
                 )
             }
 
@@ -491,6 +450,21 @@ fun AppSettingsScreen(
     )
 
     StyledBottomSheet(
+        visible = issueBottomSheet.value,
+        onDismiss = { issueBottomSheet.value = false },
+        backdrop = backdrop
+    ) { _, _ ->
+        IssueFormChoices(
+            onOpen = { uri ->
+                if (context.openContactIntent(Intent(Intent.ACTION_VIEW, uri), R.string.error_opening_github_link)) {
+                    issueBottomSheet.value = false
+                }
+            },
+            onCancel = { issueBottomSheet.value = false }
+        )
+    }
+
+    StyledBottomSheet(
         visible = contactBottomSheet.value,
         onDismiss = { contactBottomSheet.value = false },
         backdrop = backdrop
@@ -516,7 +490,7 @@ fun AppSettingsScreen(
                ) {
                    Icon(
                        imageVector = LocalIcons.current.Close,
-                       contentDescription = "Close",
+                       contentDescription = stringResource(R.string.contact_close),
                        tint = MaterialTheme.colorScheme.onBackground
                    )
                }
@@ -529,9 +503,8 @@ fun AppSettingsScreen(
                StyledIconButton(
                    hazeInput = HazeInput.Content, // TODO: migrate to haze
                    surfaceColor = MaterialTheme.colorScheme.primary,
-                   enabled = subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty(),
+                   enabled = subjectState.text.isNotBlank() && descriptionState.text.isNotBlank(),
                    onClick = {
-                       contactBottomSheet.value = false
                        val intent = Intent(Intent.ACTION_SENDTO).apply {
                            data = "mailto:".toUri()
                            putExtra(Intent.EXTRA_EMAIL, arrayOf("contact@kavish.xyz"))
@@ -553,15 +526,17 @@ fun AppSettingsScreen(
                                    "\nBUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
                            )
                        }
-                       context.startActivity(intent)
-                       subjectState.clearText()
-                       descriptionState.clearText()
+                       if (context.openContactIntent(intent, R.string.contact_email_unavailable)) {
+                           contactBottomSheet.value = false
+                           subjectState.clearText()
+                           descriptionState.clearText()
+                       }
                    }
                ) {
                    Icon(
                        imageVector = LocalIcons.current.Send,
-                       contentDescription = "Send",
-                       tint = if (subjectState.text.isNotEmpty() && descriptionState.text.isNotEmpty()) Color.White else Color.Gray
+                       contentDescription = stringResource(R.string.contact_open_draft),
+                       tint = if (subjectState.text.isNotBlank() && descriptionState.text.isNotBlank()) Color.White else Color.Gray
                    )
                }
            }

@@ -9,12 +9,11 @@
     <string name="privacy_email_edit">You can edit or remove any of this information before sending the email.</string>
     <string name="privacy_discord_link">The app provides a link to the LibrePods Discord server. If you choose to join the Discord server, you will be subject to Discord\'s privacy policy.</string>
     <string name="privacy_discord_data">I do not receive any information about you from Discord other than what is publicly visible in the Discord server, such as your username, joining date, common servers, and any messages or content you post in the server, unless you choose to share it with me in the Discord server.</string>
-    <string name="privacy_issue_form">When you create a GitHub issue through LibrePods, the app pre-fills the form with the following information.</string>
+    <string name="privacy_issue_form">You can open a blank GitHub form or choose to include the following details.</string>
     <string name="privacy_issue_version">• LibrePods version name and version code</string>
     <string name="privacy_issue_device">• Device manufacturer and model</string>
     <string name="privacy_issue_android">• Android build information</string>
-    <string name="privacy_issue_source">• Installation source (Google Play or GitHub)</string>
-    <string name="privacy_issue_send">This information helps diagnose bugs and provide support. No information is sent automatically. The information is only submitted if you choose to create the GitHub issue.</string>
+    <string name="privacy_issue_source">• App source (Google Play, GitHub or built from source)</string>
     <string name="privacy_payments">Payments</string>
     <string name="privacy_play">Google Play</string>
     <string name="privacy_play_payment">When using the version available on Google Play, purchases are processed by Google Play.</string>
@@ -25,4 +24,10 @@
     <string name="privacy_contact_details">If you have questions about this privacy policy, please contact me via email at privacy@kavish.xyz.</string>
     <string name="privacy_local_title">Health, reports and device transfers</string>
     <string name="privacy_local_content">Local heart rate history is optional and keeps up to 120 new readings per pair of headphones. Health Connect has separate permissions and records. You can preview a diagnostic report and choose where to save it. During a device transfer, Android may copy app data including settings, recordings and local health history to your new device.</string>
+    <string name="privacy_issue_send">If you include details, GitHub will receive them in the link as soon as the form opens. You decide whether to submit the issue.</string>
+    <string name="issue_open_blank">Open a blank form</string>
+    <string name="issue_include_details">Include these details</string>
+    <string name="contact_email_unavailable">Couldn’t open an email app. Your draft is still here.</string>
+    <string name="contact_close">Close</string>
+    <string name="contact_open_draft">Open draft in email app</string>
 </resources>

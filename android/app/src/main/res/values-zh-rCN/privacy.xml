@@ -9,12 +9,11 @@
     <string name="privacy_email_edit">发送前，你可以修改或删除这些信息。</string>
     <string name="privacy_discord_link">应用提供了 LibrePods Discord 服务器的链接。如果你选择加入，就需要遵守 Discord 的隐私政策。</string>
     <string name="privacy_discord_data">我只能看到你在 Discord 服务器上公开的信息，例如用户名、加入日期、共同加入的服务器以及你发布的消息或内容。除非你在服务器上主动告诉我，否则 Discord 不会向我提供其他个人信息。</string>
-    <string name="privacy_issue_form">通过 LibrePods 创建 GitHub 议题时，表单会自动填入以下信息。</string>
+    <string name="privacy_issue_form">你可以打开空白的 GitHub 议题表单，也可以选择附上以下信息。</string>
     <string name="privacy_issue_version">• LibrePods 版本名称和版本号</string>
     <string name="privacy_issue_device">• 设备制造商和型号</string>
     <string name="privacy_issue_android">• Android 系统版本信息</string>
-    <string name="privacy_issue_source">• 安装来源（Google Play 或 GitHub）</string>
-    <string name="privacy_issue_send">这些信息有助于排查问题和提供支持。应用不会自动提交这些信息。只有当你选择创建 GitHub 议题时，才会提交。</string>
+    <string name="privacy_issue_source">• 应用来源（Google Play、GitHub 或从源码构建）</string>
     <string name="privacy_payments">付款</string>
     <string name="privacy_play">Google Play</string>
     <string name="privacy_play_payment">在 Google Play 版本中，购买交易由 Google Play 处理。</string>
@@ -25,4 +24,10 @@
     <string name="privacy_contact_details">如果你对本隐私政策有疑问，请发邮件至 privacy@kavish.xyz 联系我。</string>
     <string name="privacy_local_title">健康数据、报告与换机迁移</string>
     <string name="privacy_local_content">你可以选择是否在本机保存心率历史。每副耳机最多保留 120 条新读数。Health Connect 的授权和记录独立管理。你可以预览诊断报告并选择保存位置。换机时，Android 可能会将设置、录音和本机健康记录等应用数据迁移至新设备。</string>
+    <string name="privacy_issue_send">如果选择附上信息，打开表单时 GitHub 就会通过链接收到这些信息。是否提交议题由你决定。</string>
+    <string name="issue_open_blank">打开空白表单</string>
+    <string name="issue_include_details">附上以下信息并打开</string>
+    <string name="contact_email_unavailable">无法打开邮件应用。已保留你填写的内容。</string>
+    <string name="contact_close">关闭</string>
+    <string name="contact_open_draft">在邮件应用中打开草稿</string>
 </resources>

@@ -1,5 +1,13 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import android.net.Uri
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import me.kavishdevar.librepods.presentation.screens.settings.IssueFormChoices
+import me.kavishdevar.librepods.presentation.screens.settings.IssueDetails
+import me.kavishdevar.librepods.presentation.screens.settings.issueForm
+import me.kavishdevar.librepods.presentation.screens.settings.openContactIntent
 import me.kavishdevar.librepods.utils.androidSdkLabel
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
 import me.kavishdevar.librepods.utils.hasCompatibilityOverride
@@ -530,6 +538,52 @@ class ControlsUiTest {
         val activity = controller.get()
         compose.onNodeWithText(activity.getString(R.string.widget_auto)).assertDoesNotExist()
         compose.onNodeWithText(activity.getString(R.string.widget_no_devices)).assertIsDisplayed()
+    }
+
+    @Test fun issueFormWaitsForExplicitSelectionAndOffersBlankForm() {
+        val opened = mutableListOf<Uri>()
+        var cancelled = false
+        render { IssueFormChoices({ opened += it }, { cancelled = true }) }
+        fun click(label: Int) = compose.onNodeWithText(controller.get().getString(label))
+            .performScrollTo().assertIsDisplayed().performClick()
+        click(R.string.cancel)
+        compose.runOnIdle {
+            assertTrue(cancelled)
+            assertTrue(opened.isEmpty())
+        }
+
+        click(R.string.issue_open_blank)
+        compose.runOnIdle {
+            val url = opened.single()
+            assertEquals("https", url.scheme)
+            assertEquals("github.com", url.host)
+            assertEquals("/kavishdevar/librepods/issues/new", url.path)
+            assertEquals(setOf("template"), url.queryParameterNames)
+            assertEquals("01-bug-report-android.yml", url.getQueryParameter("template"))
+        }
+        click(R.string.issue_include_details)
+        compose.runOnIdle {
+            assertEquals(2, opened.size)
+            assertEquals(issueForm(IssueDetails()), opened.last())
+            assertEquals(5, opened.last().queryParameterNames.size)
+        }
+    }
+
+    @Test fun issueFormKeepsDeviceTextInsideItsOwnField() {
+        val details = IssueDetails("1.2 & 3", "手机 + a&b#test?x", "id (ref+abc)", "Built from source")
+        val uri = issueForm(details)
+        assertEquals(details.device, uri.getQueryParameter("device"))
+        assertEquals(details.android, uri.getQueryParameter("android-version"))
+        assertEquals(details.version, uri.getQueryParameter("app-version"))
+        assertEquals(details.source, uri.getQueryParameter("app-source"))
+        assertNull(uri.fragment)
+    }
+
+    @Test fun issueFormReportsWhenNoContactHandlerIsAvailable() {
+        val missing = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun startActivity(intent: Intent) { throw ActivityNotFoundException() }
+        }
+        assertFalse(missing.openContactIntent(Intent(Intent.ACTION_SENDTO), R.string.contact_email_unavailable))
     }
 
     @Test fun onboardingExplainsCompatibilityAndHonorsBothBackActions() {
