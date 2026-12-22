@@ -1,5 +1,14 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.test.assertHasClickAction
+import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import android.provider.Settings
+import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import me.kavishdevar.librepods.services.requiredBluetoothPermissions
 import android.net.Uri
 import android.content.ContextWrapper
 import android.content.Intent
@@ -620,6 +629,16 @@ class ControlsUiTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    fun onboardingCanOpenThePolicyInLandscape() {
+        render { OnboardingScreen { fail("Continued without onboarding") } }
+        val activity = controller.get()
+        compose.onNodeWithContentDescription(activity.getString(R.string.onboarding_read_privacy))
+            .performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText(activity.getString(R.string.i_agree)).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun onboardingOnlyWarnsAboutCompatibilityWhenPairing() {
         val prompt = mutableStateOf(DeviceListPrompt.LOADING)
         val warn = mutableStateOf(true)
@@ -634,6 +653,68 @@ class ControlsUiTest {
         compose.onNodeWithText(message).assertDoesNotExist()
     }
 
+    @Test fun styledListUpdatesRowsAndActionsInMaterial() = checkDynamicList(DesignSystem.Material)
+
+    @Test fun styledListUpdatesRowsAndActionsInApple() = checkDynamicList(DesignSystem.Apple)
+
+    private fun checkDynamicList(system: DesignSystem) {
+        val enabled = mutableStateOf(false)
+        val clicks = mutableListOf<Boolean>()
+        render(system) {
+            StyledList {
+                val current = enabled.value
+                styledListItem(contentText = "always", onClick = { clicks += current })
+                if (current) styledListItem(contentText = "sometimes", onClick = {})
+            }
+        }
+        for (show in listOf(false, true, false, true)) {
+            compose.runOnIdle { enabled.value = show }
+            if (show) compose.onNodeWithText("sometimes").assertIsDisplayed()
+            else compose.onNodeWithText("sometimes").assertDoesNotExist()
+            compose.onNodeWithText("always").assertHasClickAction().performClick()
+        }
+        compose.runOnIdle { assertEquals(listOf(false, true, false, true), clicks) }
+    }
+
+    @Test fun setupDeniedBluetoothStopsOptionalPromptsAndOffersAppSettings() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).denyPermissions(
+            Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+        render { PermissionsPage({}, { fail("Continued without Bluetooth access") }) }
+        val activity = controller.get()
+        val settings = activity.getString(R.string.permission_open_settings)
+        compose.onNodeWithText(settings).assertDoesNotExist()
+        compose.onNodeWithText(activity.getString(R.string.bluetooth)).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription, activity.getString(R.string.permission_not_granted)
+            )
+        )
+        compose.onNodeWithText(activity.getString(R.string.permissions_grant_all)).performScrollTo().performClick()
+        compose.runOnIdle {
+            val request = checkNotNull(shadowOf(activity).lastRequestedPermission)
+            assertEquals(requiredBluetoothPermissions, request.requestedPermissions.toList())
+            activity.onRequestPermissionsResult(
+                request.requestCode, request.requestedPermissions,
+                IntArray(request.requestedPermissions.size) { PackageManager.PERMISSION_DENIED }
+            )
+        }
+        compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue)).assertIsNotEnabled()
+        compose.onNodeWithText(settings).performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(requiredBluetoothPermissions, shadowOf(activity).lastRequestedPermission.requestedPermissions.toList())
+            val opened = shadowOf(activity).nextStartedActivity
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened.action)
+            assertEquals("package:${activity.packageName}", opened.dataString)
+            controller.pause()
+            shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            controller.resume()
+        }
+        compose.onNodeWithText(settings).assertDoesNotExist()
+        compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue)).assertIsEnabled()
+    }
+
     @Test fun setupContinuesWithConnectAndScanAlone() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).denyPermissions(
@@ -645,6 +726,11 @@ class ControlsUiTest {
         var continued = false
         render { PermissionsPage({}, { continued = true }) }
         val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.bluetooth)).assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription, activity.getString(R.string.permission_granted)
+            )
+        )
         compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue))
             .assertIsEnabled().performClick()
         compose.runOnIdle { assertTrue(continued) }

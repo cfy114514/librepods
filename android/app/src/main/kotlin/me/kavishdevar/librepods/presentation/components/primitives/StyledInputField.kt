@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
@@ -153,7 +155,7 @@ fun StyledInputField(
                                     ) {
                                         Icon(
                                             imageVector = LocalIcons.current.CloseCircle,
-                                            contentDescription = "Clear text",
+                                            contentDescription = stringResource(R.string.clear_text),
                                             tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                                             modifier = Modifier.size(16.dp)
                                         )

@@ -32,8 +32,10 @@ import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.design.sectionHeader
 
+// Build the rows in the caller's recomposition scope. If this DSL restarts on its own,
+// it appends to an old list without re-rendering its rows, leaving stale click handlers.
 @Composable
-fun StyledList(
+inline fun StyledList(
     modifier: Modifier = Modifier,
     scrollEnabled: Boolean = false,
     title: String? = null,
@@ -42,11 +44,23 @@ fun StyledList(
     surfaceColor: Color = Color.Unspecified,
     content: @Composable StyledListScope.() -> Unit
 ) {
-    val scope = StyledListScope()
     key(key) {
+        val scope = StyledListScope()
         scope.content()
+        StyledListContent(scope, modifier, scrollEnabled, title, description, surfaceColor)
     }
+}
 
+@PublishedApi
+@Composable
+internal fun StyledListContent(
+    scope: StyledListScope,
+    modifier: Modifier,
+    scrollEnabled: Boolean,
+    title: String?,
+    description: String?,
+    surfaceColor: Color
+) {
     val design = LocalDesign.current
     val m3eEnabled = design.system == DesignSystem.Material
 

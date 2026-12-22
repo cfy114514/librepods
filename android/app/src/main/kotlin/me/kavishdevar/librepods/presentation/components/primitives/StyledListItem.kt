@@ -18,11 +18,15 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,13 +58,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalDesign
@@ -726,15 +726,29 @@ private fun StyledListItemContent(
     val design = LocalDesign.current
 
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
 
     when (design.system) {
         DesignSystem.Apple -> {
             val surfaceColor = colors.containerColor
             val pressedColor = MaterialTheme.colorScheme.surfaceContainerLow
 
-            var backgroundColor by remember(surfaceColor) { mutableStateOf(surfaceColor) }
-            val animatedBackgroundColor by animateColorAsState(targetValue = backgroundColor, animationSpec = tween(durationMillis = 500))
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val animatedBackgroundColor by animateColorAsState(
+                targetValue = if (pressed && enabled) pressedColor else surfaceColor,
+                animationSpec = tween(durationMillis = 500)
+            )
+            val rowSelection = selected
+            val rowAction = if (onClick == null) Modifier else Modifier
+                .clickable(
+                    enabled = enabled,
+                    indication = null,
+                    interactionSource = interaction
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onClick()
+                }
+                .semantics { if (rowSelection != null) this.selected = rowSelection }
 
             val trailingContentDefault: @Composable () -> Unit = {
                 if (trailingContent == null) {
@@ -779,7 +793,7 @@ private fun StyledListItemContent(
             val trailingContentWidth = remember { mutableStateOf(0.dp) }
 
             Column (
-                modifier = Modifier
+                modifier = modifier
                     .background(
                         animatedBackgroundColor,
                         when {
@@ -810,29 +824,7 @@ private fun StyledListItemContent(
                             }
                         }
                     )
-                    .pointerInput(Unit) {
-                        if (onClick != null) {
-                            detectTapGestures(
-                                onPress = {
-                                    if (enabled) {
-                                        backgroundColor = pressedColor
-                                        tryAwaitRelease()
-                                        backgroundColor = surfaceColor
-                                    }
-                                },
-                                onTap = {
-                                    if (enabled) {
-                                        scope.launch {
-                                            haptics.performHapticFeedback(
-                                                HapticFeedbackType.ContextClick
-                                            )
-                                        }
-                                        onClick.invoke()
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    .then(rowAction)
                     .heightIn(min = height)
                     .padding(start = if (leadingContentWidth.value == 0.dp) 16.dp else 8.dp, end = if (trailingContentWidth.value == 0.dp) 16.dp else 8.dp)
             ) {

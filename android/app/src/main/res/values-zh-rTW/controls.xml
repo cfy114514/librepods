@@ -142,4 +142,10 @@
     <string name="motion_interval">動作取樣間隔 · %1$d 毫秒</string>
     <string name="motion_interval_help">AirPods 回報動作資料的時間間隔。</string>
     <string name="onboarding_read_privacy">閱讀隱私權政策</string>
+    <string name="permission_granted">已授權</string>
+    <string name="permission_not_granted">未授權</string>
+    <string name="permission_open_settings">開啟應用程式設定</string>
+    <string name="permission_bluetooth_recovery">在 LibrePods 的應用程式設定中開啟「權限」，允許存取「附近的裝置」後即可連接耳機。</string>
+    <string name="clear_text">清除文字</string>
+    <string name="headphones">耳機</string>
 </resources>

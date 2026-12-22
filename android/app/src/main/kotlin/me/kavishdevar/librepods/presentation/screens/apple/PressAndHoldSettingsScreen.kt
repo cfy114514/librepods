@@ -177,7 +177,7 @@ fun LongPress(
                             leadingContent = {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_noise_cancellation),
-                                    contentDescription = "Icon",
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .height(42.dp)
@@ -198,7 +198,7 @@ fun LongPress(
                         leadingContent = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_transparency),
-                                contentDescription = "Icon",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .height(42.dp)
@@ -219,7 +219,7 @@ fun LongPress(
                             leadingContent = {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_adaptive),
-                                    contentDescription = "Icon",
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .height(42.dp)
@@ -240,7 +240,7 @@ fun LongPress(
                         leadingContent = {
                             Icon(
                                 painter = painterResource(R.drawable.ic_noise_cancellation),
-                                contentDescription = "Icon",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .height(42.dp)

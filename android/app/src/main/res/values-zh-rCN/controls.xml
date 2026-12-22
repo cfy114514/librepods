@@ -142,4 +142,10 @@
     <string name="motion_interval">动作采样间隔 · %1$d 毫秒</string>
     <string name="motion_interval_help">AirPods 上报动作数据的时间间隔。</string>
     <string name="onboarding_read_privacy">阅读隐私政策</string>
+    <string name="permission_granted">已授权</string>
+    <string name="permission_not_granted">未授权</string>
+    <string name="permission_open_settings">打开应用设置</string>
+    <string name="permission_bluetooth_recovery">在 LibrePods 的应用设置中打开「权限」，允许访问「附近的设备」后即可连接耳机。</string>
+    <string name="clear_text">清空文字</string>
+    <string name="headphones">耳机</string>
 </resources>

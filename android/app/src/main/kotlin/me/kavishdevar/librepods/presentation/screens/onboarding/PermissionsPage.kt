@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.screens.onboarding
 
+import me.kavishdevar.librepods.services.hasBluetoothAccess
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import me.kavishdevar.librepods.services.requiredBluetoothPermissions
@@ -65,6 +68,7 @@ fun PermissionsPage(
 ) {
 
     var grantingAll by rememberSaveable { mutableStateOf(false) }
+    var bluetoothDenied by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val canDrawOverlays = remember { mutableStateOf(Settings.canDrawOverlays(context)) }
 
@@ -110,7 +114,9 @@ fun PermissionsPage(
     }
 
     val bluetoothPermissionsState = rememberMultiplePermissionsState(requiredBluetoothPermissions) {
-        if (grantingAll) requestNotifications()
+        bluetoothDenied = !context.hasBluetoothAccess()
+        if (bluetoothDenied) grantingAll = false
+        else if (grantingAll) requestNotifications()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -154,6 +160,7 @@ fun PermissionsPage(
                 )
 
                 styledListItem(
+                    modifier = permissionStatus(bluetoothPermissionsState.allPermissionsGranted),
                     contentText = stringResource(R.string.bluetooth),
                     onClick = if (!bluetoothPermissionsState.allPermissionsGranted) {
                         {
@@ -176,13 +183,32 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Bluetooth,
-                                contentDescription = "bluetooth",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedBluetoothIconColor
                             )
                         }
                     },
                 )
+                if (!bluetoothPermissionsState.allPermissionsGranted &&
+                    (bluetoothDenied || bluetoothPermissionsState.shouldShowRationale)
+                ) {
+                    styledListItem(
+                        contentText = stringResource(R.string.permission_open_settings),
+                        supportingText = stringResource(R.string.permission_bluetooth_recovery),
+                        orientation = StyledListItemOrientation.Vertical,
+                        onClick = {
+                            try {
+                                context.startActivity(Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    "package:${context.packageName}".toUri()
+                                ))
+                            } catch (_: RuntimeException) {
+                                Toast.makeText(context, R.string.permission_bluetooth_recovery, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                }
             }
 
             StyledList(
@@ -201,6 +227,7 @@ fun PermissionsPage(
                 )
 
                 styledListItem(
+                    modifier = permissionStatus(notificationPermissionState.status.isGranted),
                     contentText = stringResource(R.string.notifications),
                     onClick = if (!notificationPermissionState.status.isGranted) {
                         {
@@ -223,7 +250,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Notifications,
-                                contentDescription = "notifications",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedNotificationsIconColor
                             )
@@ -231,6 +258,7 @@ fun PermissionsPage(
                     },
                 )
                 styledListItem(
+                    modifier = permissionStatus(phonePermissionState.allPermissionsGranted),
                     contentText = stringResource(R.string.phone),
                     onClick = if (!phonePermissionState.allPermissionsGranted) {
                         {
@@ -253,7 +281,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.Call,
-                                contentDescription = "call",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedPhoneIconColor
                             )
@@ -267,6 +295,7 @@ fun PermissionsPage(
                 val animatedHealthConnectContainerColor by animateColorAsState(if (healthPermissions.granted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
 
                 StyledListItem(
+                    modifier = permissionStatus(healthPermissions.granted),
                     contentText = stringResource(R.string.permission_healthconnect),
                     onClick = if (!healthPermissions.granted) {
                         {
@@ -288,7 +317,7 @@ fun PermissionsPage(
                         ) {
                             Icon(
                                 imageVector = MaterialIcons.VitalSigns,
-                                contentDescription = "vital signs",
+                                contentDescription = null,
                                 modifier = Modifier.size(24.dp),
                                 tint = animatedHealthConnectIconColor
                             )
@@ -301,6 +330,7 @@ fun PermissionsPage(
             val animatedOverlayContainerColor by animateColorAsState(if (canDrawOverlays.value) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
 
             StyledListItem(
+                modifier = permissionStatus(canDrawOverlays.value),
                 contentText = stringResource(R.string.permission_overlay),
                 onClick = if (!canDrawOverlays.value) {
                     {
@@ -322,7 +352,7 @@ fun PermissionsPage(
                     ) {
                         Icon(
                             imageVector = MaterialIcons.Overlay,
-                            contentDescription = "overlay",
+                            contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             tint = animatedOverlayIconColor
                         )
@@ -369,7 +399,14 @@ fun PermissionsPage(
                     )
                 }
                 FilledIconButton(
-                    onClick = onForward,
+                    onClick = {
+                        if (context.hasBluetoothAccess()) onForward()
+                        else {
+                            bluetoothDenied = true
+                            grantingAll = false
+                            bluetoothPermissionsState.launchMultiplePermissionRequest()
+                        }
+                    },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(
@@ -387,4 +424,10 @@ fun PermissionsPage(
             }
         }
     }
+}
+
+@Composable
+private fun permissionStatus(granted: Boolean): Modifier {
+    val label = stringResource(if (granted) R.string.permission_granted else R.string.permission_not_granted)
+    return Modifier.semantics { stateDescription = label }
 }

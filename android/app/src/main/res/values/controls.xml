@@ -145,4 +145,10 @@
     <string name="motion_interval">Motion interval · %1$d ms</string>
     <string name="motion_interval_help">How often AirPods send motion data.</string>
     <string name="onboarding_read_privacy">Read the privacy policy</string>
+    <string name="permission_granted">Granted</string>
+    <string name="permission_not_granted">Not granted</string>
+    <string name="permission_open_settings">Open app settings</string>
+    <string name="permission_bluetooth_recovery">In LibrePods app settings, open Permissions and allow Nearby devices to connect to your headphones.</string>
+    <string name="clear_text">Clear text</string>
+    <string name="headphones">Headphones</string>
 </resources>

@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import me.kavishdevar.librepods.R
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -170,7 +172,7 @@ fun StyledScaffold(
                                         ) {
                                             Icon(
                                                 Icons.AutoMirrored.Default.ArrowBack,
-                                                contentDescription = "",
+                                                contentDescription = stringResource(R.string.back),
                                                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                                             )
                                         }
@@ -343,7 +345,7 @@ fun StyledScaffold(
                                 ) {
                                     Icon(
                                         imageVector = LocalIcons.current.ArrowBack,
-                                        contentDescription = "Back",
+                                        contentDescription = stringResource(R.string.back),
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onBackground,
                                     )

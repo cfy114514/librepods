@@ -83,7 +83,7 @@ fun BatteryView(
             ) {
                 Image(
                     bitmap = ImageBitmap.imageResource(primaryImageRes),
-                    contentDescription = "Headset",
+                    contentDescription = stringResource(R.string.headphones),
                     modifier = Modifier.fillMaxWidth()
                 )
 
