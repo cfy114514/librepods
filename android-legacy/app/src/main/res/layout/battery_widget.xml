@@ -1,0 +1,147 @@
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/battery_widget"
+    style="@style/Widget.LibrePods.AppWidget.Container"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="0dp"
+    android:padding="0dp"
+    android:theme="@style/Theme.LibrePods.AppWidgetContainer"
+    android:background="@drawable/widget_background">
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:layout_margin="0dp"
+        android:layout_gravity="center">
+        <LinearLayout
+            android:id="@+id/phone_battery_widget_container"
+            style="@style/BatteryWidgetColumn">
+            <FrameLayout
+                android:id="@+id/phone_battery_circle"
+                style="@style/BatteryWidgetCircle">
+                <ProgressBar
+                    android:id="@+id/phone_battery_progress_background"
+                    style="@style/BatteryWidgetTrack" />
+                <ProgressBar
+                    android:id="@+id/phone_battery_progress"
+                    style="@style/BatteryWidgetProgress"
+                    android:progress="0" />
+                <ImageView
+                    android:id="@+id/phone_charging_icon"
+                    style="@style/BatteryWidgetChargingIcon"
+                    android:importantForAccessibility="no"
+                    tools:ignore="HardcodedText" />
+                <ImageView
+                    style="@style/BatteryWidgetDeviceIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/smartphone"
+                    tools:ignore="HardcodedText" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/phone_battery_widget"
+                style="@style/BatteryWidgetLabel"
+                android:text="Phone"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+        <LinearLayout
+            style="@style/BatteryWidgetColumn">
+            <FrameLayout
+                android:id="@+id/left_battery_circle"
+                style="@style/BatteryWidgetCircle">
+                <ProgressBar
+                    android:id="@+id/left_battery_progress_background"
+                    style="@style/BatteryWidgetTrack" />
+                <ProgressBar
+                    android:id="@+id/left_battery_progress"
+                    style="@style/BatteryWidgetProgress"
+                    android:progress="0" />
+                <ImageView
+                    android:id="@+id/left_charging_icon"
+                    style="@style/BatteryWidgetChargingIcon"
+                    android:importantForAccessibility="no"
+                    tools:ignore="HardcodedText" />
+                <ImageView
+                    style="@style/BatteryWidgetDeviceIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/airpods_pro_left_notification"
+                    tools:ignore="HardcodedText" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/left_battery_widget"
+                style="@style/BatteryWidgetLabel"
+                android:text="Left"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+        <LinearLayout
+            style="@style/BatteryWidgetColumn">
+            <FrameLayout
+                android:id="@+id/right_battery_circle"
+                style="@style/BatteryWidgetCircle">
+                <ProgressBar
+                    android:id="@+id/right_battery_progress_background"
+                    style="@style/BatteryWidgetTrack" />
+                <ProgressBar
+                    android:id="@+id/right_battery_progress"
+                    style="@style/BatteryWidgetProgress" />
+                <ImageView
+                    android:id="@+id/right_charging_icon"
+                    style="@style/BatteryWidgetChargingIcon"
+                    android:importantForAccessibility="no"
+                    tools:ignore="HardcodedText" />
+                <ImageView
+                    style="@style/BatteryWidgetDeviceIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/airpods_pro_right_notification"
+                    tools:ignore="HardcodedText" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/right_battery_widget"
+                style="@style/BatteryWidgetLabel"
+                android:text="Right"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+        <LinearLayout
+            style="@style/BatteryWidgetColumn">
+            <FrameLayout
+                android:id="@+id/case_battery_circle"
+                style="@style/BatteryWidgetCircle">
+                <ProgressBar
+                    android:id="@+id/case_battery_progress_background"
+                    style="@style/BatteryWidgetTrack" />
+                <ProgressBar
+                    android:id="@+id/case_battery_progress"
+                    style="@style/BatteryWidgetProgress" />
+                <ImageView
+                    android:id="@+id/case_charging_icon"
+                    style="@style/BatteryWidgetChargingIcon"
+                    android:importantForAccessibility="no"
+                    tools:ignore="HardcodedText" />
+                <ImageView
+                    style="@style/BatteryWidgetDeviceIcon"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/airpods_pro_case_notification"
+                    tools:ignore="HardcodedText" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/case_battery_widget"
+                style="@style/BatteryWidgetLabel"
+                android:text="Case"
+                tools:ignore="HardcodedText" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/battery_history_widget_caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@android:id/background"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="10sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone" />
+</RelativeLayout>
