@@ -249,7 +249,7 @@
         Many devices are not supported due to limitations in the Android Bluetooth stack.
         \nOn these devices, root access with an Xposed framework is required for full functionality.
         \n\nThis limitation has been addressed in newer Android versions. The following device configurations can run the app natively:
-        \n• Google Pixel® running Android 16 March update and later with the lateset Play system update
+        \n• Google Pixel® running Android 16 March update and later with the latest Play system update
         \n• Google Pixel® running 17 Beta 3 and above
         \n• OnePlus devices running OxygenOS 16 or later
         \n• Oppo devices running ColorOS 16 or later
@@ -349,7 +349,7 @@
     <string name="call_accepted">Call accepted</string>
     <string name="waiting_ellipsis">Waiting…</string>
     <string name="service_running">Service Running</string>
-    <string name="foreground_notification_description">Useless notification, disable it by clicking on it.</string>
+    <string name="foreground_notification_description">Tap to manage background service notifications.</string>
     <string name="foreground_service_status">Foreground Service Status</string>
     <string name="high_heart_rate_notification_text">Your heart rate is above the set threshold. (currently: %d bpm)</string>
     <string name="high_heart_rate">High heart rate</string>
@@ -463,4 +463,8 @@
     <string name="show_close_button">Show close button</string>
     <string name="angular_velocity">Angular velocity</string>
     <string name="test_head_gestures">Test Head Gestures</string>
+    <string name="glass_effects">Glass effects</string>
+    <string name="reduce_transparency">Reduce transparency</string>
+    <string name="increase_contrast">Increase contrast</string>
+    <string name="show_borders">Show borders</string>
 </resources>
