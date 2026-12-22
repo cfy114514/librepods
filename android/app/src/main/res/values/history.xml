@@ -3,16 +3,21 @@
     <string name="show_battery_history">Show last reported battery</string>
     <string name="battery_history_reading">%1$d%% · reported %2$s</string>
     <string name="battery_history_expiry">Hide historical readings after</string>
-    <string name="battery_history_days">%1$d days</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="widget_done">Done</string>
     <string name="widget_no_devices">Pair a compatible device to configure this widget.</string>
     <string name="widget_waiting">Waiting for LibrePods…</string>
     <string name="widget_historical">* Last reported battery</string>
     <string name="widget_unknown">No recent reading</string>
     <string name="battery_history_title">Battery history</string>
-    <string name="battery_history_range">Show readings from the last %1$d days</string>
+    <plurals name="battery_history_range">
+        <item quantity="one">Show reading from the last %1$d day</item>
+        <item quantity="other">Show readings from the last %1$d days</item>
+    </plurals>
     <string name="battery_history_today">Show readings from the last 24 hours</string>
-    <string name="battery_history_day">1 day</string>
     <string name="widget_auto">Choose automatically</string>
     <string name="widget_auto_detail">Prefer connected headphones, then nearby devices and recent readings.</string>
     <string name="widget_read_failed">Couldn’t read the widget settings.</string>

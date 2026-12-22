@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,7 @@ internal fun HeartRateHistory(
     var failed by remember { mutableStateOf(false) }
     StyledToggle(
         label = stringResource(R.string.hrm_keep),
-        description = stringResource(R.string.hrm_keep_description, HEART_RATE_HISTORY_LIMIT),
+        description = pluralStringResource(R.plurals.hrm_keep_description, HEART_RATE_HISTORY_LIMIT, HEART_RATE_HISTORY_LIMIT),
         checked = enabled,
         onCheckedChange = { if (!clearing) onEnabledChange(it) }
     )
@@ -67,7 +68,7 @@ internal fun HeartRateHistory(
         onClick = null,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.hrm_history_summary, bpm.size, mean))
+                Text(pluralStringResource(R.plurals.hrm_history_summary, bpm.size, bpm.size, mean))
                 Text(
                     stringResource(R.string.hrm_history_detail, low, high),
                     style = MaterialTheme.typography.bodyMedium,

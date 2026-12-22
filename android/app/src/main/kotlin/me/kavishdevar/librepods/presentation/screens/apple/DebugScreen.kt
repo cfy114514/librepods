@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
@@ -194,7 +195,7 @@ fun DebugScreen(
                                             append("${battery.component} ${battery.status} ${battery.level}\n")
                                         }
                                     }
-                                    is PacketSummary -> stringResource(R.string.debug_hidden, packet.byteCount)
+                                    is PacketSummary -> pluralStringResource(R.plurals.debug_hidden, packet.byteCount, packet.byteCount)
                                     else -> packet.payload.toHexString()
                                 }
                             )

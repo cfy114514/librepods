@@ -181,7 +181,7 @@ class ControlsUiTest {
             }
             val activity = controller.get()
             compose.onNodeWithText(activity.getString(R.string.battery_history_title)).assertIsDisplayed()
-            compose.onNodeWithText(activity.getString(R.string.battery_history_range, 7)).assertIsDisplayed()
+            compose.onNodeWithText(activity.resources.getQuantityString(R.plurals.battery_history_range, 7, 7)).assertIsDisplayed()
             snapshot("device-$system")
             compose.onNodeWithText(activity.getString(R.string.scene_presets_title))
                 .performScrollTo().assertIsDisplayed().performClick()
@@ -219,7 +219,7 @@ class ControlsUiTest {
             }
         }
         val activity = controller.get()
-        compose.onNodeWithText(activity.getString(R.string.hrm_history_summary, 3, 73)).assertIsDisplayed()
+        compose.onNodeWithText(activity.resources.getQuantityString(R.plurals.hrm_history_summary, 3, 3, 73)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.hrm_history_detail, 69, 77)).assertIsDisplayed()
         val clear = activity.getString(R.string.hrm_history_clear)
         compose.onNodeWithText(clear).performClick()

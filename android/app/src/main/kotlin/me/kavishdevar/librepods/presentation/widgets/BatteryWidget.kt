@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.presentation.widgets
 
+import androidx.core.content.edit
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
@@ -90,7 +91,7 @@ class BatteryWidget : DeviceWidget() {
 
         fun showPhone(context: Context, visible: Boolean) {
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                .edit().putBoolean(PHONE_BATTERY, visible).apply()
+                .edit { putBoolean(PHONE_BATTERY, visible) }
             (context.applicationContext as? LibrePodsApplication)?.activeService?.value?.updateWidgets()
         }
 

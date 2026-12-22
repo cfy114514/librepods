@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.activities
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -113,7 +114,7 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 
                         val configs by widgetConfigRepository.widgetConfigs.collectAsState()
                         var failed by remember { mutableStateOf(false) }
-                        var retry by remember { mutableStateOf(0) }
+                        var retry by remember { mutableIntStateOf(0) }
                         var saving by remember { mutableStateOf(false) }
                         LaunchedEffect(configs == null, retry) {
                             if (configs == null) {

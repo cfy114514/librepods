@@ -3,16 +3,19 @@
     <string name="show_battery_history">显示历史电量</string>
     <string name="battery_history_reading">%1$d%% · 报告时间 %2$s</string>
     <string name="battery_history_expiry">超过以下时间隐藏历史读数</string>
-    <string name="battery_history_days">%1$d 天</string>
+    <plurals name="battery_history_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
     <string name="widget_done">完成</string>
     <string name="widget_no_devices">请先配对兼容的耳机，再配置小组件。</string>
     <string name="widget_waiting">正在连接 LibrePods…</string>
     <string name="widget_historical">* 上次报告的电量</string>
     <string name="widget_unknown">暂无近期读数</string>
     <string name="battery_history_title">电量历史</string>
-    <string name="battery_history_range">显示最近 %1$d 天内的读数</string>
+    <plurals name="battery_history_range">
+        <item quantity="other">显示最近 %1$d 天内的读数</item>
+    </plurals>
     <string name="battery_history_today">显示最近 24 小时内的读数</string>
-    <string name="battery_history_day">1 天</string>
     <string name="widget_auto">自动选择</string>
     <string name="widget_auto_detail">优先显示已连接耳机，其次是附近设备和最近的电量记录。</string>
     <string name="widget_read_failed">无法读取小组件设置。</string>

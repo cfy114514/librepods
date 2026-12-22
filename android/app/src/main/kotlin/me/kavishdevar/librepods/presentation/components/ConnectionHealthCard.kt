@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.components
 
+import androidx.compose.runtime.mutableLongStateOf
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun ObservedConnectionHealthCard(
     var report by remember(observer) { mutableStateOf(empty) }
     val refreshing by observer.reading.collectAsState()
     var failedAction by remember(observer) { mutableStateOf(false) }
-    var lastRefresh by remember(observer) { mutableStateOf(-1_000L) }
+    var lastRefresh by remember(observer) { mutableLongStateOf(-1_000L) }
 
     val refresh = observeSamples(observer, lifecycle, 5_000L, enabled = !preview, onStop = { report = empty }, read = {
         val platform = readConnectionHealthPlatform(context)

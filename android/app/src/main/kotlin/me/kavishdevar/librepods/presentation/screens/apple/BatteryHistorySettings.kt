@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,7 +17,7 @@ internal fun BatteryHistorySettings(settings: AppleSettings, update: ((AppleSett
     val range = when {
         !settings.showBatteryHistory -> stringResource(R.string.scene_off)
         settings.batteryHistoryDays == 1 -> stringResource(R.string.battery_history_today)
-        else -> stringResource(R.string.battery_history_range, settings.batteryHistoryDays)
+        else -> pluralStringResource(R.plurals.battery_history_range, settings.batteryHistoryDays, settings.batteryHistoryDays)
     }
     StyledListItem(contentText = title, supportingText = range, onClick = { open = true })
     if (open) AlertDialog(
@@ -34,8 +35,7 @@ internal fun BatteryHistorySettings(settings: AppleSettings, update: ((AppleSett
                         FilterChip(selected = days == settings.batteryHistoryDays,
                             onClick = { update { it.copy(batteryHistoryDays = days) } },
                             label = {
-                                Text(if (days == 1) stringResource(R.string.battery_history_day)
-                                    else stringResource(R.string.battery_history_days, days))
+                                Text(pluralStringResource(R.plurals.battery_history_days, days, days))
                             })
                     }
                 }

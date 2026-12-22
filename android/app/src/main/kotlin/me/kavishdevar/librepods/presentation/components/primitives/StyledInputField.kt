@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.updateTransition
@@ -138,7 +139,7 @@ fun StyledInputField(
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                                             modifier = Modifier
-                                                .offset(y = yOffset)
+                                                .offset { IntOffset(0, yOffset.roundToPx()) }
                                         )
 
                                         innerTextField()

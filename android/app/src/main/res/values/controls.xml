@@ -46,7 +46,10 @@
     <string name="debug_send">Send packet</string>
     <string name="debug_sent">Sent</string>
     <string name="debug_failed">Couldn’t send packet</string>
-    <string name="debug_hidden">Payload hidden · %1$d bytes</string>
+    <plurals name="debug_hidden">
+        <item quantity="one">Payload hidden · %1$d byte</item>
+        <item quantity="other">Payload hidden · %1$d bytes</item>
+    </plurals>
     <string name="recorder_active">Recording audio</string>
     <string name="recorder_stop">Stop recording</string>
     <string name="recorder_start">Start recording</string>
@@ -99,8 +102,14 @@
     <string name="hrm_start">Start heart rate monitoring</string>
     <string name="hrm_stop">Stop heart rate monitoring</string>
     <string name="hrm_keep">Save heart rate on this phone</string>
-    <string name="hrm_keep_description">Keep the latest %1$d readings for these AirPods. Monitoring and Health Connect are controlled separately.</string>
-    <string name="hrm_history_summary">%1$d readings · Average %2$d bpm</string>
+    <plurals name="hrm_keep_description">
+        <item quantity="one">Keep the latest %1$d reading for these AirPods. Monitoring and Health Connect are controlled separately.</item>
+        <item quantity="other">Keep the latest %1$d readings for these AirPods. Monitoring and Health Connect are controlled separately.</item>
+    </plurals>
+    <plurals name="hrm_history_summary">
+        <item quantity="one">%1$d reading · Average %2$d bpm</item>
+        <item quantity="other">%1$d readings · Average %2$d bpm</item>
+    </plurals>
     <string name="hrm_history_detail">Low %1$d · High %2$d bpm</string>
     <string name="hrm_history_empty">No readings saved for these AirPods yet</string>
     <string name="hrm_history_unavailable">Unable to read local heart rate history</string>

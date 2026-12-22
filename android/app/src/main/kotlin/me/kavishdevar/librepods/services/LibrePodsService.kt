@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.services
 
+import androidx.core.content.edit
 import me.kavishdevar.librepods.timer.runTimerTask
 import me.kavishdevar.librepods.timer.observeTimer
 import me.kavishdevar.librepods.billing.BillingManager
@@ -164,7 +165,7 @@ class LibrePodsService: Service() {
                     val before = history.counter
                     val opening = history.observe(report, both)
                     if (before != history.counter && boot != null) {
-                        checkpoint.edit().putString(key, history.counter?.let { "$boot:$it" }).apply()
+                        checkpoint.edit { putString(key, history.counter?.let { "$boot:$it" }) }
                     }
                     withContext(Dispatchers.Main.immediate) {
                         if (devices.value[device.macAddress] !== device || report != device.state.value.lidReport) return@withContext

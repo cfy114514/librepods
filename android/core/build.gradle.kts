@@ -61,7 +61,7 @@ dependencies {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
 }
 
 val nativeTestDir = rootProject.layout.projectDirectory.dir("app/build/rust/host/libraries")
