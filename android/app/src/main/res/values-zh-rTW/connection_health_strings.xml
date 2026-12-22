@@ -49,4 +49,23 @@
     <string name="connection_health_refresh">重新整理狀態</string>
     <string name="connection_health_refreshing">正在檢查…</string>
     <string name="connection_health_action_failed">無法開啟該頁面。請手動開啟對應的 Android 設定。</string>
+    <string name="support_title">連線診斷</string>
+    <string name="support_description">未連接耳機時也能檢查藍牙與背景服務狀態。</string>
+    <string name="support_permission">請在應用程式設定中允許存取附近裝置，然後重新整理。</string>
+    <string name="support_bluetooth">開啟藍牙並連接 AirPods 後重新整理。</string>
+    <string name="support_storage">無法載入或儲存設定，請返回裝置清單再試一次。</string>
+    <string name="support_service">耳機服務已停止。啟動服務並連接耳機後，請重新整理狀態。</string>
+    <string name="support_service_start">啟動耳機服務</string>
+    <string name="support_scan_retry">系統已暫停藍牙掃描，LibrePods 會在一分鐘內自動重試。</string>
+    <string name="support_scan_unavailable">無法掃描藍牙裝置，請檢查附近裝置權限與藍牙設定。</string>
+    <string name="support_reconnect">目前沒有可用的控制連線。請在系統藍牙設定中連接 AirPods 並開啟媒體音訊，然後重新整理。</string>
+    <string name="support_waiting">控制通道已開啟，正在等待耳機回應。稍後重新整理，若仍無資料請在藍牙設定中重新連接。</string>
+    <string name="support_receiving">已收到耳機控制資料。媒體和通話連線狀態請分別查看下方記錄。</string>
+    <string name="support_unknown">部分連線狀態尚未回報，請重新連接後重新整理。</string>
+    <string name="support_device">裝置 %1$d</string>
+    <string name="support_preview">報告預覽</string>
+    <string name="support_privacy">檔案只包含下方文字。不會匯出裝置名稱、位址、序號、音訊、健康資料或封包內容。</string>
+    <string name="support_save">儲存報告</string>
+    <string name="support_saved">報告已儲存</string>
+    <string name="support_failed">操作未完成，請再試一次。</string>
 </resources>

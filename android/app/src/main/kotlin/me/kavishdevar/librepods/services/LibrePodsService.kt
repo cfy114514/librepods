@@ -502,6 +502,7 @@ class LibrePodsService: Service() {
 
     private val _bluetoothEnabled = MutableStateFlow(false)
     internal val bluetoothEnabled = _bluetoothEnabled.asStateFlow()
+    internal fun scanStatus() = bleManager.scanStatus()
     private val deviceSaves = me.kavishdevar.librepods.repository.DeviceSaves {
         Log.w(TAG, "Unable to save device settings", it)
     }

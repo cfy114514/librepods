@@ -1,5 +1,9 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingScreen
+import me.kavishdevar.librepods.presentation.screens.settings.SupportReport
+import me.kavishdevar.librepods.data.HealthBackgroundPolicy
+import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.core.devices.CameraGesture
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextReplacement
@@ -384,6 +388,27 @@ class ControlsUiTest {
         node(R.string.sleep_timer_cancel).performScrollTo().performClick()
         compose.runOnIdle { assertNull(active.value) }
         node(R.string.sleep_timer_cancel).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")
+    fun supportReportWorksWithoutAServiceAndExportsOnlyAfterReview() {
+        val report = SupportReport(37, true, true, true, HealthBackgroundPolicy.UNKNOWN, false,
+            null, LoadStatus.READY, emptyList())
+        var saved: String? = null
+        var starts = 0
+        render {
+            TroubleshootingScreen(report, false, false, false, null, {}, {}, { starts++ }) { saved = it }
+        }
+        val activity = controller.get()
+        compose.onNodeWithText(activity.getString(R.string.support_service)).assertIsDisplayed()
+        assertEquals(0, starts)
+        assertNull(saved)
+        compose.onNodeWithText(activity.getString(R.string.support_service_start)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, starts) }
+        compose.onNodeWithText(report.text()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.support_save)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(report.text(), saved) }
     }
 
     @Test fun batteryWidgetCanReturnToAutomaticAfterThePinnedDeviceIsGone() {

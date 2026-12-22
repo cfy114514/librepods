@@ -49,4 +49,23 @@
     <string name="connection_health_refresh">Refresh status</string>
     <string name="connection_health_refreshing">Checking…</string>
     <string name="connection_health_action_failed">Could not open that screen. Open the corresponding Android settings manually.</string>
+    <string name="support_title">Connection diagnostics</string>
+    <string name="support_description">Check Bluetooth and the accessory service even when no AirPods are connected.</string>
+    <string name="support_permission">Allow nearby devices in app settings, then refresh.</string>
+    <string name="support_bluetooth">Turn on Bluetooth and connect your AirPods before refreshing.</string>
+    <string name="support_storage">There was a problem loading or saving settings. Go back to the device list and try again.</string>
+    <string name="support_service">The accessory service is stopped. Start it and refresh after connecting.</string>
+    <string name="support_service_start">Start accessory service</string>
+    <string name="support_scan_retry">Android paused the Bluetooth scan. LibrePods will retry automatically within a minute.</string>
+    <string name="support_scan_unavailable">Bluetooth scanning is unavailable. Check nearby devices access and Bluetooth settings.</string>
+    <string name="support_reconnect">No control connection is active. Connect your AirPods for media audio in Android, then refresh.</string>
+    <string name="support_waiting">The control channel is open. Wait for an AirPods response and refresh. If this persists, reconnect in Bluetooth settings.</string>
+    <string name="support_receiving">Control data has arrived. Check the separate media and call connections below.</string>
+    <string name="support_unknown">Some connection states have not been reported. Refresh after reconnecting for the latest readings.</string>
+    <string name="support_device">Device %1$d</string>
+    <string name="support_preview">Report preview</string>
+    <string name="support_privacy">The file contains only the text shown below. Device names, addresses, serial numbers, audio, health readings and packet contents are excluded.</string>
+    <string name="support_save">Save report</string>
+    <string name="support_saved">Report saved</string>
+    <string name="support_failed">The action could not be completed. Try again.</string>
 </resources>

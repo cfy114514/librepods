@@ -77,6 +77,16 @@ class BLEManager(
     private var immediate = false
     private var restart: Job? = null
 
+    enum class ScanStatus { STOPPED, LISTENING, RETRYING, UNAVAILABLE }
+
+    /** A registered callback says nothing about whether any particular accessory was seen. */
+    @Synchronized fun scanStatus(): ScanStatus = when {
+        !requested || !scope.isActive -> ScanStatus.STOPPED
+        current != null -> ScanStatus.LISTENING
+        restart?.isActive == true -> ScanStatus.RETRYING
+        else -> ScanStatus.UNAVAILABLE
+    }
+
     private fun scheduleRestart(waitMillis: Long) {
         restart?.cancel()
         restart = scope.launch {

@@ -161,7 +161,7 @@ fun ConnectionHealthCard(
     }
 }
 
-private fun healthTitle(kind: HealthRowKind): Int = when (kind) {
+internal fun healthTitle(kind: HealthRowKind): Int = when (kind) {
     HealthRowKind.MEDIA -> R.string.connection_health_media
     HealthRowKind.CALLS -> R.string.connection_health_calls
     HealthRowKind.CONTROL -> R.string.connection_health_control
@@ -175,7 +175,7 @@ private fun healthProfileState(state: HealthProfileState): Int = healthStatus(wh
     HealthProfileState.DISCONNECTING -> HealthStatus.DISCONNECTING
 })
 
-private fun healthStatus(status: HealthStatus): Int = when (status) {
+internal fun healthStatus(status: HealthStatus): Int = when (status) {
     HealthStatus.NO_DEVICE -> R.string.connection_health_no_device
     HealthStatus.PERMISSION_REQUIRED -> R.string.connection_health_permission
     HealthStatus.BLUETOOTH_OFF -> R.string.connection_health_bluetooth_off

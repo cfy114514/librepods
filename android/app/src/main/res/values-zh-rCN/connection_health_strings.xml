@@ -49,4 +49,23 @@
     <string name="connection_health_refresh">刷新状态</string>
     <string name="connection_health_refreshing">正在检查…</string>
     <string name="connection_health_action_failed">无法打开该页面。请手动打开相应的 Android 设置。</string>
+    <string name="support_title">连接诊断</string>
+    <string name="support_description">未连接耳机时也能检查蓝牙和后台服务状态。</string>
+    <string name="support_permission">请在应用设置中允许访问附近设备，然后刷新。</string>
+    <string name="support_bluetooth">打开蓝牙并连接 AirPods 后刷新。</string>
+    <string name="support_storage">无法加载或保存设置，请返回设备列表重试。</string>
+    <string name="support_service">耳机服务已停止。启动服务并连接耳机后，请刷新状态。</string>
+    <string name="support_service_start">启动耳机服务</string>
+    <string name="support_scan_retry">系统已暂停蓝牙扫描，LibrePods 会在一分钟内自动重试。</string>
+    <string name="support_scan_unavailable">蓝牙扫描不可用，请检查附近设备权限和蓝牙设置。</string>
+    <string name="support_reconnect">目前没有可用的控制连接。请在系统蓝牙设置中连接 AirPods 并开启媒体音频，然后刷新。</string>
+    <string name="support_waiting">控制通道已打开，正在等待耳机回报。稍后刷新，若仍无数据请在蓝牙设置中重新连接。</string>
+    <string name="support_receiving">已收到耳机控制数据。媒体和通话连接状态请分别查看下方记录。</string>
+    <string name="support_unknown">部分连接状态尚未上报，请重新连接后刷新。</string>
+    <string name="support_device">设备 %1$d</string>
+    <string name="support_preview">报告预览</string>
+    <string name="support_privacy">文件只包含下方文字。不会导出设备名称、地址、序列号、音频、健康数据或报文内容。</string>
+    <string name="support_save">保存报告</string>
+    <string name="support_saved">报告已保存</string>
+    <string name="support_failed">操作未完成，请重试。</string>
 </resources>

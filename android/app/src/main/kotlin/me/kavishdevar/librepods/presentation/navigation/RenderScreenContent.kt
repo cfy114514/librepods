@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.navigation
 
+import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
@@ -185,6 +186,8 @@ fun RenderScreenContent(
         is Screen.LiveListen -> LiveListenScreen(screen.initialDevice, devices, navigateBack)
         is Screen.LiveTranslation -> LiveTranslationScreen(screen.initialDevice, devices, navigateBack)
 
+        Screen.Troubleshooting -> TroubleshootingRoute(navigateBack)
+
         Screen.AppSettings -> {
             val factory = viewModelFactory {
                 initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
@@ -195,6 +198,7 @@ fun RenderScreenContent(
                 viewModel = appSettingsViewModel,
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase,
+                navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
                 navigateToLiveListen = { navigate(Screen.LiveListen()) },
                 navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
