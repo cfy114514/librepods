@@ -101,12 +101,7 @@ fun RenderScreenContent(
 
     when (screen) {
         Screen.Onboarding -> {
-            OnboardingScreen {
-                onboardingComplete()
-//                if (showReleaseNotes) navigate(Screen.ReleaseNotes) else
-                navigate(Screen.DeviceList)
-                backStack.remove(screen)
-            }
+            OnboardingScreen { onboardingComplete() }
         }
 
         Screen.DeviceList -> {

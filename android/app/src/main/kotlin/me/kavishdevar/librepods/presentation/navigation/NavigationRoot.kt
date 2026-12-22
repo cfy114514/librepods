@@ -30,24 +30,25 @@ fun NavigationRoot(
 ) {
     val devices by devicesState
 
-    val backStack = rememberScreenNavBackStack(
-        when {
-            showOnboarding -> Screen.Onboarding
-//            showReleaseNotes -> Screen.ReleaseNotes // disabled until I figure out better way to present updates WITH NEW CONFIGS so users don't have to go to settings and find out what's new
-            else -> Screen.DeviceList
-        }
-    )
+    val backStack = rememberScreenNavBackStack(if (showOnboarding) Screen.Onboarding else Screen.DeviceList)
 
-    val connectedDevice = devices.values.firstOrNull { it.connectionState.collectAsState().value == ConnectionState.CONNECTED }
+    // Permission changes can also happen while the activity is stopped or being restored.
+    LaunchedEffect(showOnboarding) {
+        if (showOnboarding != (backStack.firstOrNull() == Screen.Onboarding)) {
+            backStack.clear()
+            backStack.add(if (showOnboarding) Screen.Onboarding else Screen.DeviceList)
+        }
+    }
+
+    val connectedDevice = devices.values.filter {
+        it.connectionState.collectAsState().value == ConnectionState.CONNECTED
+    }.singleOrNull()
 
     LaunchedEffect(connectedDevice) {
-        if (connectedDevice != null && !showReleaseNotes) {
-            val targetScreen = when (connectedDevice) {
-                is AppleDevice -> Screen.AppleScreen(connectedDevice.macAddress)
-            }
-
-            if (targetScreen !in backStack) {
-                backStack.add(targetScreen)
+        if (connectedDevice != null && !showOnboarding && !showReleaseNotes &&
+            backStack.singleOrNull() == Screen.DeviceList) {
+            when (connectedDevice) {
+                is AppleDevice -> backStack.add(Screen.AppleScreen(connectedDevice.macAddress))
             }
         }
     }

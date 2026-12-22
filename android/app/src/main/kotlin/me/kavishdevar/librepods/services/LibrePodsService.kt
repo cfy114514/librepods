@@ -1,13 +1,5 @@
 package me.kavishdevar.librepods.services
 
-import me.kavishdevar.librepods.core.devices.CallGestures
-import me.kavishdevar.librepods.core.devices.BaseCapability
-import me.kavishdevar.librepods.data.ListeningTarget
-import me.kavishdevar.librepods.data.listeningTarget
-import me.kavishdevar.librepods.data.tileTarget
-import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
-import me.kavishdevar.librepods.presentation.widgets.listeningLabel
-import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -16,19 +8,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothProfile
-import android.os.SystemClock
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.withContext
-import me.kavishdevar.librepods.core.devices.LidHistory
-import me.kavishdevar.librepods.core.devices.listeningLevel
-import me.kavishdevar.librepods.core.devices.isUsable
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.le.ScanSettings
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -37,10 +20,10 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.BatteryManager
-import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
+import android.os.SystemClock
 import android.os.ext.SdkExtensions
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -54,20 +37,26 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
+import java.time.ZoneOffset
+import kotlin.collections.getOrNull
+import kotlin.time.Duration
+import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.LibrePodsApplication
-import me.kavishdevar.librepods.data.WidgetDevice
-import me.kavishdevar.librepods.data.widgetTarget
-import kotlinx.coroutines.channels.Channel
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.EldDecoder
 import me.kavishdevar.librepods.audio.WavWriter
@@ -82,39 +71,44 @@ import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.CallGestures
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
+import me.kavishdevar.librepods.core.devices.LidHistory
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
+import me.kavishdevar.librepods.core.devices.isUsable
+import me.kavishdevar.librepods.core.devices.listeningLevel
 import me.kavishdevar.librepods.core.utils.redactMac
+import me.kavishdevar.librepods.data.ListeningTarget
+import me.kavishdevar.librepods.data.WidgetDevice
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
+import me.kavishdevar.librepods.data.listeningTarget
+import me.kavishdevar.librepods.data.tileTarget
+import me.kavishdevar.librepods.data.widgetTarget
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
+import me.kavishdevar.librepods.presentation.widgets.listeningIcon
+import me.kavishdevar.librepods.presentation.widgets.listeningLabel
 import me.kavishdevar.librepods.utils.MediaController
 import me.kavishdevar.librepods.utils.calculateLevel
-import java.time.ZoneOffset
-import kotlin.collections.getOrNull
-import kotlin.time.Duration
-import kotlin.time.toJavaInstant
 
 private const val TAG = "LibrePodsService"
 
 @SuppressLint("MissingPermission")
 class LibrePodsService: Service() {
-    inner class LocalBinder : Binder() {
-        fun getService(): LibrePodsService = this@LibrePodsService
-    }
-
-    private val binder = LocalBinder()
+    private var started = false
 
     // Window ownership is confined to the main thread. Other devices cannot dismiss or repaint it.
     private var cardOwner: AppleDevice? = null
@@ -236,8 +230,8 @@ class LibrePodsService: Service() {
             context = this,
             scope = serviceCoroutineScope,
 
-            scanMode = ScanSettings.SCAN_MODE_BALANCED,
-            reportDelay = 500L,
+            scanMode = appDataRepository.settings.value.bleScanMode,
+            reportDelay = appDataRepository.settings.value.bleReportDelay,
 
             getDevices = { devices.value },
 
@@ -395,6 +389,22 @@ class LibrePodsService: Service() {
     override fun onCreate() {
         super.onCreate()
 
+        if (!hasBluetoothAccess() || !startForegroundNotification()) {
+            stopSelf()
+            return
+        }
+        serviceCoroutineScope.launch(Dispatchers.Main.immediate) {
+            if (!appDataRepository.awaitInitialized() || !appDataRepository.state.value.hasCompletedOnboarding ||
+                !hasBluetoothAccess()) {
+                stopSelf()
+                return@launch
+            }
+            startMonitoring()
+        }
+    }
+
+    private fun startMonitoring() {
+        started = true
         (application as LibrePodsApplication).activeService.value = this
         serviceCoroutineScope.launch {
             for (request in widgetRefresh) {
@@ -411,10 +421,6 @@ class LibrePodsService: Service() {
 
         registerBluetoothReceivers()
 
-        loadDevices()
-
-        bleManager.start()
-
         MediaController.initialize(
             audioManager = getSystemService(AudioManager::class.java),
             sharedPreferences = getSharedPreferences("settings", MODE_PRIVATE),
@@ -424,12 +430,13 @@ class LibrePodsService: Service() {
             }
         )
 
+        loadDevices()
+        bleManager.start()
         observeCalls()
-        startForegroundNotification()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent != null) {
+        if (started && intent != null) {
             when (intent.action) {
                 LibrePodsIntents.ACTION_CONNECT -> {
                     val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { runCatching { MacAddress(it) }.getOrNull() }
@@ -464,8 +471,10 @@ class LibrePodsService: Service() {
         (application as LibrePodsApplication).activeService.compareAndSet(this, null)
         observeCalls(false)
         widgetRefresh.close()
-        unregisterBluetoothReceivers()
-        bleManager.stop()
+        if (started) {
+            unregisterBluetoothReceivers()
+            bleManager.stop()
+        }
         cardOwner?.let(::closeCard)
         islandOwner?.let(::closeIsland)
         pendingResume.clear()
@@ -474,7 +483,7 @@ class LibrePodsService: Service() {
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder? = null
 
     private fun onDeviceConnected(bluetoothDevice: BluetoothDevice) {
         if (devices.value[MacAddress(bluetoothDevice.address)]?.connectionState?.value == ConnectionState.CONNECTED) {
@@ -1166,11 +1175,11 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun startForegroundNotification() {
+    private fun startForegroundNotification(): Boolean {
         val disconnectedNotificationChannel = NotificationChannel(
             "foreground_service_status",
             getString(R.string.foreground_service_status),
-            NotificationManager.IMPORTANCE_NONE
+            NotificationManager.IMPORTANCE_LOW
         )
 
         val hrmAlertChannel = NotificationChannel(
@@ -1201,10 +1210,12 @@ class LibrePodsService: Service() {
             .setContentIntent(pendingIntentNotifDisable).setCategory(Notification.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW).setOngoing(true).build()
 
-        try {
+        return try {
             startForeground(1, notification)
-        } catch (e: Exception) {
-            e.printStackTrace()
+            true
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Foreground service not permitted", e)
+            false
         }
     }
 

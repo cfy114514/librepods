@@ -3,4 +3,9 @@
     <string name="listening_tile_description">%1$s · %2$s</string>
     <string name="listening_widget_selected">%1$s · 已選取%2$s</string>
     <string name="listening_not_supported">此裝置不支援聆聽模式</string>
+    <string name="storage_load_failed">暫時無法讀取設定，已儲存的資料未變更。</string>
+    <string name="storage_save_failed">最新變更尚未儲存，請在關閉 LibrePods 前重試。</string>
+    <string name="storage_retry">重試</string>
+    <string name="service_start_failed">無法啟動藍牙服務，請檢查「附近裝置」權限後重試。</string>
+    <string name="widget_setup_required">開啟 LibrePods 完成設定</string>
 </resources>

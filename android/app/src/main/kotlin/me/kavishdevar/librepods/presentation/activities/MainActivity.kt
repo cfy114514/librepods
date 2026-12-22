@@ -18,50 +18,50 @@
 
 package me.kavishdevar.librepods.presentation.activities
 
-//import dagger.hilt.android.AndroidEntryPoint
 import android.app.Activity
-import android.content.BroadcastReceiver
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.hardware.display.DisplayManager
 import android.os.Bundle
-import android.os.IBinder
-import android.util.Log
 import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.google.android.play.core.review.ReviewManagerFactory
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.data.app.NightTheme
+import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
-import me.kavishdevar.librepods.repository.AppDataRepository
-import me.kavishdevar.librepods.services.LibrePodsService
+import me.kavishdevar.librepods.repository.LoadStatus
+import me.kavishdevar.librepods.services.hasBluetoothAccess
+import me.kavishdevar.librepods.services.startAccessoryService
 import me.kavishdevar.librepods.utils.XposedState
-import kotlin.time.Duration.Companion.hours
-
-private lateinit var serviceConnection: ServiceConnection
-private lateinit var connectionStatusReceiver: BroadcastReceiver
-//lateinit var testReviewReceiver: BroadcastReceiver
 
 class MainActivity: ComponentActivity() {
     companion object {
@@ -96,20 +96,12 @@ class MainActivity: ComponentActivity() {
                 WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
             }
 
-            LaunchedEffect(settings.swipeAnywhereForBack) {
-                if (settings.useHighestRefreshRate) {
-                    val display = getSystemService(DisplayManager::class.java)
-                        .getDisplay(Display.DEFAULT_DISPLAY)
-
-                    val highest = display.supportedModes
-                        .maxByOrNull { it.refreshRate }
-
-                    highest?.let {
-                        window.attributes = window.attributes.apply {
-                            preferredRefreshRate = it.refreshRate
-                        }
-                    }
-                }
+            LaunchedEffect(settings.useHighestRefreshRate) {
+                val preferred = if (settings.useHighestRefreshRate) {
+                    getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+                        ?.supportedModes?.maxOfOrNull { it.refreshRate }
+                } else null
+                window.attributes = window.attributes.apply { preferredRefreshRate = preferred ?: 0f }
             }
 
             CompositionLocalProvider(
@@ -133,40 +125,42 @@ class MainActivity: ComponentActivity() {
                     fontSettings = settings.fontSettings,
                     darkTheme = darkTheme
                 ) {
-//                For demo screenshots
-//                val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-//                windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-//                windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
-
-                    Main()
+                    val status by appDataRepository.status.collectAsState()
+                    when (status) {
+                        LoadStatus.READY -> Main()
+                        LoadStatus.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                        LoadStatus.FAILED -> RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
+                    }
                 }
             }
         }
     }
 
-    override fun onDestroy() {
-        if (::serviceConnection.isInitialized) try {
-            unbindService(serviceConnection)
-            Log.d("MainActivity", "Unbound service")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unbinding service: $e")
+}
+
+@Composable
+private fun RetryDialog(message: Int, retry: () -> Unit, dismiss: (() -> Unit)? = null) {
+    AlertDialog(
+        onDismissRequest = { dismiss?.invoke() },
+        text = { Text(stringResource(message)) },
+        confirmButton = {
+            TextButton(onClick = retry) { Text(stringResource(R.string.storage_retry)) }
+        },
+        dismissButton = {
+            if (dismiss != null) TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         }
-        if (::connectionStatusReceiver.isInitialized) try {
-            unregisterReceiver(connectionStatusReceiver)
-            Log.d("MainActivity", "Unregistered receiver")
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Error while unregistering receiver: $e")
-        }
-        super.onDestroy()
-    }
+    )
 }
 
 @Composable
 fun Main() {
     val context = LocalContext.current
-    val librepodsService = remember { mutableStateOf<LibrePodsService?>(null) }
+    val app = context.applicationContext as LibrePodsApplication
+    val service by app.activeService.collectAsState()
 
-    val appDataRepository: AppDataRepository = (LocalContext.current.applicationContext as LibrePodsApplication).appDataRepository
+    val appDataRepository = app.appDataRepository
     val appState by appDataRepository.state.collectAsState()
 
     LaunchedEffect(Unit) {
@@ -192,70 +186,33 @@ fun Main() {
         }
     }
 
-    val onboardingComplete = appState.hasCompletedOnboarding
+    var hasAccess by remember { mutableStateOf(context.hasBluetoothAccess()) }
+    var startupFailed by remember { mutableStateOf(false) }
+    val onboardingComplete = appState.hasCompletedOnboarding && hasAccess
+    LifecycleResumeEffect(appState.hasCompletedOnboarding) {
+        hasAccess = context.hasBluetoothAccess()
+        startupFailed = appState.hasCompletedOnboarding && hasAccess && !context.startAccessoryService()
+        onPauseOrDispose { }
+    }
+
+    val saveFailed by appDataRepository.saveFailed.collectAsState()
+    var dismissed by remember(saveFailed) { mutableStateOf(false) }
+    if (saveFailed && !dismissed) {
+        RetryDialog(R.string.storage_save_failed, appDataRepository::retry) { dismissed = true }
+    } else if (startupFailed && service == null) {
+        RetryDialog(R.string.service_start_failed, { startupFailed = !context.startAccessoryService() }) {
+            startupFailed = false
+        }
+    }
 
     val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
     val lastVersionShown = appState.lastVersionShown
 
     val releaseNotesShown = lastVersionShown == currentVersion
 
-    val devicesState = remember(librepodsService.value) {
-        librepodsService.value?.devices ?: MutableStateFlow(emptyMap())
+    val devicesState = remember(service) {
+        service?.devices ?: MutableStateFlow(emptyMap())
     }.collectAsState()
-
-    DisposableEffect(onboardingComplete) {
-        if (!onboardingComplete) {
-            onDispose { }
-        } else {
-            val connection = object : ServiceConnection {
-                override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                    val binder = service as LibrePodsService.LocalBinder
-                    librepodsService.value = binder.getService()
-                }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    librepodsService.value = null
-                }
-            }
-
-            context.startForegroundService(Intent(context, LibrePodsService::class.java))
-
-            context.bindService(
-                Intent(context, LibrePodsService::class.java),
-                connection,
-                Context.BIND_AUTO_CREATE
-            )
-
-            onDispose {
-                try {
-                    context.unbindService(connection)
-                } catch(e: Exception) {
-                    Log.w("Main", "Error while unbinding service: $e")
-                }
-            }
-        }
-    }
-
-    fun bindService() {
-        context.startForegroundService(Intent(context, LibrePodsService::class.java))
-        serviceConnection = object: ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-                val binder = service as LibrePodsService.LocalBinder
-                val service = binder.getService()
-                librepodsService.value = service
-            }
-
-            override fun onServiceDisconnected(name: ComponentName?) {
-                librepodsService.value = null
-            }
-        }
-
-        context.bindService(
-            Intent(context, LibrePodsService::class.java),
-            serviceConnection,
-            Context.BIND_AUTO_CREATE
-        )
-    }
 
     NavigationRoot(
         showReleaseNotes = !releaseNotesShown,
@@ -269,7 +226,7 @@ fun Main() {
             appDataRepository.updateState {
                 it.copy(hasCompletedOnboarding = true)
             }
-            bindService()
+            hasAccess = context.hasBluetoothAccess()
         },
         devicesState = devicesState
     )

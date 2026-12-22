@@ -3,4 +3,9 @@
     <string name="listening_tile_description">%1$s · %2$s</string>
     <string name="listening_widget_selected">%1$s · %2$s selected</string>
     <string name="listening_not_supported">Listening modes unavailable</string>
+    <string name="storage_load_failed">Couldn’t load your settings. Your saved data has been left untouched.</string>
+    <string name="storage_save_failed">Your latest changes couldn’t be saved. Retry before closing LibrePods.</string>
+    <string name="storage_retry">Retry</string>
+    <string name="service_start_failed">Couldn’t start the Bluetooth service. Check Nearby devices permission and try again.</string>
+    <string name="widget_setup_required">Open LibrePods to finish setup</string>
 </resources>

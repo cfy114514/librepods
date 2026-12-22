@@ -1,7 +1,5 @@
 package me.kavishdevar.librepods
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import me.kavishdevar.librepods.services.LibrePodsService
 import android.app.Application
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
@@ -14,8 +12,9 @@ import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.billing.BillingProviderFactory
 import me.kavishdevar.librepods.core.utils.GestureFeedback
@@ -25,9 +24,11 @@ import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.AppleRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
+import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.repository.WidgetConfigRepository
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
+import me.kavishdevar.librepods.services.LibrePodsService
 import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
@@ -61,6 +62,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
+        super<Application>.onCreate()
         System.loadLibrary("hiddenapi")
 
         database = Room.databaseBuilder(
@@ -70,10 +72,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         ).build()
 
         XposedServiceHelper.registerListener(this)
-
-        runBlocking(Dispatchers.IO) {
-            appDataRepository.awaitInitialized()
-        }
 
         islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
         proximityCardWindow = ProximityCardWindow(applicationContext, appDataRepository.settings.value)
@@ -98,14 +96,17 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
         GestureFeedback.init(this)
 
-        super<Application>.onCreate()
+        scope.launch {
+            appDataRepository.status.first { it == LoadStatus.READY }
+            BillingManager.provider.queryPurchases()
+        }
         me.kavishdevar.librepods.shortcuts.StemShortcutDispatcher.initialize(this)
 
     }
 
     override fun onResume(owner: LifecycleOwner) {
         activeService.value?.observeCalls()
-        BillingManager.provider.queryPurchases()
+        if (appDataRepository.status.value == LoadStatus.READY) BillingManager.provider.queryPurchases()
         XposedState.isAvailable = XposedServiceHolder.service != null
         XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
     }

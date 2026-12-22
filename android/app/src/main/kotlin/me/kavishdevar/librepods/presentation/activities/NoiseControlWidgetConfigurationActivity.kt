@@ -1,14 +1,9 @@
 package me.kavishdevar.librepods.presentation.activities
 
 import android.appwidget.AppWidgetManager
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.ServiceConnection
 import android.os.Bundle
-import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -20,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -29,65 +26,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
-import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
-import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
-import me.kavishdevar.librepods.database.widget.WidgetConfigEntity
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.NightTheme
+import me.kavishdevar.librepods.database.widget.WidgetConfigEntity
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
-import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
-import me.kavishdevar.librepods.services.LibrePodsService
+import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
+import me.kavishdevar.librepods.repository.LoadStatus
+import me.kavishdevar.librepods.services.startAccessoryService
 
 class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
-    private var service by mutableStateOf<LibrePodsService?>(null)
-    private var bound = false
-
-    private val serviceConnection = object: ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            service = (binder as LibrePodsService.LocalBinder).getService()
-
-        }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            service = null
-        }
-    }
-
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
     val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
     val widgetConfigRepository by lazy { (application as LibrePodsApplication).widgetConfigRepository }
-
-    override fun onStart() {
-        Intent(this, LibrePodsService::class.java).also { intent ->
-            if (!isFinishing) bound = bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-        }
-        super.onStart()
-    }
-
-    override fun onStop() {
-        if (bound) {
-            unbindService(serviceConnection)
-            bound = false
-        }
-        super.onStop()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,6 +81,13 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
 
         setContent {
             val settings by appDataRepository.settings.collectAsState()
+            val status by appDataRepository.status.collectAsState()
+            val service by (application as LibrePodsApplication).activeService.collectAsState()
+            var needsSetup by remember { mutableStateOf(false) }
+            LifecycleResumeEffect(status) {
+                needsSetup = status != LoadStatus.LOADING && !startAccessoryService()
+                onPauseOrDispose { }
+            }
 
             val darkTheme = when (settings.nightMode) {
                 NightTheme.Dark -> true
@@ -156,7 +134,11 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
                             }
                         )
                     } ?: run {
-                        Text(
+                        if (needsSetup) {
+                            StyledButton(onClick = {
+                                startActivity(Intent(this@NoiseControlWidgetConfigurationActivity, MainActivity::class.java))
+                            }) { Text(stringResource(R.string.widget_setup_required)) }
+                        } else Text(
                             text = stringResource(R.string.widget_waiting),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
