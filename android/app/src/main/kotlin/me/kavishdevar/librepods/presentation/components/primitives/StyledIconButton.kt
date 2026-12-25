@@ -89,10 +89,11 @@ fun StyledIconButton(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val click = materialClick(onClick, enabled)
             when (materialButtonStyle) {
                 MaterialButtonStyle.Tonal -> {
                     FilledTonalIconButton(
-                        onClick = onClick,
+                        onClick = click,
                         enabled = enabled,
                         modifier = Modifier.size(52.dp)
                     ) {
@@ -101,7 +102,7 @@ fun StyledIconButton(
                 }
                 MaterialButtonStyle.Filled -> {
                     FilledIconButton(
-                        onClick = onClick,
+                        onClick = click,
                         enabled = enabled,
                         modifier = Modifier.size(52.dp)
                     ) {
@@ -110,7 +111,7 @@ fun StyledIconButton(
                 }
                 MaterialButtonStyle.Outlined -> {
                     OutlinedIconButton(
-                        onClick = onClick,
+                        onClick = click,
                         enabled = enabled,
                         modifier = Modifier.size(52.dp)
                     ) {
@@ -119,7 +120,7 @@ fun StyledIconButton(
                 }
                 MaterialButtonStyle.Normal -> {
                     IconButton(
-                        onClick = onClick,
+                        onClick = click,
                         enabled = enabled,
                         modifier = Modifier.size(52.dp)
                     ) {

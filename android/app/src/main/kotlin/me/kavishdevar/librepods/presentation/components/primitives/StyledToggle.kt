@@ -54,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -201,6 +203,13 @@ private fun StyledToggleContent(
     val m3eEnabled = design.system == DesignSystem.Material
 
     if (m3eEnabled) {
+        val haptics = LocalHapticFeedback.current
+        val change: (Boolean) -> Unit = { next ->
+            if (enabled && next != currentChecked) {
+                haptics.performHapticFeedback(if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onCheckedChange(next)
+            }
+        }
         val defaultShape = when {
             count == 1 -> RoundedCornerShape(24.dp)
 
@@ -228,11 +237,11 @@ private fun StyledToggleContent(
                     selectedShape = RoundedCornerShape(24.dp),
                     hoveredShape = RoundedCornerShape(24.dp),
                 ),
-                onClick = { onCheckedChange(!currentChecked) },
+                onClick = { change(!currentChecked) },
                 trailingContent = {
                     Switch(
                         checked = currentChecked,
-                        onCheckedChange = onCheckedChange,
+                        onCheckedChange = change,
                         modifier = Modifier.clearAndSetSemantics {}.padding(end = if (header) 8.dp else 0.dp),
                         enabled = enabled,
                         thumbContent = if (LocalAccessibilitySettings.current.differentiateWithoutColor) {

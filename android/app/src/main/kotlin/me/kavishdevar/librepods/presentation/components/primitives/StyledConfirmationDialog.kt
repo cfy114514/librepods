@@ -109,7 +109,7 @@ fun StyledConfirmationDialog(
                         )
                         Row(modifier = Modifier.align(Alignment.End)) {
                             TextButton(
-                                onClick = onDismiss
+                                onClick = materialClick(onDismiss)
                             ) {
                                 Text(
                                     text = dismissText,
@@ -118,7 +118,7 @@ fun StyledConfirmationDialog(
                                 )
                             }
                             TextButton(
-                                onClick = onConfirm
+                                onClick = materialClick(onConfirm)
                             ) {
                                 Text(
                                     text = confirmText,

@@ -160,7 +160,7 @@ fun StyledScaffold(
                                     Row {
                                         Spacer(modifier = Modifier.width(12.dp))
                                         FilledTonalIconButton(
-                                            onClick = navigateBack,
+                                            onClick = materialClick(navigateBack),
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .size(

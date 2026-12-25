@@ -102,11 +102,12 @@ fun StyledButton(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val click = materialClick(onClick, enabled)
             when (materialButtonStyle) {
                 MaterialButtonStyle.Filled -> {
                     Button(
                         modifier = modifier.height(48.dp),
-                        onClick = onClick,
+                        onClick = click,
                         content = content,
                         enabled = enabled,
                     )
@@ -114,7 +115,7 @@ fun StyledButton(
                 MaterialButtonStyle.Tonal -> {
                     FilledTonalButton(
                         modifier = modifier.height(48.dp),
-                        onClick = onClick,
+                        onClick = click,
                         content = content,
                         enabled = enabled,
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = surfaceColor)
@@ -124,7 +125,7 @@ fun StyledButton(
                 MaterialButtonStyle.Outlined -> {
                     OutlinedButton(
                         modifier = modifier.height(48.dp),
-                        onClick = onClick,
+                        onClick = click,
                         content = content,
                         enabled = enabled,
                     )
@@ -133,7 +134,7 @@ fun StyledButton(
                 MaterialButtonStyle.Normal -> {
                     TextButton(
                         modifier = modifier.height(48.dp),
-                        onClick = onClick,
+                        onClick = click,
                         content = content,
                         enabled = enabled,
                     )

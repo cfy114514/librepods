@@ -51,6 +51,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -246,6 +247,9 @@ fun StyledSlider(
 
     when (design.system) {
         DesignSystem.Material -> {
+            val haptics = LocalHapticFeedback.current
+            val ticks = remember(snapPoints) { SliderTicks(snapPoints, value) }
+            SideEffect { ticks.value = value }
             val defaultShape = when {
                 count == 1 -> RoundedCornerShape(24.dp)
 
@@ -353,6 +357,9 @@ fun StyledSlider(
                                                 newValue
                                             }
 
+                                        if (enabled && snapPoints.isNotEmpty() && ticks.move(snapped)) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        }
                                         onValueChange(snapped)
                                     },
                                     valueRange = valueRange,
