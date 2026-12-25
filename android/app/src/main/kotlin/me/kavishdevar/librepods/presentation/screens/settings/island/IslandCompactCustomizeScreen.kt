@@ -194,7 +194,8 @@ fun IslandCompactCustomizeScreen(
                 ) {
                     styledListItem(
                         contentText = stringResource(R.string.monochrome),
-                        selected = islandSettings.compactUseMonochrome,
+                        selected = islandSettings.useMaterialStyle || islandSettings.compactUseMonochrome,
+                        enabled = !islandSettings.useMaterialStyle,
                         onClick = {
                             updateIslandSettings(
                                 islandSettings.copy(
@@ -205,7 +206,8 @@ fun IslandCompactCustomizeScreen(
                     )
                     styledListItem(
                         contentText = stringResource(R.string.image),
-                        selected = !islandSettings.compactUseMonochrome,
+                        selected = !islandSettings.useMaterialStyle && !islandSettings.compactUseMonochrome,
+                        enabled = !islandSettings.useMaterialStyle,
                         onClick = {
                             updateIslandSettings(
                                 islandSettings.copy(
@@ -333,6 +335,7 @@ fun IslandCompactCustomizeScreen(
                 StyledSlider(
                     label = stringResource(R.string.border_radius) + if (debugMode) " (${islandSettings.compactBorderRadius})" else "",
                     value = islandSettings.compactBorderRadius,
+                    enabled = !islandSettings.useMaterialStyle,
                     onValueChange = {
                         updateIslandSettings(
                             islandSettings.copy(

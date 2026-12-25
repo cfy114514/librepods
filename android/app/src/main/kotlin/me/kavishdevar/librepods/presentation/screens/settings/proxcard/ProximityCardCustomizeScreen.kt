@@ -146,6 +146,13 @@ fun ProximityCardCustomizeScreen(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                StyledToggle(
+                    label = stringResource(R.string.overlay_material_style),
+                    description = stringResource(R.string.overlay_material_card),
+                    checked = proximityCardSettings.useMaterialStyle,
+                    onCheckedChange = { updateProximityCardSettings(proximityCardSettings.copy(useMaterialStyle = it)) }
+                )
+
                 StyledSlider(
                     label = stringResource(R.string.opacity) + if (debugMode) " (${proximityCardSettings.backgroundAlpha})" else "",
                     value = proximityCardSettings.backgroundAlpha,
@@ -187,6 +194,7 @@ fun ProximityCardCustomizeScreen(
                 StyledToggle(
                     label = stringResource(R.string.use_video_loop),
                     checked = proximityCardSettings.useVideo,
+                    enabled = !proximityCardSettings.useMaterialStyle,
                     onCheckedChange = {
                         updateProximityCardSettings(
                             proximityCardSettings.copy(
@@ -224,6 +232,7 @@ fun ProximityCardCustomizeScreen(
 
                 StyledSlider(
                     label = stringResource(R.string.border_radius) + if (debugMode) " (${proximityCardSettings.borderRadius})" else "",
+                    enabled = !proximityCardSettings.useMaterialStyle,
                     value = proximityCardSettings.borderRadius,
                     onValueChange = {
                         updateProximityCardSettings(

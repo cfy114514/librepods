@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,6 +70,7 @@ import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import kotlin.math.roundToInt
 import me.kavishdevar.librepods.core.R as coreR
 
@@ -85,7 +87,8 @@ fun ProximityCardContent(
     cardState: ProximityCardState,
     onConnect: () -> Unit,
     onClosed: () -> Unit,
-    airPodsConnected: Boolean = false
+    airPodsConnected: Boolean = false,
+    iconName: String? = null
 ) {
     val visibilityState = remember {
         MutableTransitionState(false)
@@ -104,7 +107,11 @@ fun ProximityCardContent(
     val coroutineScope = rememberCoroutineScope()
     val offsetY = remember { Animatable(0f) }
 
-    val backgroundColor = settings.backgroundColor.resolve().copy(alpha = settings.backgroundAlpha)
+    val material = settings.useMaterialStyle
+    val accessibility = LocalAccessibilitySettings.current
+    val backgroundColor = if (material) MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (accessibility.reduceTransparency || accessibility.increaseContrast) 1f else settings.backgroundAlpha
+    ) else settings.backgroundColor.resolve().copy(alpha = settings.backgroundAlpha)
 
     val darkTheme = backgroundColor.luminance() < 0.5f
     val textColor = if (settings.backgroundColor is OverlayBackgroundColor.Default) if (darkTheme) Color.White else Color.Black else contentColorFor(backgroundColor)
@@ -122,31 +129,33 @@ fun ProximityCardContent(
 
     val widthDp = with(density) { settings.width.toDp() }
     val heightDp = with(density) { settings.height.toDp() }
+    val showConnect = settings.showConnectButton && !airPodsConnected
+    val materialHeight = (heightDp - 32.dp - if (showConnect) 0.dp else 62.dp).coerceAtLeast(0.dp)
     val borderRadiusDp = with(density) { settings.borderRadius.toDp() }
 
-    val shape = RoundedCornerShape(borderRadiusDp)
+    val shape = RoundedCornerShape(if (material) 28.dp else borderRadiusDp)
+    val outline = material && (accessibility.showBorders || accessibility.increaseContrast)
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = (if (material) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         AnimatedVisibility(
             visibleState = visibilityState,
             enter = slideInVertically(
                 initialOffsetY = { it },
-                animationSpec = tween(durationMillis = 300)
+                animationSpec = tween(durationMillis = if (material) 200 else 300)
             ),
             exit = slideOutVertically(
                 targetOffsetY = { it },
-                animationSpec = tween(durationMillis = 250)
+                animationSpec = tween(durationMillis = if (material) 150 else 250)
             )
         ) {
             Surface(
                 modifier = Modifier
                     .width(widthDp)
-                    .height(heightDp)
+                    // In Material mode the configured height is a minimum. Let large text grow.
+                    .then(if (material) Modifier.heightIn(min = materialHeight) else Modifier.height(heightDp))
                     .offset { IntOffset(0, offsetY.value.roundToInt()) }
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -171,15 +180,26 @@ fun ProximityCardContent(
                     .clip(shape)
                     .background(backgroundColor)
                     .then(
-                        if (settings.borderWidth > 0f) {
+                        if (outline) {
+                            Modifier.border(settings.borderWidth.coerceAtLeast(1f).dp, MaterialTheme.colorScheme.outline, shape)
+                        } else if (settings.borderWidth > 0f) {
                             Modifier.border(settings.borderWidth.dp, textColor.copy(0.2f), shape)
                         } else {
                             Modifier
                         }
                     ),
                 color = backgroundColor,
+                shadowElevation = if (material) 3.dp else 0.dp,
                 shape = shape
             ) {
+                if (material) {
+                    MaterialProximitySummary(
+                        name, iconName, batteries, airPodsConnected,
+                        showClose = settings.showCloseButton, onClose = onClosed,
+                        showConnect = showConnect, onConnect = onConnect
+                    )
+                    return@Surface
+                }
                 if (settings.showCloseButton){
                     Box(Modifier.fillMaxSize()) {
                         Icon(
@@ -245,7 +265,7 @@ fun ProximityCardContent(
                         }
                     }
 
-                    AnimatedVisibility(settings.showConnectButton && !airPodsConnected) {
+                    AnimatedVisibility(showConnect) {
                         StyledButton(
                             onClick = onConnect,
                             modifier = Modifier

@@ -184,7 +184,7 @@ class ProximityCardWindow(
 
         return WindowManager.LayoutParams(
             cardSettings.width.toInt(),
-            cardSettings.height.toInt(),
+            if (cardSettings.useMaterialStyle) WindowManager.LayoutParams.WRAP_CONTENT else cardSettings.height.toInt(),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_SPLIT_TOUCH or
@@ -238,7 +238,8 @@ class ProximityCardWindow(
                     ProximityCardContent(
                         name = name,
                         batteries = batteries,
-                        settings = appSettings.proximityCardSettings,
+                        settings = currentAppSettings.proximityCardSettings,
+                        iconName = spec.genericIconName.takeUnless { spec == AirPodsSpecs.getSpec(AirPodsModel.UNKNOWN) },
 
                         primaryImageRes = spec.primaryImageRes,
                         caseImageRes = spec.caseImageRes,

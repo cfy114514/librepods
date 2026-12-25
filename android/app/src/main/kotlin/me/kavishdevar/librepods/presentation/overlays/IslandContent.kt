@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,6 +69,7 @@ import me.kavishdevar.librepods.data.app.OverlayBatteryStyle
 import me.kavishdevar.librepods.data.app.resolve
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
+import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 
@@ -97,6 +99,20 @@ fun IslandContent(
     onAdaptiveStrengthChanged: (Int) -> Unit,
 ) {
     val density = LocalDensity.current
+    val material = islandSettings.useMaterialStyle
+    val accessibility = LocalAccessibilitySettings.current
+    val outline = material && (accessibility.showBorders || accessibility.increaseContrast)
+    val titleSize = (islandSettings.fontSize * 0.8f).coerceIn(13f, 24f)
+    val showControls = supportsListening && islandSettings.showListeningModeControl
+    // The summary and the optional controls share the height equally. Preserve two text
+    // lines at the device's font scale instead of squeezing them into the controls row.
+    val expandedHeight = if (!material) islandSettings.expandedHeight else with(density) {
+        val summary = maxOf(48.dp.toPx(), (titleSize * 2.4f).sp.toPx() + 4.dp.toPx())
+        val content = if (showControls) 2 * summary + 16.dp.toPx() else summary
+        maxOf(islandSettings.expandedHeight, content + 28.dp.toPx())
+    }
+    val compactHeight = if (material) maxOf(islandSettings.compactHeight, with(density) { 40.dp.toPx() })
+        else islandSettings.compactHeight
 
     val animWidth = remember { Animatable(0f) }
     val animHeight = remember { Animatable(islandSettings.compactHeight) }
@@ -104,25 +120,26 @@ fun IslandContent(
     val animBorderWidth = remember { Animatable(0f) }
 
     val springSpec = spring<Float>(
-        dampingRatio = if (islandState == IslandState.CLOSE) Spring.DampingRatioNoBouncy else Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessLow
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = if (material) Spring.StiffnessMedium else Spring.StiffnessLow
     )
 
     LaunchedEffect(
         islandState,
+        material,
         islandSettings.expandedWidth,
-        islandSettings.expandedHeight,
+        expandedHeight,
         islandSettings.compactWidth,
-        islandSettings.compactHeight,
+        compactHeight,
         islandSettings.expandedBorderRadius,
         islandSettings.compactBorderRadius,
         islandSettings.expandedBorderWidth,
         islandSettings.compactBorderWidth
     ) {
         val (targetW, targetH) = when (islandState) {
-            IslandState.EXPANDED -> islandSettings.expandedWidth to islandSettings.expandedHeight
-            IslandState.COMPACT -> islandSettings.compactWidth to islandSettings.compactHeight
-            IslandState.CLOSE -> 0f to islandSettings.compactHeight
+            IslandState.EXPANDED -> islandSettings.expandedWidth to expandedHeight
+            IslandState.COMPACT -> islandSettings.compactWidth to compactHeight
+            IslandState.CLOSE -> 0f to compactHeight
         }
 
         val targetRadius = when (islandState) {
@@ -156,30 +173,33 @@ fun IslandContent(
 
     val widthDp = with(density) { animWidth.value.coerceAtLeast(1f).toDp() * (1f + scale.value * if (islandState == IslandState.EXPANDED) 0.01f else 0.1f) }
     val heightDp = with(density) { animHeight.value.coerceAtLeast(1f).toDp() * (1f + scale.value * if (islandState == IslandState.EXPANDED) 0.01f else 0.05f) }
-    val borderWidthDp = with(density) { animBorderWidth.value.toDp() }
+    val borderWidthDp = with(density) { animBorderWidth.value.toDp() }.coerceAtLeast(if (outline) 1.dp else 0.dp)
 
     val padding = animateFloatAsState(
         targetValue = when (islandState) {
-            IslandState.EXPANDED -> 16f
-            IslandState.COMPACT -> 8f
+            IslandState.EXPANDED -> if (material) 10f else 16f
+            IslandState.COMPACT -> if (material) 3f else 8f
             else -> 0f
         },
         animationSpec = tween(100)
     )
 
-    val backgroundColor = islandSettings.expandedBackgroundColor.resolve()
+    val backgroundColor = if (material) MaterialTheme.colorScheme.surfaceContainerHigh
+        else islandSettings.expandedBackgroundColor.resolve()
+    val opaque = material && (accessibility.reduceTransparency || accessibility.increaseContrast)
 
     val backgroundColorWithAlpha = animateColorAsState(
         targetValue = when (islandState) {
-            IslandState.EXPANDED -> backgroundColor.copy(alpha = islandSettings.expandedBackgroundAlpha)
-            IslandState.COMPACT -> Color.Black
+            IslandState.EXPANDED -> backgroundColor.copy(alpha = if (opaque) 1f else islandSettings.expandedBackgroundAlpha)
+            IslandState.COMPACT -> if (material) backgroundColor.copy(alpha = if (opaque) 1f else islandSettings.compactBackgroundAlpha) else Color.Black
             IslandState.CLOSE -> backgroundColor.copy(alpha = 0f)
         },
         animationSpec = tween(100)
     )
 
-    val textColor = if (islandSettings.expandedBackgroundColor is OverlayBackgroundColor.Default) Color.White else contentColorFor(backgroundColor)
-    val shape = RoundedCornerShape(with(density) { animRadius.value.toDp() } )
+    val textColor = if (material) MaterialTheme.colorScheme.onSurface
+        else if (islandSettings.expandedBackgroundColor is OverlayBackgroundColor.Default) Color.White else contentColorFor(backgroundColor)
+    val shape = RoundedCornerShape(if (material) 28.dp else with(density) { animRadius.value.toDp() })
 
     val typeText = when (type) {
         IslandType.CONNECTED -> stringResource(R.string.island_connected_text)
@@ -213,11 +233,12 @@ fun IslandContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (material) Modifier.shadow(2.dp, shape) else Modifier)
                 .clip(shape)
                 .background(backgroundColorWithAlpha.value, shape)
                 .border(
                     width = borderWidthDp,
-                    color = textColor.copy(if (borderWidthDp > 0.dp) 0.2f else 0f),
+                    color = if (outline) MaterialTheme.colorScheme.outline else textColor.copy(if (borderWidthDp > 0.dp) 0.2f else 0f),
                     shape = shape
                 )
                 .pointerInput(Unit) {
@@ -290,10 +311,20 @@ fun IslandContent(
                             }
                         )
                     },
-                verticalAlignment = if (bottomAlign && islandState == IslandState.EXPANDED) Alignment.Bottom else Alignment.CenterVertically,
+                verticalAlignment = if (!material && bottomAlign && islandState == IslandState.EXPANDED) Alignment.Bottom else Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 val spec = AirPodsSpecs.getSpec(model)
+                val currentBatteryStyle = if (islandState == IslandState.EXPANDED)
+                    islandSettings.expandedBatteryStyle else islandSettings.compactBatteryStyle
+                if (material) {
+                    MaterialIslandSummary(
+                        name, typeText, spec.genericIconName.takeUnless { model == AirPodsModel.UNKNOWN },
+                        expanded = islandState == IslandState.EXPANDED, titleSize = titleSize,
+                        level = batteryLevel, batteryStyle = currentBatteryStyle
+                    )
+                    return@Row
+                }
                 val useMonochrome = when (islandState) {
                     IslandState.EXPANDED -> islandSettings.expandedUseMonochrome
                     IslandState.COMPACT -> islandSettings.compactUseMonochrome
@@ -351,12 +382,6 @@ fun IslandContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                }
-
-                val currentBatteryStyle = when (islandState) {
-                    IslandState.EXPANDED -> islandSettings.expandedBatteryStyle
-                    IslandState.COMPACT -> islandSettings.compactBatteryStyle
-                    IslandState.CLOSE -> islandSettings.compactBatteryStyle
                 }
 
                 val showRing = currentBatteryStyle == OverlayBatteryStyle.CIRCLE || currentBatteryStyle == OverlayBatteryStyle.CIRCLE_TEXT
@@ -430,7 +455,7 @@ fun IslandContent(
             }
 
             AnimatedVisibility(
-                visible = supportsListening && islandSettings.showListeningModeControl && islandState == IslandState.EXPANDED,
+                visible = showControls && islandState == IslandState.EXPANDED,
                 enter = fadeIn(animationSpec = tween(180, delayMillis = 80)),
                 exit = fadeOut(animationSpec = tween(100)),
                 modifier = Modifier

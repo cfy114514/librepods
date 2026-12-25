@@ -184,7 +184,8 @@ fun IslandExpandedSettingsScreen(
                 ) {
                     styledListItem(
                         contentText = stringResource(R.string.monochrome),
-                        selected = islandSettings.expandedUseMonochrome,
+                        selected = islandSettings.useMaterialStyle || islandSettings.expandedUseMonochrome,
+                        enabled = !islandSettings.useMaterialStyle,
                         onClick = {
                             updateIslandSettings(
                                 islandSettings.copy(
@@ -195,7 +196,8 @@ fun IslandExpandedSettingsScreen(
                     )
                     styledListItem(
                         contentText = stringResource(R.string.image),
-                        selected = !islandSettings.expandedUseMonochrome,
+                        selected = !islandSettings.useMaterialStyle && !islandSettings.expandedUseMonochrome,
+                        enabled = !islandSettings.useMaterialStyle,
                         onClick = {
                             updateIslandSettings(
                                 islandSettings.copy(
@@ -324,6 +326,7 @@ fun IslandExpandedSettingsScreen(
                 StyledSlider(
                     label = stringResource(R.string.border_radius) + if (debugMode) " (${islandSettings.expandedBorderRadius})" else "",
                     value = islandSettings.expandedBorderRadius,
+                    enabled = !islandSettings.useMaterialStyle,
                     onValueChange = {
                         updateIslandSettings(
                             islandSettings.copy(

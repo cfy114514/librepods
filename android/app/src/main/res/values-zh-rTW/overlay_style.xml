@@ -1,0 +1,6 @@
+<resources>
+    <string name="overlay_material_style">Material 3 風格</string>
+    <string name="overlay_material_island">展開與精簡檢視皆使用主題配色和扁平耳機圖示。</string>
+    <string name="overlay_material_card">在圓角卡片上顯示電量，使用對應型號的圖示取代影片或相片。</string>
+    <string name="overlay_charging">充電中</string>
+</resources>

@@ -32,5 +32,6 @@ data class IslandSettings(
     val compactBatteryStyle: OverlayBatteryStyle = OverlayBatteryStyle.CIRCLE,
 
     val offsetY: Float = 32f,
-    val offsetX: Float = 0f
+    val offsetX: Float = 0f,
+    val useMaterialStyle: Boolean = false
 )

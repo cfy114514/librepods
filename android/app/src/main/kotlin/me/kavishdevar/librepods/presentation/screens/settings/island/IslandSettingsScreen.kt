@@ -178,6 +178,12 @@ fun IslandSettingsScreen(
 
                 StyledList {
                     styledToggle(
+                        label = stringResource(R.string.overlay_material_style),
+                        description = stringResource(R.string.overlay_material_island),
+                        checked = islandSettings.useMaterialStyle,
+                        onCheckedChange = { updateIslandSettings(islandSettings.copy(useMaterialStyle = it)) }
+                    )
+                    styledToggle(
                         label = stringResource(R.string.keep_compact_island_visible),
                         description = stringResource(R.string.island_accessibility_service_needed),
                         checked = islandSettings.keepCompactVisible,
