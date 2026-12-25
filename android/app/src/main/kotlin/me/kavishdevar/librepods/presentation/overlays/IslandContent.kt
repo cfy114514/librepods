@@ -107,7 +107,9 @@ fun IslandContent(
     // The summary and the optional controls share the height equally. Preserve two text
     // lines at the device's font scale instead of squeezing them into the controls row.
     val expandedHeight = if (!material) islandSettings.expandedHeight else with(density) {
-        val summary = maxOf(48.dp.toPx(), (titleSize * 2.4f).sp.toPx() + 4.dp.toPx())
+        // Android applies non-linear font scaling to each line separately.
+        val lines = (titleSize * 1.25f).sp.toPx() + (titleSize * 1.1f).sp.toPx()
+        val summary = maxOf((if (showControls) 64.dp else 48.dp).toPx(), lines + 8.dp.toPx())
         val content = if (showControls) 2 * summary + 16.dp.toPx() else summary
         maxOf(islandSettings.expandedHeight, content + 28.dp.toPx())
     }

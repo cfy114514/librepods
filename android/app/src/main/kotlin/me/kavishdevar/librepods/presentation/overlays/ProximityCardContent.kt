@@ -88,7 +88,8 @@ fun ProximityCardContent(
     onConnect: () -> Unit,
     onClosed: () -> Unit,
     airPodsConnected: Boolean = false,
-    iconName: String? = null
+    iconName: String? = null,
+    modifier: Modifier = Modifier
 ) {
     val visibilityState = remember {
         MutableTransitionState(false)
@@ -137,7 +138,7 @@ fun ProximityCardContent(
     val outline = material && (accessibility.showBorders || accessibility.increaseContrast)
 
     Box(
-        modifier = (if (material) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(16.dp),
+        modifier = (if (material) modifier.fillMaxWidth() else modifier.fillMaxSize()).padding(16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         AnimatedVisibility(

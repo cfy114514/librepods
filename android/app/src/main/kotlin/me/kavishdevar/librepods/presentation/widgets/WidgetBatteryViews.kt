@@ -52,8 +52,8 @@ internal fun batteryViews(
 
     fun bind(slot: Slot, reading: DisplayBattery?) {
         val level = reading?.level?.takeIf { it in 0..100 }
-        val historical = level != null && reading?.historical == true
-        val charging = level != null && !historical && reading?.charging == true
+        val historical = level != null && reading.historical
+        val charging = level != null && !historical && reading.charging
         val value = level?.let { "$it%" } ?: "—"
         val observedAt = reading?.observedAt
         val description = when {

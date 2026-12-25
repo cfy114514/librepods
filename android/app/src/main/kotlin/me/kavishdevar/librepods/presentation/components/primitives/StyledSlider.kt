@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.presentation.components.primitives
 
 import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
 import me.kavishdevar.librepods.presentation.design.glassHighlight
-import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.animation.core.Animatable
@@ -52,7 +51,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +74,16 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -217,7 +222,6 @@ class MomentumAnimation(
     }
 }
 
-@SuppressLint("UnrememberedMutableState")
 @Composable
 fun StyledSlider(
     label: String? = null,
@@ -401,19 +405,21 @@ fun StyledSlider(
                     trackColor
                 }
 
-            val fraction by derivedStateOf {
-                ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
-                    .fastCoerceIn(0f, 1f)
-            }
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            // Row and Box already mirror start alignment. Layer translations and pointer
+            // deltas are physical pixels, so mirror only those, once.
+            val direction = if (rtl) -1f else 1f
+            val span = valueRange.endInclusive - valueRange.start
+            val fraction = if (span > 0f) ((value - valueRange.start) / span).coerceIn(0f, 1f) else 0f
 
             val sliderBackdrop = rememberLayerBackdrop()
             val trackWidthState = remember { mutableFloatStateOf(0f) }
             val trackPositionState = remember { mutableFloatStateOf(0f) }
             val startIconWidthState = remember { mutableFloatStateOf(0f) }
-            val endIconWidthState = remember { mutableFloatStateOf(0f) }
             val density = LocalDensity.current
             val haptics = LocalHapticFeedback.current
             var lastDragValue by remember { mutableFloatStateOf(value) }
+            val ticks = remember(snapPoints) { SliderTicks(snapPoints, value) }
 
             val momentumAnimation = rememberMomentumAnimation(maxScale = 1.5f)
 
@@ -421,6 +427,17 @@ fun StyledSlider(
                 Box(
                     Modifier
                         .fillMaxWidth(if (startImageVector == null && endImageVector == null) 0.95f else 1f)
+                        .semantics {
+                            progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(valueRange), valueRange)
+                            if (!enabled || span <= 0f) disabled()
+                            else setProgress { requested ->
+                                if (!requested.isFinite()) return@setProgress false
+                                val next = snapIfClose(requested.coerceIn(valueRange), snapPoints, snapThreshold)
+                                if (next == value) return@setProgress false
+                                onValueChange(next)
+                                true
+                            }
+                        }
                 ) {
                     Box(
                         Modifier
@@ -508,7 +525,6 @@ fun StyledSlider(
                                                 .height(6f.dp)
                                                 .layout { measurable, constraints ->
                                                     val placeable = measurable.measure(constraints)
-                                                    val fraction = fraction
                                                     val width =
                                                         (fraction * constraints.maxWidth).fastRoundToInt()
                                                     layout(width, placeable.height) {
@@ -525,10 +541,6 @@ fun StyledSlider(
                                             modifier = Modifier
                                                 .padding(horizontal = 12.dp)
                                                 .size(24.dp)
-                                                .onGloballyPositioned {
-                                                    endIconWidthState.floatValue =
-                                                        it.size.width.toFloat()
-                                                }
                                         )
                                     }
                                 }
@@ -556,14 +568,13 @@ fun StyledSlider(
                                                 .fillMaxWidth()
                                         ) {
                                             snapPoints.forEach { point ->
-                                                val pointFraction =
-                                                    ((point - valueRange.start) / (valueRange.endInclusive - valueRange.start))
-                                                        .fastCoerceIn(0f, 1f)
+                                                val pointFraction = if (span > 0f) ((point - valueRange.start) / span)
+                                                    .coerceIn(0f, 1f) else 0f
                                                 Box(
                                                     Modifier
                                                         .graphicsLayer {
                                                             translationX =
-                                                                startOffset + pointFraction * trackWidth - 4.dp.toPx()
+                                                                direction * (startOffset + pointFraction * trackWidth - 4.dp.toPx())
                                                         }
                                                         .size(2.dp)
                                                         .background(
@@ -585,10 +596,11 @@ fun StyledSlider(
                                 val startOffset =
                                     if (startImageVector != null)
                                         startIconWidthState.floatValue + with(density) { 24.dp.toPx() }
-                                    else
+                                    else if (endImageVector == null)
                                         with(density) { 8.dp.toPx() }
+                                    else 0f
 
-                                translationX =
+                                translationX = direction *
                                     (startOffset + fraction * trackWidthState.floatValue - size.width / 2f)
                                         .fastCoerceIn(
                                             startOffset - size.width / 4f,
@@ -602,14 +614,14 @@ fun StyledSlider(
                                     ) { 8.dp.toPx() }
                             }
                             .then(
-                                if (enabled) {
+                                if (enabled && span > 0f) {
                                     Modifier
                                         .draggable(
                                             rememberDraggableState { delta ->
                                                 val trackWidth = trackWidthState.floatValue
                                                 if (trackWidth > 0f) {
                                                     val targetFraction =
-                                                        fraction + delta / trackWidth
+                                                        (lastDragValue - valueRange.start) / span + delta / trackWidth
                                                     val targetValue =
                                                         lerp(
                                                             valueRange.start,
@@ -620,15 +632,6 @@ fun StyledSlider(
                                                                 valueRange.start,
                                                                 valueRange.endInclusive
                                                             )
-                                                    snapPoints.forEach { snap ->
-                                                        if ((lastDragValue < snap && targetValue >= snap) ||
-                                                            (snap in targetValue..<lastDragValue)
-                                                        ) {
-                                                            haptics.performHapticFeedback(
-                                                                HapticFeedbackType.SegmentTick
-                                                            )
-                                                        }
-                                                    }
                                                     lastDragValue = targetValue
                                                     val snappedValue =
                                                         if (snapPoints.isNotEmpty()) snapIfClose(
@@ -636,16 +639,24 @@ fun StyledSlider(
                                                             snapPoints,
                                                             snapThreshold,
                                                         ) else targetValue
+                                                    if (snapPoints.isNotEmpty() && ticks.move(snappedValue)) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    }
                                                     onValueChange(snappedValue)
                                                 }
                                             },
                                             Orientation.Horizontal,
+                                            reverseDirection = rtl,
                                             startDragImmediately = true,
                                             onDragStarted = {
                                                 lastDragValue = value
+                                                ticks.value = value
                                             },
                                             onDragStopped = {
-                                                onValueChange((value * 100).roundToInt() / 100f)
+                                                // A frame can contain several deltas before the parent recomposes.
+                                                val final = snapIfClose(lastDragValue, snapPoints, snapThreshold)
+                                                val rounded = ((final * 100).roundToInt() / 100f).coerceIn(valueRange)
+                                                if (rounded != final) onValueChange(rounded)
                                             }
                                         )
                                         .then(momentumAnimation.modifier)

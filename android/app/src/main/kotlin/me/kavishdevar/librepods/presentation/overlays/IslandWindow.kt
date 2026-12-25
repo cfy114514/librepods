@@ -81,6 +81,7 @@ class IslandWindow(
     private var autoCloseRunnable: Runnable? = null
 
     private var currentAppSettings by mutableStateOf(appSettings)
+    private var viewport by mutableStateOf(context.overlayViewport())
 
     private var name by mutableStateOf("AirPods Pro 3")
     private var model by mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
@@ -274,13 +275,15 @@ class IslandWindow(
     }
 
     private fun createLayoutParams(state: IslandState = islandState): WindowManager.LayoutParams {
+        viewport = context.overlayViewport()
+        val fitted = viewport.island(appSettings.islandSettings, state == IslandState.EXPANDED)
         val windowType = if (context is android.accessibilityservice.AccessibilityService) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         } else {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         }
         return WindowManager.LayoutParams(
-            if (state == IslandState.EXPANDED) appSettings.islandSettings.expandedWidth.toInt()
+            if (state == IslandState.EXPANDED) fitted.expandedWidth.toInt()
             else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             windowType,
@@ -291,8 +294,8 @@ class IslandWindow(
             PixelFormat.TRANSPARENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = appSettings.islandSettings.offsetX.roundToInt()
-            y = appSettings.islandSettings.offsetY.roundToInt()
+            x = fitted.offsetX.roundToInt()
+            y = fitted.offsetY.roundToInt()
 
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -310,6 +313,9 @@ class IslandWindow(
             setViewTreeViewModelStoreOwner(lifecycleOwner)
 
             setContent {
+                ObserveOverlayViewport(viewport) {
+                    if (composeView === ownerView) updateWindowParams(islandState)
+                }
                 val darkTheme = when (currentAppSettings.nightMode) {
                     NightTheme.Dark -> true
                     NightTheme.Light -> false
@@ -337,7 +343,7 @@ class IslandWindow(
                             reversed = reversed,
                             otherDeviceName = otherDeviceName,
 
-                            islandSettings = currentAppSettings.islandSettings,
+                            islandSettings = viewport.island(currentAppSettings.islandSettings, islandState == IslandState.EXPANDED),
                             islandState = islandState,
 
                             openApp = { openApp() },

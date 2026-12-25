@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,13 +58,13 @@ private fun DeviceBadge(iconName: String?, modifier: Modifier) {
 }
 
 @Composable
-private fun RowScope.DeviceTitle(name: String, status: String, size: Float = 16f) {
+private fun RowScope.DeviceTitle(name: String, status: String, size: Float = 16f, lines: Int = 1) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
         Text(name, color = colors.onSurface, fontWeight = FontWeight.SemiBold,
-            fontSize = size.sp, lineHeight = (size * 1.25f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            fontSize = size.sp, lineHeight = (size * 1.25f).sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
         Text(status, color = if (LocalAccessibilitySettings.current.increaseContrast) colors.onSurface else colors.onSurfaceVariant,
-            fontSize = (size * 0.8f).sp, lineHeight = (size * 1.1f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            fontSize = (size * 0.8f).sp, lineHeight = (size * 1.1f).sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -97,7 +99,7 @@ internal fun RowScope.MaterialIslandSummary(
             )
         }
         if (!available || batteryStyle != OverlayBatteryStyle.CIRCLE) {
-            val textSize = with(LocalDensity.current) { (maxHeight * if (expanded) 0.27f else 0.38f).toSp() }
+            val textSize = with(LocalDensity.current) { (maxHeight * if (expanded) 0.25f else 0.38f).toSp() }
             Text(if (!available) "—" else if (expanded) label else level.toString(),
                 color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = textSize, lineHeight = textSize)
         }
@@ -110,26 +112,41 @@ internal fun MaterialProximitySummary(
     showClose: Boolean, onClose: () -> Unit, showConnect: Boolean, onConnect: () -> Unit
 ) {
     val readings = BatteryDisplay(batteries, groupBuds = false)
-    Column(Modifier.fillMaxWidth().padding(16.dp),
+    val scroll = rememberScrollState()
+    // Leave drag-to-dismiss in charge when the whole card is visible.
+    Column(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DeviceBadge(iconName, Modifier.size(48.dp))
-            DeviceTitle(name, stringResource(if (connected) R.string.island_connected_text else R.string.not_connected))
+            DeviceTitle(name, stringResource(if (connected) R.string.island_connected_text else R.string.not_connected), lines = 2)
             if (showClose) {
                 IconButton(onClick = materialClick(onClose)) {
                     Icon(LocalIcons.current.Close, stringResource(R.string.hide_prox_card))
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (readings.headset != null) {
-                BatteryCell(readings.headset, stringResource(R.string.headphones))
-            } else if (readings.left == null && readings.right == null && readings.case == null) {
-                Text(stringResource(R.string.battery_not_available), color = MaterialTheme.colorScheme.onSurface)
+        val cells = readings.headset?.let { listOf(it to R.string.headphones) } ?: listOfNotNull(
+            readings.left?.let { it to R.string.left },
+            readings.right?.let { it to R.string.right },
+            readings.case?.let { it to R.string.case_alt }
+        )
+        if (cells.isEmpty()) {
+            Text(stringResource(R.string.battery_not_available), color = MaterialTheme.colorScheme.onSurface)
+        } else BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // A cover display or enlarged text may not fit three side-by-side percentages.
+            val cellWidth = with(LocalDensity.current) { 24.dp + 16.sp.toDp() * 2.5f }
+            if (maxWidth < cellWidth * cells.size + 8.dp * (cells.size - 1)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    cells.forEach { (battery, label) ->
+                        BatteryCell(battery, stringResource(label), Modifier.fillMaxWidth(), inlineValue = true)
+                    }
+                }
             } else {
-                readings.left?.let { BatteryCell(it, stringResource(R.string.left)) }
-                readings.right?.let { BatteryCell(it, stringResource(R.string.right)) }
-                readings.case?.let { BatteryCell(it, stringResource(R.string.case_alt)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cells.forEach { (battery, label) ->
+                        BatteryCell(battery, stringResource(label), Modifier.weight(1f), inlineValue = false)
+                    }
+                }
             }
         }
         if (showConnect) {
@@ -145,7 +162,7 @@ internal fun MaterialProximitySummary(
 }
 
 @Composable
-private fun RowScope.BatteryCell(battery: Battery, label: String) {
+private fun BatteryCell(battery: Battery, label: String, modifier: Modifier, inlineValue: Boolean) {
     val colors = MaterialTheme.colorScheme
     val charging = battery.status == BatteryStatus.CHARGING
     val historical = battery.status == BatteryStatus.DISCONNECTED
@@ -156,8 +173,12 @@ private fun RowScope.BatteryCell(battery: Battery, label: String) {
         else -> ""
     }
     val description = listOf(label, percent, status).filter { it.isNotEmpty() }.joinToString(", ")
+    val percentage = @Composable {
+        Text(if (historical) "$percent*" else percent, style = MaterialTheme.typography.titleMedium,
+            color = colors.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
     Column(
-        Modifier.weight(1f).background(colors.primary.copy(alpha = 0.08f).compositeOver(colors.surfaceContainerHigh),
+        modifier.background(colors.primary.copy(alpha = 0.08f).compositeOver(colors.surfaceContainerHigh),
             RoundedCornerShape(16.dp))
             .clearAndSetSemantics { contentDescription = description }.padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -166,9 +187,9 @@ private fun RowScope.BatteryCell(battery: Battery, label: String) {
             Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (charging) Icon(LocalIcons.current.Bolt, null, Modifier.size(16.dp), tint = colors.primary)
+            if (inlineValue) percentage()
         }
-        Text(if (historical) "$percent*" else percent, style = MaterialTheme.typography.titleMedium,
-            color = colors.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        if (!inlineValue) percentage()
         LinearProgressIndicator(
             progress = { battery.level / 100f }, modifier = Modifier.fillMaxWidth(),
             color = if (battery.level <= 20 && !charging) colors.error else colors.primary,

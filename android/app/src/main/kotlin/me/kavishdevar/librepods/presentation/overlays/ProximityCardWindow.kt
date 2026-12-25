@@ -10,10 +10,13 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -56,6 +59,7 @@ class ProximityCardWindow(
     private var autoCloseRunnable: Runnable? = null
 
     private var currentAppSettings by mutableStateOf(appSettings)
+    private var viewport by mutableStateOf(context.overlayViewport())
 
     private var name by mutableStateOf("AirPods Pro2")
     private var batteries by mutableStateOf(emptySet<Battery>())
@@ -178,7 +182,8 @@ class ProximityCardWindow(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         }
 
-        val cardSettings = appSettings.proximityCardSettings
+        viewport = context.overlayViewport()
+        val cardSettings = viewport.card(appSettings.proximityCardSettings)
 
         val isTabletDevice = isTablet() && cardSettings.centerOnTablet
 
@@ -217,6 +222,9 @@ class ProximityCardWindow(
             setViewTreeViewModelStoreOwner(lifecycleOwner)
 
             setContent {
+                ObserveOverlayViewport(viewport) {
+                    if (composeView === ownerView) updateWindowParams()
+                }
                 val darkTheme = when (currentAppSettings.nightMode) {
                     NightTheme.Dark -> true
                     NightTheme.Light -> false
@@ -235,10 +243,16 @@ class ProximityCardWindow(
                     fontSettings = currentAppSettings.fontSettings,
                     darkTheme = darkTheme
                 ) {
+                    val card = viewport.card(currentAppSettings.proximityCardSettings)
+                    // WRAP_CONTENT plus FLAG_LAYOUT_NO_LIMITS can otherwise put a tall card offscreen.
+                    val available = with(LocalDensity.current) {
+                        (viewport.height - if (isTablet() && card.centerOnTablet) 0f else card.offsetY).toDp()
+                    }
                     ProximityCardContent(
                         name = name,
                         batteries = batteries,
-                        settings = currentAppSettings.proximityCardSettings,
+                        settings = card,
+                        modifier = Modifier.heightIn(max = available),
                         iconName = spec.genericIconName.takeUnless { spec == AirPodsSpecs.getSpec(AirPodsModel.UNKNOWN) },
 
                         primaryImageRes = spec.primaryImageRes,

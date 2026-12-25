@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -24,6 +25,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -66,7 +70,7 @@ class MaterialOverlayTest {
     private fun render(
         readings: Set<Battery>, model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3,
         dark: Boolean = false, large: Boolean = false, connected: Boolean = false,
-        compact: Boolean = false, controls: Boolean = false,
+        compact: Boolean = false, controls: Boolean = false, showIsland: Boolean = true,
         card: ProximityCardSettings = ProximityCardSettings(useMaterialStyle = true)
     ) {
         val spec = AirPodsSpecs.getSpec(model)
@@ -80,7 +84,7 @@ class MaterialOverlayTest {
                 ) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(vertical = 32.dp),
                         contentAlignment = Alignment.TopCenter) {
-                        IslandContent(
+                        if (showIsland) IslandContent(
                             name = spec.displayName, model = model, type = IslandType.CONNECTED,
                             batteryLevel = readings.first().level, reversed = false, otherDeviceName = null,
                             islandSettings = IslandSettings(useMaterialStyle = true, showListeningModeControl = controls),
@@ -159,6 +163,39 @@ class MaterialOverlayTest {
             large = true, controls = true)
         compose.onNode(hasContentDescription("95%", substring = true)).assertIsDisplayed()
         compose.onNodeWithText(activity.get().getString(R.string.connect)).assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(activity.get().getString(R.string.island_connected_text))
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().didOverflowHeight)
         snapshot("material-controls-large")
+    }
+
+    @Test
+    @Config(qualifiers = "he-rIL-ldrtl-w280dp-h660dp-xxhdpi")
+    fun narrowCoverDisplayStacksReadingsWithLargeTextAndRtl() {
+        render(setOf(battery(BatteryComponent.LEFT, 76),
+            battery(BatteryComponent.RIGHT, 100, BatteryStatus.CHARGING), battery(BatteryComponent.CASE, 13)),
+            large = true, card = ProximityCardSettings(width = 780f, useMaterialStyle = true))
+        val right = compose.onNode(hasContentDescription("100%", substring = true)).assertIsDisplayed()
+        val case = compose.onNode(hasContentDescription("13%", substring = true)).assertIsDisplayed()
+        assertTrue(right.fetchSemanticsNode().boundsInRoot.bottom <= case.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithText(activity.get().getString(R.string.connect)).assertIsDisplayed()
+        snapshot("material-cover-rtl")
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h280dp-land-xxhdpi")
+    fun shortLandscapeScreenKeepsConnectAndDismissReachable() {
+        render(setOf(battery(BatteryComponent.LEFT, 76),
+            battery(BatteryComponent.RIGHT, 100, BatteryStatus.CHARGING), battery(BatteryComponent.CASE, 13)),
+            large = true, showIsland = false, card = ProximityCardSettings(width = 780f, useMaterialStyle = true))
+        compose.onNodeWithText(activity.get().getString(R.string.connect))
+            .performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(activity.get().getString(R.string.hide_prox_card))
+            .performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(1, connects)
+            assertEquals(1, closes)
+        }
     }
 }
