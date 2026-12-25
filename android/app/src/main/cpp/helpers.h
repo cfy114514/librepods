@@ -123,13 +123,12 @@ static uintptr_t getModuleBase(const char *name) {
     while (fgets(line, sizeof(line), fp)) {
         if (strstr(line, name)) {
             base = strtoull(line, nullptr, 16);
-            LOGI("getModuleBase: found base at 0x%x", base);
             break;
         }
     }
 
     fclose(fp);
-    LOGI("getModuleBase: failed to find base for %s", name);
+    LOGI("getModuleBase: %s", base ? "module found" : "module not found");
     return base;
 }
 
@@ -177,8 +176,7 @@ findSymbolOffsetDynsym(const std::vector<uint8_t> &elf, const char *symbol_subst
 
         if (strstr(name, symbol_substring) && ELF64_ST_TYPE(symbols[i].st_info) == STT_FUNC) {
 
-            LOGI("findSymbolOffsetDynsym: matched %s @ 0x%lx", name,
-                 (unsigned long) symbols[i].st_value);
+            LOGI("findSymbolOffsetDynsym: matched %s", name);
 
             return symbols[i].st_value;
         }
@@ -231,8 +229,7 @@ static uint64_t findSymbolOffset(const std::vector<uint8_t> &elf, const char *sy
 
         if (strstr(name, symbol_substring) && ELF64_ST_TYPE(symbols[i].st_info) == STT_FUNC) {
 
-            LOGI("findSymbolOffset: matched symbol %s at 0x%lx", name,
-                 (unsigned long) symbols[i].st_value);
+            LOGI("findSymbolOffset: matched symbol %s", name);
 
             return symbols[i].st_value;
         }

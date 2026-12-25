@@ -181,7 +181,7 @@ static void on_library_loaded(const char *name, void *) {
 extern "C" [[gnu::visibility("default")]]
 [[gnu::used]]
 NativeOnModuleLoaded native_init(const NativeAPIEntries *entries) {
-    LOGI("native_init called with entries: %p", entries);
+    LOGI("native_init called");
     hook_func = (HookFunType) entries->hook_func;
     LOGI("LibrePodsNativeHook initialized, sdp hook enabled: %d",
          enableSdpHook.load(std::memory_order_relaxed));
