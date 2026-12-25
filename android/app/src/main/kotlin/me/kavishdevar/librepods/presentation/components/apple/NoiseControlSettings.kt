@@ -130,6 +130,11 @@ fun NoiseControlSettings(
 ) {
     val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
+    // Cached controls can arrive before the model. Don't highlight a different mode
+    // or send an unsupported one while the selector adapts to the actual hardware.
+    val selectedId = noiseControlModeValue.takeIf {
+        it == 2 || it == 3 || (it == 1 && showOffListeningMode) || (it == 4 && supportsAdaptive)
+    }
 
     when (design.system) {
         DesignSystem.Material -> {
@@ -167,7 +172,7 @@ fun NoiseControlSettings(
                 )
             }
 
-            val selectedMode = NoiseControlMode.entries[(noiseControlModeValue - 1).coerceIn(0, NoiseControlMode.entries.lastIndex)]
+            val selectedMode = selectedId?.let { NoiseControlMode.entries[it - 1] }
 
             Column(modifier = modifier) {
                 if (showLabels) {
@@ -240,13 +245,13 @@ fun NoiseControlSettings(
             val iconRowHeight = remember { mutableStateOf(0.dp) }
             val width = remember { mutableStateOf(0.dp) }
 
-            val currentMode by rememberUpdatedState(
-                if (noiseControlModeValue == 4 && !supportsAdaptive) 3 else noiseControlModeValue
-            )
+            val currentMode by rememberUpdatedState(selectedId)
+            val currentShowOff by rememberUpdatedState(showOffListeningMode && currentMode != 4)
+            val currentSupportsAdaptive by rememberUpdatedState(supportsAdaptive)
             val chooseMode by rememberUpdatedState(onNoiseControlModeChanged)
             val chooseStrength by rememberUpdatedState(onAdaptiveStrengthChanged)
             fun Modifier.modeOption(id: Int, label: String): Modifier {
-                if (id == 1 && (!showOffListeningMode || currentMode == 4)) return this
+                if (id == 1 && !currentShowOff) return this
                 return semantics {
                     role = Role.RadioButton
                     selected = currentMode == id
@@ -258,13 +263,12 @@ fun NoiseControlSettings(
                 }
             }
             val currentStrength by rememberUpdatedState(adaptiveStrength.coerceIn(0, 100))
-            val currentShowOff by rememberUpdatedState(showOffListeningMode)
             val currentWidth by rememberUpdatedState(width.value.value)
 
             val offset = remember { Animatable(-1f) }
             var isInitialized by remember { mutableStateOf(false) }
 
-            val offOffset = if (currentShowOff && currentMode != 4) 1f else 0f
+            val offOffset = if (currentShowOff) 1f else 0f
             val adaptiveSlots = when {
                 !supportsAdaptive -> 0f
                 currentMode == 4 -> 3f
@@ -272,7 +276,7 @@ fun NoiseControlSettings(
             }
             val targetModeWidth = currentWidth / (2f + adaptiveSlots + offOffset)
             val targetAdaptiveWidth = targetModeWidth * adaptiveSlots
-            val targetOffWidth = if (currentShowOff && currentMode != 4) targetModeWidth else 0f
+            val targetOffWidth = if (currentShowOff) targetModeWidth else 0f
 
             val modeWidth by animateFloatAsState(
                 targetValue = targetModeWidth,
@@ -340,19 +344,12 @@ fun NoiseControlSettings(
                             if (currentWidth == 0f) return@map null
                             val thumbCenter = currentOffset + (currentModeWidth / 2f)
 
-                            if (currentShowOff) {
-                                when {
-                                    thumbCenter < currentTransparencyStart -> 1
-                                    thumbCenter < currentAdaptiveStart -> 3
-                                    thumbCenter < currentAncStart -> 4
-                                    else -> 2
-                                }
-                            } else {
-                                when {
-                                    thumbCenter < currentAdaptiveStart -> 3
-                                    thumbCenter < currentAncStart -> 4
-                                    else -> 2
-                                }
+                            // The animated widths can stay non-zero after an option disappears.
+                            when {
+                                currentShowOff && thumbCenter < currentTransparencyStart -> 1
+                                thumbCenter < currentAdaptiveStart -> 3
+                                currentSupportsAdaptive && thumbCenter < currentAncStart -> 4
+                                else -> 2
                             }
                         }
                         .distinctUntilChanged()
@@ -423,10 +420,8 @@ fun NoiseControlSettings(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .modeOption(1, stringResource(R.string.off))
-                                .pointerInput(Unit) {
-                                    detectTapGestures {
-                                        chooseMode(1)
-                                    }
+                                .pointerInput(currentShowOff) {
+                                    if (currentShowOff) detectTapGestures { chooseMode(1) }
                                 }
                                 .width(offWidth.dp)
                                 .background(
@@ -660,7 +655,7 @@ fun NoiseControlSettings(
                     }
                 }
 
-                Box(
+                if (currentMode != null) Box(
                     modifier = Modifier
                         .graphicsLayer {
                             translationX = with(density) { offset.value.coerceAtLeast(0f).dp.toPx() }

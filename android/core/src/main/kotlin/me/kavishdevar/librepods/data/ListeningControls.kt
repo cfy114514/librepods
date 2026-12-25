@@ -26,10 +26,12 @@ data class ListeningTarget(
     val modes: List<Int>,
     val current: Int?
 ) {
-    fun next(): Int? {
-        if (modes.isEmpty()) return null
-        val index = current?.let(modes::indexOf) ?: -1
-        return modes[(index + 1) % modes.size]
+    /** The long-press mask can narrow the available modes, never add unsupported ones. */
+    fun next(mask: Int? = null): Int? {
+        val cycle = if (mask == null) modes else modes.filter { mask and (1 shl (it - 1)) != 0 }
+        if (cycle.isEmpty()) return null
+        val index = current?.let(cycle::indexOf) ?: -1
+        return cycle[(index + 1) % cycle.size]
     }
 }
 
@@ -45,7 +47,11 @@ fun listeningTarget(
         address, sessionId, metadata.name,
         state.componentState.any { it.status == ComponentStatus.IN_EAR },
         modes,
-        state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()?.takeIf { it in 1..4 }
+        // A cached Adaptive value can predate model identification. Off is a valid
+        // reported state even if the device no longer allows selecting it.
+        state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt()?.takeIf {
+            it in modes || (it == 1 && modes.isNotEmpty())
+        }
     )
 }
 

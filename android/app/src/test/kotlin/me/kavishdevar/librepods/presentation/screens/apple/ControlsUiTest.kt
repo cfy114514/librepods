@@ -880,6 +880,28 @@ class ControlsUiTest {
 
     @Test fun appleModeOptionsRespectModelCapabilities() = checkModes(DesignSystem.Apple)
 
+    @Test fun appleModeSelectorClearsStaleAdaptiveAfterModelIdentification() {
+        val adaptive = mutableStateOf(true)
+        val actions = mutableListOf<Int>()
+        render(DesignSystem.Apple) {
+            NoiseControlSettings(
+                modifier = Modifier.height(100.dp),
+                showOffListeningMode = false,
+                noiseControlModeValue = 4,
+                onNoiseControlModeChanged = { actions += it },
+                onAdaptiveStrengthChanged = { fail("Unexpected strength change") },
+                supportsAdaptive = adaptive.value
+            )
+        }
+        fun button(id: Int) = compose.onNodeWithContentDescription(controller.get().getString(id))
+        button(R.string.adaptive).assertIsSelected()
+        compose.runOnIdle { adaptive.value = false }
+        button(R.string.adaptive).assertDoesNotExist()
+        button(R.string.noise_cancellation).assertIsNotSelected()
+        button(R.string.transparency).assertIsNotSelected().performClick()
+        compose.runOnIdle { assertEquals(listOf(3), actions) }
+    }
+
     private fun checkModes(system: DesignSystem) {
         val actions = mutableListOf<Int>()
         render(system) {

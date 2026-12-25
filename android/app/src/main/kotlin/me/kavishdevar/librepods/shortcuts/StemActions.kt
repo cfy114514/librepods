@@ -12,6 +12,7 @@ import me.kavishdevar.librepods.core.devices.*
 import me.kavishdevar.librepods.data.StemShortcutBinding
 import me.kavishdevar.librepods.data.StemShortcutCodec
 import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 
 internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) = coroutineScope {
@@ -76,12 +77,14 @@ internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) =
         if (selected == null) {
             // Raw reporting applies to both buds. Preserve normal cycling on the unassigned side.
             if (StemShortcutSide.entries.none { binding(it) != null }) return@collect
-            val controls = device.state.value.controlStates
-            val mask = controls[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt() ?: return@collect
-            val mode = controls[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() ?: return@collect
-            val modes = listOf(1, 3, 4, 2).filter { mask and (1 shl (it - 1)) != 0 }
-            if (modes.isNotEmpty() && valid()) {
-                device.setControlCommand(ControlCommandIdentifier.LISTENING_MODE, modes[(modes.indexOf(mode) + 1) % modes.size])
+            val state = device.state.value
+            val mask = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
+                ?: return@collect
+            if (state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull() == null) return@collect
+            val target = listeningTarget(device.macAddress, event.session, device.metadata.value, state)
+            val next = target.next(mask) ?: return@collect
+            if (next != target.current) {
+                device.aacp.selectListeningMode(next, event.session, target.current, ::valid)
             }
         } else withContext(Dispatchers.Main) {
             StemShortcutDispatcher.request(device.context, selected, event.receivedAt) {
