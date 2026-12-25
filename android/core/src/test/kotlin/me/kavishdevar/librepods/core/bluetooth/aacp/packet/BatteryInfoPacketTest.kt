@@ -1,0 +1,73 @@
+package me.kavishdevar.librepods.core.bluetooth.aacp.packet
+
+import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.isUsable
+import me.kavishdevar.librepods.core.devices.mergeAacpReadings
+import org.junit.Assert.*
+import org.junit.Test
+
+class BatteryInfoPacketTest {
+    private fun row(id: Int, level: Int, status: Int) =
+        byteArrayOf(id.toByte(), 1, level.toByte(), status.toByte(), 1)
+
+    private fun packet(vararg rows: ByteArray) =
+        rows.fold(byteArrayOf(4, 0, 4, 0, 4, 0, rows.size.toByte())) { bytes, row -> bytes + row }
+
+    private val left = Battery(BatteryComponent.LEFT, 85, BatteryStatus.NOT_CHARGING, BatterySource.AACP, 1)
+    private val right = left.copy(component = BatteryComponent.RIGHT, level = 82, source = BatterySource.BUDS_ADVERT)
+    private val case = left.copy(component = BatteryComponent.CASE, level = 33, source = BatterySource.CASE_ADVERT)
+    private val current = setOf(left, right, case)
+
+    @Test fun sentinelForOneComponentDoesNotDiscardSiblingsOrReplaceRealZero() {
+        for (unknown in listOf(0x7f, 0xff)) {
+            val rows = BatteryInfoPacket.parse(packet(
+                row(8, unknown, 0), row(2, 0, 2), row(4, 100, 5)
+            )).batteries
+            val byComponent = rows.associateBy { it.component }
+            assertEquals(3, rows.size)
+            assertEquals(1, rows.map { it.timestamp }.distinct().size)
+            assertFalse(byComponent.getValue(BatteryComponent.CASE).isUsable())
+            val merged = current.mergeAacpReadings(rows, true)
+            assertTrue(merged.contains(case))
+            assertEquals(0, merged.single { it.component == BatteryComponent.RIGHT }.level)
+            assertTrue(merged.all { it.isUsable() })
+            assertEquals(BatteryStatus.OPTIMIZED_CHARGING, merged.single { it.component == BatteryComponent.LEFT }.status)
+        }
+    }
+
+    @Test fun partialReportsPreserveUnmentionedReadingsOnlyWhenCaching() {
+        val single = BatteryInfoPacket.parse(packet(row(2, 47, 1))).batteries
+        assertEquals(setOf(left, case, single.single()), current.mergeAacpReadings(single, true))
+        assertEquals(single, current.mergeAacpReadings(single, false))
+        val missing = BatteryInfoPacket.parse(packet(row(2, 0xff, 2))).batteries
+        assertEquals(current, current.mergeAacpReadings(missing, true))
+        assertFalse(current.mergeAacpReadings(missing, false).single().isUsable())
+    }
+
+    @Test fun disconnectedPlaceholderKeepsTheOriginalTimeAndSourceButNotLiveStatus() {
+        for (level in listOf(0, 0xff)) {
+            val absent = BatteryInfoPacket.parse(packet(row(8, level, 4))).batteries
+            val result = current.mergeAacpReadings(absent, true).single { it.component == BatteryComponent.CASE }
+            assertEquals(case.copy(status = BatteryStatus.DISCONNECTED), result)
+            assertFalse(result.isUsable())
+        }
+        val resting = BatteryInfoPacket.parse(packet(row(8, 41, 4))).batteries
+        assertTrue(current.mergeAacpReadings(resting, true).contains(resting.single()))
+    }
+
+    @Test fun malformedStructureAndUnsupportedValuesRemainRejected() {
+        val full = packet(row(4, 85, 2), row(8, 50, 2))
+        for (length in full.indices) {
+            assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(full.copyOf(length)) }
+        }
+        for (broken in listOf(
+            packet(), packet(row(5, 25, 2)), packet(row(1, 101, 1)), packet(row(8, 10, 3)),
+            packet(row(4, 55, 1), row(4, 50, 2))
+        )) {
+            assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(broken) }
+        }
+    }
+}

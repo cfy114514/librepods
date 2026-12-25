@@ -545,8 +545,8 @@ class BLEManager(
         if (pt.size != 16) return false
         if (pt[1] != 0x20.toByte() || pt[15] != 0.toByte()) return false
         return (3..5).all { index ->
-            val battery = pt[index].toInt() and 0xFF
-            battery == 0xFF || (battery and 0x7F) <= 100
+            val level = pt[index].toInt() and 0x7F
+            level == 0x7F || level <= 100
         }
     }
 

@@ -60,17 +60,15 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.Battery
-import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.data.app.OverlayBackgroundColor
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.data.app.resolve
-import me.kavishdevar.librepods.presentation.components.apple.hasDisplayLevel
+import me.kavishdevar.librepods.presentation.utils.BatteryDisplay
 import me.kavishdevar.librepods.presentation.components.apple.BatteryIndicator
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import me.kavishdevar.librepods.core.R as coreR
 
@@ -276,7 +274,8 @@ private fun VideoBatteryLayout(
     darkTheme: Boolean,
     onUnavailable: () -> Unit
 ) {
-    val headsetBattery = batteryList.find { it.component == BatteryComponent.HEADSET }
+    val readings = BatteryDisplay(batteryList)
+    val headsetBattery = readings.headset
 
     Column(
         modifier = Modifier
@@ -302,11 +301,9 @@ private fun VideoBatteryLayout(
                 showIcon = false
             )
         } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT && it.hasDisplayLevel() }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT && it.hasDisplayLevel() }
-            val case = batteryList.find { it.component == BatteryComponent.CASE && it.hasDisplayLevel() }
-
-            val singleDisplayed = left != null && right != null && left.status == right.status && (left.level == 0) == (right.level == 0) && (left.level - right.level).absoluteValue < 3
+            val left = readings.left
+            val right = readings.right
+            val case = readings.case
 
             Row(
                 modifier = Modifier
@@ -318,9 +315,9 @@ private fun VideoBatteryLayout(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (singleDisplayed) {
+                    if (readings.pair != null) {
                         BatteryIndicator(
-                            battery = left,
+                            battery = readings.pair,
                             surfaceColor = surfaceColor,
                             showIcon = false
                         )
@@ -358,7 +355,7 @@ private fun VideoBatteryLayout(
                         BatteryIndicator(
                             battery = case,
                             surfaceColor = surfaceColor,
-                            showIcon = !singleDisplayed
+                            showIcon = readings.pair == null
                         )
                     }
                 }

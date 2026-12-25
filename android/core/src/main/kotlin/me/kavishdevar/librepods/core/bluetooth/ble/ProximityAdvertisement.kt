@@ -5,6 +5,7 @@ import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.mergeReadings
 
 /** Only the bytes inside a complete 0x07 record belong to it. Later records may follow. */
@@ -64,7 +65,7 @@ internal fun Set<Battery>.mergeBleReadings(updates: Set<Battery>): Set<Battery> 
     if (updates.isEmpty()) return this
     val now = System.currentTimeMillis()
     return mergeReadings(updates.filterTo(mutableSetOf()) { next ->
-        none { it.component == next.component && it.source == BatterySource.AACP &&
-            it.timestamp > next.timestamp && it.timestamp <= now }
+        none { it.component == next.component && it.source == BatterySource.AACP && it.isUsable() &&
+            it.timestamp >= next.timestamp && it.timestamp <= now }
     })
 }

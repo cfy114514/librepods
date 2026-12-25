@@ -35,8 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,7 +52,7 @@ import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
-import kotlin.math.absoluteValue
+import me.kavishdevar.librepods.presentation.utils.BatteryDisplay
 import me.kavishdevar.librepods.core.R as coreR
 
 @Composable
@@ -72,7 +70,8 @@ fun BatteryView(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val headsetBattery = batteryList.find { it.component == BatteryComponent.HEADSET }
+        val readings = BatteryDisplay(batteryList, groupBuds = !LocalDebugMode.current)
+        val headsetBattery = readings.headset
         if (headsetBattery != null) {
             Column(
                 modifier = Modifier
@@ -94,11 +93,9 @@ fun BatteryView(
                 )
             }
         } else {
-            val left = batteryList.find { it.component == BatteryComponent.LEFT && it.hasDisplayLevel() }
-            val right = batteryList.find { it.component == BatteryComponent.RIGHT && it.hasDisplayLevel() }
-            val case = batteryList.find { it.component == BatteryComponent.CASE && it.hasDisplayLevel() }
-
-            val singleDisplayed = remember { mutableStateOf(false) }
+            val left = readings.left
+            val right = readings.right
+            val case = readings.case
 
             Column(
                 modifier = Modifier
@@ -124,21 +121,13 @@ fun BatteryView(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (
-                        left != null && right != null &&
-                        left.status == right.status && (left.level == 0) == (right.level == 0) &&
-                        (left.level - right.level).absoluteValue < 3 &&
-                        !LocalDebugMode.current
-                    ) {
+                    if (readings.pair != null) {
                         BatteryIndicator(
-                            battery = left,
+                            battery = readings.pair,
                             surfaceColor = surfaceColor,
                             showIcon = false
                         )
-                        singleDisplayed.value = true
                     } else {
-                        singleDisplayed.value = false
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
@@ -188,7 +177,7 @@ fun BatteryView(
                     BatteryIndicator(
                         battery = case,
                         surfaceColor = surfaceColor,
-                        showIcon = !singleDisplayed.value
+                        showIcon = readings.pair == null
                     )
                 }
             }

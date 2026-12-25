@@ -71,6 +71,10 @@ class ProximityAdvertisementTest {
         val older = live.copy(source = BatterySource.BUDS_ADVERT, level = 78, timestamp = 99L)
         val other = older.copy(component = BatteryComponent.RIGHT)
         assertEquals(setOf(live, other), setOf(live).mergeBleReadings(setOf(older, other)))
+        val tied = older.copy(timestamp = 100L)
+        assertEquals(setOf(live), setOf(live).mergeBleReadings(setOf(tied)))
+        val unknown = live.copy(level = -1, status = BatteryStatus.UNKNOWN)
+        assertEquals(setOf(older), setOf(unknown).mergeBleReadings(setOf(older)))
         val newer = older.copy(timestamp = 101L)
         assertEquals(setOf(newer), setOf(live).mergeBleReadings(setOf(newer)))
     }

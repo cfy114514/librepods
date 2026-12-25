@@ -26,26 +26,22 @@ data class BatteryInfoPacket(
             require(packet.size >= 7) { "Missing battery count" }
             val payload = packet.copyOfRange(6, packet.size)
 
-            var offset = 0
-            val batteryCount = payload[offset].toInt() and 0xff
-            require(batteryCount in 1..4 && payload.size >= 1 + 5 * batteryCount) {
-                "Invalid battery frame length"
-            }
+            val count = payload[0].toInt() and 0xff
+            require(count in 1..4 && payload.size >= 1 + 5 * count) { "Invalid battery frame length" }
+
+            val observedAt = System.currentTimeMillis()
             val batteries = mutableSetOf<Battery>()
-            offset += 1
-            for (i in 0 until batteryCount) {
-                val componentByte = payload[offset]
-                val component = BatteryComponent.fromAirPodsByte(componentByte)
-                val levelByte = payload[offset + 2]
-                val level = levelByte.toInt() and 0xff
-                val statusByte = payload[offset + 3]
-                val status = BatteryStatus.fromAirPodsByte(statusByte)
-
-
+            repeat(count) { index ->
+                val offset = 1 + 5 * index
+                val component = BatteryComponent.fromAirPodsByte(payload[offset])
+                val level = payload[offset + 2].toInt() and 0xff
+                val status = BatteryStatus.fromAirPodsByte(payload[offset + 3])
                 require(batteries.none { it.component == component }) { "Duplicate battery component" }
-                require(level <= 100 || status == BatteryStatus.DISCONNECTED) { "Invalid battery level" }
-                batteries.add(Battery(component, if (level <= 100) level else -1, status, BatterySource.AACP, System.currentTimeMillis()))
-                offset += 5
+                // A missing level for one component must not discard readings for the others.
+                require(level <= 100 || level == 0x7f || level == 0xff || status == BatteryStatus.DISCONNECTED) {
+                    "Invalid battery level"
+                }
+                batteries.add(Battery(component, if (level <= 100) level else -1, status, BatterySource.AACP, observedAt))
             }
 
             return BatteryInfoPacket(batteries, payload)

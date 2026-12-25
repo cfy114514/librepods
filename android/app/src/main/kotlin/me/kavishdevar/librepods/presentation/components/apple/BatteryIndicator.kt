@@ -54,7 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.core.devices.Battery
-import me.kavishdevar.librepods.core.devices.isUsable
+import me.kavishdevar.librepods.presentation.utils.hasDisplayLevel
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -71,9 +71,6 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
-
-// Preserve dimmed prior readings. A disconnected zero can also be an empty placeholder.
-internal fun Battery.hasDisplayLevel() = isUsable() || (status == BatteryStatus.DISCONNECTED && level in 1..100)
 
 @Composable
 fun BatteryIndicator(

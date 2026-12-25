@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import me.kavishdevar.librepods.database.Converters
@@ -66,6 +67,8 @@ import android.os.Build
 import java.io.File
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
+import me.kavishdevar.librepods.presentation.utils.createAirPodsBatteryRichText
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.Battery
@@ -877,6 +880,29 @@ class ControlsUiTest {
     }
 
     @Test fun materialModeOptionsRespectModelCapabilities() = checkModes(DesignSystem.Material)
+
+    @Test fun deviceBatterySummarySupportsPartialAndMissingReadings() {
+        val left = Battery(BatteryComponent.LEFT, 0, BatteryStatus.NOT_CHARGING, BatterySource.AACP, 10L)
+        val right = left.copy(component = BatteryComponent.RIGHT, level = 80)
+        val case = left.copy(component = BatteryComponent.CASE, level = 30)
+        val invalid = left.copy(component = BatteryComponent.HEADSET, level = -1, status = BatteryStatus.DISCONNECTED)
+        val state = mutableStateOf(setOf(left))
+        render {
+            val summary = createAirPodsBatteryRichText(state.value, AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_1))
+            Text(text = summary.text, inlineContent = summary.inlineContent)
+        }
+        fun level(value: Int) = compose.onNodeWithText("$value%", substring = true)
+        level(0).assertIsDisplayed()
+        compose.runOnIdle { state.value = setOf(right, case, invalid) }
+        level(80).assertIsDisplayed()
+        level(30).assertIsDisplayed()
+        level(-1).assertDoesNotExist()
+        compose.runOnIdle { state.value = setOf(left.copy(level = 82), right) }
+        level(80).assertIsDisplayed()
+        level(82).assertDoesNotExist()
+        compose.runOnIdle { state.value = setOf(invalid, right.copy(level = 127)) }
+        compose.onNodeWithText(controller.get().getString(R.string.battery_not_available)).assertIsDisplayed()
+    }
 
     @Test fun appleModeOptionsRespectModelCapabilities() = checkModes(DesignSystem.Apple)
 

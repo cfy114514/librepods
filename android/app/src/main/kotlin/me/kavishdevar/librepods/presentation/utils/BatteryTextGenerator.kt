@@ -12,12 +12,10 @@ import kotlinx.coroutines.isActive
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.Battery
-import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.presentation.icons.RichText
 import me.kavishdevar.librepods.presentation.icons.richText
-import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -51,87 +49,34 @@ fun createAirPodsBatteryRichText(
     battery: Set<Battery>,
     airPodsSpec: AirPodsSpec
 ): RichText {
-    val airPodsIconName = airPodsSpec.genericIconName
-    val leftIconName = airPodsSpec.components.find { it.type == DeviceComponent.LEFT }?.iconName ?: "AirPodsPro3Left"
-    val rightIconName = airPodsSpec.components.find { it.type == DeviceComponent.RIGHT }?.iconName ?: "AirPodsPro3Right"
-    val airPodsCaseIconName = (airPodsSpec.components.find { it.type == DeviceComponent.CASE }?.iconName?: "AirPodsPro3Case") + "Fill"
-    val headsetIconName = airPodsSpec.components.find { it.type == DeviceComponent.HEADSET }?.iconName ?: "AirPodsMax"
+    val debug = LocalDebugMode.current
+    val readings = BatteryDisplay(battery, groupBuds = !debug)
+    fun icon(type: DeviceComponent, fallback: String) = airPodsSpec.components.find { it.type == type }?.iconName ?: fallback
 
-    val left = battery.find { it.component == BatteryComponent.LEFT }
-    val leftLevel = left?.level ?: 0
-
-    val right = battery.find { it.component == BatteryComponent.RIGHT }
-    val rightLevel = right?.level ?: 0
-
-    val case = battery.find { it.component == BatteryComponent.CASE }
-    val caseLevel = case?.level ?: 0
-
-    val headset = battery.find { it.component == BatteryComponent.HEADSET }
-    val headsetLevel = headset?.level ?: 0
-
-    val individualIcons = ((leftLevel - rightLevel).absoluteValue >= 5 || left?.status != right?.status) || LocalDebugMode.current
-
-    val budsBatteryText = if (individualIcons) {
-        val leftBatteryText =
-            if (left != null && leftLevel > 0) {
-                val statusIcon = when (left.status) {
-                    BatteryStatus.CHARGING, BatteryStatus.OPTIMIZED_CHARGING -> "\\icon{BoltCircle}"
-                    BatteryStatus.NOT_CHARGING -> "\\icon{Circle}"
-                    BatteryStatus.UNKNOWN, BatteryStatus.DISCONNECTED -> "\\icon{CircleDotted}"
-                }
-                "\\icon{$leftIconName} " + statusIcon + " ${leftLevel}%" + if (LocalDebugMode.current) " (${left.source}, ${rememberRelativeTime(left.timestamp)})\n" else ""
-            } else ""
-
-        val rightBatteryText =
-            if (right != null && rightLevel > 0) {
-                val statusIcon = when (right.status) {
-                    BatteryStatus.CHARGING, BatteryStatus.OPTIMIZED_CHARGING -> "\\icon{BoltCircle}"
-                    BatteryStatus.NOT_CHARGING -> "\\icon{Circle}"
-                    BatteryStatus.UNKNOWN, BatteryStatus.DISCONNECTED -> "\\icon{CircleDotted}"
-                }
-                "\\icon{$rightIconName} " + statusIcon + " ${rightLevel}%" + if (LocalDebugMode.current) " (${right.source}, ${rememberRelativeTime(right.timestamp)})\n" else ""
-
-            } else ""
-
-        leftBatteryText + (if (LocalDebugMode.current) "" else "  ") + rightBatteryText
-    } else {
-        val statusIcon = when {
-            left?.status == BatteryStatus.CHARGING || left?.status == BatteryStatus.OPTIMIZED_CHARGING -> "\\icon{BoltCircle}"
-            left != null && (left.status == BatteryStatus.DISCONNECTED) -> "\\icon{CircleDotted}"
-            else -> "\\icon{Circle}"
-        }
-        "\\icon{${airPodsIconName}} " + statusIcon + " ${
-            leftLevel.coerceAtMost(
-                rightLevel
-            )
-        }%"
-    }
-
-    val caseBatteryText = if (case != null && caseLevel > 0) {
-        val statusIcon = when (case.status) {
-            BatteryStatus.CHARGING, BatteryStatus.OPTIMIZED_CHARGING -> "\\icon{BoltCircle}"
-            BatteryStatus.NOT_CHARGING -> "\\icon{Circle}"
-            BatteryStatus.UNKNOWN, BatteryStatus.DISCONNECTED -> "\\icon{CircleDotted}"
-        }
-        "\\icon{$airPodsCaseIconName} " + statusIcon + " ${caseLevel}%" + if (LocalDebugMode.current) " (${case.source}, ${rememberRelativeTime(case.timestamp)})" else ""
-    } else ""
-
-    return richText(
-        if (left != null && right != null && case != null) {
-            budsBatteryText + (if (LocalDebugMode.current) "" else "  ") + caseBatteryText
-        } else if (case != null) {
-            caseBatteryText
+    val entries = buildList {
+        if (readings.headset != null) {
+            add(readings.headset to icon(DeviceComponent.HEADSET, "AirPodsMax"))
         } else {
-            if (headset != null) {
-                val statusIcon = when (headset.status) {
-                    BatteryStatus.CHARGING, BatteryStatus.OPTIMIZED_CHARGING -> "\\icon{BoltCircle}"
-                    BatteryStatus.NOT_CHARGING -> "\\icon{Circle}"
-                    BatteryStatus.UNKNOWN, BatteryStatus.DISCONNECTED -> "\\icon{CircleDotted}"
-                }
-                "\\icon{$headsetIconName} " + statusIcon + " ${headsetLevel}%"
+            if (readings.pair != null) {
+                add(readings.pair to airPodsSpec.genericIconName)
             } else {
-                stringResource(R.string.battery_not_available)
+                readings.left?.let { add(it to icon(DeviceComponent.LEFT, "AirPodsPro3Left")) }
+                readings.right?.let { add(it to icon(DeviceComponent.RIGHT, "AirPodsPro3Right")) }
             }
+            readings.case?.let { add(it to icon(DeviceComponent.CASE, "AirPodsPro3Case") + "Fill") }
         }
-    )
+    }
+    if (entries.isEmpty()) return richText(stringResource(R.string.battery_not_available))
+
+    val parts = mutableListOf<String>()
+    for ((reading, iconName) in entries) {
+        val status = when (reading.status) {
+            BatteryStatus.CHARGING, BatteryStatus.OPTIMIZED_CHARGING -> "BoltCircle"
+            BatteryStatus.NOT_CHARGING -> "Circle"
+            BatteryStatus.DISCONNECTED, BatteryStatus.UNKNOWN -> "CircleDotted"
+        }
+        val extra = if (debug) " (${reading.source}, ${rememberRelativeTime(reading.timestamp)})" else ""
+        parts += "\\icon{$iconName} \\icon{$status} ${reading.level}%$extra"
+    }
+    return richText(parts.joinToString(if (debug) "\n" else "  "))
 }

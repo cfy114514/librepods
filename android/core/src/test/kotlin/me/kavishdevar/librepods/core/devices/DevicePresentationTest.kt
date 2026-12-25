@@ -20,6 +20,22 @@ class DevicePresentationTest {
         assertFalse(LidHistory(history.counter).observe(open, true))
     }
 
+    @Test fun partialObservationCannotConsumeTheOpeningAcrossRestarts() {
+        val history = LidHistory()
+        assertFalse(history.observe(open.copy(leftInCase = false), true))
+        assertNull(history.counter)
+        assertTrue(LidHistory(history.counter).observe(open, true))
+    }
+
+    @Test fun interleavedOutOfCaseReportDoesNotRearmAnAlreadyShownOpening() {
+        val history = LidHistory()
+        assertTrue(history.observe(open, true))
+        assertFalse(history.observe(open.copy(counter = 0, leftInCase = false, rightInCase = false), true))
+        assertEquals(7, history.counter)
+        assertFalse(history.observe(open, true))
+        assertTrue(history.observe(open.copy(counter = 0), true))
+    }
+
     @Test fun realCloseRearmsSameCounter() {
         val history = LidHistory(7)
         assertFalse(history.observe(open.copy(open = false), false))

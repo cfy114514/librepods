@@ -75,7 +75,7 @@ import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleDevice
-import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.mergeAacpReadings
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import java.nio.ByteBuffer
@@ -361,36 +361,9 @@ class AACPManager(private val device: AppleDevice) {
                 val batteryPacket = BatteryInfoPacket.parse(packet).also(::acknowledge)
                 session.record(batteryPacket.batteries,
                     complete = packet.size == 22 && packet[5].toInt() == 0 && packet[6].toInt() == 3)
-                val cacheDisconnectedComponentBattery =
-                    device.settings.value.cacheDisconnectedComponentBattery
-
+                val cache = device.settings.value.cacheDisconnectedComponentBattery
                 device.updateState { state ->
-                    val previous = state.battery.associateBy { it.component }
-
-                    val updates = batteryPacket.batteries.associate { battery ->
-                        val existing = previous[battery.component]
-
-                        battery.component to if (
-                            cacheDisconnectedComponentBattery &&
-                            battery.status == BatteryStatus.DISCONNECTED &&
-                            existing != null &&
-                            battery.source == BatterySource.AACP
-                        ) {
-                            battery.copy(level = existing.level)
-                        } else {
-                            battery
-                        }
-                    }
-
-                    val merged = if (cacheDisconnectedComponentBattery) {
-                        (state.battery.filterNot { it.component in updates } + updates.values).toSet()
-                    } else {
-                        updates.values.toSet()
-                    }
-
-                    state.copy(
-                        battery = merged,
-                    )
+                    state.copy(battery = state.battery.mergeAacpReadings(batteryPacket.batteries, cache))
                 }
             }
 

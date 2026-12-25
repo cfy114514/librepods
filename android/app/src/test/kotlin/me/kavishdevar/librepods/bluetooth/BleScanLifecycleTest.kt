@@ -308,6 +308,18 @@ class BleScanLifecycleTest {
         }
     }
 
+    @Test fun missingBudValuesDoNotDiscardAValidCaseReadingOrTriggerPresence() {
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 0, 4 to 0x7f, 5 to 0xff)
+        callback.onScanResult(0, result(case))
+        val battery = device.state.value.battery.single()
+        assertEquals(BatteryComponent.CASE, battery.component)
+        assertEquals(0, battery.level)
+        assertNull(device.state.value.lidReport)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
     @Test fun lateCaseReportsCannotOverwriteNewerBudsReadings() {
         manager.start()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
