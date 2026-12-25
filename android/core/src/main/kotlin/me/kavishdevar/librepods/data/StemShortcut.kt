@@ -14,6 +14,7 @@ sealed interface StemShortcutTarget {
     data class SystemAction(val action: SupportedStemShortcut) : StemShortcutTarget
 }
 
+@kotlinx.serialization.Serializable
 enum class StemShortcutSide(val id: String) {
     LEFT("left"), RIGHT("right");
 

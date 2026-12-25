@@ -54,7 +54,8 @@ internal data class RawGestures(val single: Boolean, val long: Boolean)
 
 internal fun AppleSettings.reporting(paid: Boolean, camera: StemPressType?): RawGestures {
     val shortcuts = paid && (leftLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
-        rightLongPressAction != StemAction.CYCLE_listening_mode_MODES)
+        rightLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
+        leftListeningMask != null || rightListeningMask != null)
     return RawGestures(camera == StemPressType.SINGLE_PRESS, shortcuts || camera == StemPressType.LONG_PRESS)
 }
 

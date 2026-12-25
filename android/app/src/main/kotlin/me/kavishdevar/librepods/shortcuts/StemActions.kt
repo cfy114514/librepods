@@ -13,6 +13,7 @@ import me.kavishdevar.librepods.data.StemShortcutBinding
 import me.kavishdevar.librepods.data.StemShortcutCodec
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.listeningTarget
+import me.kavishdevar.librepods.data.sideMask
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 
 internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) = coroutineScope {
@@ -75,16 +76,20 @@ internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) =
         val side = if (event.bud == StemPressBud.LEFT) StemShortcutSide.LEFT else StemShortcutSide.RIGHT
         val selected = binding(side)
         if (selected == null) {
-            // Raw reporting applies to both buds. Preserve normal cycling on the unassigned side.
-            if (StemShortcutSide.entries.none { binding(it) != null }) return@collect
+            // Raw reporting applies to both buds. Keep the unassigned side on the hardware list.
+            val settings = device.settings.value
+            if (!settings.reporting(paid = true, camera = null).long) return@collect
             val state = device.state.value
-            val mask = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
-                ?: return@collect
-            if (state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull() == null) return@collect
             val target = listeningTarget(device.macAddress, event.session, device.metadata.value, state)
+            if (target.current == null) return@collect
+            val mask = settings.sideMask(side, target.modes)
+                ?: state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
+                ?: return@collect
             val next = target.next(mask) ?: return@collect
             if (next != target.current) {
-                device.aacp.selectListeningMode(next, event.session, target.current, ::valid)
+                device.aacp.selectListeningMode(next, event.session, target.current) {
+                    valid() && device.settings.value == settings && binding(side) == null
+                }
             }
         } else withContext(Dispatchers.Main) {
             StemShortcutDispatcher.request(device.context, selected, event.receivedAt) {

@@ -13,6 +13,14 @@ class CameraRemoteTest {
     private val single = AppleSettings(cameraGesture = CameraGesture.SINGLE_PRESS)
     private val hold = AppleSettings(cameraGesture = CameraGesture.LONG_PRESS)
 
+    @Test fun separateCyclesRequestLongPressEventsOnlyWithPermission() {
+        val custom = single.copy(leftListeningMask = 6)
+        assertEquals(RawGestures(false, true), custom.reporting(true, null))
+        assertEquals(RawGestures(false, false), custom.reporting(false, null))
+        assertEquals(RawGestures(true, true), custom.reporting(true, custom.cameraPress(camera)))
+        assertEquals(RawGestures(false, false), custom.copy(leftListeningMask = null).reporting(true, null))
+    }
+
     @Test fun onlyExplicitGesturesOnExactCameraPackagesAreEligible() {
         assertFalse(AirPodsModel.UNKNOWN.supportsCameraRemote())
         assertNull(AppleSettings().cameraPress(camera))

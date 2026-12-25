@@ -1,0 +1,4 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="separate_stem_modes">单独设置%1$s耳长按模式</string>
+    <string name="separate_stem_modes_description">至少选择两种模式。连接 LibrePods 时由应用切换，关闭后使用耳机保存的共用列表。</string>
+</resources>

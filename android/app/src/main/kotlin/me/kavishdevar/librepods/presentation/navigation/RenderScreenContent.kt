@@ -3,7 +3,6 @@ package me.kavishdevar.librepods.presentation.navigation
 import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -11,7 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
-import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -139,17 +138,14 @@ fun RenderScreenContent(
                 factory = factory
             )
 
-            val left = stringResource(R.string.left)
-            val right = stringResource(R.string.right)
-
             AppleSettingsRoute(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
                 navigateToRename = { navigate(Screen.Rename(screen.macAddress)) },
                 navigateToHearingProtection = { navigate(Screen.HearingProtection(screen.macAddress)) },
                 navigateToHearingAid = { navigate(Screen.HearingAid(screen.macAddress)) },
-                navigateToLeftLongPress = { navigate(Screen.LongPress(screen.macAddress, left)) },
-                navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, right)) },
+                navigateToLeftLongPress = { navigate(Screen.LongPress(screen.macAddress, StemShortcutSide.LEFT)) },
+                navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, StemShortcutSide.RIGHT)) },
                 navigateToPurchase = ::navigateToPurchase,
                 navigateToEqualizer = { navigate(Screen.Equalizer(screen.macAddress)) },
                 navigateToHeadTracking = { navigate(Screen.HeadTracking(screen.macAddress)) },
@@ -358,7 +354,7 @@ fun RenderScreenContent(
             )
             LongPress(
                 viewModel = appleViewModel,
-                name = screen.bud,
+                bud = screen.bud,
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
             )

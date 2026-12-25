@@ -49,12 +49,18 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
+import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.data.availableListeningModes
+import me.kavishdevar.librepods.data.separateListeningModes
+import me.kavishdevar.librepods.data.sideMask
+import me.kavishdevar.librepods.data.toggleSideMode
 
 @Composable
 fun LongPress(
     viewModel: AppleViewModel,
-    name: String,
+    bud: StemShortcutSide,
     navigateBack: (() -> Unit)?,
     navigateToPurchase: () -> Unit
 ) {
@@ -65,15 +71,15 @@ fun LongPress(
 
     val capabilities = AirPodsSpecs.getSpec(uiState.metadata.model).baseCapabilities
 
-    val longPressAction = if (name == stringResource(R.string.left)) settings.leftLongPressAction else settings.rightLongPressAction
+    val left = bud == StemShortcutSide.LEFT
+    val name = stringResource(if (left) R.string.left else R.string.right)
+    val longPressAction = if (left) settings.leftLongPressAction else settings.rightLongPressAction
 
     val scrollState = rememberScrollState()
     val picker = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
-    // ik enum would take like 1 minute to implement, idc
-    val side = if (name == stringResource(R.string.left)) "left" else "right"
-
-    val selectedTarget = if (side == "left") settings.leftShortcut else settings.rightShortcut
+    val side = bud.id
+    val selectedTarget = if (left) settings.leftShortcut else settings.rightShortcut
     val context = androidx.compose.ui.platform.LocalContext.current
     val description by androidx.compose.runtime.produceState<String?>(null, selectedTarget) {
         val target = me.kavishdevar.librepods.data.StemShortcutCodec.decode(selectedTarget)
@@ -131,7 +137,7 @@ fun LongPress(
                     val value = me.kavishdevar.librepods.data.StemShortcutCodec.encode(target)
                     if (value != null) {
                         viewModel.updateSettings {
-                            if (side == "left") it.copy(leftLongPressAction = StemAction.CUSTOM_SHORTCUT, leftShortcut = value)
+                            if (left) it.copy(leftLongPressAction = StemAction.CUSTOM_SHORTCUT, leftShortcut = value)
                             else it.copy(rightLongPressAction = StemAction.CUSTOM_SHORTCUT, rightShortcut = value)
                         }
                         picker.value = false
@@ -159,19 +165,43 @@ fun LongPress(
             if (longPressAction == StemAction.CYCLE_listening_mode_MODES && BaseCapability.LISTENING_MODE in capabilities) {
                 Spacer(modifier = Modifier.height(32.dp))
 
-                val currentByte = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt() ?: 0
+                val shared = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
+                val allowOff = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()
+                val modes = availableListeningModes(capabilities, allowOff)
+                val supportsSeparate = BaseCapability.STEM_CONFIG in capabilities &&
+                    uiState.metadata.model != me.kavishdevar.librepods.core.devices.AirPodsModel.UNKNOWN
+                val local = if (supportsSeparate && uiState.isPremium) settings.sideMask(bud, modes) else null
+                val currentByte = local ?: shared ?: 0
+                fun toggle(bit: Int) {
+                    if (local == null) viewModel.toggleListeningMode(bit)
+                    else viewModel.updateSettings { it.toggleSideMode(bud, bit, modes) }
+                }
+
+                if (supportsSeparate && uiState.isPremium) {
+                    StyledList {
+                        styledToggle(
+                            label = stringResource(R.string.separate_stem_modes, name),
+                            description = stringResource(R.string.separate_stem_modes_description),
+                            checked = local != null,
+                            onCheckedChange = { separate ->
+                                viewModel.updateSettings { it.separateListeningModes(bud, separate, shared, modes) }
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 StyledList(
                     title = stringResource(R.string.listening_mode),
                     description = stringResource(R.string.press_and_hold_listening_mode_description)
                 ) {
-                    if (state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()) {
+                    if (allowOff) {
                         styledListItem(
                             contentText = stringResource(R.string.off),
                             supportingText = stringResource(R.string.listening_mode_off_description),
                             selected = (currentByte and 0x01) != 0,
                             onClick = {
-                                viewModel.toggleListeningMode(0x01)
+                                toggle(0x01)
                             },
                             orientation = StyledListItemOrientation.Vertical,
                             leadingContent = {
@@ -192,7 +222,7 @@ fun LongPress(
                         supportingText = stringResource(R.string.listening_mode_transparency_description),
                         selected = (currentByte and 0x04) != 0,
                         onClick = {
-                            viewModel.toggleListeningMode(0x04)
+                            toggle(0x04)
                         },
                         orientation = StyledListItemOrientation.Vertical,
                         leadingContent = {
@@ -213,7 +243,7 @@ fun LongPress(
                             supportingText = stringResource(R.string.listening_mode_adaptive_description),
                             selected = (currentByte and 0x08) != 0,
                             onClick = {
-                                viewModel.toggleListeningMode(0x08)
+                                toggle(0x08)
                             },
                             orientation = StyledListItemOrientation.Vertical,
                             leadingContent = {
@@ -234,7 +264,7 @@ fun LongPress(
                         supportingText = stringResource(R.string.listening_mode_noise_cancellation_description),
                         selected = (currentByte and 0x02) != 0,
                         onClick = {
-                            viewModel.toggleListeningMode(0x02)
+                            toggle(0x02)
                         },
                         orientation = StyledListItemOrientation.Vertical,
                         leadingContent = {

@@ -1,0 +1,31 @@
+package me.kavishdevar.librepods.data
+
+import me.kavishdevar.librepods.core.devices.AppleSettings
+
+/** A firmware change may remove Off or Adaptive. Never leave a one-mode cycle behind. */
+private fun supportedMask(mask: Int?, modes: List<Int>): Int {
+    val allowed = modes.fold(0) { bits, mode -> bits or (1 shl (mode - 1)) }
+    val live = (mask ?: allowed) and allowed
+    return if (live.countOneBits() >= 2) live else allowed
+}
+
+fun AppleSettings.sideMask(side: StemShortcutSide, modes: List<Int>): Int? {
+    val mask = if (side == StemShortcutSide.LEFT) leftListeningMask else rightListeningMask
+    return mask?.let { supportedMask(it, modes) }
+}
+
+private fun AppleSettings.withMask(side: StemShortcutSide, mask: Int?) =
+    if (side == StemShortcutSide.LEFT) copy(leftListeningMask = mask) else copy(rightListeningMask = mask)
+
+fun AppleSettings.separateListeningModes(
+    side: StemShortcutSide, separate: Boolean, sharedMask: Int?, modes: List<Int>
+): AppleSettings {
+    if (!separate) return withMask(side, null)
+    if (modes.size < 2 || sideMask(side, modes) != null) return this
+    return withMask(side, supportedMask(sharedMask, modes))
+}
+
+fun AppleSettings.toggleSideMode(side: StemShortcutSide, bit: Int, modes: List<Int>): AppleSettings {
+    val mask = sideMask(side, modes) ?: return this
+    return withMask(side, toggledListeningMask(mask, bit, modes) ?: return this)
+}

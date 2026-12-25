@@ -32,16 +32,9 @@ fun PressAndHoldSettings(
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit
 ) {
-    val leftActionText = when (leftAction) {
-        StemAction.CYCLE_listening_mode_MODES -> stringResource(R.string.listening_mode)
-        StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
-        StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
-        else -> stringResource(R.string.listening_mode)
-    }
-
-    val rightActionText = when (rightAction) {
-        StemAction.CYCLE_listening_mode_MODES -> stringResource(R.string.listening_mode)
-        StemAction.DIGITAL_ASSISTANT -> "Digital Assistant"
+    @Composable
+    fun actionText(action: StemAction) = when (action) {
+        StemAction.DIGITAL_ASSISTANT -> stringResource(R.string.digital_assistant)
         StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
         else -> stringResource(R.string.listening_mode)
     }
@@ -51,12 +44,12 @@ fun PressAndHoldSettings(
     ) {
         styledListItem(
             contentText = stringResource(R.string.left),
-            supportingText = leftActionText,
+            supportingText = actionText(leftAction),
             onClick = navigateToLeftLongPress
         )
         styledListItem(
             contentText = stringResource(R.string.right),
-            supportingText = rightActionText,
+            supportingText = actionText(rightAction),
             onClick = navigateToRightLongPress,
         )
     }

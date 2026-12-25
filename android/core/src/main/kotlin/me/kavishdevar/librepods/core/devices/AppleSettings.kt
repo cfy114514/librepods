@@ -33,6 +33,10 @@ data class AppleSettings(
     val leftLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // left_long_press_action
     val rightLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // right_long_press_action
 
+    // Null delegates to the shared on-device mask. Local overrides require a stem event.
+    val leftListeningMask: Int? = null,
+    val rightListeningMask: Int? = null,
+
     val showIslandPopup: Boolean = true, // show_island_popup
     val showBottomSheetPopup: Boolean = true, // show_bottom_sheet_popup
 

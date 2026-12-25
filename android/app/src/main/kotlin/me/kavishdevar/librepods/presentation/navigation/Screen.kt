@@ -99,7 +99,7 @@ sealed interface Screen: NavKey {
     @Serializable
     data class LongPress(
         override val macAddress: MacAddress,
-        val bud: String
+        val bud: me.kavishdevar.librepods.data.StemShortcutSide
     ): DeviceScreen
 
     @Serializable
