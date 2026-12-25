@@ -279,6 +279,70 @@ class BleScanLifecycleTest {
         assertSame(awake, scanner.scanCallbacks.single())
     }
 
+    @Test fun repeatedNotificationPulsesDoNotRenewTheInteractiveScanGracePeriod() {
+        power.setIsInteractive(false)
+        manager.start()
+        screen(true)
+        val awake = scanner.scanCallbacks.single()
+        repeat(3) {
+            elapse(1_000)
+            screen(false)
+            elapse(3_000)
+            screen(true)
+            assertSame(awake, scanner.scanCallbacks.single())
+        }
+        elapse(1_000)
+        screen(false)
+        elapse(2_999)
+        assertSame(awake, scanner.scanCallbacks.single())
+        elapse(1)
+        val standby = scanner.activeScans.single().scanSettings()!!
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, standby.scanMode)
+        assertEquals(0L, standby.reportDelayMillis)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+    }
+
+    @Test fun briefWakeAfterDeepSleepDoesNotPostponeStandbyAgain() {
+        power.setIsInteractive(false)
+        manager.start()
+        screen(true)
+        val awake = scanner.scanCallbacks.single()
+        elapse(2_000)
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(1))
+        screen(true)
+        assertSame(awake, scanner.scanCallbacks.single())
+        elapse(2_000)
+        screen(false)
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, scanner.activeScans.single().scanSettings()!!.scanMode)
+    }
+
+    @Test fun notificationPulsesCannotExceedQuotaOrRenewGraceOnAnUnchangedScan() {
+        repeat(4) {
+            manager.start()
+            manager.stop()
+        }
+        manager.start()
+        val fifth = scanner.scanCallbacks.single()
+        elapse(2_000)
+        screen(false)
+        elapse(10_000)
+        screen(true)
+        elapse(2_000)
+        screen(false)
+        elapse(2_000) // Grace ends, but the rolling quota is exhausted.
+        assertSame(fifth, scanner.scanCallbacks.single())
+        elapse(8_000)
+        screen(true)
+        elapse(2_000)
+        screen(false)
+        elapse(4_000)
+        assertSame(fifth, scanner.scanCallbacks.single())
+        elapse(1)
+        assertNotSame(fifth, scanner.scanCallbacks.single())
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, scanner.activeScans.single().scanSettings()!!.scanMode)
+    }
+
     @Test fun powerAndSettingsChangesShareOneRollingRegistrationBudget() {
         manager.start()
         elapse(16_000)

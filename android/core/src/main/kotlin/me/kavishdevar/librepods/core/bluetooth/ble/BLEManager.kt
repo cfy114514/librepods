@@ -78,7 +78,7 @@ class BLEManager(
     private var connectionTimeoutJob: Job? = null
 
     private var interactive = true
-    private var lastWake = 0L
+    private var interactiveSince = 0L
     private val starts = ArrayDeque<Long>()
     private var runningProfile: ScanProfile? = null
     private var settingsPending = false
@@ -246,7 +246,6 @@ class BLEManager(
                     val owner = this
                     val awake = isInteractive()
                     val now = SystemClock.elapsedRealtime()
-                    if (awake) lastWake = now
                     // Handler delays pause during deep sleep, but scan timestamps keep advancing.
                     // Reconcile before the profile check, even if both scan profiles are identical.
                     if (awake && lastSeenMap.isNotEmpty()) {
@@ -256,7 +255,7 @@ class BLEManager(
                     powerChange?.cancel()
                     val pendingWake = awake && restart?.isActive == true
                     if (interactive == awake && !pendingWake) return
-                    val standbyDelay = SCREEN_OFF_GRACE_MS - (now - lastWake)
+                    val standbyDelay = SCREEN_OFF_GRACE_MS - (now - interactiveSince)
                     powerChange = scope.launch {
                         // When the display has been on long enough, change the profile
                         // now, before deep sleep can suspend a new delay.
@@ -289,7 +288,7 @@ class BLEManager(
         }, Context.RECEIVER_NOT_EXPORTED)
         screenReceiver = receiver
         interactive = isInteractive()
-        lastWake = SystemClock.elapsedRealtime()
+        interactiveSince = SystemClock.elapsedRealtime()
     }
 
     private data class ScanProfile(val mode: Int, val delayMs: Long)
@@ -369,6 +368,9 @@ class BLEManager(
             return
         }
         if (current !== scanCallback) return
+        // A notification can wake the display before standby applies. Anchor the
+        // grace period to the running scan so repeated pulses cannot extend it.
+        if (interactive) interactiveSince = SystemClock.elapsedRealtime()
         // Android may keep a batch for at least 5s. Only the interactive profile needs
         // early delivery for the configured sub-second lid popup.
         if (delayMs == 0L) return
