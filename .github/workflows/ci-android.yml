@@ -123,7 +123,7 @@ jobs:
           for sdk in 33 37; do
             for page in device-Apple device-Material proximity-Apple proximity-Material live-listen live-translation \
                 widgets-light widgets-dark overlay-material overlay-material-compact overlay-material-cover-rtl \
-                overlay-material-single-dark overlay-material-controls-large; do
+                overlay-material-single-dark overlay-material-controls-large holds-Apple holds-Material; do
               test -s "$LIBREPODS_SCREENSHOT_DIR/$page-sdk$sdk.png"
             done
           done

@@ -15,6 +15,8 @@ The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
 For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native library architectures, 16 KB load alignment on 64-bit devices, and 16 KB ZIP alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
 
+FOSS builds omit the Play billing and in-app review libraries. APK verification rejects Internet, network-state and Play billing permissions in every FOSS variant. A browser used to open a link and any system speech services run under their own permissions.
+
 ### Check a downloaded release
 
 The release certificate pinned by **this fork** has the following SHA-256 fingerprint.
@@ -41,7 +43,9 @@ The preview uses the release optimization settings and is excluded from release 
 For reproducible UI captures, run the following command in `android/`. The tests render the Compose screens with simulated readings using Robolectric on Android 13 and 17.
 
 ```sh
-LIBREPODS_SCREENSHOT_DIR="$PWD/build/ui-snapshots" ./gradlew :app:testFossDebugUnitTest --rerun --tests '*ControlsUiTest*'
+LIBREPODS_SCREENSHOT_DIR="$PWD/build/ui-snapshots" ./gradlew :app:testFossDebugUnitTest --rerun \
+  --tests '*ControlsUiTest*' --tests '*MaterialWidgetTest*' \
+  --tests '*MaterialOverlayTest*' --tests '*StemMediaUiTest*'
 ```
 
 ## Root Requirement

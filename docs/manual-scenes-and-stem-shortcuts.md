@@ -44,6 +44,26 @@ results from the previous connection are labeled. Demo mode sends no changes.
 
 ## Stem shortcuts
 
+### Android 2.x media and listening actions
+
+Select the left or right ear in the press-and-hold settings. On supported
+models with advanced features enabled, choose **Play / Pause**, **Previous
+track** or **Next track** independently for each ear. The other ear can keep
+cycling listening modes. These choices leave single, double and triple presses
+unchanged. An enabled camera gesture in the selected camera app takes priority.
+
+A media command goes directly to Android when the connected pair is the
+current media output. The player decides how to handle it. LibrePods drops
+stale events and media gestures during detected calls. Other outputs receive
+no command, and a failed media request does not launch the assistant.
+
+To give an ear its own listening cycle, select listening modes and turn on
+the custom cycle for that side. Choose at least two supported modes. The app
+must stay connected to apply separate cycles. Turn the option off to use the
+shared list stored on the headphones.
+
+### Apps and shortcuts
+
 Open either side's press-and-hold settings and choose **App or shortcut**. Select
 a launchable installed app or an available public Android action: **Open camera**
 or **Show alarms**. Left and right targets are saved independently. The picker

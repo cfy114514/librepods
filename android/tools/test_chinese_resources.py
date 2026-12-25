@@ -1,4 +1,4 @@
-"""Exercise the two supported Chinese variants, including shared audio UI."""
+"""Check Chinese resources and localized controls shared across all supported locales."""
 
 from pathlib import Path
 import re
@@ -50,3 +50,27 @@ class ChineseResources(unittest.TestCase):
                         self.assertIsNotNone(localized)
                         self.assertTrue("".join(localized.itertext()).strip())
                         self.assertEqual(arguments(original), arguments(localized))
+
+
+class LocalizedControls(unittest.TestCase):
+    def test_stem_widget_and_overlay_controls(self):
+        root = ANDROID / "app/src/main/res"
+        files = ("overlay_style.xml", "widget_style.xml", "stem_modes.xml", "stem_media.xml")
+        controls = {
+            ("string", item.attrib["name"]): item
+            for file in files
+            for item in ET.parse(root / "values" / file).getroot()
+            if item.tag == "string" and item.get("translatable") != "false"
+        }
+        self.assertTrue(controls)
+        for directory in sorted(root.glob("values-*")):
+            # Theme and API qualifiers do not define a translation.
+            if not (directory / "strings.xml").is_file():
+                continue
+            translated = strings(directory)
+            for key, default in controls.items():
+                with self.subTest(locale=directory.name, name=key[1]):
+                    self.assertIn(key, translated)
+                    local = translated[key]
+                    self.assertTrue("".join(local.itertext()).strip())
+                    self.assertEqual(arguments(default), arguments(local))
