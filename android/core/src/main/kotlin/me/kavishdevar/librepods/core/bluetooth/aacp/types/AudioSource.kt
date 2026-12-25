@@ -17,4 +17,8 @@ enum class AudioSourceType(val value: Byte) {
 
 data class AudioSource(
     val mac: MacAddress, val type: AudioSourceType
-)
+) {
+    companion object {
+        val NONE = AudioSource(MacAddress("00:00:00:00:00:00"), AudioSourceType.NONE)
+    }
+}

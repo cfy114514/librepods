@@ -3,5 +3,5 @@ package me.kavishdevar.librepods.core.bluetooth.aacp.types
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 
 data class ConnectedDevice(
-    val macAddress: MacAddress, val info1: Byte, val info2: Byte, var type: String?
+    val macAddress: MacAddress, val info1: Byte, val info2: Byte, val type: String?
 )

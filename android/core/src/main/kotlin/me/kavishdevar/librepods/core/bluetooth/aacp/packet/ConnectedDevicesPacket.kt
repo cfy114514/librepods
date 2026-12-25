@@ -1,12 +1,9 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
-import android.util.Log
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ConnectedDevice
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.PacketDestination
-
-private const val TAG = "ConnectedDevicesPacket"
 
 data class ConnectedDevicesPacket(
     val connectedDevices: List<ConnectedDevice>,
@@ -19,40 +16,24 @@ data class ConnectedDevicesPacket(
 
     override val opcode = MessageOpcode.CONNECTED_DEVICES
 
+    fun mergingTypes(previous: List<ConnectedDevice>): List<ConnectedDevice> {
+        if (previous.isEmpty()) return connectedDevices
+        val labels = previous.associate { it.macAddress to it.type }
+        return connectedDevices.map { it.copy(type = labels[it.macAddress]) }
+    }
+
     companion object {
-        fun parse(
-            packet: ByteArray,
-        ): ConnectedDevicesPacket {
-            if (packet.size < 8) {
-                throw IllegalArgumentException("Data array too short to parse Connected Devices Response")
-            }
-
+        fun parse(packet: ByteArray): ConnectedDevicesPacket {
+            require(packet.size >= 9 && packet[4] == MessageOpcode.CONNECTED_DEVICES.value)
+            val count = packet[8].toInt() and 0xff
+            // A partial update cannot prove that a peer left. Reject it before publishing any row.
+            require(packet.size >= 9 + count * 8) { "Truncated connected devices report" }
             val payload = packet.copyOfRange(6, packet.size)
-
-            val deviceCount = payload[2].toInt()
-            val devices = mutableListOf<ConnectedDevice>()
-
-            var offset = 3
-
-            for (i in 0 until deviceCount) {
-                if (offset + 8 > payload.size) {
-                    Log.w(
-                        TAG,
-                        "Data array too short to parse all connected devices, returning what we have"
-                    )
-                    break
-                }
-
-                val macAddress = MacAddress(payload.sliceArray(offset until offset + 6).toHexString(HexFormat{ upperCase = true }).chunked(2).joinToString(":"))
-
-                val info1 = payload[offset + 6]
-                val info2 = payload[offset + 7]
-
-                val existingDevice = devices.find { it.macAddress == macAddress }
-                devices.add(ConnectedDevice(macAddress, info1, info2, existingDevice?.type))
-                offset += 8
+            val devices = List(count) { i ->
+                val offset = 3 + i * 8
+                val address = MacAddress(payload.toHexString(offset, offset + 6, addressFormat))
+                ConnectedDevice(address, payload[offset + 6], payload[offset + 7], null)
             }
-
             return ConnectedDevicesPacket(devices, payload)
         }
     }

@@ -3,7 +3,6 @@ package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSourceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
-import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.PacketDestination
 
 data class AudioSourcePacket(
@@ -15,18 +14,19 @@ data class AudioSourcePacket(
     override val type: AACPPacketType = AACPPacketType.MESSAGE
     override val service: Byte = 0x04
 
-    override val opcode = MessageOpcode.STEM_PRESS
+    override val opcode = MessageOpcode.AUDIO_SOURCE
 
     companion object {
         fun parse(
             packet: ByteArray,
         ): AudioSourcePacket {
-            if (packet.size < 9) {
+            if (packet.size < 13 || packet[4] != MessageOpcode.AUDIO_SOURCE.value) {
                 throw IllegalArgumentException("Data array too short to parse Audio Source Response")
             }
 
             val payload = packet.copyOfRange(6, packet.size)
-            val macAddress = MacAddress(payload.sliceArray(0..5).toHexString(HexFormat{ upperCase = true }).chunked(2).joinToString(":"))
+            // Unlike CONNECTED_DEVICES, this report uses the same little-endian address as a relay.
+            val macAddress = routingAddress(payload, 0)
 
             val typeByte = payload[6]
             val type = AudioSourceType.fromByte(typeByte)
