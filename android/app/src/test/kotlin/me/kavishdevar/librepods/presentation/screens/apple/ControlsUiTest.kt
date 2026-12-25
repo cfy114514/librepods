@@ -125,10 +125,13 @@ import org.robolectric.annotation.GraphicsMode
 class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
     override fun createClassLoaderConfig(method: FrameworkMethod): InstrumentationConfiguration =
         InstrumentationConfiguration.Builder(super.createClassLoaderConfig(method))
+            // Robolectric 4.18 keys the sandbox cache on class exclusions but ignores package
+            // exclusions. Use exact names so a standard runner cannot donate its class loader.
             .doNotAcquirePackage("me.kavishdevar.librepods.data.Native")
-            .doNotAcquirePackage("me.kavishdevar.librepods.bluetooth.NativeAacp")
-            .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeCameraShortcut")
-            .doNotAcquirePackage("me.kavishdevar.librepods.utils.NativeSleepTimer")
+            .doNotAcquireClass("me.kavishdevar.librepods.data.NativeBatteryIdentity")
+            .doNotAcquireClass("me.kavishdevar.librepods.bluetooth.NativeAacp")
+            .doNotAcquireClass("me.kavishdevar.librepods.utils.NativeCameraShortcut")
+            .doNotAcquireClass("me.kavishdevar.librepods.utils.NativeSleepTimer")
             .build()
 }
 
