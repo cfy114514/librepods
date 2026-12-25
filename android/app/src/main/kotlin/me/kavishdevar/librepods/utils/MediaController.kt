@@ -42,30 +42,45 @@ internal class MediaController(
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private var closed = false
     private var active = false
+    private var confirmed = false
     private var ignoreUntil = 0L
     private val onStart = Runnable {
-        if (canTakeOver()) musicPlayed()
+        if (closed) return@Runnable
+        // Playback callbacks are snapshots. A burst can start with an empty list or end
+        // with stale media attributes. Confirm the settled stream before taking over.
+        val wasPlaying = confirmed
+        updateMedia(safely(false) { hasMedia(audio.activePlaybackConfigurations) })
+        confirmed = active
+        if (!wasPlaying && canTakeOver()) musicPlayed()
+    }
+
+    private fun updateMedia(media: Boolean) {
+        if (media && !active) playback.playbackStarted()
+        active = media
     }
 
     private val callback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
             if (closed) return
             val playingMedia = hasMedia(configs)
-            if (playingMedia == active) return
-            active = playingMedia
+            if (playingMedia && active) return
+            updateMedia(playingMedia)
+            // A transient empty config while music keeps playing isn't a new play request.
+            if (!active && !playing()) confirmed = false
+            if (active && SystemClock.elapsedRealtime() < ignoreUntil) confirmed = true
             handler.removeCallbacks(onStart)
-            if (active) {
-                playback.playbackStarted()
-                if (SystemClock.elapsedRealtime() >= ignoreUntil) handler.postDelayed(onStart, 250)
-            }
+            handler.postDelayed(onStart, 250)
         }
     }
 
     private fun hasMedia(configs: List<AudioPlaybackConfiguration>?) = configs.orEmpty().any {
         val attributes = it.audioAttributes
+        // OpenSL ES players can leave the content type unset. Keep the media usage gate
+        // and exclude speech so Live Translation and Live Listen never request a takeover.
         attributes.usage == AudioAttributes.USAGE_MEDIA &&
             (attributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC ||
-                attributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE)
+                attributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE ||
+                attributes.contentType == AudioAttributes.CONTENT_TYPE_UNKNOWN)
     }
 
     fun start() {
@@ -74,6 +89,7 @@ internal class MediaController(
         // A service restart mid-track is not a new request to take over another host's call.
         // If the initial query fails, wait for silence before treating playback as new.
         active = safely(true) { hasMedia(audio.activePlaybackConfigurations) }
+        confirmed = active
     }
 
     fun close() {
@@ -144,12 +160,22 @@ internal class MediaController(
         if (playback.ramping && !handler.hasCallbacks(step)) handler.post(step)
     }
 
-    fun removed(owner: AudioOwner) = playback.removed(owner)
-    fun inserted(owner: AudioOwner) = playback.inserted(owner)
-    fun routeReady(owner: AudioOwner) {
-        playback.routeReady(owner)
-        // On some phones A2DP announces connection before AudioManager exposes its new route.
-        handler.postDelayed({ if (!closed) playback.routeReady(owner) }, 350)
+    // A2DP may already be connected, or announce connection before AudioManager has
+    // switched routes. Only poll during AccessoryPlayback's bounded re-insertion window.
+    private val checkRoute = object : Runnable {
+        override fun run() {
+            val owner = playback.awaitingRoute ?: return
+            if (closed || !isCurrent(owner)) return
+            playback.routeReady(owner)
+            if (playback.awaitingRoute == owner) handler.postDelayed(this, 350)
+        }
     }
+
+    fun removed(owner: AudioOwner) = playback.removed(owner)
+    fun inserted(owner: AudioOwner) {
+        playback.inserted(owner)
+        if (playback.awaitingRoute == owner && !handler.hasCallbacks(checkRoute)) handler.postDelayed(checkRoute, 350)
+    }
+    fun routeReady(owner: AudioOwner) = playback.routeReady(owner)
     fun release(address: MacAddress? = null) = playback.release(address)
 }

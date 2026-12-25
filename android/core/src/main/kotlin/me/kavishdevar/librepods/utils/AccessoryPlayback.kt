@@ -33,6 +33,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
     private var fade: Fade? = null
     private var overridden: AudioOwner? = null
     val ramping: Boolean get() = fade?.run { target != expected } == true
+    val awaitingRoute: AudioOwner? get() = pause?.takeIf { it.waiting != null }?.owner
 
     fun playbackStarted() {
         // The user or another app has taken control. Never issue a later matching play.
