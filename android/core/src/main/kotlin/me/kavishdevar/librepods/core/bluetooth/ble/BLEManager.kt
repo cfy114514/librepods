@@ -55,6 +55,8 @@ class BLEManager(
         private const val PRESENCE_NANOS = 5_000_000_000L
         // Avoid repeatedly re-registering the scanner when the display flickers on and off.
         private const val SCREEN_OFF_GRACE_MS = 16_000L
+        private const val START_WINDOW_MS = 30_001L
+        private const val MAX_STARTS = 5
         private fun validKeys(keys: Map<MacAddress, ByteArray>) =
             keys.filterValues { it.size == 16 }.mapValues { it.value.copyOf() }
     }
@@ -76,6 +78,10 @@ class BLEManager(
     private var connectionTimeoutJob: Job? = null
 
     private var interactive = true
+    private var lastWake = 0L
+    private val starts = ArrayDeque<Long>()
+    private var runningProfile: ScanProfile? = null
+    private var settingsPending = false
     private var screenReceiver: BroadcastReceiver? = null
     private var powerChange: Job? = null
     private var current: ScanCallback? = null
@@ -98,8 +104,17 @@ class BLEManager(
         else -> ScanStatus.UNAVAILABLE
     }
 
-    private fun scheduleRestart(waitMillis: Long) {
+    // Some stacks silently drop a sixth registration in 30 seconds. A settings change,
+    // retry, manual restart and power transition all draw from the same allowance.
+    private fun nextStartDelay(): Long {
+        val now = SystemClock.elapsedRealtime()
+        while (starts.isNotEmpty() && now - starts.first() >= START_WINDOW_MS) starts.removeFirst()
+        return if (starts.size < MAX_STARTS) 0L else START_WINDOW_MS - (now - starts.first())
+    }
+
+    private fun scheduleRestart(waitMillis: Long, settings: Boolean = false) {
         restart?.cancel()
+        settingsPending = settings
         restart = scope.launch {
             delay(waitMillis)
             synchronized(this@BLEManager) {
@@ -111,10 +126,10 @@ class BLEManager(
         }
     }
 
-    private fun retry(error: Int? = null) {
+    private fun retry(error: Int? = null, failedProfile: ScanProfile? = null) {
         if (!requested || !scope.isActive) return
         if (error == ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED) {
-            if (profile().delayMs == 0L) return
+            if (failedProfile?.delayMs == 0L) return
             immediate = true
         }
         val delay = if (error == ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) 31_000L
@@ -202,8 +217,9 @@ class BLEManager(
             synchronized(this@BLEManager) {
                 if (current !== this) return
                 Log.w(TAG, "BLE scan failed: $errorCode")
+                val failed = runningProfile
                 stopScan()
-                retry(errorCode)
+                retry(errorCode, failed)
             }
         }
     }
@@ -223,6 +239,8 @@ class BLEManager(
                     if (screenReceiver !== this) return
                     val owner = this
                     val awake = isInteractive()
+                    val now = SystemClock.elapsedRealtime()
+                    if (awake) lastWake = now
                     // Handler delays pause during deep sleep, but scan timestamps keep advancing.
                     // Reconcile before the profile check, even if both scan profiles are identical.
                     if (awake && lastSeenMap.isNotEmpty()) {
@@ -231,17 +249,17 @@ class BLEManager(
                     }
                     powerChange?.cancel()
                     if (interactive == awake) return
+                    val standbyDelay = SCREEN_OFF_GRACE_MS - (now - lastWake)
                     powerChange = scope.launch {
-                        if (!awake) delay(SCREEN_OFF_GRACE_MS)
+                        // When the display has been on long enough, change the profile
+                        // now, before deep sleep can suspend a new delay.
+                        if (!awake && standbyDelay > 0L) delay(standbyDelay)
                         synchronized(this@BLEManager) {
-                            if (!isActive || !requested || screenReceiver !== owner) return@launch
+                            if (!isActive || !requested || screenReceiver !== owner || isInteractive() != awake) return@launch
                             val before = profile()
                             interactive = awake
                             if (before == profile() || restart?.isActive == true) return@launch
-                            // Keep recent observations through a power-only scanner replacement.
-                            stopScan(clear = false)
                             startScan()
-                            if (current == null) clearPresence()
                         }
                     }
                 }
@@ -253,6 +271,7 @@ class BLEManager(
         }, Context.RECEIVER_NOT_EXPORTED)
         screenReceiver = receiver
         interactive = isInteractive()
+        lastWake = SystemClock.elapsedRealtime()
     }
 
     private data class ScanProfile(val mode: Int, val delayMs: Long)
@@ -274,8 +293,15 @@ class BLEManager(
     }
 
     private fun startScan() {
-        if (current != null || !requested || !scope.isActive || !hasTarget()) return
+        if (!requested || !scope.isActive || !hasTarget()) return
         monitorScreen()
+        val desired = profile()
+        if (current != null && runningProfile == desired) return
+        val wait = nextStartDelay()
+        if (wait > 0) {
+            scheduleRestart(wait)
+            return
+        }
         if (runCatching { bluetoothAdapter?.isEnabled }.getOrNull() != true) return
         val scanCallback = callback()
         val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull()
@@ -285,7 +311,7 @@ class BLEManager(
             return
         }
 
-        val (mode, delayMs) = profile()
+        val (mode, delayMs) = desired
         val scanSettings = ScanSettings.Builder()
             .setScanMode(mode)
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
@@ -310,8 +336,12 @@ class BLEManager(
             )
             .build()
 
+        // Keep an existing scanner until its replacement can actually register.
+        if (current != null) stopScan(clear = false)
         try {
             current = scanCallback
+            runningProfile = desired
+            starts.addLast(SystemClock.elapsedRealtime())
             bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
         } catch (e: Exception) {
             if (current !== scanCallback) return
@@ -363,6 +393,7 @@ class BLEManager(
     private fun stopScan(clear: Boolean = true) {
         val scanCallback = current
         current = null
+        runningProfile = null
         flushJob?.cancel()
         flushJob = null
         if (clear) clearPresence()
@@ -401,8 +432,10 @@ class BLEManager(
         scanMode = mode
         reportDelay = delayMillis
         if (!requested || !hasTarget() || before == profile()) return
-        stopScan()
-        scheduleRestart(500L)
+        // Coalesce settings without shortening a platform failure's backoff.
+        if (restart?.isActive == true && !settingsPending) return
+        if (nextStartDelay() == 0L) stopScan()
+        scheduleRestart(500L, settings = true)
     }
 
     @Synchronized fun forget(address: MacAddress) {

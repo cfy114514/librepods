@@ -263,6 +263,75 @@ class BleScanLifecycleTest {
         assertTrue(scanner.activeScans.isEmpty())
     }
 
+    @Test fun afterLongInteractiveUseStandbyStartsBeforeDeepSleep() {
+        manager.start()
+        elapse(60_000)
+        screen(false)
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, scanner.activeScans.single().scanSettings()!!.scanMode)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        screen(true)
+        val awake = scanner.scanCallbacks.single()
+        repeat(20) {
+            screen(false)
+            elapse(500)
+            screen(true)
+        }
+        assertSame(awake, scanner.scanCallbacks.single())
+    }
+
+    @Test fun powerAndSettingsChangesShareOneRollingRegistrationBudget() {
+        manager.start()
+        elapse(16_000)
+        screen(false)
+        screen(true)
+        manager.configure(2, 0)
+        elapse(500)
+        manager.configure(1, 0)
+        elapse(500)
+        val fifth = scanner.scanCallbacks.single()
+        manager.configure(2, 0)
+        elapse(500)
+        manager.configure(2, 750)
+        elapse(12_500)
+        assertSame(fifth, scanner.scanCallbacks.single())
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+        elapse(1)
+        assertNotSame(fifth, scanner.scanCallbacks.single())
+        val applied = scanner.activeScans.single().scanSettings()!!
+        assertEquals(ScanSettings.SCAN_MODE_LOW_LATENCY, applied.scanMode)
+        assertEquals(750L, applied.reportDelayMillis)
+    }
+
+    @Test fun changingSettingsAndPowerDoesNotShortenAPlatformRateLimit() {
+        manager.start()
+        scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+        manager.configure(2, 600)
+        screen(false)
+        elapse(16_000)
+        assertTrue(scanner.activeScans.isEmpty())
+        elapse(15_000)
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, scanner.activeScans.single().scanSettings()!!.scanMode)
+        screen(true)
+        val applied = scanner.activeScans.single().scanSettings()!!
+        assertEquals(ScanSettings.SCAN_MODE_LOW_LATENCY, applied.scanMode)
+        assertEquals(600L, applied.reportDelayMillis)
+    }
+
+    @Test fun stopAndManualStartCannotBypassTheRegistrationLimit() {
+        repeat(5) {
+            manager.start()
+            assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+            manager.stop()
+        }
+        manager.start()
+        assertTrue(scanner.activeScans.isEmpty())
+        assertEquals(BLEManager.ScanStatus.RETRYING, manager.scanStatus())
+        elapse(30_000)
+        assertTrue(scanner.activeScans.isEmpty())
+        elapse(1)
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+    }
+
     @Test fun wakingAfterDeepSleepExpiresStaleReportsEvenWithoutAProfileChange() {
         power.setIsInteractive(false)
         manager.configure(0, 0)
