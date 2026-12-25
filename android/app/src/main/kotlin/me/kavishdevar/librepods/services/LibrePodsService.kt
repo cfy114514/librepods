@@ -163,14 +163,21 @@ class LibrePodsService: Service() {
                 appDataRepository.settings.map { it.proximityCardSettings.requireBothBudsInCase }.distinctUntilChanged()
             ) { report, enabled, both -> Triple(report, enabled, both) }
                 .collect { (report, enabled, both) ->
-                    val before = history.counter
-                    val opening = history.observe(report, both)
-                    if (before != history.counter && boot != null) {
-                        checkpoint.edit { putString(key, history.counter?.let { "$boot:$it" }) }
-                    }
                     withContext(Dispatchers.Main.immediate) {
-                        if (devices.value[device.macAddress] !== device || report != device.state.value.lidReport) return@withContext
-                        if (!enabled || report?.eligible(both) != true || !device.settings.value.showBottomSheetPopup) {
+                        // A newer report can arrive on the way to the main thread. Never consume
+                        // the opening for a report we will not render, even with the same counter.
+                        if (devices.value[device.macAddress] !== device || report != device.state.value.lidReport ||
+                            enabled != device.settings.value.showBottomSheetPopup ||
+                            both != appDataRepository.settings.value.proximityCardSettings.requireBothBudsInCase
+                        ) return@withContext
+                        val opening = history.observe(report, both)
+                        if (boot != null && (opening || (report?.open == false && checkpoint.contains(key)))) {
+                            // Only an eligible opening should suppress a replay after process death.
+                            checkpoint.edit {
+                                if (opening) putString(key, "$boot:${history.counter}") else remove(key)
+                            }
+                        }
+                        if (!enabled || report?.eligible(both) != true) {
                             closeCard(device)
                         } else if (opening && (proximityCardWindow.usingAccessibilityService ||
                                 Settings.canDrawOverlays(this@LibrePodsService))) {
