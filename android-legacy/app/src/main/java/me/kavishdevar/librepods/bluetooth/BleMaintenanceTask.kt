@@ -9,6 +9,11 @@ internal class BleMaintenanceTask(
     private var activeCallback: Runnable? = null
 
     @Synchronized
+    fun ensureStarted() {
+        if (activeCallback == null) start()
+    }
+
+    @Synchronized
     fun start() {
         activeCallback?.let(cancel)
         val callback = object : Runnable {

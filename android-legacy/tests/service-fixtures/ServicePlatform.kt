@@ -62,6 +62,10 @@ internal object AirPodsNotifications {
     const val AIRPODS_DISCONNECTED = "disconnected"
 }
 internal class Intent(val action: String) {
+    companion object {
+        const val ACTION_SCREEN_ON = "android.intent.action.SCREEN_ON"
+        const val ACTION_SCREEN_OFF = "android.intent.action.SCREEN_OFF"
+    }
     fun setPackage(name: String) = this
     fun <T> getParcelableExtra(name: String, type: Class<T>): T? = null
 }

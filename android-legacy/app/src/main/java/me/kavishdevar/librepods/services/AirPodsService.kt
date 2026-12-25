@@ -49,6 +49,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
@@ -387,15 +388,51 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private var ownershipResetJob: Job? = null
 
     lateinit var bleManager: BLEManager
+    private val bleScreenHandler = Handler(Looper.getMainLooper())
+    private fun bleScreenInteractive() = getSystemService(PowerManager::class.java)?.isInteractive != false
+
     @Volatile private var bleScanningRequested = false
+    @Volatile private var bleLowPower = false
+    private var bleWakeAt = 0L
     private val bleScanGeneration = AtomicLong()
     private var appliedBleScanGeneration = -1L
     private val bleScanUpdates = serviceResources.track(CoalescedWorkSession(
         Dispatchers.IO, windowMillis = 0,
         onError = { Log.w(TAG, "BLE scan lifecycle update failed", it) }, work = ::refreshBleScanning))
 
+    private val enterBleStandby = Runnable {
+        if (bleScanningRequested && !serviceResources.isClosed && !bleScreenInteractive() && !bleLowPower) {
+            bleLowPower = true
+            bleScanUpdates.request()
+        }
+    }
+
+    private fun updateBleScreenPower() {
+        bleScreenHandler.removeCallbacks(enterBleStandby)
+        if (!bleScanningRequested || serviceResources.isClosed) return
+        if (bleScreenInteractive()) {
+            bleWakeAt = SystemClock.elapsedRealtime()
+            if (bleLowPower) {
+                bleLowPower = false
+                bleScanUpdates.request()
+            }
+        } else if (!bleLowPower) {
+            // Leave at least 16 s between wake and standby registrations. After a long
+            // interactive session switch now, before deep sleep can suspend Handler delays.
+            val remaining = 16_000L - (SystemClock.elapsedRealtime() - bleWakeAt)
+            if (remaining <= 0L) enterBleStandby.run()
+            else bleScreenHandler.postDelayed(enterBleStandby, remaining)
+        }
+    }
+
     private fun updateBleScanning(enabled: Boolean) {
-        if (!enabled) bleScanGeneration.incrementAndGet()
+        if (!enabled) {
+            bleScreenHandler.removeCallbacks(enterBleStandby)
+            bleScanGeneration.incrementAndGet()
+        } else if (!bleScanningRequested) {
+            bleLowPower = !bleScreenInteractive()
+            bleWakeAt = SystemClock.elapsedRealtime()
+        }
         bleScanningRequested = enabled
         bleScanUpdates.request()
     }
@@ -412,7 +449,9 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             bleManager.stopScanning()
             appliedBleScanGeneration = generation
         }
-        if (bleScanCurrent(generation)) bleManager.startScanning { bleScanCurrent(generation) }
+        if (bleScanCurrent(generation)) {
+            bleManager.startScanning(lowPower = bleLowPower) { bleScanCurrent(generation) }
+        }
     }
 
     companion object {
@@ -636,6 +675,8 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
         updatePhoneBatteryReceiver()
         val serviceIntentFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction("android.bluetooth.device.action.BOND_STATE_CHANGED")
@@ -2129,6 +2170,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
             val healthSelection = connectionHealth.selection()
             val action = intent.action ?: return
             if (serviceResources.isClosed) return
+            if (action == Intent.ACTION_SCREEN_OFF || action == Intent.ACTION_SCREEN_ON) {
+                updateBleScreenPower()
+                return
+            }
             // Adapter state broadcasts have no EXTRA_DEVICE. Retire evidence before extracting it.
             if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                 val enabled = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_ON

@@ -31,6 +31,10 @@ a new address reaches the status listener, known addresses compare against the
 latest accepted identity state, and unchanged rotations do not repeat transitions.
 First-observation and new-address callbacks retain their existing semantics.
 
+Standby cases verify low-power, unbatched settings, no idle maintenance, and the
+preservation of the latest music and lid state when changing power profiles.
+A retired callback cannot publish into its replacement.
+
 Scan lifecycle cases verify idempotent startup, an initially disabled adapter,
 an unavailable scanner, explicit stop/restart, rejected scan ownership, ownership
 invalidated while startup is in flight, callbacks delivered before queued stop,

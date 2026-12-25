@@ -71,5 +71,7 @@ and checks that it precedes device extraction, since adapter broadcasts have no
 device extra.
 Stopping scanning retires socketless BLE automatic sources and speculative claims;
 explicit audio requests and a live control source retain their existing semantics.
-Four cases cover those boundaries. A snapshot without adapter retirement should
+Four cases cover those boundaries. A separate screen-off and wake scenario checks
+that power changes leave an authorized automatic socket request valid.
+A snapshot without adapter retirement should
 fail the two automatic-source cases.

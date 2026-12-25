@@ -15,6 +15,7 @@ def collect_sources(here, source, args, build):
     service = service_path.read_text(encoding="utf-8")
     ble = ble_path.read_text(encoding="utf-8")
     current = 'private val bleScanUpdates' in service
+    power = 'private fun updateBleScreenPower()' in service
     old_lid_end = '        override fun onEarStateChanged('
     lid_end = old_lid_end if old_lid_end in service else '        override fun onDeviceDisappeared('
     lid = between(service, '        override fun onLidStateChanged(', lid_end)
@@ -43,6 +44,8 @@ def collect_sources(here, source, args, build):
         'PREF': 'updatePopupPreference(sharedPreferences, key)' if 'private fun updatePopupPreference(' in service else '',
         'CLOSE': 'updateBleScanning(false)' if current else '',
         'SCAN_TESTS': 'true' if current else 'false',
+        'SCREEN': 'updateBleScreenPower()' if power else '',
+        'POWER_TESTS': 'true' if power else 'false',
         'ADAPTER': between(service, '            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {', '            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)'),
         'ACL': between(service, '                BluetoothDevice.ACTION_ACL_DISCONNECTED -> {',
                        '                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {'),

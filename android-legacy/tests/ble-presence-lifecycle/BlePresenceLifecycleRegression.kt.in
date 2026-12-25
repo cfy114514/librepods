@@ -134,11 +134,14 @@ private class AirPodsService : AudioServiceHost(listOf(BluetoothProfile.A2DP, Bl
 
     // Actual adapter branch; scanner/UI/diagnostic collaborators do not retire BLE presence.
     private fun updateBleScanning(enabled: Boolean) = Unit
+    private fun updateBleScreenPower() = Unit
     private fun invalidateConnectionObservations() = Unit
     private fun resetConnectedIsland() = Unit
-    fun adapter(enabled: Boolean) {
-        val intent = AdapterStateIntent(BluetoothAdapter.ACTION_STATE_CHANGED,
-            if (enabled) BluetoothAdapter.STATE_ON else BluetoothAdapter.STATE_OFF)
+    fun adapter(enabled: Boolean) = receive(AdapterStateIntent(BluetoothAdapter.ACTION_STATE_CHANGED,
+        if (enabled) BluetoothAdapter.STATE_ON else BluetoothAdapter.STATE_OFF))
+    fun screen(on: Boolean) = receive(AdapterStateIntent(
+        if (on) Intent.ACTION_SCREEN_ON else Intent.ACTION_SCREEN_OFF, BluetoothAdapter.ERROR))
+    private fun receive(intent: AdapterStateIntent) {
 @@ADAPTER@@
     }
     fun expire() = bleStatusListener.onDeviceDisappeared()
@@ -549,6 +552,14 @@ fun main() {
         dispatchProfiles()
         expectProfileCalls(0)
         check(!audioProfileOwnership.hasReleased(PEER) && MediaController.playCalls == 1)
+    }
+    scenario("screen power changes keep a pending BLE socket request valid") {
+        observeDisconnected()
+        val guard = autoSocketGuards.single()
+        screen(false)
+        check(guard())
+        screen(true)
+        check(guard() && autoSocketGuards.size == 1)
     }
     scenario("adapter OFF retires queued BLE automatic socket source") {
         observeDisconnected()

@@ -95,6 +95,7 @@ class BLEManager(private val context: Context) : Closeable {
     // state lock, which is never held across Bluetooth framework calls.
     private val scanStateLock = Any()
     private var mBluetoothLeScanner: BluetoothLeScanner? = null
+    private var lowPowerScan = false
     @Volatile private var mScanCallback: ScanCallback? = null
     @Volatile private var airPodsStatusListener: AirPodsStatusListener? = null
     private val deviceStatusMap = ConcurrentHashMap<String, AirPodsStatus>()
@@ -126,11 +127,14 @@ class BLEManager(private val context: Context) : Closeable {
     private val cleanupTask = BleMaintenanceTask(
         schedule = { cleanupHandler.postDelayed(it, CLEANUP_INTERVAL_MS) },
         cancel = { cleanupHandler.removeCallbacks(it) },
-        maintain = {
-            cleanupStaleDevices()
-            checkLidStateTimeout()
-        }
+        maintain = ::maintainPresence
     )
+
+    private fun maintainPresence() {
+        cleanupStaleDevices()
+        checkLidStateTimeout()
+        if (deviceStatusMap.isEmpty()) cleanupTask.stop()
+    }
 
     fun setAirPodsStatusListener(listener: AirPodsStatusListener) {
         airPodsStatusListener = listener
@@ -138,9 +142,8 @@ class BLEManager(private val context: Context) : Closeable {
 
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun startScanning(canStart: () -> Boolean = { true }) {
-        if (!canStart() || mScanCallback != null) return
-        stopScanning()
+    fun startScanning(lowPower: Boolean = false, canStart: () -> Boolean = { true }) {
+        if (!canStart() || (mScanCallback != null && lowPowerScan == lowPower)) return
         try {
             Log.d(TAG, "Starting BLE scanner")
 
@@ -160,11 +163,12 @@ class BLEManager(private val context: Context) : Closeable {
             val scanner = btAdapter.bluetoothLeScanner ?: return
 
             val scanSettings = ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setScanMode(if (lowPower) ScanSettings.SCAN_MODE_LOW_POWER else ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
                 .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                 .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
-                .setReportDelay(500L)
+                // An idle batched scan still schedules Bluetooth refresh alarms while asleep.
+                .setReportDelay(if (lowPower) 0L else 500L)
                 .build()
 
             val manufacturerData = ByteArray(27)
@@ -217,22 +221,21 @@ class BLEManager(private val context: Context) : Closeable {
 
             // The service starts scans on IO. Load the last opening before a callback can arrive.
             popupLidHistory.prepare { PopupLidCheckpoint.open(context.applicationContext) }
+            // Retire the old callback without creating a disconnect, new address or lid event.
+            if (mScanCallback != null) retireScanner(keepPresence = true)
+            if (!canStart()) {
+                stopScanning()
+                return
+            }
             synchronized(scanStateLock) {
-                if (!canStart()) return
+                lowPowerScan = lowPower
                 mBluetoothLeScanner = scanner
                 mScanCallback = callback
             }
             scanner.startScan(listOf(scanFilter), scanSettings, callback)
             // Shutdown can invalidate an in-flight Binder call. A synchronous
             // failure callback also retires this registration before start returns.
-            val started = synchronized(scanStateLock) {
-                if (!canStart() || mScanCallback !== callback) false
-                else {
-                    cleanupTask.start()
-                    true
-                }
-            }
-            if (!started) {
+            if (!canStart() || mScanCallback !== callback) {
                 stopScanning()
                 return
             }
@@ -245,17 +248,21 @@ class BLEManager(private val context: Context) : Closeable {
 
     @SuppressLint("MissingPermission")
     @Synchronized
-    fun stopScanning() {
+    fun stopScanning() = retireScanner(keepPresence = false)
+
+    @SuppressLint("MissingPermission")
+    private fun retireScanner(keepPresence: Boolean) {
         val (scanner, callback) = synchronized(scanStateLock) {
-            cleanupTask.stop()
             val retired = mBluetoothLeScanner to mScanCallback
             // Invalidate even if stopScan fails after permission/adapter changes.
             mScanCallback = null
             mBluetoothLeScanner = null
-            clearVisibleStatus()
-            // A scanner restart retires pending UI work, but preserves the latest
-            // authenticated lid state and observation watermark for this identity.
-            synchronized(lidState) { lidState.pause() }
+            if (!keepPresence) {
+                cleanupTask.stop()
+                clearVisibleStatus()
+                // Preserve the authenticated lid state and ordering watermark for this identity.
+                synchronized(lidState) { lidState.pause() }
+            }
             retired
         }
         try {
@@ -341,6 +348,7 @@ class BLEManager(private val context: Context) : Closeable {
                 previousIdentityStatus = mostRecentAddress?.let { deviceStatusMap[it] }
                 deviceStatusMap[address] = parsedStatus
                 mostRecentAddress = address
+                cleanupTask.ensureStarted()
                 // Persist only popup evidence across service owners, not scan/status admission.
                 val popupPeer = selectedPeer ?: sharedPreferences.getString("mac_address", "").orEmpty()
                 val transition = popupLidHistory.observe(

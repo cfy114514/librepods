@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
@@ -446,6 +447,47 @@ private fun repeatedStartKeepsOneScanAndOneLidEvent() = Fixture().use { f ->
     check(f.lids == listOf(true)) { "Repeated start invented a lid-open transition" }
 }
 
+private fun maintenanceOnlyRunsForObservedDevices() = Fixture().use { f ->
+    check(Handler.pendingCount == 0)
+    SystemClock.now = 2_000
+    f.scanner.callback!!.onScanResult(1, result(seen = 2_000, valid = false))
+    check(Handler.pendingCount == 0)
+    f.single(seen = 2_000)
+    SystemClock.now = 3_000; f.single(seen = 3_000)
+    check(Handler.pendingCount == 1)
+    SystemClock.now = 20_000; Handler.runPending()
+    check(Handler.pendingCount == 0 && f.disappearances == 1)
+    SystemClock.now = 21_000; f.single(seen = 21_000)
+    check(Handler.pendingCount == 1)
+    f.manager.stopScanning()
+    check(Handler.pendingCount == 0)
+}
+
+private fun powerChangesPreserveMusicPresenceAndLidOwnership() = Fixture().use { f ->
+    fun settings(mode: Int, delayMs: Long) {
+        check(f.scanner.settings?.mode == mode && f.scanner.settings?.delayMs == delayMs)
+    }
+    settings(ScanSettings.SCAN_MODE_LOW_LATENCY, 500)
+    SystemClock.now = 2_000; f.single(seen = 2_000, state = 5)
+    val before = checkNotNull(f.manager.getMostRecentStatus())
+    val retired = checkNotNull(f.scanner.callback)
+    repeat(3) { f.manager.startScanning(lowPower = true) }
+    settings(ScanSettings.SCAN_MODE_LOW_POWER, 0)
+    check(f.scanner.starts == 2 && f.scanner.stops == 1)
+    check(f.manager.getMostRecentStatus() == before && Handler.pendingCount == 1)
+    SystemClock.now = 4_000
+    retired.onScanResult(1, result(seen = 4_000, state = 0, lidOpen = false))
+    retired.onScanFailed(2)
+    f.single(seen = 3_000, state = 5)
+    check(f.manager.getMostRecentStatus()?.connectionState == "Music")
+    f.manager.startScanning(lowPower = false)
+    settings(ScanSettings.SCAN_MODE_LOW_LATENCY, 500)
+    check(f.scanner.starts == 3 && f.scanner.stops == 2)
+    f.single(seen = 4_000, state = 5)
+    check(f.lids == listOf(true) && f.newAddresses.size == 1 && f.disappearances == 0)
+    check(f.changed.isEmpty() && Handler.pendingCount == 1)
+}
+
 private fun disabledStartupCanStartAfterAdapterEnabled() = Fixture(enabled = false).use { f ->
     check(f.scanner.starts == 0 && f.scanner.callback == null)
     f.adapter.isEnabled = true
@@ -553,8 +595,9 @@ private fun synchronousFailureCannotRestartMaintenance() = Fixture(enabled = fal
     check(f.battery.isEmpty() && f.manager.getMostRecentStatus() == null)
     f.scanner.onStart = null
     f.manager.startScanning()
-    check(f.scanner.starts == 2 && Handler.pendingCount == 1)
+    check(f.scanner.starts == 2 && Handler.pendingCount == 0)
     f.single(seen = 2_000)
+    check(Handler.pendingCount == 1)
     check(f.lids == listOf(true))
 }
 
@@ -653,10 +696,11 @@ private fun retiredFailureCannotStopReplacementScan() = Fixture().use { f ->
     f.manager.startScanning()
     val replacement = checkNotNull(f.scanner.callback)
     retired.onScanFailed(2)
-    check(f.scanner.callback === replacement && Handler.pendingCount == 1) {
-        "Retired failure stopped replacement scan maintenance"
+    check(f.scanner.callback === replacement && Handler.pendingCount == 0) {
+        "Retired failure disturbed the idle replacement scan"
     }
     SystemClock.now = 2_000; f.single(seen = 2_000)
+    check(Handler.pendingCount == 1)
     check(f.lids == listOf(true) && f.manager.getMostRecentStatus() != null) {
         "Retired failure invalidated replacement scan"
     }
@@ -906,6 +950,8 @@ fun main() {
         "repeated start keeps one scan and one lid event" to ::repeatedStartKeepsOneScanAndOneLidEvent,
         "disabled startup starts after adapter enabled" to ::disabledStartupCanStartAfterAdapterEnabled,
         "stopped scan clears presence without rearming lid" to ::stoppedScanClearsPresenceWithoutRearmingLid,
+        "idle scanner does not schedule recurring maintenance" to ::maintenanceOnlyRunsForObservedDevices,
+        "screen power transitions retain music presence and the current lid event" to ::powerChangesPreserveMusicPresenceAndLidOwnership,
         "unavailable scanner does not latch active start" to ::unavailableScannerDoesNotLatchAnActiveStart,
         "denied start does not register scan" to ::deniedStartDoesNotRegisterScan,
         "invalidation during start retires registration" to ::invalidationDuringStartRetiresRegistration,

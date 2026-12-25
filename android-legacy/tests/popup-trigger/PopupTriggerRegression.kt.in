@@ -29,6 +29,29 @@ private class MainQueue : CoroutineScope {
     fun onIo(action: () -> Unit) { onMain = false; try { action() } finally { onMain = true } }
     fun drain() { check(onMain); while (pending.isNotEmpty()) pending.removeFirst().invoke(this) }
 }
+private class ScreenHandler {
+    private var callback: Runnable? = null
+    private var remainingMs = 0L
+    private var elapsedMs = 0L
+    fun elapsedRealtime() = elapsedMs
+
+    fun removeCallbacks(task: Runnable) {
+        if (callback === task) callback = null
+    }
+
+    fun postDelayed(task: Runnable, delayMs: Long) {
+        check(callback == null)
+        callback = task
+        remainingMs = delayMs
+    }
+
+    fun advance(ms: Long) {
+        elapsedMs += ms
+        remainingMs -= ms
+        if (remainingMs <= 0L) callback?.let { callback = null; it.run() }
+    }
+}
+
 private class ResourceState : Closeable {
     var isClosed = false
     private val resources = mutableListOf<Closeable>()
@@ -61,8 +84,11 @@ private class BLEManager(private val airPodsStatusListener: LidCallbacks?) {
     var active = false
     var owner: (() -> Boolean)? = null
     fun getMostRecentStatus() = status.takeIf { active && owner?.invoke() != false }
-    fun startScanning(canStart: () -> Boolean = { true }) {
-        if (!canStart() || active || !adapterEnabled) return
+    var lowPower = false
+    fun startScanning(lowPower: Boolean = false, canStart: () -> Boolean = { true }) {
+        if (!canStart() || !adapterEnabled || (active && lowPower == this.lowPower)) return
+        if (active) stops++
+        this.lowPower = lowPower
         starts++; active = true; owner = canStart
     }
     fun stopScanning() {
@@ -117,7 +143,7 @@ private class PopupWindow(context: Any, private val onClose: () -> Unit = {}) {
     }
 }
 private typealias Service = AirPodsService
-private class AirPodsService(enabled: Boolean = true) : Closeable {
+private class AirPodsService(enabled: Boolean = true, private var interactive: Boolean = true) : Closeable {
     val serviceResources = ResourceState()
     val serviceScope = MainQueue()
     val sharedPreferences = Preferences()
@@ -126,6 +152,13 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     val airpodsInstance: Instance? = null
     lateinit var bleManager: BLEManager
     var observationInvalidations = 0
+    val bleScreenHandler = ScreenHandler()
+    private val SystemClock = bleScreenHandler
+    private fun bleScreenInteractive() = interactive
+    fun screen(on: Boolean) {
+        interactive = on
+        @@SCREEN@@
+    }
 @@SCAN@@
     init {
         bleManager = BLEManager(LidCallbacks(::onLidStateChanged, @@EXPIRY_CALLBACK@@)).apply { adapterEnabled = enabled }
@@ -152,7 +185,7 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
     fun restartScan() {
         val owner = checkNotNull(bleManager.owner)
         bleManager.stopScanning()
-        bleManager.startScanning(owner)
+        bleManager.startScanning(canStart = owner)
     }
     fun disconnect(address: String = PEER, transport: Int? = BluetoothDevice.TRANSPORT_BREDR) =
         classicLinkEvent(BluetoothDevice.ACTION_ACL_DISCONNECTED, address, transport)
@@ -183,10 +216,10 @@ private class AirPodsService(enabled: Boolean = true) : Closeable {
 fun main() {
     var total = 0
     var failures = 0
-    fun scenario(name: String, enabled: Boolean = true, test: (AirPodsService) -> Unit) {
+    fun scenario(name: String, enabled: Boolean = true, interactive: Boolean = true, test: (AirPodsService) -> Unit) {
         total++
         PopupWindow.reset(); Settings.allowed = true
-        val service = AirPodsService(enabled)
+        val service = AirPodsService(enabled, interactive)
         Dispatchers.IO.drain()
         try { test(service); println("PASS $name") }
         catch (failure: Throwable) { failures++; println("FAIL $name: ${failure.message}") }
@@ -385,6 +418,73 @@ fun main() {
         check(PopupWindow.opens == 0)
         service.advertisement(false); service.advertisement(true)
         check(PopupWindow.opens == 1)
+    }
+    if (@@POWER_TESTS@@) {
+        scenario("a screen-off service starts directly in unbatched standby", interactive = false) { service ->
+            check(service.bleManager.lowPower && service.bleManager.starts == 1)
+            service.screen(true); Dispatchers.IO.drain()
+            check(!service.bleManager.lowPower && service.bleManager.starts == 2)
+        }
+        scenario("screen flicker does not restart a music or camera scan") { service ->
+            val initial = service.bleManager.owner
+            repeat(20) {
+                service.screen(false)
+                service.bleScreenHandler.advance(500)
+                Dispatchers.IO.drain()
+                service.screen(true)
+                Dispatchers.IO.drain()
+            }
+            service.bleScreenHandler.advance(30_000)
+            Dispatchers.IO.drain()
+            check(service.bleManager.starts == 1 && service.bleManager.owner === initial)
+        }
+        scenario("sustained standby changes profile once and wake restores it") { service ->
+            service.screen(false)
+            service.bleScreenHandler.advance(15_999); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 1)
+            service.bleScreenHandler.advance(1); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 2 && service.bleManager.lowPower)
+            service.screen(false)
+            service.bleScreenHandler.advance(60_000); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 2)
+            service.screen(true); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 3 && !service.bleManager.lowPower)
+        }
+        scenario("a long interactive period needs no delayed power task at sleep") { service ->
+            service.bleScreenHandler.advance(60_000)
+            service.screen(false); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 2 && service.bleManager.lowPower)
+            service.screen(true); Dispatchers.IO.drain()
+            service.screen(false)
+            service.bleScreenHandler.advance(15_999); Dispatchers.IO.drain()
+            check(service.bleManager.starts == 3 && !service.bleManager.lowPower)
+        }
+        scenario("repeated long and brief display changes stay within the Android scan quota") { service ->
+            val times = mutableListOf(0L)
+            fun drain() {
+                Dispatchers.IO.drain()
+                while (times.size < service.bleManager.starts) times.add(service.bleScreenHandler.elapsedRealtime())
+                check(times.count { times.last() - it <= 30_000L } <= 5)
+            }
+            repeat(8) { pass ->
+                service.bleScreenHandler.advance(if (pass % 2 == 0) 16_000 else 10)
+                service.screen(false)
+                drain()
+                service.bleScreenHandler.advance(16_000)
+                drain()
+                service.screen(true)
+                drain()
+            }
+            check(service.bleManager.starts == 17)
+        }
+        scenario("adapter off retires a pending power transition") { service ->
+            service.screen(false)
+            service.adapter(false); Dispatchers.IO.drain()
+            service.bleScreenHandler.advance(60_000); Dispatchers.IO.drain()
+            check(!service.bleManager.active && service.bleManager.starts == 1)
+            service.adapter(true); Dispatchers.IO.drain()
+            check(service.bleManager.lowPower && service.bleManager.starts == 2)
+        }
     }
     if (@@SCAN_TESTS@@) {
         scenario("cold service with adapter disabled starts scan after STATE_ON", enabled = false) { service ->
