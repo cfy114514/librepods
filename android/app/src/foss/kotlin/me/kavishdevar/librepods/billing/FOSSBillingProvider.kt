@@ -19,8 +19,10 @@
 package me.kavishdevar.librepods.billing
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,19 @@ import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import kotlin.time.Duration.Companion.seconds
+
+internal fun Activity.openSponsorPage(): Boolean {
+    val opened = try {
+        startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/sponsors/kavishdevar".toUri()))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+    if (!opened) Toast.makeText(this, R.string.error_opening_github_link, Toast.LENGTH_SHORT).show()
+    return opened
+}
 
 class FOSSBillingProvider(context: Context): BillingProvider {
     private val appDataRepository = (context.applicationContext as LibrePodsApplication).appDataRepository
@@ -51,9 +66,7 @@ class FOSSBillingProvider(context: Context): BillingProvider {
     }
 
     override fun purchase(activity: Activity) {
-        activity.startActivity(
-            Intent(Intent.ACTION_VIEW, "https://github.com/sponsors/kavishdevar".toUri())
-        )
+        if (!activity.openSponsorPage()) return
 
         purchaseJob?.cancel()
 

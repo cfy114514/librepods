@@ -30,6 +30,7 @@ import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
+import com.android.billingclient.api.PurchasesResult
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
@@ -43,9 +44,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 
-const val TAG = "PlayBillingProvider"
+private const val BILLING_TAG = "PlayBillingProvider"
 
 private const val PREMIUM_PRODUCT_ID = "librepods.advanced_features.v2"
+
+// An empty list revokes access only after Play confirms the query succeeded.
+internal fun PurchasesResult.confirmedPurchases(): List<Purchase>? =
+    purchasesList.takeIf { billingResult.responseCode == BillingClient.BillingResponseCode.OK }
 
 class PlayBillingProvider(
     context: Context
@@ -83,7 +88,7 @@ class PlayBillingProvider(
                         queryExistingPurchases()
                     }
                 } else {
-                    Log.w(TAG, "Billing setup failed: ${result.debugMessage}")
+                    Log.w(BILLING_TAG, "Billing setup failed: ${result.debugMessage}")
                 }
             }
 
@@ -107,7 +112,7 @@ class PlayBillingProvider(
         val result = billingClient.queryProductDetails(params)
         if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
             productDetails = result.productDetailsList?.firstOrNull()
-            Log.d(TAG, "Product loaded: ${productDetails?.name}")
+            Log.d(BILLING_TAG, "Product loaded: ${productDetails?.name}")
             val priceString = productDetails
                 ?.oneTimePurchaseOfferDetails
                 ?.formattedPrice
@@ -116,7 +121,7 @@ class PlayBillingProvider(
                 _price.value = priceString
             }
         } else {
-            Log.w(TAG, "queryProductDetails failed: ${result.billingResult.debugMessage}")
+            Log.w(BILLING_TAG, "queryProductDetails failed: ${result.billingResult.debugMessage}")
         }
     }
 
@@ -126,12 +131,12 @@ class PlayBillingProvider(
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build()
         )
-        processPurchases(result.purchasesList)
+        result.confirmedPurchases()?.let(::processPurchases)
     }
 
     override fun purchase(activity: Activity) {
         val details = productDetails ?: run {
-            Log.e(TAG, "Product details not loaded yet")
+            Log.e(BILLING_TAG, "Product details not loaded yet")
             return
         }
 
@@ -146,15 +151,15 @@ class PlayBillingProvider(
 
         val result = billingClient.launchBillingFlow(activity, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            Log.e(TAG, "launchBillingFlow failed: ${result.debugMessage}")
+            Log.e(BILLING_TAG, "launchBillingFlow failed: ${result.debugMessage}")
         }
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: List<Purchase>?) {
         when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> purchases?.let { processPurchases(it) }
-            BillingClient.BillingResponseCode.USER_CANCELED -> Log.d(TAG, "User cancelled")
-            else -> Log.w(TAG, "Purchase error ${result.responseCode}: ${result.debugMessage}")
+            BillingClient.BillingResponseCode.USER_CANCELED -> Log.d(BILLING_TAG, "User cancelled")
+            else -> Log.w(BILLING_TAG, "Purchase error ${result.responseCode}: ${result.debugMessage}")
         }
     }
 
@@ -194,7 +199,7 @@ class PlayBillingProvider(
             .build()
         val result = billingClient.acknowledgePurchase(params)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            Log.e(TAG, "Acknowledgement failed: ${result.debugMessage}")
+            Log.e(BILLING_TAG, "Acknowledgement failed: ${result.debugMessage}")
         }
     }
 
