@@ -38,6 +38,21 @@ class PackageChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_signer(output, kind)
 
+    def test_preview_is_distinct_from_standard_and_release(self):
+        preview = (PACKAGE.replace("librepods", "librepods.preview")
+                   .replace("alpha.4", "alpha.4-foss-preview") + "\napplication-label:'LibrePods FOSS Test'")
+        self.assertEqual("2.0.0-alpha.4-foss-preview", check_metadata(preview, "preview"))
+        for wrong in [PACKAGE, preview.replace(".preview", ""), preview.replace("-foss-preview", ""),
+                      preview.replace(" FOSS Test", ""), preview + "\napplication-debuggable"]:
+            with self.assertRaises(ValueError):
+                check_metadata(wrong, "preview")
+        for kind in ("debug", "unsigned", "release"):
+            with self.assertRaises(ValueError):
+                check_metadata(preview, kind)
+        with self.assertRaises(ValueError):
+            check_signer(f"Signer #1 certificate SHA-256 digest: {RELEASE_CERTIFICATE}", "preview")
+        check_signer(f"Signer #1 certificate SHA-256 digest: {OTHER_KEY}", "preview")
+
     def test_only_accept_foss_release(self):
         self.assertEqual("2.0.0-alpha.4", check_metadata(PACKAGE, "release"))
         debug = PACKAGE.replace("alpha.4", "alpha.4-debug") + "\napplication-debuggable"

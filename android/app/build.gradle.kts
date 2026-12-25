@@ -111,6 +111,14 @@ android {
         debug {
             versionNameSuffix = "-debug"
         }
+        // A release-equivalent local install with independent preferences, permissions and widgets.
+        create("preview") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-foss-preview"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     productFlavors {
         create("foss") {
@@ -321,10 +329,13 @@ val cargoExecutable = providers.environmentVariable("CARGO").orElse(
 tasks.withType<CompileRustCore>().configureEach { cargo.set(cargoExecutable) }
 
 val rustCrate = rootProject.layout.projectDirectory.dir("../android-legacy/app/src/main/rust")
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("preview")) { variant ->
+    variant.enable = variant.productFlavors.any { it.second == "foss" }
+}
 androidComponents.onVariants { variant ->
     val buildRust = tasks.register<CompileRustCore>("build${cap(variant.name)}RustCore") {
         crate.set(rustCrate)
-        profile.set(if (variant.buildType == "release") "release" else "debug")
+        profile.set(if (variant.buildType == "debug") "debug" else "release")
         androidApi.set(variant.minSdk.apiLevel)
         ndkVersion.set(android.ndkVersion)
         ndk.set(androidComponents.sdkComponents.ndkDirectory)

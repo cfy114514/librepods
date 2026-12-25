@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/preview_app_name" tools:replace="android:label">
+        <receiver android:name=".receivers.BootReceiver"
+            android:label="@string/preview_app_name" tools:replace="android:label" />
+    </application>
+</manifest>

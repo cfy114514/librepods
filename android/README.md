@@ -11,9 +11,22 @@ python3 tools/verify_apk.py debug app/build/outputs/apk/foss/debug/app-foss-debu
 (cd ../android-legacy/app/src/main/rust && cargo test --locked)
 ```
 
-The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. Use a separate device or an emulator if the installed app has a different signer. Android shares an app’s package and signer across user profiles. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
+The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Android requires matching signatures for updates. If the installed APK uses a different signer, use the separate FOSS preview below. Android shares an app’s package and signer across user profiles. See [integration notes](../docs/android-integration.md) for feature coverage and hardware checks.
 
 For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native library architectures, 16 KB load alignment on 64-bit devices, and 16 KB ZIP alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
+
+### Keep another LibrePods installation
+
+The minified FOSS preview uses the application ID `me.kavishdevar.librepods.preview`, the launcher name **LibrePods FOSS Test** and your local Android debug key. It keeps settings, permissions and widgets separate. Use the same debug key for later updates. Only enable one installation’s Bluetooth service and root module at a time.
+
+```sh
+./gradlew :app:assembleFossPreview
+python3 tools/verify_apk.py preview app/build/outputs/apk/foss/preview/app-foss-preview.apk
+```
+
+The preview uses the release optimization settings and is excluded from release collection. Standard FOSS packages retain their package ID.
+
+### Capture the UI
 
 For reproducible UI captures, run the following command in `android/`. The tests render the Compose screens with simulated readings using Robolectric on Android 13 and 17.
 

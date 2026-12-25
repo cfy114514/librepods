@@ -56,11 +56,16 @@ def check_native_library(abi, name, data):
 def check_metadata(metadata, kind):
     lines = metadata.splitlines()
     package = dict(re.findall(r"(\w+)='([^']*)'", lines[0]))
-    require(package.get("name") == "me.kavishdevar.librepods", "Unexpected Android package")
+    preview = kind == "preview"
+    package_id = "me.kavishdevar.librepods" + (".preview" if preview else "")
+    require(package.get("name") == package_id, "Unexpected Android package")
+    if preview:
+        require("application-label:'LibrePods FOSS Test'" in lines, "Unexpected preview app label")
     debug = kind == "debug"
     require(("application-debuggable" in lines) == debug, "Unexpected debuggable flag")
     version = package["versionName"]
-    pattern = r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?" + ("-debug" if debug else "")
+    pattern = r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?"
+    pattern += "-debug" if debug else "-foss-preview" if preview else ""
     require(re.fullmatch(pattern, version), "Unexpected FOSS version")
     return version
 
@@ -106,7 +111,7 @@ def verify(apk, kind, *, checksums=None, tools=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["debug", "unsigned", "release"])
+    parser.add_argument("kind", choices=["debug", "unsigned", "release", "preview"])
     parser.add_argument("apk", type=Path)
     parser.add_argument("--tools", type=Path)
     parser.add_argument("--checksums", type=Path)
