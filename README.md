@@ -13,11 +13,11 @@
 <a href="https://github.com/kavishdevar/librepods/releases/latest">
   <img src="https://img.shields.io/github/downloads/kavishdevar/librepods/total?label=GitHub%20Downloads" />
 </a>
-<a href="https://github.com/kavishdevar/librepods/actions/workflows/ci-android.yml">
-  <img src="https://github.com/kavishdevar/librepods/actions/workflows/ci-android.yml/badge.svg" />
+<a href="https://github.com/cfy114514/librepods/actions/workflows/ci-android.yml">
+  <img src="https://github.com/cfy114514/librepods/actions/workflows/ci-android.yml/badge.svg" />
 </a>
-<a href="https://github.com/kavishdevar/librepods/actions/workflows/ci-linux-rust.yml">
-  <img src="https://github.com/kavishdevar/librepods/actions/workflows/ci-linux-rust.yml/badge.svg" />
+<a href="https://github.com/cfy114514/librepods/actions/workflows/ci-linux.yml">
+  <img src="https://github.com/cfy114514/librepods/actions/workflows/ci-linux.yml/badge.svg" />
 </a>
 <a href="https://github.com/kavishdevar/librepods/issues">
   <img src="https://img.shields.io/github/issues/kavishdevar/librepods" />  
@@ -31,11 +31,24 @@
 
 LibrePods allows you to use AirPods features that are exclusive to Apple devices. It implements the proprietary protocol used to exchange data between AirPods and Apple devices, enabling features like changing noise control modes, fast ear detection, accurate battery status, head gestures, conversational awareness, and more on non-Apple platforms.
 
+The download count and issue tracker above refer to upstream. The build badges show this fork’s Android and Qt workflows.
+
 ## Android 2.x in this fork
 
 The [Android build](android/README.md) uses upstream’s rewritten Apple and Material screens. The [integration notes](docs/android-integration.md) cover device-specific settings, the audio features shared with 1.x, upgrade behavior and testing. See the [中文验收清单](docs/android-verification-zh.md) for hands-on checks.
 
+If you already have an upstream APK, [build the FOSS preview](android/README.md#keep-another-librepods-installation) to keep both installations.
+
 # Feature availability
+
+| Symbol | Meaning                                                             |
+| ------ | ------------------------------------------------------------------- |
+| ✅     | Implemented and works well                                          |
+| ⚪     | Needs [VendorID spoofing](#vendorid-spoofing) at your own risk     |
+| 🟡     | Experimental/Work in progress                                       |
+| 🔴     | Planned                                                             |
+| ⛔     | Will not be implemented                                             |
+| ❓     | Unknown                                                             |
 
 | Feature                                                     | Linux | Android |
 | ----------------------------------------------------------- | ----- | ------- |
@@ -56,15 +69,6 @@ The [Android build](android/README.md) uses upstream’s rewritten Apple and Mat
 | [Heart Rate Monitoring](#heart-rate-monitoring)             | 🔴     | 🟡       |
 | [Find My](#find-my)                                         | 🔴     | 🔴       |
 | [High quality two-way audio](#high-quality-two-way-audio)   | 🟡     | 🟡       |
-
-| Symbol | Meaning                                                             |
-| ------ | ------------------------------------------------------------------- |
-| ✅     | Implemented and works well                                          |
-| ⚪     | Needs [VendorID spoofing](#vendorid-spoofing); use at your own risk |
-| 🟡     | Experimental/Work in progress                                       |
-| 🔴     | Not implemented yet; planned                                        |
-| ⛔     | Will not be implemented                                             |
-| ❓     | Unknown                                                             |
 
 ## Find My
 
