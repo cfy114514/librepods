@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.core.bluetooth.ble
 
 import android.annotation.SuppressLint
-import me.kavishdevar.librepods.core.devices.LidReport
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
@@ -33,6 +32,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
+import me.kavishdevar.librepods.core.devices.LidReport
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 import kotlin.time.Duration.Companion.nanoseconds
@@ -154,13 +154,23 @@ class BLEManager(
         val earliest = lastSeenMap.values.minOrNull()
         lastSeenMap[address] = received
         if (earliest != null && received >= earliest && connectionTimeoutJob?.isActive == true) return
+        scheduleExpiry()
+    }
+
+    private fun expireDue(now: Long) {
+        lastSeenMap.filterValues { now - it >= PRESENCE_NANOS }.keys.forEach(::expirePresence)
+    }
+
+    private fun scheduleExpiry() {
         connectionTimeoutJob?.cancel()
+        connectionTimeoutJob = null
+        if (lastSeenMap.isEmpty()) return
         connectionTimeoutJob = scope.launch {
             while (isActive) {
                 val wait = synchronized(this@BLEManager) {
                     if (!isActive) return@launch
                     val now = SystemClock.elapsedRealtimeNanos()
-                    lastSeenMap.filterValues { now - it >= PRESENCE_NANOS }.keys.forEach(::expirePresence)
+                    expireDue(now)
                     val first = lastSeenMap.values.minOrNull() ?: return@launch
                     (PRESENCE_NANOS - (now - first)).nanoseconds
                 }
@@ -213,6 +223,12 @@ class BLEManager(
                     if (screenReceiver !== this) return
                     val owner = this
                     val awake = isInteractive()
+                    // Handler delays pause during deep sleep, but scan timestamps keep advancing.
+                    // Reconcile before the profile check, even if both scan profiles are identical.
+                    if (awake && lastSeenMap.isNotEmpty()) {
+                        expireDue(SystemClock.elapsedRealtimeNanos())
+                        scheduleExpiry()
+                    }
                     powerChange?.cancel()
                     if (interactive == awake) return
                     powerChange = scope.launch {

@@ -13,7 +13,9 @@ import android.os.SystemClock
 import java.time.Duration
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,8 +23,17 @@ import kotlinx.coroutines.test.runCurrent
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.ProximityTrigger
 import me.kavishdevar.librepods.core.devices.allowsProximityConnection
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
@@ -250,6 +261,81 @@ class BleScanLifecycleTest {
         screen(true)
         assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
         assertTrue(scanner.activeScans.isEmpty())
+    }
+
+    @Test fun wakingAfterDeepSleepExpiresStaleReportsEvenWithoutAProfileChange() {
+        power.setIsInteractive(false)
+        manager.configure(0, 0)
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        callback.onScanResult(0, result(buds()))
+        scope.runCurrent()
+        // Only the Bluetooth clock advances. Coroutine dispatch was suspended.
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        screen(true)
+        assertSame(callback, scanner.scanCallbacks.single())
+        assertNull(device.state.value.lidReport)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+    }
+
+    @Test fun wakingBeforeExpiryDoesNotGrantAnotherFullTimeout() {
+        power.setIsInteractive(false)
+        manager.start()
+        scanner.scanCallbacks.single().onScanResult(0, result(buds()))
+        scope.runCurrent()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+        screen(true)
+        elapse(999)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        elapse(1)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
+    @Test fun lateAdvertisementsAndExpiryCannotClearConnectedControlChannelState() {
+        val connected = AppleDevice(app, adapter, device.bluetoothDevice, ConnectionState.CONNECTED)
+        try {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+            val live = Battery(BatteryComponent.LEFT, 42, BatteryStatus.NOT_CHARGING,
+                BatterySource.AACP, System.currentTimeMillis())
+            val ears = setOf(DeviceComponentState(DeviceComponent.LEFT, ComponentStatus.IN_EAR))
+            connected.loadInitialState(AppleState(battery = setOf(live), componentState = ears),
+                AppleSettings(), AppleMetadata())
+            devices[connected.macAddress] = connected
+            manager.start()
+            val delayed = result(buds(), SystemClock.elapsedRealtimeNanos() - 1_000_000_000L, connected)
+            scanner.scanCallbacks.single().onScanResult(0, delayed)
+            assertNotNull(connected.state.value.lidReport)
+            assertTrue(connected.state.value.battery.contains(live))
+            assertEquals(ears, connected.state.value.componentState)
+            elapse(4_000)
+            assertEquals(ConnectionState.CONNECTED, connected.connectionState.value)
+            assertNull(connected.state.value.lidReport)
+            assertEquals(ears, connected.state.value.componentState)
+        } finally {
+            connected.aacp.stopMonitoring()
+        }
+    }
+
+    @Test fun scopeCancellationReleasesScannerAndScreenReceiver() {
+        val wake = Intent(Intent.ACTION_SCREEN_ON)
+        val before = shadowOf(app).getReceiversForIntent(wake).toSet()
+        // A standalone TestScope is a test-body coroutine and never completes without runTest.
+        // Use the service's SupervisorJob lifecycle on the same virtual dispatcher.
+        val job = SupervisorJob(scope.coroutineContext[Job])
+        val owner = CoroutineScope(scope.coroutineContext + job)
+        val session = BLEManager(app, owner, 1, 250, { devices }, emptyMap(), keys)
+        session.start()
+        val callback = scanner.scanCallbacks.single()
+        callback.onScanResult(0, result(buds()))
+        screen(false)
+        job.cancel()
+        scope.runCurrent()
+        assertEquals(before, shadowOf(app).getReceiversForIntent(wake).toSet())
+        assertTrue(scanner.scanCallbacks.isEmpty())
+        callback.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertEquals(BLEManager.ScanStatus.STOPPED, session.scanStatus())
     }
 
     @Test fun expiryUsesRadioTimestampsAndDoesNotRefreshFromStaleOrCaseReports() {
