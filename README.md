@@ -129,7 +129,7 @@ You can do this on Linux by editing the DeviceID in `/etc/bluetooth/main.conf`. 
 
 ## Multi-device Connectivity
 
-Upto two devices can be simultaneously connected to AirPods, for audio and control both. Seamless connection switching. The same notification shows up on Apple device when Android takes over the AirPods as if it were an Apple device ("Move to iPhone"). Android also shows a popup when the other device takes over.
+Up to two hosts can share audio and control connections on supported AirPods. The app tracks the reported audio source and the connected hosts. Automatic switching depends on the earphones, the other host and your takeover settings. A control link alone does not mean Android owns the audio.
 
 ## Accessibility Settings and Hearing Aid
 

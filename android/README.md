@@ -15,6 +15,16 @@ The debug APK is written to `app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
 For the minified build, run `./gradlew :app:assembleFossRelease`. A checkout without release credentials produces an unsigned APK. Debug builds always use the Android debug key. CI checks the APK metadata, native library architectures, 16 KB load alignment on 64-bit devices, and 16 KB ZIP alignment with Android build tools 36.0.0. Only successful main pushes run the separate signing job. The publish workflow verifies the pinned certificate and checks the source revision again.
 
+### Check a downloaded release
+
+The release certificate pinned by **this fork** has the following SHA-256 fingerprint.
+
+```text
+307239d0eba8708609ff4da13d45ebc59f48d14f641a94f3cbe999f375da5b1d
+```
+
+Use `apksigner verify --print-certs your-download.apk` to read the signing certificate. For a signed release of this fork, `python3 tools/verify_apk.py release your-download.apk` also checks the package, build variant and native libraries. A local preview is signed with the developer’s Android debug key. Upstream and Play Store packages have their own signing identities. A file checksum identifies one specific APK and changes with every build.
+
 ### Keep another LibrePods installation
 
 The minified FOSS preview uses the application ID `me.kavishdevar.librepods.preview`, the launcher name **LibrePods FOSS Test** and your local Android debug key. It keeps settings, permissions and widgets separate. Use the same debug key for later updates. Only enable one installation’s Bluetooth service and root module at a time.

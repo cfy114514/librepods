@@ -53,6 +53,7 @@ AirPods occasionally send battery status packets. The packet format is as follow
 
 | Components | Byte value |
 |------------|------------|
+| Headset    | 01         |
 | Case       | 08         |
 | Left       | 04         |
 | Right      | 02         |
@@ -74,12 +75,12 @@ Example packet from AirPods Pro 2
 | Byte      | Interpretation                     |
 |-----------|------------------------------------|
 | 7th byte  | Battery Count - 3                  |
-| 8th byte  | Battery type - Left                |
+| 8th byte  | Battery type - Right (0x02)        |
 | 9th byte  | Spacer, value = 0x01               |
 | 10th byte | Battery level 100%                 |
 | 11th byte | Battery status - Discharging       |
 | 12th byte | Battery component end value = 0x01 |
-| 13th byte | Battery type - Right               |
+| 13th byte | Battery type - Left (0x04)         |
 | 14th byte | Spacer, value = 0x01               |
 | 15th byte | Battery level 99%                  |
 | 16th byte | Battery status - Charging          |

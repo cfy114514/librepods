@@ -21,6 +21,16 @@ class BatteryInfoPacketTest {
     private val case = left.copy(component = BatteryComponent.CASE, level = 33, source = BatterySource.CASE_ADVERT)
     private val current = setOf(left, right, case)
 
+    @Test fun documentedPro2PacketUsesComponentIdsRatherThanRowOrder() {
+        val report = BatteryInfoPacket.parse(packet(row(2, 100, 2), row(4, 99, 1), row(8, 17, 2)))
+        val byComponent = report.batteries.associateBy { it.component }
+        assertEquals(100, byComponent.getValue(BatteryComponent.RIGHT).level)
+        assertEquals(BatteryStatus.NOT_CHARGING, byComponent.getValue(BatteryComponent.RIGHT).status)
+        assertEquals(99, byComponent.getValue(BatteryComponent.LEFT).level)
+        assertEquals(BatteryStatus.CHARGING, byComponent.getValue(BatteryComponent.LEFT).status)
+        assertEquals(17, byComponent.getValue(BatteryComponent.CASE).level)
+    }
+
     @Test fun sentinelForOneComponentDoesNotDiscardSiblingsOrReplaceRealZero() {
         for (unknown in listOf(0x7f, 0xff)) {
             val rows = BatteryInfoPacket.parse(packet(
