@@ -55,6 +55,7 @@ import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.availableListeningModes
 import me.kavishdevar.librepods.data.separateListeningModes
 import me.kavishdevar.librepods.data.sideMask
+import me.kavishdevar.librepods.data.supportsSeparateListeningModes
 import me.kavishdevar.librepods.data.toggleSideMode
 
 @Composable
@@ -168,8 +169,7 @@ fun LongPress(
                 val shared = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
                 val allowOff = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()
                 val modes = availableListeningModes(capabilities, allowOff)
-                val supportsSeparate = BaseCapability.STEM_CONFIG in capabilities &&
-                    uiState.metadata.model != me.kavishdevar.librepods.core.devices.AirPodsModel.UNKNOWN
+                val supportsSeparate = uiState.metadata.model.supportsSeparateListeningModes()
                 val local = if (supportsSeparate && uiState.isPremium) settings.sideMask(bud, modes) else null
                 val currentByte = local ?: shared ?: 0
                 fun toggle(bit: Int) {

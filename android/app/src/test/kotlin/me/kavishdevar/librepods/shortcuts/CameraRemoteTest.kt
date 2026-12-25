@@ -5,6 +5,9 @@ import me.kavishdevar.librepods.core.data.StemPressType
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.CameraGesture
+import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.data.effectiveStemSettings
+import me.kavishdevar.librepods.data.sideMask
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,6 +22,25 @@ class CameraRemoteTest {
         assertEquals(RawGestures(false, false), custom.reporting(false, null))
         assertEquals(RawGestures(true, true), custom.reporting(true, custom.cameraPress(camera)))
         assertEquals(RawGestures(false, false), custom.copy(leftListeningMask = null).reporting(true, null))
+    }
+
+    @Test fun unidentifiedPairKeepsNativeHoldsUntilItsModelIsKnown() {
+        val saved = single.copy(leftListeningMask = 0x0c, rightListeningMask = 0x06)
+        val unknown = saved.effectiveStemSettings(AirPodsModel.UNKNOWN)
+        val modes = listOf(3, 4, 2)
+        assertEquals(RawGestures(false, false), unknown.reporting(true, null))
+        assertNull(unknown.sideMask(StemShortcutSide.LEFT, modes))
+        assertNull(unknown.sideMask(StemShortcutSide.RIGHT, modes))
+        val known = saved.effectiveStemSettings(AirPodsModel.AIRPODS_PRO_3)
+        assertEquals(0x0c, known.sideMask(StemShortcutSide.LEFT, modes))
+        assertEquals(0x06, known.sideMask(StemShortcutSide.RIGHT, modes))
+        assertEquals(RawGestures(false, true), known.reporting(true, null))
+        assertFalse(known.reporting(false, null).long)
+        assertFalse(saved.effectiveStemSettings(AirPodsModel.AIRPODS_MAX_USBC).reporting(true, null).long)
+        val assistant = saved.copy(rightLongPressAction = StemAction.DIGITAL_ASSISTANT)
+            .effectiveStemSettings(AirPodsModel.UNKNOWN)
+        assertTrue(assistant.reporting(true, null).long)
+        assertNull(assistant.sideMask(StemShortcutSide.LEFT, modes))
     }
 
     @Test fun onlyExplicitGesturesOnExactCameraPackagesAreEligible() {

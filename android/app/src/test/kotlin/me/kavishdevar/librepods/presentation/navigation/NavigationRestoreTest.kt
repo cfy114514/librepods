@@ -1,0 +1,43 @@
+package me.kavishdevar.librepods.presentation.navigation
+
+import android.app.Application
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.savedstate.serialization.encodeToSavedState
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.data.StemShortcutSide
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@Serializable
+private sealed interface LegacyScreen : NavKey {
+    @Serializable
+    @SerialName("me.kavishdevar.librepods.presentation.navigation.Screen.LongPress")
+    data class LongPress(val macAddress: MacAddress, val bud: String) : LegacyScreen
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [33, 37])
+class NavigationRestoreTest {
+    private val address = MacAddress("01:23:45:67:89:AB")
+
+    @Test fun legacySideLabelsFallBackToTheEntryScreenWithoutGuessingASide() {
+        for (label in listOf("Left", "左", "Right", "右")) {
+            val legacy = NavBackStack<LegacyScreen>(LegacyScreen.LongPress(address, label))
+            assertNull(screenBackStackSaver.restore(encodeToSavedState(legacy)))
+        }
+    }
+
+    @Test fun currentBackStackRestoresBothTheSelectedDeviceAndSide() {
+        for (side in StemShortcutSide.entries) {
+            val stack = NavBackStack<Screen>(Screen.DeviceList, Screen.AppleScreen(address), Screen.LongPress(address, side))
+            assertEquals(stack.toList(), screenBackStackSaver.restore(encodeToSavedState(stack))?.toList())
+        }
+    }
+}

@@ -1,6 +1,22 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.core.devices.BaseCapability
+
+fun AirPodsModel.supportsSeparateListeningModes(): Boolean {
+    if (this == AirPodsModel.UNKNOWN) return false
+    val capabilities = AirPodsSpecs.getSpec(this).baseCapabilities
+    return BaseCapability.STEM_CONFIG in capabilities && BaseCapability.LISTENING_MODE in capabilities
+}
+
+/** UNKNOWN has permissive fallback capabilities. Do not intercept native holds on the
+ * strength of a saved override until identification succeeds. Never persist this copy. */
+fun AppleSettings.effectiveStemSettings(model: AirPodsModel): AppleSettings {
+    if ((leftListeningMask == null && rightListeningMask == null) || model.supportsSeparateListeningModes()) return this
+    return copy(leftListeningMask = null, rightListeningMask = null)
+}
 
 /** A firmware change may remove Off or Adaptive. Never leave a one-mode cycle behind. */
 private fun supportedMask(mask: Int?, modes: List<Int>): Int {

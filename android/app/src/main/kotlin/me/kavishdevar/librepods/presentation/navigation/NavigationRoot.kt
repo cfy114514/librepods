@@ -5,17 +5,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation3.runtime.NavBackStack
-import kotlinx.serialization.serializer
+import androidx.savedstate.SavedState
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 
+internal val screenBackStackSaver = Saver<NavBackStack<Screen>, SavedState>(
+    save = { encodeToSavedState(it) },
+    restore = { saved ->
+        try {
+            decodeFromSavedState<NavBackStack<Screen>>(saved)
+        } catch (_: IllegalArgumentException) {
+            // Older LongPress entries stored a localized label in place of the side enum.
+            // Return to the normal entry screen instead of guessing which ear to edit.
+            null
+        }
+    }
+)
+
 @Composable
 fun rememberScreenNavBackStack(vararg elements: Screen): NavBackStack<Screen> {
-    return rememberSerializable(serializer = serializer()) {
+    return rememberSaveable(saver = screenBackStackSaver) {
         NavBackStack(*elements)
     }
 }
