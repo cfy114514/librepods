@@ -4,6 +4,7 @@ import android.os.SystemClock
 import kotlinx.coroutines.*
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 import me.kavishdevar.librepods.core.devices.BatteryComponent as Component
@@ -72,6 +73,10 @@ internal class DeviceSession(private val device: AppleDevice) {
             active == me.kavishdevar.librepods.core.devices.ConnectionState.CONNECTED ||
                 (active == me.kavishdevar.librepods.core.devices.ConnectionState.AVAILABLE &&
                     it.source != me.kavishdevar.librepods.core.devices.BatterySource.AACP)
+        }
+        // Headsets have a single component and no left/right history slots.
+        readings.singleOrNull { it.component == Component.HEADSET && it.isUsable() }?.let {
+            return listOf(DisplayBattery(DisplayBattery.HEADSET, it.level, it.status != DeviceStatus.NOT_CHARGING))
         }
         return displayBatteries(device.macAddress.value, convert(readings), true, history.snapshot(),
             settings.showBatteryHistory, System.currentTimeMillis(), settings.batteryHistoryDays.coerceIn(1, 30) * 86_400_000L)

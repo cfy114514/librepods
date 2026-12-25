@@ -45,7 +45,11 @@ data class DisplayBattery(
     val charging: Boolean = false,
     val historical: Boolean = false,
     val observedAt: Long? = null
-)
+) {
+    companion object {
+        const val HEADSET = 1
+    }
+}
 
 internal fun displayBatteries(
     address: String,

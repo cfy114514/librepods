@@ -24,14 +24,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
-import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.LibrePodsApplication
-import me.kavishdevar.librepods.R
 
 abstract class DeviceWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -77,14 +75,24 @@ class BatteryWidget : DeviceWidget() {
         val app = context.applicationContext as LibrePodsApplication
         val service = app.activeService.value
         if (service != null) service.updateWidgets() else {
-            val views = RemoteViews(context.packageName, R.layout.battery_widget)
-            views.setOnClickPendingIntent(R.id.battery_widget, openApp(context))
+            val views = batteryViews(context, emptyList(), null)
             manager.updateAppWidget(ids, views)
         }
     }
 
     companion object {
         private const val PHONE_BATTERY = "show_phone_battery_in_widget"
+
+        private const val MATERIAL_WIDGETS = "material_widgets"
+
+        internal fun materialEnabled(context: Context): Boolean =
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean(MATERIAL_WIDGETS, false)
+
+        internal fun setMaterial(context: Context, enabled: Boolean) {
+            context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit { putBoolean(MATERIAL_WIDGETS, enabled) }
+            (context.applicationContext as? LibrePodsApplication)?.activeService?.value?.updateWidgets()
+        }
 
         fun phoneEnabled(context: Context): Boolean =
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean(PHONE_BATTERY, false)

@@ -43,8 +43,22 @@ class NoiseControlWidget : DeviceWidget() {
             2 to R.id.widget_anc_button
         )
 
-        internal fun views(context: Context, widget: Int, target: ListeningTarget?): RemoteViews {
+        private val icons = mapOf(
+            1 to (R.id.widget_off_icon to R.id.widget_off_label),
+            3 to (R.id.widget_transparency_icon to R.id.widget_transparency_label),
+            4 to (R.id.widget_adaptive_icon to R.id.widget_adaptive_label),
+            2 to (R.id.widget_anc_icon to R.id.widget_anc_label)
+        )
+
+        internal fun views(
+            context: Context, widget: Int, target: ListeningTarget?,
+            material: Boolean = BatteryWidget.materialEnabled(context)
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.listening_mode_widget)
+            val surface = if (material) R.drawable.widget_material_background else R.drawable.bg_widget
+            views.setInt(android.R.id.background, "setBackgroundResource", surface)
+            val foreground = context.getColor(if (material) R.color.widget_on_surface else R.color.white)
+            views.setTextColor(R.id.listening_offline, foreground)
             val modes = target?.modes.orEmpty()
             views.setViewVisibility(R.id.listening_buttons, if (modes.isEmpty()) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.listening_offline, if (modes.isEmpty()) View.VISIBLE else View.GONE)
@@ -59,7 +73,13 @@ class NoiseControlWidget : DeviceWidget() {
                 views.setViewVisibility(button, if (mode in modes) View.VISIBLE else View.GONE)
                 if (mode !in modes) continue
                 val active = mode == target.current
-                val background = when (mode) {
+                val (icon, label) = icons.getValue(mode)
+                val tint = if (material && active) context.getColor(R.color.widget_on_primary) else foreground
+                views.setInt(icon, "setColorFilter", tint)
+                views.setTextColor(label, tint)
+                val background = if (material) {
+                    if (active) R.drawable.widget_material_selected else R.drawable.widget_material_button
+                } else when (mode) {
                     modes.first() -> if (active) R.drawable.shape_widget_button_start_checked else R.drawable.shape_widget_button_start
                     modes.last() -> if (active) R.drawable.shape_widget_button_end_checked else R.drawable.shape_widget_button_end
                     else -> if (active) R.drawable.shape_widget_button_middle_checked else R.drawable.shape_widget_button_middle

@@ -30,21 +30,21 @@
             android:padding="2dp">
 
             <ImageView
+                android:id="@+id/widget_off_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_listening_off"
                 android:tint="@color/white" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:id="@+id/widget_off_label"
+                android:layout_width="match_parent"
+                android:layout_height="18dp"
+                android:includeFontPadding="false"
                 android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
                 android:text="@string/off"
                 android:textColor="@color/white"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:ellipsize="end"
                 android:autoSizeTextType="uniform"
                 android:autoSizeMinTextSize="9sp"
@@ -65,21 +65,21 @@
             android:padding="2dp">
 
             <ImageView
+                android:id="@+id/widget_transparency_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_transparency"
                 android:tint="@color/white" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:id="@+id/widget_transparency_label"
+                android:layout_width="match_parent"
+                android:layout_height="18dp"
+                android:includeFontPadding="false"
                 android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
                 android:text="@string/transparency"
                 android:textColor="@color/white"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:ellipsize="end"
                 android:autoSizeTextType="uniform"
                 android:autoSizeMinTextSize="9sp"
@@ -101,6 +101,7 @@
             android:padding="2dp">
 
             <ImageView
+                android:id="@+id/widget_adaptive_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_adaptive"
@@ -108,15 +109,14 @@
                 android:tint="@color/white" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:id="@+id/widget_adaptive_label"
+                android:layout_width="match_parent"
+                android:layout_height="18dp"
+                android:includeFontPadding="false"
                 android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
                 android:text="@string/adaptive"
                 android:textColor="@color/white"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:ellipsize="end"
                 android:autoSizeTextType="uniform"
                 android:autoSizeMinTextSize="9sp"
@@ -138,21 +138,21 @@
             android:padding="2dp">
 
             <ImageView
+                android:id="@+id/widget_anc_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_noise_cancellation"
                 android:tint="@color/white" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:id="@+id/widget_anc_label"
+                android:layout_width="match_parent"
+                android:layout_height="18dp"
+                android:includeFontPadding="false"
                 android:gravity="center"
-                android:shadowColor="@color/black"
-                android:shadowRadius="12"
-                android:text="@string/noise_cancellation"
+                android:text="@string/widget_anc"
                 android:textColor="@color/white"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:ellipsize="end"
                 android:autoSizeTextType="uniform"
                 android:autoSizeMinTextSize="9sp"

@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -229,7 +230,17 @@ fun AppSettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 val showPhone = remember { mutableStateOf(BatteryWidget.phoneEnabled(context)) }
+                var materialWidgets by remember { mutableStateOf(BatteryWidget.materialEnabled(context)) }
                 StyledList(title = stringResource(R.string.widget)) {
+                    styledToggle(
+                        label = stringResource(R.string.material_widgets),
+                        description = stringResource(R.string.material_widgets_description),
+                        checked = materialWidgets,
+                        onCheckedChange = { checked ->
+                            BatteryWidget.setMaterial(context, checked)
+                            materialWidgets = checked
+                        }
+                    )
                     styledToggle(
                         label = stringResource(R.string.show_phone_battery_in_widget),
                         description = stringResource(R.string.show_phone_battery_in_widget_description),

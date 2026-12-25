@@ -43,8 +43,6 @@ import android.telecom.VideoProfile
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
-import android.view.View
-import android.widget.RemoteViews
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.health.connect.client.permission.HealthPermission
@@ -107,6 +105,8 @@ import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.batteryViews
+import me.kavishdevar.librepods.presentation.widgets.phoneReading
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import me.kavishdevar.librepods.presentation.widgets.listeningLabel
@@ -1246,6 +1246,11 @@ class LibrePodsService: Service() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateWidgets()
+    }
+
     private val widgetRefresh = Channel<Unit>(Channel.CONFLATED)
 
     fun updateWidgets() {
@@ -1259,62 +1264,20 @@ class LibrePodsService: Service() {
         if (ids.isEmpty() && controlIds.isEmpty()) return
         val configs = widgetConfigRepository.configs().associateBy { it.appWidgetId }
         val targets = listeningTargets.value
+        val material = BatteryWidget.materialEnabled(this)
         for (id in controlIds) {
             val target = configs[id]?.let { targets[it.macAddress] }
-            manager.updateAppWidget(id, NoiseControlWidget.views(this, id, target))
+            manager.updateAppWidget(id, NoiseControlWidget.views(this, id, target, material))
         }
         if (ids.isEmpty()) return
         val candidates = devices.value.values.filterIsInstance<AppleDevice>().map {
             WidgetDevice(it.macAddress.value, it.connectionState.value == ConnectionState.CONNECTED, it.aacp.widgetReadings())
         }
-        val widgetMobileBatteryEnabled = BillingManager.provider.isPremium.value && BatteryWidget.phoneEnabled(this)
+        val phone = if (BillingManager.provider.isPremium.value && BatteryWidget.phoneEnabled(this))
+            phoneReading(this) else null
         for (id in ids) {
-            val readings = candidates.widgetTarget(configs[id]?.macAddress?.value)?.readings
-            val views = RemoteViews(packageName, R.layout.battery_widget)
-            views.setOnClickPendingIntent(R.id.battery_widget, BatteryWidget.openApp(this))
-
-            fun bind(index: Int, label: Int, text: Int, progress: Int, icon: Int) {
-                val reading = readings?.getOrNull(index)
-                val level = reading?.level
-                val historical = reading?.historical == true
-                val value = level?.let { "$it%" } ?: "—"
-                val description = when {
-                    level == null -> getString(R.string.widget_unknown)
-                    historical && reading.observedAt != null -> getString(R.string.battery_history_reading, level,
-                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                            .format(java.util.Date(reading.observedAt!!)))
-                    historical -> "$value ${getString(R.string.widget_historical)}"
-                    else -> value
-                }
-                views.setContentDescription(text, "${getString(label)}, $description")
-                views.setTextViewText(text, if (historical) "$value*" else value)
-                views.setProgressBar(progress, 100, level ?: 0, false)
-                views.setViewVisibility(icon, if (!historical && reading?.charging == true) View.VISIBLE else View.GONE)
-            }
-            bind(0, R.string.left, R.id.left_battery_widget, R.id.left_battery_progress, R.id.left_charging_icon)
-            bind(1, R.string.right, R.id.right_battery_widget, R.id.right_battery_progress, R.id.right_charging_icon)
-            bind(2, R.string.case_alt, R.id.case_battery_widget, R.id.case_battery_progress, R.id.case_charging_icon)
-            views.setViewVisibility(
-                R.id.phone_battery_widget_container,
-                if (widgetMobileBatteryEnabled) View.VISIBLE else View.GONE
-            )
-            if (widgetMobileBatteryEnabled) {
-                val batteryManager = getSystemService(BatteryManager::class.java)
-                val batteryLevel =
-                    batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                val charging =
-                    batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
-                views.setTextViewText(
-                    R.id.phone_battery_widget, if (batteryLevel in 0..100) "$batteryLevel%" else "—"
-                )
-                views.setViewVisibility(
-                    R.id.phone_charging_icon, if (charging) View.VISIBLE else View.GONE
-                )
-                views.setProgressBar(
-                    R.id.phone_battery_progress, 100, batteryLevel.coerceIn(0, 100), false
-                )
-            }
-            manager.updateAppWidget(id, views)
+            val readings = candidates.widgetTarget(configs[id]?.macAddress?.value)?.readings.orEmpty()
+            manager.updateAppWidget(id, batteryViews(this, readings, phone, material))
         }
     }
 
