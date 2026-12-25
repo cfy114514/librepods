@@ -201,6 +201,12 @@ class LibrePodsService: Service() {
     private val _listeningTargets = MutableStateFlow<Map<MacAddress, ListeningTarget>>(emptyMap())
     internal val listeningTargets = _listeningTargets.asStateFlow()
 
+    internal fun reconnectFromTile(action: TileAction.Reconnect) {
+        if (tileAction() != action) return
+        val pair = devices.value[action.address] as? AppleDevice ?: return
+        requestConnection(pair) { tileAction() == action }
+    }
+
     internal fun cycleListeningMode(target: ListeningTarget) {
         val mode = target.next() ?: return
         serviceCoroutineScope.launch {

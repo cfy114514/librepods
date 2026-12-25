@@ -12,11 +12,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.ListeningTarget
-import me.kavishdevar.librepods.data.tileTarget
+import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import me.kavishdevar.librepods.presentation.widgets.listeningLabel
@@ -26,15 +27,22 @@ class AirPodsQSService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val activeService get() = (application as LibrePodsApplication).activeService
     private var listener: Job? = null
-    private var displayed: ListeningTarget? = null
+    private var displayed: TileAction? = null
 
     override fun onStartListening() {
         super.onStartListening()
         listener?.cancel()
         listener = scope.launch {
             activeService.collectLatest { service ->
-                if (service == null) render(emptyList())
-                else service.listeningTargets.collect { render(it.values) }
+                if (service == null) render(TileAction.OpenApp)
+                else service.devices.collectLatest { devices ->
+                    val watches = devices.values.filterIsInstance<AppleDevice>().map { it.tileChanges() }
+                    val peers = if (watches.isEmpty()) flowOf(emptyList())
+                        else combine(watches) { it.toList() }
+                    combine(service.bluetoothEnabled, service.listeningTargets, peers) { enabled, targets, pairs ->
+                        listeningTile(enabled, targets.values, pairs)
+                    }.collect(::render)
+                }
             }
         }
     }
@@ -51,20 +59,18 @@ class AirPodsQSService : TileService() {
         super.onDestroy()
     }
 
-    private fun render(devices: Collection<ListeningTarget>) {
+    private fun render(action: TileAction) {
         val tile = qsTile ?: return
-        val target = devices.tileTarget()
-        displayed = target
-        val mode = target?.current
-        tile.state = when {
-            target == null && devices.none { it.modes.isNotEmpty() } -> Tile.STATE_UNAVAILABLE
-            mode == null || mode == 1 -> Tile.STATE_INACTIVE
-            else -> Tile.STATE_ACTIVE
+        displayed = action
+        val mode = (action as? TileAction.Cycle)?.target?.current
+        tile.state = if (mode == null || mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
+        tile.label = getString(if (action is TileAction.Reconnect) R.string.tap_to_reconnect else listeningLabel(mode))
+        tile.subtitle = when (action) {
+            is TileAction.Cycle -> action.target.name
+            is TileAction.Reconnect -> action.name
+            TileAction.Choose -> getString(R.string.select_listening_device)
+            TileAction.OpenApp -> getString(R.string.app_name)
         }
-        tile.label = getString(listeningLabel(mode))
-        tile.subtitle = target?.name ?: getString(
-            if (tile.state == Tile.STATE_UNAVAILABLE) R.string.not_connected else R.string.select_listening_device
-        )
         tile.contentDescription = getString(R.string.listening_tile_description, tile.subtitle, tile.label)
         tile.icon = Icon.createWithResource(this, listeningIcon(mode))
         tile.updateTile()
@@ -72,20 +78,25 @@ class AirPodsQSService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val service = activeService.value ?: return
-        val target = displayed
-        val devices = service.listeningTargets.value.values
-        if (target == null) {
-            if (devices.none { it.modes.isNotEmpty() }) return
-            val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            TileServiceCompat.startActivityAndCollapse(
-                this, PendingIntentActivityWrapper(this, 0, intent, 0, false)
-            )
-        } else if (target == devices.tileTarget()) {
-            service.cycleListeningMode(target)
-        } else {
-            // A late click must never control a replacement device.
-            render(devices)
+        val action = displayed ?: return
+        val service = activeService.value
+        val current = service?.tileAction() ?: TileAction.OpenApp
+        if (current != action) {
+            // Never direct a stale tap at a replacement pair, or turn a reconnect into a mode change.
+            render(current)
+            return
+        }
+        when (action) {
+            is TileAction.Cycle -> service?.cycleListeningMode(action.target)
+            is TileAction.Reconnect -> unlockAndRun {
+                if (service != null && service === activeService.value) service.reconnectFromTile(action)
+            }
+            TileAction.OpenApp, TileAction.Choose -> {
+                val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                TileServiceCompat.startActivityAndCollapse(
+                    this, PendingIntentActivityWrapper(this, 0, intent, 0, false)
+                )
+            }
         }
     }
 }
