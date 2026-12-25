@@ -68,6 +68,22 @@
         <translation>Avvio automatico all'accesso</translation>
     </message>
     <message>
+        <source>Start Hidden (Tray Only)</source>
+        <translation>Avvia nascosto (solo icona nell’area di notifica)</translation>
+    </message>
+    <message>
+        <source>Preferred audio codec</source>
+        <translation>Codec audio preferito</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+    <message>
+        <source>Share battery level with BlueZ</source>
+        <translation>Condividi il livello della batteria con BlueZ</translation>
+    </message>
+    <message>
         <source>Enable System Notifications</source>
         <translation>Abilita notifiche di sistema</translation>
     </message>

@@ -68,6 +68,22 @@
         <translation>登入時自動啟動</translation>
     </message>
     <message>
+        <source>Start Hidden (Tray Only)</source>
+        <translation>啟動時隱藏視窗（僅顯示系統匣圖示）</translation>
+    </message>
+    <message>
+        <source>Preferred audio codec</source>
+        <translation>偏好的音訊編解碼器</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <source>Share battery level with BlueZ</source>
+        <translation>與 BlueZ 分享電池電量</translation>
+    </message>
+    <message>
         <source>Enable System Notifications</source>
         <translation>啟用系統通知</translation>
     </message>

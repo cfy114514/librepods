@@ -13,7 +13,9 @@ qt_standard_project_setup()
 
 # Translation files
 set(TS_FILES
+    translations/librepods_it_IT.ts
     translations/librepods_tr.ts
+    translations/librepods_zh_TW.ts
 )
 
 qt_add_executable(librepods
@@ -109,6 +111,16 @@ qt_add_translations(librepods
     QM_FILES_OUTPUT_VARIABLE QM_FILES
 )
 
+# Standalone CI artifacts don't ship an installation prefix.
+function(bundle_translations target)
+    qt_add_resources(${target} "${target}_translations"
+        PREFIX "/i18n"
+        BASE "${CMAKE_CURRENT_BINARY_DIR}"
+        FILES ${QM_FILES}
+    )
+endfunction()
+bundle_translations(librepods)
+
 # Install translation files
 install(FILES ${QM_FILES}
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/librepods/translations")
@@ -116,6 +128,12 @@ install(FILES ${QM_FILES}
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(translations-test tests/translations_test.cpp)
+    target_include_directories(translations-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(translations-test PRIVATE Qt6::Core Qt6::Test)
+    bundle_translations(translations-test)
+    add_test(NAME translations COMMAND translations-test)
+
     add_executable(bluetooth-attempt-test tests/bluetoothattempt_test.cpp)
     target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)

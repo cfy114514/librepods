@@ -9,8 +9,7 @@
 #include <QTimer>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
-#include <QTranslator>
-#include <QLibraryInfo>
+#include "translations.hpp"
 #include <QDir>
 #include <QStandardPaths>
 #include "bluetoothattempt.hpp"
@@ -1012,24 +1011,14 @@ int main(int argc, char *argv[]) {
     if (!qEnvironmentVariableIsEmpty("QT_STYLE_OVERRIDE"))
         QQuickStyle::setStyle(qEnvironmentVariable("QT_QUICK_CONTROLS_STYLE", "Basic"));
 
-    // Load translations
-    QTranslator *translator = new QTranslator(&app);
-    QString locale = QLocale::system().name();
-
-    // Try to load translation from various locations
-    QStringList translationPaths = {
+    QTranslator translator;
+    if (Translations::load(translator, QLocale::system(), {
         QCoreApplication::applicationDirPath() + "/translations",
         QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/librepods/translations",
         "/usr/share/librepods/translations",
         "/usr/local/share/librepods/translations"
-    };
-
-    for (const QString &path : translationPaths) {
-        if (translator->load("librepods_" + locale, path)) {
-            app.installTranslator(translator);
-            break;
-        }
-    }
+    }))
+        app.installTranslator(&translator);
 
     QLocalServer server;
     const auto path = LocalControl::endpoint();
