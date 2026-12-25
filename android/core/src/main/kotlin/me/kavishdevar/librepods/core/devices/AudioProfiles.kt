@@ -14,12 +14,19 @@ import me.kavishdevar.librepods.services.PendingProfileRequests
 /** Android may accept getProfileProxy and never call either listener method. */
 class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     private enum class Purpose { POLICY, CONNECTION }
-    private data class Request(
-        val generation: Int,
-        val created: Long,
-        val action: (BluetoothProfile) -> Unit
-    )
-    private val pending = PendingProfileRequests<Int, Purpose, Request>(
+    internal class Request<T>(
+        private val generation: Int,
+        private val created: Long,
+        private val action: (T) -> Unit
+    ) {
+        fun deliver(proxy: T, state: ConnectionState, currentGeneration: Int, now: Long) {
+            // The generation advances on the next successful connection, not on disconnect.
+            // Ear detection can drop both audio profiles while its control link is still live.
+            if (state == ConnectionState.CONNECTED && generation == currentGeneration &&
+                now - created in 0L..8_000L) action(proxy)
+        }
+    }
+    private val pending = PendingProfileRequests<Int, Purpose, Request<BluetoothProfile>>(
         setOf(A2DP, HEADSET), Purpose.entries.toSet()
     )
     private val adapter get() = device.bluetoothAdapter
@@ -92,10 +99,12 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
                 try {
                     if (profile != ticket.profile || requests == null) return
                     for (request in requests) {
-                        if (pending.isClosed || request.generation != device.connectionNumber.value ||
-                            SystemClock.elapsedRealtime() - request.created !in 0L..8_000L) continue
+                        if (pending.isClosed) break
                         try {
-                            request.action(proxy)
+                            request.deliver(
+                                proxy, device.connectionState.value, device.connectionNumber.value,
+                                SystemClock.elapsedRealtime()
+                            )
                         } catch (e: Exception) {
                             Log.w("AudioProfiles", "Profile operation failed", e)
                         }
