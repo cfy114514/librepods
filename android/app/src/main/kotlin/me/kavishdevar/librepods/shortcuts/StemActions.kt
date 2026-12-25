@@ -24,7 +24,7 @@ import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 internal suspend fun observeStems(
     device: AppleDevice,
     media: MediaController,
-    phoneBusy: () -> Boolean,
+    phoneBusy: (Long) -> Boolean,
     current: () -> Boolean
 ) = coroutineScope {
     val premium = BillingManager.provider.isPremium
@@ -91,7 +91,7 @@ internal suspend fun observeStems(
             // media action must never fall through to an assistant or listening mode.
             withContext(Dispatchers.Main.immediate) {
                 media.stem(AudioOwner(device.macAddress, event.session), action, event.receivedAt) {
-                    valid() && !phoneBusy() && !device.state.value.hasActiveCall() &&
+                    valid() && !phoneBusy(event.receivedAt) && !device.state.value.hasActiveCall() &&
                         device.settings.value.effectiveStemSettings(device.metadata.value.model).mediaHold(side) == action &&
                         device.settings.value.cameraPress(camera.value) != StemPressType.LONG_PRESS
                 }
