@@ -99,6 +99,9 @@ class AACPManager(private val device: AppleDevice) {
 
     @Volatile var sessionId = nextControlSession()
         private set
+    // Stable across the handshake, unlike sessionId. Invalidated as soon as a link is retired.
+    @Volatile var linkId = sessionId
+        private set
     val peer get() = device.macAddress.value
     private val health = me.kavishdevar.librepods.services.ConnectionHealthMonitor(
         android.os.SystemClock::elapsedRealtime
@@ -855,13 +858,15 @@ class AACPManager(private val device: AppleDevice) {
         sendPacket(packet, owner)
     }
 
-    internal fun disconnect(expected: Long? = null): Boolean = synchronized(lifecycleLock) {
+    internal fun disconnect(expected: Long? = null, expectedLink: Long? = null): Boolean = synchronized(lifecycleLock) {
+        if (expectedLink != null && expectedLink != linkId) return false
         if (expected != null && (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED)) {
             return false
         }
         val previous = socket
         socket = null
         sessionId = nextControlSession()
+        linkId = sessionId
         device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)
         device.att.disconnect()
         uiWrites = null

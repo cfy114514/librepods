@@ -138,9 +138,10 @@ class AppleDevice(
         _state.update { it.copy(lidReport = null, battery = emptySet(), componentState = emptySet()) }
     }
 
-    fun linkLost() {
-        aacp.disconnect()
+    fun linkLost(expectedLink: Long? = null): Boolean {
+        if (!aacp.disconnect(expectedLink = expectedLink)) return false
         _state.update { it.copy(lastDisconnected = System.currentTimeMillis(), componentState = emptySet(), lidReport = null) }
+        return true
     }
 
     override fun disconnect(expected: Long) {

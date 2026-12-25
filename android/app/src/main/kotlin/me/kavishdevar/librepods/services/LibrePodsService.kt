@@ -35,7 +35,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.BatteryManager
-import android.os.Build
 import android.os.IBinder
 import android.os.ParcelUuid
 import android.provider.Settings
@@ -222,6 +221,18 @@ class LibrePodsService: Service() {
     }
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val audioLinks = AudioLinks(
+        CoroutineScope(serviceCoroutineScope.coroutineContext + Dispatchers.Main.immediate),
+        session = { address ->
+            (devices.value[address] as? AppleDevice)?.let { pair ->
+                when (pair.connectionState.value) {
+                    ConnectionState.CONNECTING, ConnectionState.CONNECTED -> pair.aacp.linkId
+                    else -> null
+                }
+            }
+        },
+        released = ::onDeviceDisconnected
+    )
 
     private val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
     private val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
@@ -481,6 +492,7 @@ class LibrePodsService: Service() {
         cardOwner?.let(::closeCard)
         islandOwner?.let(::closeIsland)
         if (started) media.close()
+        audioLinks.reset()
         registry.close()
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
@@ -492,7 +504,7 @@ class LibrePodsService: Service() {
         parent = serviceCoroutineScope,
         restore = ::restoreDevice,
         publish = ::publishDevice,
-        connect = ::requestConnection,
+        connect = { pair -> requestConnection(pair) { audioLinks.attached(pair.macAddress) } },
         retire = ::retireDevice,
         failed = { Log.w(TAG, "Could not restore saved accessory state", it) }
     )
@@ -560,26 +572,29 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun onDeviceDisconnected(mac: MacAddress) {
+    private fun onDeviceDisconnected(mac: MacAddress, expectedLink: Long? = null) {
+        val device = devices.value[mac] as? AppleDevice
+        if (device != null && !device.linkLost(expectedLink)) return
+        audioLinks.forget(mac)
         pendingUuids.remove(mac)
         registry.disconnected(mac)
-        val device = devices.value[mac] as? AppleDevice ?: return
+        if (device == null) return
         shownConnections.remove(mac)
         media.release(mac)
         closeCard(device)
         closeIsland(device)
-        device.linkLost()
         updateDeviceNotification(device)
     }
 
-    private fun BluetoothDevice.connectedForAudio(): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
-            Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
-            isConnected(BluetoothDevice.TRANSPORT_BREDR)
-        } else {
-            BluetoothDevice::class.java.getMethod("isConnected").invoke(this) == true
+    private fun discoverFromAudio(pair: BluetoothDevice) {
+        try {
+            if (hasBluetoothAccess()) discover(pair, connected = true)
+        } catch (_: SecurityException) {
+            stopSelf()
+        } catch (_: RuntimeException) {
+            Log.w(TAG, "Skipping inaccessible audio device")
         }
-    }.getOrDefault(false)
+    }
 
     private fun loadDevices() {
         val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return
@@ -587,9 +602,10 @@ class LibrePodsService: Service() {
         if (!_bluetoothEnabled.value) return
         val bonded = runCatching { adapter.bondedDevices }.getOrNull() ?: return
         registry.reconcile(bonded.mapTo(mutableSetOf()) { MacAddress(it.address) })
+        audioLinks.start(this, adapter, ::discoverFromAudio)
         for (pair in bonded) {
             try {
-                discover(pair, pair.connectedForAudio())
+                discover(pair, connected = false)
             } catch (_: SecurityException) {
                 return
             } catch (e: RuntimeException) {
@@ -628,6 +644,7 @@ class LibrePodsService: Service() {
                         islandOwner?.let(::closeIsland)
                         media.release()
                         pendingUuids.clear()
+                        audioLinks.reset()
                         registry.adapterOff()
                         shownConnections.clear()
                         devices.value.values.filterIsInstance<AppleDevice>().forEach { it.adapterOff() }
@@ -646,37 +663,47 @@ class LibrePodsService: Service() {
                 when (action) {
                     android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
                     android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
-                        val device = devices.value[MacAddress(bluetoothDevice.address)] as? AppleDevice ?: return
-                        val profile = if (action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                        val address = MacAddress(bluetoothDevice.address)
+                        val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
+                        val mediaProfile = action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED
+                        audioLinks.changed(address, if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET, status)
+                        if (status == BluetoothProfile.STATE_CONNECTED) discoverFromAudio(bluetoothDevice)
+                        else if (!audioLinks.attached(address)) registry.disconnected(address)
+                        val device = devices.value[address] as? AppleDevice ?: return
+                        val profile = if (mediaProfile)
                             me.kavishdevar.librepods.data.HealthAudioProfile.MEDIA
                         else me.kavishdevar.librepods.data.HealthAudioProfile.CALLS
-                        val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                         device.aacp.profileChanged(profile, status)
-                        if (action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED &&
-                            status == BluetoothProfile.STATE_CONNECTED) {
+                        if (mediaProfile && status == BluetoothProfile.STATE_CONNECTED) {
                             if (device.connectionState.value == ConnectionState.CONNECTED &&
                                 earPresenceOf(device.state.value.componentState) != EarPresence.NONE) {
                                 media.routeReady(device.audioOwner())
                             }
                         }
                     }
-                    BluetoothDevice.ACTION_ACL_CONNECTED -> discover(bluetoothDevice, connected = true)
-                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> onDeviceDisconnected(MacAddress(bluetoothDevice.address))
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                        // A profile connection is authoritative. A bare ACL can just be an SDP query.
+                        discover(bluetoothDevice, audioLinks.attached(MacAddress(bluetoothDevice.address)))
+                    }
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                        if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO) !=
+                            BluetoothDevice.TRANSPORT_LE) onDeviceDisconnected(MacAddress(bluetoothDevice.address))
+                    }
                     BluetoothDevice.ACTION_UUID -> {
                         val address = MacAddress(bluetoothDevice.address)
-                        if (bluetoothDevice.uuids != null) {
-                            discover(bluetoothDevice, pendingUuids.remove(address) || bluetoothDevice.connectedForAudio())
-                        } else pendingUuids.remove(address)
+                        pendingUuids.remove(address)
+                        if (bluetoothDevice.uuids != null) discover(bluetoothDevice, audioLinks.attached(address))
                     }
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val mac = MacAddress(bluetoothDevice.address)
                         when (bluetoothDevice.bondState) {
-                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice, bluetoothDevice.connectedForAudio())
+                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice, audioLinks.attached(mac))
                             BluetoothDevice.BOND_NONE -> {
                                 serviceCoroutineScope.launch {
                                     runTimerTask { (application as LibrePodsApplication).sleepTimers.cancel(mac) }
                                 }
                                 pendingUuids.remove(mac)
+                                audioLinks.forget(mac)
                                 registry.remove(mac)
                             }
                         }
@@ -779,6 +806,7 @@ class LibrePodsService: Service() {
 
     private fun retireDevice(device: AppleDevice) {
         val mac = device.macAddress
+        audioLinks.forget(mac)
         media.release(mac)
         _devices.update { it - mac }
         _listeningTargets.update { it - mac }
@@ -1332,6 +1360,7 @@ class LibrePodsService: Service() {
         when {
             old == EarPresence.NONE -> {
                 showIsland(device = device, type = IslandType.CONNECTED)
+                audioLinks.unpark(device.macAddress)
                 device.enableAudio()
                 device.connectA2dp()
                 media.inserted(owner)
@@ -1340,6 +1369,7 @@ class LibrePodsService: Service() {
                 if (appDataRepository.settings.value.islandSettings.keepCompactVisible) closeIsland(device)
                 media.removed(owner)
                 if (disconnectWhenNotWearing) {
+                    audioLinks.park(device.macAddress, device.aacp.linkId)
                     device.disableAudio()
                     device.disconnectAudio()
                 }
