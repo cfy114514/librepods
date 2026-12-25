@@ -4,22 +4,41 @@ import android.app.Application
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanRecord
+import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.Intent
+import android.os.PowerManager
+import android.os.SystemClock
+import java.time.Duration
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
+import me.kavishdevar.librepods.core.data.apple.AccessoryState
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.devices.ProximityTrigger
+import me.kavishdevar.librepods.core.devices.allowsProximityConnection
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadows.ShadowSystemClock
 
-@RunWith(RobolectricTestRunner::class)
+// Share the host JNI library across both SDKs and use the host JDK cipher provider.
+@RunWith(ControlsTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [33, 37], application = Application::class)
 class BleScanLifecycleTest {
     private val app = RuntimeEnvironment.getApplication()
@@ -29,7 +48,18 @@ class BleScanLifecycleTest {
         shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
         adapter.bluetoothLeScanner
     })
-    private val manager = BLEManager(app, scope, 1, 250, { emptyMap() }, emptyMap(), emptyMap())
+    private val power = shadowOf(app.getSystemService(PowerManager::class.java))
+    private val device = AppleDevice(
+        app, adapter, adapter.getRemoteDevice("00:11:22:33:44:55"), ConnectionState.DISCONNECTED
+    )
+    private val devices = mutableMapOf(device.macAddress to device)
+    private val key = ByteArray(16) { it.toByte() }
+    private val keys = mapOf(device.macAddress to key)
+    private val manager = BLEManager(app, scope, 1, 250, { devices }, emptyMap(), keys)
+
+    init {
+        power.setIsInteractive(true)
+    }
 
     private fun tick(millis: Long) {
         scope.advanceTimeBy(millis)
@@ -39,6 +69,8 @@ class BleScanLifecycleTest {
     @After fun cleanup() {
         manager.stop()
         scope.cancel()
+        scope.runCurrent()
+        device.aacp.stopMonitoring()
     }
 
     @Test fun transientErrorsBackOffAndLateErrorsCannotStopTheReplacement() {
@@ -107,5 +139,184 @@ class BleScanLifecycleTest {
         manager.start()
         assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
         assertEquals(0, scanner.activeScans.single().scanSettings()!!.scanMode)
+    }
+
+    private fun screen(on: Boolean) {
+        power.setIsInteractive(on)
+        val event = Intent(if (on) Intent.ACTION_SCREEN_ON else Intent.ACTION_SCREEN_OFF)
+        shadowOf(app).getReceiversForIntent(event).forEach { it.onReceive(app, event) }
+        scope.runCurrent()
+    }
+
+    private fun elapse(millis: Long) {
+        scope.runCurrent()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(millis))
+        tick(millis)
+    }
+
+    private fun encrypted(vararg values: Pair<Int, Int>): ByteArray {
+        val plain = ByteArray(16)
+        values.forEach { (i, value) -> plain[i] = value.toByte() }
+        val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        return cipher.doFinal(plain)
+    }
+
+    private fun buds(state: Int = 4, right: Int = 75) =
+        byteArrayOf(7, 25, 1, 0x14, 0x20, 0x22, 0, 0, 2, 0, state.toByte()) +
+            encrypted(1 to 80, 2 to right, 3 to 61)
+
+    @Suppress("DEPRECATION")
+    private fun result(
+        data: ByteArray, time: Long = SystemClock.elapsedRealtimeNanos(), owner: AppleDevice = device
+    ): ScanResult {
+        val advertisement = byteArrayOf((data.size + 3).toByte(), -1, 0x4C, 0) + data
+        // Robolectric provides the real platform parser, hidden from the public SDK.
+        val record = ScanRecord::class.java.getMethod("parseFromBytes", ByteArray::class.java)
+            .invoke(null, advertisement) as ScanRecord
+        return ScanResult(owner.bluetoothDevice, record, -47, time)
+    }
+
+    @Test fun unprovisionedAndForgottenDevicesDoNotHoldTheRadio() {
+        manager.updateEncKeyMap(emptyMap())
+        manager.start()
+        assertEquals(BLEManager.ScanStatus.STOPPED, manager.scanStatus())
+        manager.updateEncKeyMap(mapOf(device.macAddress to ByteArray(15)))
+        assertTrue(scanner.scanCallbacks.isEmpty())
+        devices.clear()
+        manager.updateEncKeyMap(keys)
+        assertTrue(scanner.scanCallbacks.isEmpty())
+        devices[device.macAddress] = device
+        manager.updateEncKeyMap(keys)
+        val old = scanner.scanCallbacks.single()
+        old.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        manager.forget(device.macAddress)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertNull(device.state.value.lidReport)
+        assertTrue(scanner.scanCallbacks.isEmpty())
+        manager.updateEncKeyMap(keys)
+        old.onScanResult(0, result(buds()))
+        assertTrue(manager.getCandidateDevicesForProxConnect().isEmpty())
+        val current = scanner.scanCallbacks.single()
+        current.onScanResult(0, result(buds()))
+        assertEquals(device, manager.getCandidateDevicesForProxConnect().single().first)
+        current.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        manager.forget(device.macAddress)
+        tick(60_000)
+        assertTrue(scanner.scanCallbacks.isEmpty())
+    }
+
+    @Test fun darkScreenKeepsFilteredLowPowerDetectionWithoutIdleJobs() {
+        power.setIsInteractive(false)
+        manager.start()
+        scope.runCurrent()
+        val sleep = scanner.activeScans.single()
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, sleep.scanSettings()!!.scanMode)
+        assertEquals(0L, sleep.scanSettings()!!.reportDelayMillis)
+        assertEquals(2, sleep.scanFilters().size)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        manager.configure(2, 750)
+        val callback = scanner.scanCallbacks.single()
+        callback.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        screen(true)
+        val awake = scanner.activeScans.single()
+        assertEquals(ScanSettings.SCAN_MODE_LOW_LATENCY, awake.scanSettings()!!.scanMode)
+        assertEquals(750L, awake.scanSettings()!!.reportDelayMillis)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        callback.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+        elapse(5_000)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
+    @Test fun briefScreenChangesDoNotChurnScansAndStopCancelsPendingTransitions() {
+        manager.start()
+        val first = scanner.scanCallbacks.single()
+        screen(false)
+        tick(4_000)
+        screen(true)
+        tick(20_000)
+        assertSame(first, scanner.scanCallbacks.single())
+        screen(false)
+        tick(16_000)
+        assertNotSame(first, scanner.scanCallbacks.single())
+        assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        screen(true)
+        screen(false)
+        manager.stop()
+        tick(60_000)
+        screen(true)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        assertTrue(scanner.activeScans.isEmpty())
+    }
+
+    @Test fun expiryUsesRadioTimestampsAndDoesNotRefreshFromStaleOrCaseReports() {
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val received = SystemClock.elapsedRealtimeNanos()
+        callback.onScanResult(0, result(buds(), received + 1))
+        callback.onScanResult(0, result(buds(), received - 5_000_000_000L))
+        callback.onScanResult(0, result(buds().apply { this[1] = 24 }))
+        assertNull(device.state.value.lidReport)
+        callback.onScanResult(0, result(buds(9), received - 2_000_000_000L))
+        assertEquals(AccessoryState.HangingUp, device.state.value.state)
+        assertFalse(device.settings.value.allowsProximityConnection(
+            ProximityTrigger.INCOMING_CALL, device.state.value.state
+        ))
+        callback.onScanResult(0, result(buds(4), received - 2_000_000_001L))
+        assertEquals(AccessoryState.HangingUp, device.state.value.state)
+        elapse(2_999)
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 45, 4 to 5, 5 to 9)
+        callback.onScanResult(0, result(case))
+        assertEquals(45, device.state.value.battery.single { it.component == BatteryComponent.CASE }.level)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        elapse(1)
+        assertNull(device.state.value.lidReport)
+        assertTrue(device.state.value.componentState.isEmpty())
+        assertTrue(manager.getCandidateDevicesForProxConnect().isEmpty())
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
+    @Test fun twoWornPairsHaveIndependentDeadlinesIncludingDelayedBatches() {
+        val other = AppleDevice(
+            app, adapter, adapter.getRemoteDevice("00:11:22:33:44:66"), ConnectionState.DISCONNECTED
+        )
+        try {
+            devices[other.macAddress] = other
+            manager.updateEncKeyMap(keys + (other.macAddress to key))
+            manager.start()
+            val callback = scanner.scanCallbacks.single()
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+            val received = SystemClock.elapsedRealtimeNanos()
+            callback.onScanResult(0, result(buds(), received))
+            scope.runCurrent()
+            callback.onBatchScanResults(listOf(result(buds(), received - 4_000_000_000L, other)))
+            assertEquals(2, manager.getCandidateDevicesForProxConnect().size)
+            elapse(1_000)
+            assertEquals(ConnectionState.DISCONNECTED, other.connectionState.value)
+            assertEquals(device, manager.getCandidateDevicesForProxConnect().single().first)
+            callback.onScanResult(0, result(buds()))
+            elapse(4_000)
+            assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+            elapse(1_000)
+            assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        } finally {
+            other.aacp.stopMonitoring()
+        }
+    }
+
+    @Test fun lateCaseReportsCannotOverwriteNewerBudsReadings() {
+        manager.start()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+        val callback = scanner.scanCallbacks.single()
+        val observed = SystemClock.elapsedRealtimeNanos()
+        callback.onScanResult(0, result(buds(right = 0), observed))
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 40, 4 to 33, 5 to 99)
+        callback.onScanResult(0, result(case, observed - 100))
+        assertEquals(0, device.state.value.battery.single { it.component == BatteryComponent.RIGHT }.level)
+        assertEquals(61, device.state.value.battery.single { it.component == BatteryComponent.CASE }.level)
     }
 }
