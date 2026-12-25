@@ -1,0 +1,6 @@
+<resources>
+    <string name="stem_media_play_pause">Reproducir o pausar</string>
+    <string name="stem_media_previous">Pista anterior</string>
+    <string name="stem_media_next">Pista siguiente</string>
+    <string name="stem_media_scope">Los controles multimedia funcionan fuera de las llamadas si los auriculares están conectados a LibrePods y seleccionados como salida multimedia de este dispositivo. El reproductor de Android debe admitir la acción.</string>
+</resources>

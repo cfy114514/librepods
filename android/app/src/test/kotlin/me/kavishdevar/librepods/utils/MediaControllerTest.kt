@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.utils
 
+import android.os.SystemClock
+import me.kavishdevar.librepods.core.data.StemAction
 import android.app.Application
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -132,6 +134,53 @@ class MediaControllerTest {
         assertEquals(0, starts)
         play(AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_UNKNOWN)
         assertEquals(1, starts)
+    }
+
+    @Test fun configuredHoldsDispatchOneCompleteKeyAndLeaveOtherShortcutsAlone() {
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        val keys = mapOf(
+            StemAction.PLAY_PAUSE to KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            StemAction.PREVIOUS_TRACK to KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            StemAction.NEXT_TRACK to KeyEvent.KEYCODE_MEDIA_NEXT
+        )
+        for (action in StemAction.entries) {
+            assertEquals(action in keys, controller.stem(owner, action, SystemClock.elapsedRealtime()) { true })
+        }
+        val expected = StemAction.entries.mapNotNull(keys::get).flatMap { key ->
+            listOf(key to KeyEvent.ACTION_DOWN, key to KeyEvent.ACTION_UP)
+        }
+        assertEquals(expected, shadow.dispatchedMediaKeyEvents.map { it.keyCode to it.action })
+    }
+
+    @Test fun staleCallAndOtherRoutesNeverReceiveControls() {
+        fun send(age: Long = 0, valid: Boolean = true) =
+            controller.stem(owner, StemAction.PLAY_PAUSE, SystemClock.elapsedRealtime() - age) { valid }
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "01:02:03:04:05:99")
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        assertFalse(send(1_001))
+        assertFalse(send(-1))
+        assertFalse(send(valid = false))
+        for (mode in listOf(AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_IN_CALL, AudioManager.MODE_RINGTONE)) {
+            audio.mode = mode
+            assertFalse(send())
+        }
+        audio.mode = AudioManager.MODE_NORMAL
+        controller.close()
+        assertFalse(send())
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun explicitHoldCancelsAutomaticPlaybackOnReturn() {
+        reinsertBeforeAudioReroutes()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        assertTrue(controller.stem(owner, StemAction.NEXT_TRACK, SystemClock.elapsedRealtime()) { true })
+        controller.routeReady(owner)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
     }
 
     private fun reinsertBeforeAudioReroutes() {

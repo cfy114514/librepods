@@ -9,7 +9,8 @@ sealed interface AppleEvent {
         val session: Long,
         val receivedAt: Long,
         val pressType: StemPressType,
-        val bud: StemPressBud
+        val bud: StemPressBud,
+        val duringCall: Boolean
     ): AppleEvent
 
     data class ShowNearbyUi(

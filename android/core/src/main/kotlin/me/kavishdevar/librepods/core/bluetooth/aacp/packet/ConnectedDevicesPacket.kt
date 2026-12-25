@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ConnectedDevice
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -20,6 +22,16 @@ data class ConnectedDevicesPacket(
         if (previous.isEmpty()) return connectedDevices
         val labels = previous.associate { it.macAddress to it.type }
         return connectedDevices.map { it.copy(type = labels[it.macAddress]) }
+    }
+
+    fun updatePeers(previous: AppleState): AppleState {
+        val peers = mergingTypes(previous.connectedDevices)
+        val source = previous.audioSource
+        // A full report can retire an old source only if it was actually present before.
+        // Startup may report audio before the initial list of peers.
+        val left = previous.connectedDevices.any { it.macAddress == source.mac } &&
+            peers.none { it.macAddress == source.mac }
+        return previous.copy(connectedDevices = peers, audioSource = if (left) AudioSource.NONE else source)
     }
 
     companion object {

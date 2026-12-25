@@ -1,0 +1,6 @@
+<resources>
+    <string name="stem_media_play_pause">Відтворити / Пауза</string>
+    <string name="stem_media_previous">Попередній трек</string>
+    <string name="stem_media_next">Наступний трек</string>
+    <string name="stem_media_scope">Керування відтворенням працює поза викликами, коли навушники під’єднано до LibrePods і вибрано для виведення медіазвуку на цьому пристрої. Програвач Android має підтримувати цю дію.</string>
+</resources>

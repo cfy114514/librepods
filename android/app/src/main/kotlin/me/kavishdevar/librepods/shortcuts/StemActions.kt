@@ -1,5 +1,9 @@
 package me.kavishdevar.librepods.shortcuts
 
+import me.kavishdevar.librepods.data.mediaHold
+import me.kavishdevar.librepods.data.hasActiveCall
+import me.kavishdevar.librepods.utils.AudioOwner
+import me.kavishdevar.librepods.utils.MediaController
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import me.kavishdevar.librepods.billing.BillingManager
@@ -17,7 +21,12 @@ import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.sideMask
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 
-internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) = coroutineScope {
+internal suspend fun observeStems(
+    device: AppleDevice,
+    media: MediaController,
+    phoneBusy: () -> Boolean,
+    current: () -> Boolean
+) = coroutineScope {
     val premium = BillingManager.provider.isPremium
     fun binding(side: StemShortcutSide): StemShortcutBinding? {
         val left = side == StemShortcutSide.LEFT
@@ -75,6 +84,20 @@ internal suspend fun observeStems(device: AppleDevice, current: () -> Boolean) =
         fun valid() = connected() && premium.value
         if (event.pressType != StemPressType.LONG_PRESS || !valid()) return@collect
         val side = if (event.bud == StemPressBud.LEFT) StemShortcutSide.LEFT else StemShortcutSide.RIGHT
+        val action = device.settings.value.mediaHold(side)
+        if (action != null) {
+            if (event.duringCall) return@collect
+            // No external activity or notification is involved in a media key. A rejected
+            // media action must never fall through to an assistant or listening mode.
+            withContext(Dispatchers.Main.immediate) {
+                media.stem(AudioOwner(device.macAddress, event.session), action, event.receivedAt) {
+                    valid() && !phoneBusy() && !device.state.value.hasActiveCall() &&
+                        device.settings.value.effectiveStemSettings(device.metadata.value.model).mediaHold(side) == action &&
+                        device.settings.value.cameraPress(camera.value) != StemPressType.LONG_PRESS
+                }
+            }
+            return@collect
+        }
         val selected = binding(side)
         if (selected == null) {
             // Raw reporting applies to both buds. Keep the unassigned side on the hardware list.

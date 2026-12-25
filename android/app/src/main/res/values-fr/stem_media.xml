@@ -1,0 +1,6 @@
+<resources>
+    <string name="stem_media_play_pause">Lecture / Pause</string>
+    <string name="stem_media_previous">Piste précédente</string>
+    <string name="stem_media_next">Piste suivante</string>
+    <string name="stem_media_scope">Hors appel, les commandes multimédias fonctionnent si les écouteurs sont connectés à LibrePods et sélectionnés comme sortie multimédia de cet appareil. Le lecteur Android doit prendre en charge la commande.</string>
+</resources>

@@ -1,5 +1,11 @@
 package me.kavishdevar.librepods.shortcuts
 
+import me.kavishdevar.librepods.core.devices.LidReport
+import me.kavishdevar.librepods.data.mediaHold
+import me.kavishdevar.librepods.data.hasActiveCall
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSourceType
+import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.StemPressType
 import me.kavishdevar.librepods.core.devices.AirPodsModel
@@ -15,6 +21,30 @@ class CameraRemoteTest {
     private val camera = CameraWindow("com.android.camera", 200)
     private val single = AppleSettings(cameraGesture = CameraGesture.SINGLE_PRESS)
     private val hold = AppleSettings(cameraGesture = CameraGesture.LONG_PRESS)
+
+    @Test fun mediaControlDoesNotStealTheOtherBudsListeningModeOrNativePress() {
+        val saved = AppleSettings(rightLongPressAction = StemAction.PLAY_PAUSE)
+        val ready = saved.effectiveStemSettings(AirPodsModel.AIRPODS_PRO_3)
+        assertEquals(StemAction.PLAY_PAUSE, ready.mediaHold(StemShortcutSide.RIGHT))
+        assertNull(ready.mediaHold(StemShortcutSide.LEFT))
+        assertEquals(RawGestures(false, true), ready.reporting(true, null))
+        assertEquals(RawGestures(false, false), ready.reporting(false, null))
+        val unknown = saved.effectiveStemSettings(AirPodsModel.UNKNOWN)
+        assertNull(unknown.mediaHold(StemShortcutSide.RIGHT))
+        assertEquals(RawGestures(false, false), unknown.reporting(true, null))
+        assertEquals(StemAction.PLAY_PAUSE, saved.rightLongPressAction)
+    }
+
+    @Test fun anotherHostsCallBlocksMediaControlsEvenIfThePhoneIsIdle() {
+        val idle = AppleState()
+        assertFalse(idle.hasActiveCall())
+        for (state in listOf(AccessoryState.Call, AccessoryState.HangingUp, AccessoryState.Ringing)) {
+            val report = idle.copy(state = state, lidReport = LidReport(false, 0, false, false))
+            assertTrue(report.hasActiveCall())
+            assertFalse(report.copy(lidReport = null).hasActiveCall())
+        }
+        assertTrue(idle.copy(audioSource = idle.audioSource.copy(type = AudioSourceType.CALL)).hasActiveCall())
+    }
 
     @Test fun separateCyclesRequestLongPressEventsOnlyWithPermission() {
         val custom = single.copy(leftListeningMask = 6)

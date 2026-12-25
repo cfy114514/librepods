@@ -18,12 +18,23 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+
+@StringRes
+internal fun StemAction.longPressLabel(): Int = when (this) {
+    StemAction.CYCLE_listening_mode_MODES -> R.string.listening_mode
+    StemAction.DIGITAL_ASSISTANT -> R.string.digital_assistant
+    StemAction.CUSTOM_SHORTCUT -> R.string.stem_shortcut_custom
+    StemAction.PLAY_PAUSE -> R.string.stem_media_play_pause
+    StemAction.PREVIOUS_TRACK -> R.string.stem_media_previous
+    StemAction.NEXT_TRACK -> R.string.stem_media_next
+}
 
 @Composable
 fun PressAndHoldSettings(
@@ -32,24 +43,17 @@ fun PressAndHoldSettings(
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit
 ) {
-    @Composable
-    fun actionText(action: StemAction) = when (action) {
-        StemAction.DIGITAL_ASSISTANT -> stringResource(R.string.digital_assistant)
-        StemAction.CUSTOM_SHORTCUT -> stringResource(R.string.stem_shortcut_custom)
-        else -> stringResource(R.string.listening_mode)
-    }
-
     StyledList(
         title = stringResource(R.string.press_and_hold_airpods)
     ) {
         styledListItem(
             contentText = stringResource(R.string.left),
-            supportingText = actionText(leftAction),
+            supportingText = stringResource(leftAction.longPressLabel()),
             onClick = navigateToLeftLongPress
         )
         styledListItem(
             contentText = stringResource(R.string.right),
-            supportingText = actionText(rightAction),
+            supportingText = stringResource(rightAction.longPressLabel()),
             onClick = navigateToRightLongPress,
         )
     }

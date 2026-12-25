@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RoutingReply
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.SmartRouting
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
@@ -431,13 +432,15 @@ class AACPManager(private val device: AppleDevice) {
                 val packet = StemPressPacket.parse(packet)
                 val source = sessionId
                 val received = android.os.SystemClock.elapsedRealtime()
+                val duringCall = device.state.value.hasActiveCall()
 
                 connectionScope?.launch {
                     device.emitEvent(
                         AppleEvent.StemPress(
                             session = source, receivedAt = received,
                             pressType = packet.stemPressType,
-                            bud = packet.stemPressBud
+                            bud = packet.stemPressBud,
+                            duringCall = duringCall
                         )
                     )
                 }
@@ -451,7 +454,7 @@ class AACPManager(private val device: AppleDevice) {
 
             MessageOpcode.CONNECTED_DEVICES -> {
                 val report = ConnectedDevicesPacket.parse(packet)
-                device.updateState { it.copy(connectedDevices = report.mergingTypes(it.connectedDevices)) }
+                device.updateState { report.updatePeers(it) }
             }
 
             MessageOpcode.SMART_ROUTING_RESPONSE -> {

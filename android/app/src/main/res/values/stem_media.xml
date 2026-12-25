@@ -1,0 +1,6 @@
+<resources>
+    <string name="stem_media_play_pause">Play / Pause</string>
+    <string name="stem_media_previous">Previous track</string>
+    <string name="stem_media_next">Next track</string>
+    <string name="stem_media_scope">Media controls work when the headphones are connected to LibrePods and selected as this device’s media output, outside calls. The Android player must support the action.</string>
+</resources>

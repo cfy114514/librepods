@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.data.supportsMediaHold
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.BaseCapability
 import androidx.compose.foundation.background
@@ -44,6 +46,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.presentation.components.apple.longPressLabel
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
@@ -79,7 +82,6 @@ fun LongPress(
     val scrollState = rememberScrollState()
     val picker = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
-    val side = bud.id
     val selectedTarget = if (left) settings.leftShortcut else settings.rightShortcut
     val context = androidx.compose.ui.platform.LocalContext.current
     val description by androidx.compose.runtime.produceState<String?>(null, selectedTarget) {
@@ -101,37 +103,15 @@ fun LongPress(
         ) {
             Spacer(modifier = Modifier.height(topPadding))
 
-            StyledList {
-                styledListItem(
-                    contentText = stringResource(R.string.listening_mode),
-                    selected = longPressAction == StemAction.CYCLE_listening_mode_MODES,
-                    onClick = {
-                        viewModel.setLongPressAction(
-                            side,
-                            StemAction.CYCLE_listening_mode_MODES
-                        )
-                    }
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.digital_assistant),
-                    selected = longPressAction == StemAction.DIGITAL_ASSISTANT,
-                    onClick = {
-                        viewModel.setLongPressAction(
-                            side,
-                            StemAction.DIGITAL_ASSISTANT
-                        )
-                    },
-                    enabled = uiState.isPremium
-                )
-                styledListItem(
-                    contentText = stringResource(R.string.stem_shortcut_custom),
-                    supportingText = description,
-                    selected = longPressAction == StemAction.CUSTOM_SHORTCUT,
-                    onClick = { picker.value = true },
-                    enabled = uiState.isPremium
-                )
-            }
+            LongPressActions(
+                bud = bud,
+                model = uiState.metadata.model,
+                action = longPressAction,
+                premium = uiState.isPremium,
+                shortcutLabel = description,
+                onChoose = viewModel::setLongPressAction,
+                onPickShortcut = { picker.value = true }
+            )
 
             if (picker.value && uiState.isPremium) {
                 ShortcutPicker({ picker.value = false }) { target ->
@@ -281,6 +261,49 @@ fun LongPress(
                 }
             }
             Spacer(modifier = Modifier.height(bottomPadding))
+        }
+    }
+}
+
+private val longPressOptions = listOf(
+    StemAction.CYCLE_listening_mode_MODES,
+    StemAction.DIGITAL_ASSISTANT,
+    StemAction.CUSTOM_SHORTCUT,
+    StemAction.PLAY_PAUSE,
+    StemAction.PREVIOUS_TRACK,
+    StemAction.NEXT_TRACK
+)
+
+@Composable
+internal fun LongPressActions(
+    bud: StemShortcutSide,
+    model: AirPodsModel,
+    action: StemAction,
+    premium: Boolean,
+    shortcutLabel: String?,
+    onChoose: (String, StemAction) -> Unit,
+    onPickShortcut: () -> Unit
+) {
+    val mediaSupported = model.supportsMediaHold()
+    StyledList(description = if (mediaSupported) stringResource(R.string.stem_media_scope) else null) {
+        for (choice in longPressOptions) {
+            val custom = choice == StemAction.CUSTOM_SHORTCUT
+            val allowed = when (choice) {
+                StemAction.CYCLE_listening_mode_MODES -> true
+                StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT -> premium
+                StemAction.PLAY_PAUSE, StemAction.PREVIOUS_TRACK, StemAction.NEXT_TRACK -> premium && mediaSupported
+            }
+            styledListItem(
+                contentText = stringResource(choice.longPressLabel()),
+                supportingText = if (custom) shortcutLabel else null,
+                selected = action == choice,
+                enabled = allowed,
+                onClick = {
+                    if (allowed) {
+                        if (custom) onPickShortcut() else onChoose(bud.id, choice)
+                    }
+                }
+            )
         }
     }
 }

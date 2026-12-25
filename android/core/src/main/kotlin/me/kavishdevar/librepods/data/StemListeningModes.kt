@@ -1,9 +1,16 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSourceType
+import me.kavishdevar.librepods.core.data.apple.AccessoryState
+import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.BaseCapability
+
+fun AirPodsModel.supportsMediaHold(): Boolean = this != AirPodsModel.UNKNOWN &&
+    BaseCapability.STEM_CONFIG in AirPodsSpecs.getSpec(this).baseCapabilities
 
 fun AirPodsModel.supportsSeparateListeningModes(): Boolean {
     if (this == AirPodsModel.UNKNOWN) return false
@@ -11,11 +18,40 @@ fun AirPodsModel.supportsSeparateListeningModes(): Boolean {
     return BaseCapability.STEM_CONFIG in capabilities && BaseCapability.LISTENING_MODE in capabilities
 }
 
+private fun StemAction.isMediaControl(): Boolean =
+    this == StemAction.PLAY_PAUSE || this == StemAction.NEXT_TRACK || this == StemAction.PREVIOUS_TRACK
+
+fun AppleSettings.mediaHold(side: StemShortcutSide): StemAction? {
+    val hold = if (side == StemShortcutSide.LEFT) leftLongPressAction else rightLongPressAction
+    return hold.takeIf { it.isMediaControl() }
+}
+
+/** The BLE state and lid report come from the same observation. Presence expiry
+ * invalidates that report without changing the last accessory state. */
+fun AppleState.hasActiveCall(): Boolean {
+    if (audioSource.type == AudioSourceType.CALL) return true
+    if (lidReport == null) return false
+    return when (state) {
+        AccessoryState.Call, AccessoryState.Ringing, AccessoryState.HangingUp -> true
+        else -> false
+    }
+}
+
 /** UNKNOWN has permissive fallback capabilities. Do not intercept native holds on the
  * strength of a saved override until identification succeeds. Never persist this copy. */
 fun AppleSettings.effectiveStemSettings(model: AirPodsModel): AppleSettings {
-    if ((leftListeningMask == null && rightListeningMask == null) || model.supportsSeparateListeningModes()) return this
-    return copy(leftListeningMask = null, rightListeningMask = null)
+    val canControl = model.supportsMediaHold()
+    val canCycle = model.supportsSeparateListeningModes()
+    fun StemAction.supported() = if (!canControl && isMediaControl()) StemAction.CYCLE_listening_mode_MODES else this
+    val left = leftLongPressAction.supported()
+    val right = rightLongPressAction.supported()
+    if (left == leftLongPressAction && right == rightLongPressAction &&
+        (canCycle || leftListeningMask == null && rightListeningMask == null)) return this
+    return copy(
+        leftLongPressAction = left, rightLongPressAction = right,
+        leftListeningMask = leftListeningMask.takeIf { canCycle },
+        rightListeningMask = rightListeningMask.takeIf { canCycle }
+    )
 }
 
 /** A firmware change may remove Off or Adaptive. Never leave a one-mode cycle behind. */

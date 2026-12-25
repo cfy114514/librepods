@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSourceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
@@ -23,6 +25,17 @@ class SmartRoutingTest {
         assertEquals(MacAddress(remote), source.audioSource.mac)
         assertEquals(source.audioSource.mac, ConnectedDevicesPacket.parse(paired).connectedDevices.single().macAddress)
         assertEquals(source.audioSource.mac, RoutingReply.parse(response)!!.sender)
+    }
+
+    @Test fun removeOnlyAnAudioSourceThatActuallyLeftTheReportedPeers() {
+        val source = AudioSourcePacket.parse(active).audioSource.copy(type = AudioSourceType.CALL)
+        val before = AppleState(audioSource = source)
+        val empty = ConnectedDevicesPacket.parse(paired.copyOf(9).apply { this[8] = 0 })
+        assertEquals(source, empty.updatePeers(before).audioSource)
+        val joined = ConnectedDevicesPacket.parse(paired).updatePeers(before)
+        assertEquals(source, joined.audioSource)
+        assertEquals(AudioSource.NONE, empty.updatePeers(joined).audioSource)
+        assertTrue(empty.updatePeers(joined).connectedDevices.isEmpty())
     }
 
     @Test fun noPartialStateOnTruncation() {

@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.utils
 
+import me.kavishdevar.librepods.core.data.StemAction
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -142,6 +143,23 @@ internal class MediaController(
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         true
+    }
+
+    /** A physical hold controls the phone's current media route only. The route and mode
+     * lookups can cross Binder. Recheck the originating session, binding and event age last. */
+    fun stem(owner: AudioOwner, action: StemAction, receivedAt: Long, current: () -> Boolean): Boolean {
+        val code = when (action) {
+            StemAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            StemAction.NEXT_TRACK -> KeyEvent.KEYCODE_MEDIA_NEXT
+            StemAction.PREVIOUS_TRACK -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> return false
+        }
+        if (!routedTo(owner) || !safely(false) { audio.mode == AudioManager.MODE_NORMAL } ||
+            !current() || SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
+        if (!key(code)) return false
+        // An explicit control supersedes an ear-insertion or conversation auto-resume.
+        playback.playbackStarted()
+        return true
     }
 
     override fun pause() = key(KeyEvent.KEYCODE_MEDIA_PAUSE)
