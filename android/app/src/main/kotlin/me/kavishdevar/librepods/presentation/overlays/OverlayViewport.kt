@@ -48,7 +48,9 @@ internal fun Context.overlayViewport() = resources.displayMetrics.run {
 internal fun ObserveOverlayViewport(viewport: OverlayViewport, onChanged: () -> Unit) {
     val config = LocalConfiguration.current
     val context = LocalContext.current
-    LaunchedEffect(config.screenWidthDp, config.screenHeightDp, config.densityDpi) {
+    // The composition is sized to the floating view. Recheck the available display
+    // on configuration changes, even when this window retained its old dimensions.
+    LaunchedEffect(config, context) {
         if (context.overlayViewport() != viewport) onChanged()
     }
 }

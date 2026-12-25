@@ -79,17 +79,15 @@ fun ProximityCardContent(
     name: String,
     batteries: Set<Battery>,
     settings: ProximityCardSettings,
-
-    @DrawableRes primaryImageRes: Int = coreR.drawable.img_airpods_pro_3_buds,
-    @DrawableRes caseImageRes: Int? = null,
-    @RawRes videoResId: Int = coreR.raw.airpods_pro_2_prox_loop,
-
     cardState: ProximityCardState,
     onConnect: () -> Unit,
     onClosed: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes primaryImageRes: Int = coreR.drawable.img_airpods_pro_3_buds,
+    @DrawableRes caseImageRes: Int? = null,
+    @RawRes videoResId: Int = coreR.raw.airpods_pro_2_prox_loop,
     airPodsConnected: Boolean = false,
-    iconName: String? = null,
-    modifier: Modifier = Modifier
+    iconName: String? = null
 ) {
     val visibilityState = remember {
         MutableTransitionState(false)

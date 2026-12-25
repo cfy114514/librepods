@@ -8,6 +8,8 @@ import android.graphics.Path
 import android.os.BatteryManager
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.DisplayBattery
 import java.text.DateFormat
@@ -93,7 +95,7 @@ internal fun batteryViews(
 /** A static wave denotes charging without timers or animations in the launcher process. */
 private fun batteryRing(context: Context, icon: Int, level: Int?, charging: Boolean, historical: Boolean): Bitmap {
     val size = (40f * context.resources.displayMetrics.density).roundToInt().coerceIn(40, 192)
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(size, size)
     val canvas = Canvas(bitmap)
     canvas.scale(size / 40f, size / 40f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -125,7 +127,7 @@ private fun batteryRing(context: Context, icon: Int, level: Int?, charging: Bool
     }
     val foreground = context.getColor(R.color.widget_on_surface)
     fun glyph(resource: Int, x: Int, y: Int, width: Int, tint: Int) {
-        context.getDrawable(resource)?.mutate()?.apply {
+        ContextCompat.getDrawable(context, resource)?.mutate()?.apply {
             setTint(tint)
             setBounds(x, y, x + width, y + width)
             draw(canvas)
