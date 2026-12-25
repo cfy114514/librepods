@@ -4,7 +4,8 @@
 #include <QMap>
 #include <QString>
 #include <QObject>
-#include <climits>
+#include <QSet>
+#include <QStringList>
 
 #include "airpods_packets.h"
 #include "logger.h"
@@ -34,17 +35,15 @@ public:
 
     void reset()
     {
-        // Initialize all components to unknown state
-        states[Component::Headset] = {};
-        states[Component::Left] = {};
-        states[Component::Right] = {};
-        states[Component::Case] = {};
+        states.clear();
+        setPrimary(Component::Unknown);
         emit batteryStatusChanged();
     }
 
     // Enum for AirPods components
     enum class Component
     {
+        Unknown = 0x00,
         Headset = 0x01, // AirPods Max
         Right = 0x02,
         Left = 0x04,
@@ -54,9 +53,11 @@ public:
 
     enum class BatteryStatus
     {
+        Unknown = 0x00,
         Charging = 0x01,
         Discharging = 0x02,
         Disconnected = 0x04,
+        OptimizedCharging = 0x05,
     };
     Q_ENUM(BatteryStatus)
 
@@ -67,154 +68,111 @@ public:
         BatteryStatus status = BatteryStatus::Disconnected;
     };
 
-    // Parse the battery status packet and detect primary/secondary pods
+    // Apply a report atomically. Partial reports update only the components present.
     bool parsePacket(const QByteArray &packet)
     {
-        if (!packet.startsWith(AirPodsPackets::Parse::BATTERY_STATUS))
-        {
+        if (packet.size() < 7 || !packet.startsWith(AirPodsPackets::Parse::BATTERY_STATUS))
             return false;
-        }
 
-        // Get battery count (number of components)
-        quint8 batteryCount = static_cast<quint8>(packet[6]);
-        if (batteryCount > 3 || packet.size() != 7 + 5 * batteryCount)
-        {
-            return false; // Invalid count or size mismatch
-        }
+        const auto count = quint8(packet[6]);
+        if (!count || count > 3 || packet.size() != 7 + 5 * count)
+            return false;
 
-        QMap<Component, BatteryState> newStates = states;
+        auto next = states;
+        QSet<Component> seen;
+        Component first = Component::Unknown;
+        for (int offset = 7; offset < packet.size(); offset += 5) {
+            const auto component = Component(quint8(packet[offset]));
+            const auto level = quint8(packet[offset + 2]);
+            const auto status = BatteryStatus(quint8(packet[offset + 3]));
+            if (packet[offset + 1] != 1 || packet[offset + 4] != 1 || seen.contains(component))
+                return false;
+            if (component != Component::Left && component != Component::Right &&
+                component != Component::Case && !(component == Component::Headset && count == 1))
+                return false;
 
-        // Track pods to determine primary and secondary based on order
-        QList<Component> podsInPacket;
-        podsInPacket.reserve(2);
-
-        for (quint8 i = 0; i < batteryCount; ++i)
-        {
-            int offset = 7 + (5 * i);
-            quint8 type = static_cast<quint8>(packet[offset]);
-
-            // Verify spacer and end bytes
-            if (static_cast<quint8>(packet[offset + 1]) != 0x01 ||
-                static_cast<quint8>(packet[offset + 4]) != 0x01)
-            {
+            switch (status) {
+            case BatteryStatus::Charging:
+            case BatteryStatus::OptimizedCharging:
+            case BatteryStatus::Discharging:
+                if (level > 100) return false;
+                next[component] = {level, status};
+                break;
+            case BatteryStatus::Unknown:
+            case BatteryStatus::Disconnected:
+                next.remove(component);
+                break;
+            default:
                 return false;
             }
 
-            Component comp = static_cast<Component>(type);
-            auto level = static_cast<quint8>(packet[offset + 2]);
-            auto status = static_cast<BatteryStatus>(packet[offset + 3]);
-
-            if (status != BatteryStatus::Disconnected)
-            {
-                newStates[comp] = {level, status};
-            }
-
-            // If this is a pod (Left or Right), add it to the list
-            if (comp == Component::Left || comp == Component::Right || comp == Component::Headset)
-            {
-                podsInPacket.append(comp);
-            }
+            seen.insert(component);
+            if (component != Component::Case && first == Component::Unknown)
+                first = component;
         }
 
-        // Update states
-        states = newStates;
-
-        // Set primary and secondary pods based on order
-        if (!podsInPacket.isEmpty())
-        {
-            if (podsInPacket.count() == 1 && podsInPacket[0] == Component::Headset) {
-                // AirPods Max
-                primaryPod = podsInPacket[0];
-                emit primaryChanged();
-            } else {
-                Component newPrimaryPod = podsInPacket[0]; // First pod is primary
-                if (newPrimaryPod != primaryPod)
-                {
-                    primaryPod = newPrimaryPod;
-                    emit primaryChanged();
-                }
-            }
-        }
-        if (podsInPacket.size() >= 2)
-        {
-            secondaryPod = podsInPacket[1]; // Second pod is secondary
-        }
-
-        // Emit signal to notify about battery status change
-        emit batteryStatusChanged();
-
-        if (primaryPod == Component::Headset) {
-            LOG_INFO("Primary Pod:" << primaryPod);
+        if (first == Component::Headset) {
+            next.remove(Component::Left);
+            next.remove(Component::Right);
+            next.remove(Component::Case);
         } else {
-            // Log which is left and right pod
-            LOG_INFO("Primary Pod:" << primaryPod);
-            LOG_INFO("Secondary Pod:" << secondaryPod);
+            next.remove(Component::Headset);
+            if (first == Component::Unknown && primaryPod != Component::Headset)
+                first = primaryPod;
         }
-
+        states = next;
+        setPrimary(first);
+        emit batteryStatusChanged();
         return true;
     }
 
     bool parseEncryptedPacket(const QByteArray &packet, bool isLeftPodPrimary, bool podInCase, bool isHeadset)
     {
-        // Validate packet size (expect 16 bytes based on provided payloads)
         if (packet.size() != 16)
-        {
             return false;
+
+        // Seven low bits encode a percentage. Values above 100 are unavailable,
+        // including 0x7f on platforms where plain char is unsigned.
+        QMap<Component, BatteryState> readings;
+        const auto primary = isLeftPodPrimary ? Component::Left : Component::Right;
+        const auto secondary = isLeftPodPrimary ? Component::Right : Component::Left;
+        for (int i = 1; i <= 3; ++i) {
+            const auto raw = quint8(packet[i]);
+            const auto level = quint8(raw & 0x7f);
+            if (level > 100) continue;
+            const auto status = (raw & 0x80) ? BatteryStatus::Charging : BatteryStatus::Discharging;
+            if (isHeadset) {
+                readings[Component::Headset] = {level, status};
+                break;
+            }
+            if (i == 3 && !podInCase) continue;
+            const auto component = i == 1 ? primary : (i == 2 ? secondary : Component::Case);
+            readings[component] = {level, status};
         }
+        if (readings.isEmpty())
+            return false;
 
-        // Determine byte indices based on isFlipped
-        int leftByteIndex = isLeftPodPrimary ? 1 : 2;
-        int rightByteIndex = isLeftPodPrimary ? 2 : 1;
-
-        // Extract raw battery bytes
-        unsigned char rawLeftBatteryByte = static_cast<unsigned char>(packet.at(leftByteIndex));
-        unsigned char rawRightBatteryByte = static_cast<unsigned char>(packet.at(rightByteIndex));
-        unsigned char rawCaseBatteryByte = static_cast<unsigned char>(packet.at(3));
-
-        // Extract battery data (charging status and raw level 0-127)
-        auto [isLeftCharging, rawLeftBattery] = formatBattery(rawLeftBatteryByte);
-        auto [isRightCharging, rawRightBattery] = formatBattery(rawRightBatteryByte);
-        auto [isCaseCharging, rawCaseBattery] = formatBattery(rawCaseBatteryByte);
-        if (isHeadset) {
-            int batteries[] = {rawLeftBattery, rawRightBattery, rawCaseBattery};
-            bool statuses[] = {isLeftCharging, isRightCharging, isCaseCharging};
-            // Find the first battery that isn't CHAR_MAX
-            auto it = std::find_if(std::begin(batteries), std::end(batteries), [](int i) { return i != CHAR_MAX; });
-            if (it != std::end(batteries)) {
-                std::size_t idx = it - std::begin(batteries);
-                int battery = *it;
-                primaryPod = Component::Headset;
-                states[Component::Headset] =  {static_cast<quint8>(battery), statuses[idx] ? BatteryStatus::Charging : BatteryStatus::Discharging};
-            }
-        } else {
-            if (rawLeftBattery == CHAR_MAX) {
-                rawLeftBattery = states.value(Component::Left).level; // Use last valid level
-                isLeftCharging = states.value(Component::Left).status == BatteryStatus::Charging;
-            }
-
-            if (rawRightBattery == CHAR_MAX) {
-                rawRightBattery = states.value(Component::Right).level; // Use last valid level
-                isRightCharging = states.value(Component::Right).status == BatteryStatus::Charging;
-            }
-
-            if (rawCaseBattery == CHAR_MAX) {
-                rawCaseBattery = states.value(Component::Case).level; // Use last valid level
-                isCaseCharging = states.value(Component::Case).status == BatteryStatus::Charging;
-            }
-
-            // Update states
-            states[Component::Left] = {static_cast<quint8>(rawLeftBattery), isLeftCharging ? BatteryStatus::Charging : BatteryStatus::Discharging};
-            states[Component::Right] = {static_cast<quint8>(rawRightBattery), isRightCharging ? BatteryStatus::Charging : BatteryStatus::Discharging};
-            if (podInCase) {
-                states[Component::Case] = {static_cast<quint8>(rawCaseBattery), isCaseCharging ? BatteryStatus::Charging : BatteryStatus::Discharging};
-            }
-            primaryPod = isLeftPodPrimary ? Component::Left : Component::Right;
-            secondaryPod = isLeftPodPrimary ? Component::Right : Component::Left;
-        }
+        if (isHeadset || primaryPod == Component::Headset)
+            states.clear();
+        states.insert(readings);
+        setPrimary(isHeadset ? Component::Headset : primary);
         emit batteryStatusChanged();
-        emit primaryChanged();
-
         return true;
+    }
+
+    int accessoryLevel() const
+    {
+        if (isHeadsetAvailable()) return getHeadsetLevel();
+        if (isLeftPodAvailable() && isRightPodAvailable())
+            return qMin(getLeftPodLevel(), getRightPodLevel());
+        if (isLeftPodAvailable()) return getLeftPodLevel();
+        return isRightPodAvailable() ? getRightPodLevel() : -1;
+    }
+
+    int displayLevel() const
+    {
+        const int level = accessoryLevel();
+        return level < 0 && isCaseAvailable() ? getCaseLevel() : level;
     }
 
     // Get the raw state for a component
@@ -227,7 +185,7 @@ public:
     QString getComponentStatus(Component comp) const
     {
         BatteryState state = getState(comp);
-        if (state.level == 0)
+        if (state.status == BatteryStatus::Disconnected)
         {
             return "Unknown";
         }
@@ -235,6 +193,7 @@ public:
         QString statusStr;
         switch (state.status)
         {
+        case BatteryStatus::OptimizedCharging:
         case BatteryStatus::Charging:
             statusStr = "Charging";
             break;
@@ -252,7 +211,12 @@ public:
     }
 
     Component getPrimaryPod() const { return primaryPod; }
-    Component getSecondaryPod() const { return secondaryPod; }
+    Component getSecondaryPod() const
+    {
+        if (primaryPod == Component::Left) return Component::Right;
+        if (primaryPod == Component::Right) return Component::Left;
+        return Component::Unknown;
+    }
 
     quint8 getLeftPodLevel() const { return states.value(Component::Left).level; }
     bool isLeftPodCharging() const { return isStatus(Component::Left, BatteryStatus::Charging); }
@@ -274,17 +238,19 @@ signals:
 private:
     bool isStatus(Component component, BatteryStatus status) const
     {
-        return states.value(component).status == status;
+        const auto current = states.value(component).status;
+        return current == status ||
+               (current == BatteryStatus::OptimizedCharging && status == BatteryStatus::Charging);
     }
 
-    std::pair<bool, int> formatBattery(unsigned char byteVal)
+    void setPrimary(Component primary)
     {
-        bool charging = (byteVal & 0x80) != 0;
-        int level = byteVal & 0x7F;
-        return std::make_pair(charging, level);
+        if (primaryPod == primary)
+            return;
+        primaryPod = primary;
+        emit primaryChanged();
     }
 
     QMap<Component, BatteryState> states;
-    Component primaryPod;
-    Component secondaryPod;
+    Component primaryPod = Component::Unknown;
 };

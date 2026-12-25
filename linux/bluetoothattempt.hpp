@@ -25,6 +25,7 @@ public:
     bool active() const { return m_active; }
     bool pending() const { return m_timer.isActive(); }
     int retries() const { return m_retries; }
+    int retryDelayMs() const { return 1500 * qMin(m_retries + 1, 4); }
 
     bool write(QIODevice &channel, const QByteArray &packet)
     {
@@ -47,12 +48,12 @@ public:
         connected();
     }
 
-    bool retry(int limit, std::function<void(int)> callback, int delayMs = 1500)
+    bool retry(int limit, std::function<void(int)> callback, int delayMs = -1)
     {
         if (!active() || pending() || m_retries >= limit)
             return false;
         m_retry = std::move(callback);
-        m_timer.start(delayMs);
+        m_timer.start(delayMs < 0 ? retryDelayMs() : delayMs);
         return true;
     }
 

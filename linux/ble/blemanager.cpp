@@ -16,6 +16,10 @@ AirpodsTrayApp::Enums::AirPodsModel getModelName(quint16 modelId)
         {0x1B20, AirPodsModel::AirPods4ANC},
         {0x0A20, AirPodsModel::AirPodsMaxLightning},
         {0x1F20, AirPodsModel::AirPodsMaxUSBC},
+        {0x2D20, AirPodsModel::AirPodsMax2},
+        // Both identifiers describe the AirPods 5 family. Metadata identifies the case.
+        {0x3020, AirPodsModel::AirPods5},
+        {0x3620, AirPodsModel::AirPods5},
         {0x0E20, AirPodsModel::AirPodsPro},
         {0x1420, AirPodsModel::AirPodsPro2Lightning},
         {0x2420, AirPodsModel::AirPodsPro2USBC}
@@ -85,7 +89,11 @@ QString getConnectionStateName(BleInfo::ConnectionState state)
 BleManager::BleManager(QObject *parent) : QObject(parent)
 {
     discoveryAgent = new QBluetoothDeviceDiscoveryAgent(this);
-    discoveryAgent->setLowEnergyDiscoveryTimeout(0); // Continuous scanning
+    // Yield discovery between windows so BlueZ can reconnect other bonded LE devices.
+    discoveryAgent->setLowEnergyDiscoveryTimeout(4000);
+    m_scanTimer = new QTimer(this);
+    m_scanTimer->setSingleShot(true);
+    connect(m_scanTimer, &QTimer::timeout, this, &BleManager::startScan);
 
     connect(discoveryAgent, &QBluetoothDeviceDiscoveryAgent::deviceDiscovered,
             this, &BleManager::onDeviceDiscovered);
@@ -95,132 +103,132 @@ BleManager::BleManager(QObject *parent) : QObject(parent)
             this, &BleManager::onErrorOccurred);
 }
 
-BleManager::~BleManager()
-{
-    delete discoveryAgent;
-}
-
 void BleManager::startScan()
 {
+    m_scanRequested = true;
+    if (discoveryAgent->isActive() || m_scanTimer->isActive())
+        return;
     LOG_DEBUG("Starting BLE scan...");
     discoveryAgent->start(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod);
 }
 
 void BleManager::stopScan()
 {
-    LOG_DEBUG("Stopping BLE scan...");
-    discoveryAgent->stop();
+    m_scanRequested = false;
+    m_scanTimer->stop();
+    if (discoveryAgent->isActive())
+        discoveryAgent->stop();
 }
 
 bool BleManager::isScanning() const
 {
-    return discoveryAgent->isActive();
+    return m_scanRequested;
+}
+
+std::optional<BleInfo> BleInfo::fromManufacturerData(const QByteArray &manufacturerData)
+{
+    // Paired buds use an 11-byte clear header and 16-byte payload. The short
+    // Max advertisement, pairing mode and case-only reports use other layouts.
+    QByteArrayView data(manufacturerData);
+    while (data.size() >= 2) {
+        const int length = quint8(data[1]) & 0x1f;
+        if (data.size() < length + 2)
+            return std::nullopt;
+        if (data[0] == 0x07 && length == 25 && data[2] == 0x01)
+            break;
+        data = data.sliced(length + 2);
+    }
+    if (data.size() < 27)
+        return std::nullopt;
+
+    BleInfo deviceInfo;
+    deviceInfo.rawData = data.left(11).toByteArray();
+    deviceInfo.encryptedPayload = data.mid(11, 16).toByteArray();
+
+    // Parse device model (big-endian: high byte at data[3], low byte at data[4])
+    deviceInfo.modelName = getModelName(static_cast<quint8>(data[4]) | (static_cast<quint8>(data[3]) << 8));
+
+    // Status byte for primary pod and other flags
+    quint8 status = static_cast<quint8>(data[5]);
+    deviceInfo.status = status;
+
+    // Pods battery byte (upper nibble: one pod, lower nibble: other pod)
+    quint8 podsBatteryByte = static_cast<quint8>(data[6]);
+
+    // Flags and case battery byte (upper nibble: flags, lower nibble: case battery)
+    quint8 flagsAndCaseBattery = static_cast<quint8>(data[7]);
+
+    // Lid open counter and device color
+    quint8 lidIndicator = static_cast<quint8>(data[8]);
+    deviceInfo.color = getColorName((quint8)(data[9]));
+
+    deviceInfo.connectionState = static_cast<BleInfo::ConnectionState>(data[10]);
+
+    // Determine primary pod (bit 5 of status) and value flipping
+    bool primaryLeft = (status & 0x20) != 0; // Bit 5: 1 = left primary, 0 = right primary
+    bool areValuesFlipped = !primaryLeft;    // Flipped when right pod is primary
+
+    deviceInfo.primaryLeft = primaryLeft; // Store primary pod information
+
+    // Parse battery levels
+    int leftNibble = areValuesFlipped ? (podsBatteryByte >> 4) & 0x0F : podsBatteryByte & 0x0F;
+    int rightNibble = areValuesFlipped ? podsBatteryByte & 0x0F : (podsBatteryByte >> 4) & 0x0F;
+    auto percentage = [](int nibble) { return nibble == 15 ? -1 : qMin(100, nibble * 10); };
+    deviceInfo.leftPodBattery = percentage(leftNibble);
+    deviceInfo.rightPodBattery = percentage(rightNibble);
+    int caseNibble = flagsAndCaseBattery & 0x0F; // Extracts lower nibble
+    deviceInfo.caseBattery = percentage(caseNibble);
+
+    // Parse charging statuses from flags (upper 4 bits of data[7])
+    quint8 flags = (flagsAndCaseBattery >> 4) & 0x0F;
+    deviceInfo.rightCharging = areValuesFlipped ? (flags & 0x01) != 0 : (flags & 0x02) != 0; // Depending on primary, bit 0 or 1
+    deviceInfo.leftCharging = areValuesFlipped ? (flags & 0x02) != 0 : (flags & 0x01) != 0;  // Depending on primary, bit 1 or 0
+    deviceInfo.caseCharging = (flags & 0x04) != 0;                                           // bit 2
+
+    // Additional status flags from status byte (data[5])
+    deviceInfo.isThisPodInTheCase = (status & 0x40) != 0; // Bit 6
+    deviceInfo.isOnePodInCase = (status & 0x10) != 0;     // Bit 4
+    deviceInfo.areBothPodsInCase = (status & 0x04) != 0;  // Bit 2
+
+    // In-ear detection with XOR logic
+    bool xorFactor = primaryLeft ^ deviceInfo.isThisPodInTheCase;
+    deviceInfo.isLeftPodInEar = xorFactor ? (status & 0x08) != 0 : (status & 0x02) != 0;  // Bit 3 or 1
+    deviceInfo.isRightPodInEar = xorFactor ? (status & 0x02) != 0 : (status & 0x08) != 0; // Bit 1 or 3
+
+    // Determine primary and secondary in-ear status
+    deviceInfo.isPrimaryInEar = primaryLeft ? deviceInfo.isLeftPodInEar : deviceInfo.isRightPodInEar;
+    deviceInfo.isSecondaryInEar = primaryLeft ? deviceInfo.isRightPodInEar : deviceInfo.isLeftPodInEar;
+
+    // Microphone status
+    deviceInfo.isLeftPodMicrophone = primaryLeft ^ deviceInfo.isThisPodInTheCase;
+    deviceInfo.isRightPodMicrophone = !primaryLeft ^ deviceInfo.isThisPodInTheCase;
+
+    deviceInfo.lidOpenCounter = lidIndicator & 0x07; // Extract bits 0-2 (count)
+    quint8 lidState = static_cast<quint8>((lidIndicator >> 3) & 0x01); // Extract bit 3 (lid state)
+    if (deviceInfo.isThisPodInTheCase) {
+        deviceInfo.lidState = static_cast<BleInfo::LidState>(lidState);
+    }
+
+    // Update timestamp
+    deviceInfo.lastSeen = QDateTime::currentDateTime();
+
+    return deviceInfo;
 }
 
 void BleManager::onDeviceDiscovered(const QBluetoothDeviceInfo &info)
 {
-    // Check for Apple's manufacturer ID (0x004C)
-    if (info.manufacturerData().contains(0x004C))
-    {
-        QByteArray data = info.manufacturerData().value(0x004C);
-        // Ensure data is long enough and starts with prefix 0x07 (indicates Proximity Pairing Message)
-        if (data.size() >= 10 && data[0] == 0x07)
-        {
-            QString address = info.address().toString();
-            BleInfo deviceInfo;
-            deviceInfo.name = info.name().isEmpty() ? "AirPods" : info.name();
-            deviceInfo.address = address;
-            deviceInfo.rawData = data.left(data.size() - 16);
-            deviceInfo.encryptedPayload = data.mid(data.size() - 16);
-
-            // data[1] is the length of the data, so we can skip it
-
-            // Check if pairing mode is paired (0x01) or pairing (0x00)
-            if (data[2] == 0x00)
-            {
-                return; // Skip pairing mode devices (the values are differently structured)
-            }
-
-            
-            // Parse device model (big-endian: high byte at data[3], low byte at data[4])
-            deviceInfo.modelName = getModelName(static_cast<quint16>(data[4]) | (static_cast<quint8>(data[3]) << 8));
-
-            // Status byte for primary pod and other flags
-            quint8 status = static_cast<quint8>(data[5]);
-            deviceInfo.status = status;
-
-            // Pods battery byte (upper nibble: one pod, lower nibble: other pod)
-            quint8 podsBatteryByte = static_cast<quint8>(data[6]);
-
-            // Flags and case battery byte (upper nibble: case battery, lower nibble: flags)
-            quint8 flagsAndCaseBattery = static_cast<quint8>(data[7]);
-
-            // Lid open counter and device color
-            quint8 lidIndicator = static_cast<quint8>(data[8]);
-            deviceInfo.color = getColorName((quint8)(data[9]));
-
-            deviceInfo.connectionState = static_cast<BleInfo::ConnectionState>(data[10]);
-
-            // Next: Encrypted Payload: 16 bytes
-
-            // Determine primary pod (bit 5 of status) and value flipping
-            bool primaryLeft = (status & 0x20) != 0; // Bit 5: 1 = left primary, 0 = right primary
-            bool areValuesFlipped = !primaryLeft;    // Flipped when right pod is primary
-
-            deviceInfo.primaryLeft = primaryLeft; // Store primary pod information
-
-            // Parse battery levels
-            int leftNibble = areValuesFlipped ? (podsBatteryByte >> 4) & 0x0F : podsBatteryByte & 0x0F;
-            int rightNibble = areValuesFlipped ? podsBatteryByte & 0x0F : (podsBatteryByte >> 4) & 0x0F;
-            deviceInfo.leftPodBattery = (leftNibble == 15) ? -1 : leftNibble * 10;
-            deviceInfo.rightPodBattery = (rightNibble == 15) ? -1 : rightNibble * 10;
-            int caseNibble = flagsAndCaseBattery & 0x0F; // Extracts lower nibble
-            deviceInfo.caseBattery = (caseNibble == 15) ? -1 : caseNibble * 10;
-
-            // Parse charging statuses from flags (uper 4 bits of data[7])
-            quint8 flags = (flagsAndCaseBattery >> 4) & 0x0F;                                        // Extracts lower nibble
-            deviceInfo.rightCharging = areValuesFlipped ? (flags & 0x01) != 0 : (flags & 0x02) != 0; // Depending on primary, bit 0 or 1
-            deviceInfo.leftCharging = areValuesFlipped ? (flags & 0x02) != 0 : (flags & 0x01) != 0;  // Depending on primary, bit 1 or 0
-            deviceInfo.caseCharging = (flags & 0x04) != 0;                                           // bit 2
-
-            // Additional status flags from status byte (data[5])
-            deviceInfo.isThisPodInTheCase = (status & 0x40) != 0; // Bit 6
-            deviceInfo.isOnePodInCase = (status & 0x10) != 0;     // Bit 4
-            deviceInfo.areBothPodsInCase = (status & 0x04) != 0;  // Bit 2
-
-            // In-ear detection with XOR logic
-            bool xorFactor = areValuesFlipped ^ deviceInfo.isThisPodInTheCase;
-            deviceInfo.isLeftPodInEar = xorFactor ? (status & 0x08) != 0 : (status & 0x02) != 0;  // Bit 3 or 1
-            deviceInfo.isRightPodInEar = xorFactor ? (status & 0x02) != 0 : (status & 0x08) != 0; // Bit 1 or 3
-
-            // Determine primary and secondary in-ear status
-            deviceInfo.isPrimaryInEar = primaryLeft ? deviceInfo.isLeftPodInEar : deviceInfo.isRightPodInEar;
-            deviceInfo.isSecondaryInEar = primaryLeft ? deviceInfo.isRightPodInEar : deviceInfo.isLeftPodInEar;
-
-            // Microphone status
-            deviceInfo.isLeftPodMicrophone = primaryLeft ^ deviceInfo.isThisPodInTheCase;
-            deviceInfo.isRightPodMicrophone = !primaryLeft ^ deviceInfo.isThisPodInTheCase;
-
-            deviceInfo.lidOpenCounter = lidIndicator & 0x07; // Extract bits 0-2 (count)
-            quint8 lidState = static_cast<quint8>((lidIndicator >> 3) & 0x01); // Extract bit 3 (lid state)
-            if (deviceInfo.isThisPodInTheCase) {
-                deviceInfo.lidState = static_cast<BleInfo::LidState>(lidState);
-            }
-
-            // Update timestamp
-            deviceInfo.lastSeen = QDateTime::currentDateTime();
-
-            emit deviceFound(deviceInfo); // Emit signal for device found
-        }
-    }
+    auto device = BleInfo::fromManufacturerData(info.manufacturerData(0x004C));
+    if (!device)
+        return;
+    device->name = info.name().isEmpty() ? "AirPods" : info.name();
+    device->address = info.address().toString();
+    emit deviceFound(*device);
 }
 
 void BleManager::onScanFinished()
 {
-    if (discoveryAgent->isActive())
-    {
-        discoveryAgent->start(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod);
-    }
+    if (m_scanRequested)
+        m_scanTimer->start(6000);
 }
 
 void BleManager::onErrorOccurred(QBluetoothDeviceDiscoveryAgent::Error error)

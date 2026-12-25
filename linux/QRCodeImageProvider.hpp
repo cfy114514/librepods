@@ -1,21 +1,25 @@
+#pragma once
+
 #include <QQuickImageProvider>
+#include <QPointer>
+#include "deviceinfo.hpp"
 #include <QPainter>
 #include "thirdparty/QR-Code-generator/qrcodegen.hpp"
 
 class QRCodeImageProvider : public QQuickImageProvider
 {
 public:
-    QRCodeImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+    explicit QRCodeImageProvider(DeviceInfo *device)
+        : QQuickImageProvider(QQuickImageProvider::Image), m_device(device) {}
 
     QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override
     {
-        // Parse the keys from id (format: "encKey;irk")
-        QStringList keys = id.split(';');
-        if (keys.size() != 2)
-            return QImage();
-
-        // Create URL format: librepods://add-magic-keys?enc_key=...&irk=...
-        QString data = QString("librepods://add-magic-keys?enc_key=%1&irk=%2").arg(keys[0], keys[1]);
+        // Keep key material out of image URLs, caches and QML error logs.
+        if (id != "current" || !m_device || !m_device->hasPairingKeys())
+            return {};
+        const auto data = QStringLiteral("librepods://add-magic-keys?enc_key=%1&irk=%2")
+                              .arg(QString::fromLatin1(m_device->magicAccEncKey().toHex()),
+                                   QString::fromLatin1(m_device->magicAccIRK().toHex()));
 
         // Generate QR code using the existing qrcodegen library
         qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(data.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
@@ -43,4 +47,7 @@ public:
             *size = image.size();
         return image;
     }
+
+private:
+    QPointer<DeviceInfo> m_device;
 };

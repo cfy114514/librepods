@@ -1,25 +1,25 @@
 #include "playerstatuswatcher.h"
 #include <QDBusConnection>
-#include <QDBusPendingReply>
+#include <QDBusVariant>
 #include <QVariantMap>
 #include <QDBusReply>
 #include <QDBusConnectionInterface>
 
 PlayerStatusWatcher::PlayerStatusWatcher(const QString &playerService, QObject *parent)
     : QObject(parent),
-      m_playerService(playerService),
-      m_iface(new QDBusInterface(playerService, "/org/mpris/MediaPlayer2",
-                                 "org.mpris.MediaPlayer2.Player", QDBusConnection::sessionBus(), this)),
-      m_serviceWatcher(new QDBusServiceWatcher(playerService, QDBusConnection::sessionBus(),
-                                               QDBusServiceWatcher::WatchForOwnerChange, this))
+      m_playerService(playerService)
 {
     QDBusConnection::sessionBus().connect(
         playerService, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties",
         "PropertiesChanged", this, SLOT(onPropertiesChanged(QString,QVariantMap,QStringList))
     );
-    connect(m_serviceWatcher, &QDBusServiceWatcher::serviceOwnerChanged,
-            this, &PlayerStatusWatcher::onServiceOwnerChanged);
-    updateStatus();
+    if (!playerService.isEmpty()) {
+        auto *watcher = new QDBusServiceWatcher(playerService, QDBusConnection::sessionBus(),
+                                                QDBusServiceWatcher::WatchForOwnerChange, this);
+        connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged,
+                this, &PlayerStatusWatcher::onServiceOwnerChanged);
+        updateStatus();
+    }
 }
 
 void PlayerStatusWatcher::onPropertiesChanged(const QString &interface,
@@ -32,10 +32,9 @@ void PlayerStatusWatcher::onPropertiesChanged(const QString &interface,
 }
 
 void PlayerStatusWatcher::updateStatus() {
-    QVariant reply = m_iface->property("PlaybackStatus");
-    if (reply.isValid()) {
-        emit playbackStatusChanged(reply.toString());
-    }
+    const auto status = getCurrentPlaybackStatus(m_playerService);
+    if (!status.isEmpty())
+        emit playbackStatusChanged(status);
 }
 
 void PlayerStatusWatcher::onServiceOwnerChanged(const QString &name, const QString &, const QString &newOwner)
@@ -49,22 +48,13 @@ void PlayerStatusWatcher::onServiceOwnerChanged(const QString &name, const QStri
 
 QString PlayerStatusWatcher::getCurrentPlaybackStatus(const QString &playerService)
 {
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    QStringList services = bus.interface()->registeredServiceNames().value();
-
-    for (const QString &service : services) {
-        if (service.startsWith("org.mpris.MediaPlayer2.")) {
-            QDBusInterface iface(service, "/org/mpris/MediaPlayer2",
-                               "org.mpris.MediaPlayer2.Player", bus);
-            
-            if (iface.isValid()) {
-                QVariant status = iface.property("PlaybackStatus");
-                if (status.isValid() && status.toString() == "Playing") {
-                    return status.toString();
-                }
-            }
-        }
-    }
-
-    return QString();
+    // Chromium exposes PlaybackStatus even though its introspection XML is empty.
+    if (playerService.isEmpty())
+        return {};
+    auto get = QDBusMessage::createMethodCall(playerService, "/org/mpris/MediaPlayer2",
+                                               "org.freedesktop.DBus.Properties", "Get");
+    get << "org.mpris.MediaPlayer2.Player" << "PlaybackStatus";
+    get.setAutoStartService(false);
+    const QDBusReply<QDBusVariant> reply = QDBusConnection::sessionBus().call(get, QDBus::Block, 750);
+    return reply.isValid() ? reply.value().variant().toString() : QString{};
 }

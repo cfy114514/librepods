@@ -33,7 +33,12 @@ namespace AirpodsTrayApp
             AirPodsMaxLightning,
             AirPodsMaxUSBC,
             AirPods4,
-            AirPods4ANC
+            AirPods4ANC,
+            // Values are stored in QSettings. Append new models at the end.
+            AirPodsMax2,
+            AirPodsPro3,
+            AirPods5,
+            AirPods5WCC
         };
         Q_ENUM_NS(AirPodsModel)
 
@@ -41,7 +46,7 @@ namespace AirpodsTrayApp
         inline AirPodsModel parseModelNumber(const QString &modelNumber)
         {
             // Model numbers taken from https://support.apple.com/en-us/109525
-            QHash<QString, AirPodsModel> modelNumberMap = {
+            static const QHash<QString, AirPodsModel> modelNumberMap = {
                 {"A1523", AirPodsModel::AirPods1},
                 {"A1722", AirPodsModel::AirPods1},
                 {"A2032", AirPodsModel::AirPods2},
@@ -50,6 +55,16 @@ namespace AirpodsTrayApp
                 {"A2083", AirPodsModel::AirPodsPro},
                 {"A2096", AirPodsModel::AirPodsMaxLightning},
                 {"A3184", AirPodsModel::AirPodsMaxUSBC},
+                {"A3454", AirPodsModel::AirPodsMax2},
+                {"A3063", AirPodsModel::AirPodsPro3},
+                {"A3064", AirPodsModel::AirPodsPro3},
+                {"A3065", AirPodsModel::AirPodsPro3},
+                {"A3531", AirPodsModel::AirPods5},
+                {"A3532", AirPodsModel::AirPods5},
+                {"A3533", AirPodsModel::AirPods5},
+                {"A3439", AirPodsModel::AirPods5WCC},
+                {"A3440", AirPodsModel::AirPods5WCC},
+                {"A3441", AirPodsModel::AirPods5WCC},
                 {"A2565", AirPodsModel::AirPods3},
                 {"A2564", AirPodsModel::AirPods3},
                 {"A3047", AirPodsModel::AirPodsPro2USBC},
@@ -78,14 +93,18 @@ namespace AirpodsTrayApp
                     return {"pod3.png", "pod3_case.png"};
                 case AirPodsModel::AirPods4:
                 case AirPodsModel::AirPods4ANC:
+                case AirPodsModel::AirPods5:
+                case AirPodsModel::AirPods5WCC:
                     return {"pod3.png", "pod4_case.png"};
                 case AirPodsModel::AirPodsPro:
                 case AirPodsModel::AirPodsPro2Lightning:
                 case AirPodsModel::AirPodsPro2USBC:
+                case AirPodsModel::AirPodsPro3:
                     return {"podpro.png", "podpro_case.png"};
                 case AirPodsModel::AirPodsMaxLightning:
                 case AirPodsModel::AirPodsMaxUSBC:
-                    return {"podmax.png", "max_case.png"};
+                case AirPodsModel::AirPodsMax2:
+                    return {"podmax.png", {}}; // The Smart Case has no separate battery.
                 default:
                     return {"pod.png", "pod_case.png"}; // Default icon for unknown models
             }
@@ -97,6 +116,7 @@ namespace AirpodsTrayApp
             switch (model) {
                 case AirPodsModel::AirPodsMaxLightning:
                 case AirPodsModel::AirPodsMaxUSBC:
+                case AirPodsModel::AirPodsMax2:
                     return true;
                 default:
                     return false;

@@ -21,18 +21,23 @@ class DeviceInfo : public QObject
     Q_PROPERTY(Battery *battery READ getBattery CONSTANT)
     Q_PROPERTY(bool oneBudANCMode READ oneBudANCMode WRITE setOneBudANCMode NOTIFY oneBudANCModeChanged)
     Q_PROPERTY(AirPodsModel model READ model WRITE setModel NOTIFY modelChanged)
+    Q_PROPERTY(bool supportsNoiseControl READ supportsNoiseControl NOTIFY modelChanged)
+    Q_PROPERTY(bool supportsAdaptiveAudio READ supportsAdaptiveAudio NOTIFY modelChanged)
+    Q_PROPERTY(bool supportsHearingAid READ supportsHearingAid NOTIFY modelChanged)
+    Q_PROPERTY(bool supportsOneBudAnc READ supportsOneBudAnc NOTIFY modelChanged)
     Q_PROPERTY(bool adaptiveModeActive READ adaptiveModeActive NOTIFY noiseControlModeChangedInt)
     Q_PROPERTY(QString podIcon READ podIcon NOTIFY modelChanged)
     Q_PROPERTY(QString caseIcon READ caseIcon NOTIFY modelChanged)
     Q_PROPERTY(bool leftPodInEar READ isLeftPodInEar NOTIFY primaryChanged)
     Q_PROPERTY(bool rightPodInEar READ isRightPodInEar NOTIFY primaryChanged)
     Q_PROPERTY(QString bluetoothAddress READ bluetoothAddress WRITE setBluetoothAddress NOTIFY bluetoothAddressChanged)
-    Q_PROPERTY(QString magicAccIRK READ magicAccIRKHex CONSTANT)
-    Q_PROPERTY(QString magicAccEncKey READ magicAccEncKeyHex CONSTANT)
+    Q_PROPERTY(bool hasPairingKeys READ hasPairingKeys NOTIFY pairingKeysChanged)
 
 public:
     explicit DeviceInfo(QObject *parent = nullptr) : QObject(parent), m_battery(new Battery(this)), m_earDetection(new EarDetection(this)) {
         connect(getEarDetection(), &EarDetection::statusChanged, this, &DeviceInfo::primaryChanged);
+        connect(m_battery, &Battery::primaryChanged, this, &DeviceInfo::primaryChanged);
+        connect(m_battery, &Battery::batteryStatusChanged, this, &DeviceInfo::updateBatteryStatus);
     }
 
     QString batteryStatus() const { return m_batteryStatus; }
@@ -120,13 +125,25 @@ public:
         }
     }
 
-    QByteArray magicAccIRK() const { return m_magicAccIRK; }
-    void setMagicAccIRK(const QByteArray &irk) { m_magicAccIRK = irk; }
-    QString magicAccIRKHex() const { return QString::fromUtf8(m_magicAccIRK.toHex()); }
+    // The model number is more specific than some BLE family identifiers.
+    void applyAdvertisedModel(AirPodsModel advertised)
+    {
+        if (model() == AirPodsModel::Unknown && advertised != AirPodsModel::Unknown)
+            setModel(advertised);
+    }
 
+    QByteArray magicAccIRK() const { return m_magicAccIRK; }
     QByteArray magicAccEncKey() const { return m_magicAccEncKey; }
-    void setMagicAccEncKey(const QByteArray &key) { m_magicAccEncKey = key; }
-    QString magicAccEncKeyHex() const { return QString::fromUtf8(m_magicAccEncKey.toHex()); }
+    bool hasPairingKeys() const { return m_magicAccIRK.size() == 16 && m_magicAccEncKey.size() == 16; }
+
+    void setPairingKeys(const QByteArray &irk, const QByteArray &key)
+    {
+        if (m_magicAccIRK == irk && m_magicAccEncKey == key)
+            return;
+        m_magicAccIRK = irk;
+        m_magicAccEncKey = key;
+        emit pairingKeysChanged();
+    }
 
     QString modelNumber() const { return m_modelNumber; }
     void setModelNumber(const QString &modelNumber) { m_modelNumber = modelNumber; }
@@ -157,26 +174,66 @@ public:
         else return getEarDetection()->isSecondaryInEar();
     }
 
+    // Keep unrecognized future models controllable. Known capabilities follow
+    // the same model matrix as android/core's AirPodsSpecs.
+    bool supportsNoiseControl() const
+    {
+        return m_model != AirPodsModel::AirPods1 && m_model != AirPodsModel::AirPods2 &&
+               m_model != AirPodsModel::AirPods3 && m_model != AirPodsModel::AirPods4;
+    }
+
+    bool supportsAdaptiveAudio() const
+    {
+        return supportsNoiseControl() && m_model != AirPodsModel::AirPodsPro &&
+               m_model != AirPodsModel::AirPodsMaxLightning && m_model != AirPodsModel::AirPodsMaxUSBC;
+    }
+
+    bool supportsHearingAid() const
+    {
+        return m_model == AirPodsModel::AirPodsPro2Lightning || m_model == AirPodsModel::AirPodsPro2USBC ||
+               m_model == AirPodsModel::AirPodsPro3 || m_model == AirPodsModel::Unknown;
+    }
+
+    bool supportsOneBudAnc() const { return supportsNoiseControl() && !isModelHeadset(m_model); }
+
     bool adaptiveModeActive() const { return noiseControlMode() == NoiseControlMode::Adaptive; }
 
     EarDetection *getEarDetection() const { return m_earDetection; }
 
-    void reset()
+    void resetConnection()
     {
-        setDeviceName("");
-        setModel(AirPodsModel::Unknown);
         m_battery->reset();
-        setBatteryStatus("");
         setNoiseControlMode(NoiseControlMode::Off);
-        setBluetoothAddress("");
+        setBluetoothAddress({});
         getEarDetection()->reset();
+        setConversationalAwareness(false);
         setHearingAidEnabled(false);
+        setOneBudANCMode(false);
     }
+
+    void prepareConnection(const QString &address)
+    {
+        // Disconnects keep the paired model and keys for its BLE broadcasts.
+        // Never apply a previous accessory's readings or keys to a new one.
+        if (address != m_lastAddress) {
+            resetConnection();
+            setDeviceName({});
+            setModelNumber({});
+            setManufacturer({});
+            setModel(AirPodsModel::Unknown);
+            setPairingKeys({}, {});
+        }
+        m_lastAddress = address;
+        setBluetoothAddress(address);
+    }
+
+    QString lastAddress() const { return m_lastAddress; }
 
     void saveToSettings(QSettings &settings)
     {
         settings.beginGroup("DeviceInfo");
         settings.setValue("deviceName", deviceName());
+        settings.setValue("address", m_lastAddress);
         settings.setValue("model", static_cast<int>(model()));
         settings.setValue("magicAccIRK", magicAccIRK());
         settings.setValue("magicAccEncKey", magicAccEncKey());
@@ -185,24 +242,26 @@ public:
     }
     void loadFromSettings(const QSettings &settings)
     {
+        m_lastAddress = settings.value("DeviceInfo/address").toString();
         setDeviceName(settings.value("DeviceInfo/deviceName", "").toString());
         setModel(static_cast<AirPodsModel>(settings.value("DeviceInfo/model", (int)(AirPodsModel::Unknown)).toInt()));
-        setMagicAccIRK(settings.value("DeviceInfo/magicAccIRK", QByteArray()).toByteArray());
-        setMagicAccEncKey(settings.value("DeviceInfo/magicAccEncKey", QByteArray()).toByteArray());
+        setPairingKeys(settings.value("DeviceInfo/magicAccIRK").toByteArray(),
+                       settings.value("DeviceInfo/magicAccEncKey").toByteArray());
         setHearingAidEnabled(settings.value("DeviceInfo/hearingAidEnabled", false).toBool());
     }
 
     void updateBatteryStatus()
     {
-        int leftLevel = getBattery()->getState(Battery::Component::Left).level;
-        int rightLevel = getBattery()->getState(Battery::Component::Right).level;
-        int caseLevel = getBattery()->getState(Battery::Component::Case).level;
-        if (getBattery()->getPrimaryPod() == Battery::Component::Headset) {
-            int headsetLevel = getBattery()->getState(Battery::Component::Headset).level;
-            setBatteryStatus(QString("Headset: %1%").arg(headsetLevel));
-        } else {
-            setBatteryStatus(QString("Left: %1%, Right: %2%, Case: %3%").arg(leftLevel).arg(rightLevel).arg(caseLevel));
-        }
+        QStringList parts;
+        if (m_battery->isHeadsetAvailable())
+            parts << QString("Headset: %1%").arg(m_battery->getHeadsetLevel());
+        if (m_battery->isLeftPodAvailable())
+            parts << QString("Left: %1%").arg(m_battery->getLeftPodLevel());
+        if (m_battery->isRightPodAvailable())
+            parts << QString("Right: %1%").arg(m_battery->getRightPodLevel());
+        if (m_battery->isCaseAvailable())
+            parts << QString("Case: %1%").arg(m_battery->getCaseLevel());
+        setBatteryStatus(parts.join(", "));
     }
 
 signals:
@@ -216,6 +275,7 @@ signals:
     void primaryChanged();
     void oneBudANCModeChanged(bool enabled);
     void modelChanged();
+    void pairingKeysChanged();
     void bluetoothAddressChanged(const QString &address);
 
 private:
@@ -233,5 +293,6 @@ private:
     QString m_modelNumber;
     QString m_manufacturer;
     QString m_bluetoothAddress;
+    QString m_lastAddress;
     EarDetection *m_earDetection;
 };

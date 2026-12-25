@@ -4,18 +4,22 @@
 #include <QObject>
 #include <QtDBus/QtDBus>
 
-// Forward declarations for D-Bus types
-typedef QMap<QDBusObjectPath, QMap<QString, QVariantMap>> ManagedObjectList;
+class BatteryProvider;
+using BluezInterfaces = QMap<QString, QVariantMap>;
+using ManagedObjectList = QMap<QDBusObjectPath, BluezInterfaces>;
 Q_DECLARE_METATYPE(ManagedObjectList)
 
-class BluetoothMonitor : public QObject, protected QDBusContext
+class BluetoothMonitor : public QObject
 {
     Q_OBJECT
 public:
-    explicit BluetoothMonitor(QObject *parent = nullptr);
-    ~BluetoothMonitor();
+    explicit BluetoothMonitor(QObject *parent = nullptr,
+                              const QDBusConnection &bus = QDBusConnection::systemBus());
 
-    bool checkAlreadyConnectedDevices();
+    void checkAlreadyConnectedDevices();
+    bool requestConnection(const QString &address, bool connected);
+    void requestAudioProfile(const QString &address);
+    void setBatteryLevel(const QString &address, int level);
 
 signals:
     void deviceConnected(const QString &macAddress, const QString &deviceName);
@@ -23,12 +27,34 @@ signals:
 
 private slots:
     void onPropertiesChanged(const QString &interface, const QVariantMap &changedProps, const QStringList &invalidatedProps);
+    void onInterfacesAdded(const QDBusObjectPath &path, const BluezInterfaces &interfaces);
+    void onInterfacesRemoved(const QDBusObjectPath &path, const QStringList &interfaces);
 
 private:
+    struct Device {
+        QString path;
+        QString name;
+        bool connected = false;
+        bool audioSink = false;
+        bool supportsProvider = false;
+        bool hasBattery = false;
+        QString batterySource;
+    };
+
+    void updateBatteryProvider();
+    void refresh(bool announceConnected = false);
+    void applyDevices(const ManagedObjectList &objects, bool announceConnected);
+
     QDBusConnection m_dbus;
-    void registerDBusService();
-    bool isAirPodsDevice(const QString &devicePath);
-    QString getDeviceName(const QString &devicePath);
+    QMap<QString, Device> m_devices;
+    BatteryProvider *m_provider = nullptr;
+    QString m_batteryAddress;
+    int m_batteryLevel = -1;
+    bool m_waitingForBatterySnapshot = false;
+    QSet<QString> m_pending;
+    bool m_refreshing = false;
+    bool m_refreshRequested = false;
+    bool m_announceConnected = false;
 };
 
 #endif // BLUETOOTHMONITOR_H

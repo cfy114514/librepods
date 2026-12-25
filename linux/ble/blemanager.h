@@ -2,6 +2,7 @@
 #define BLEMANAGER_H
 
 #include <QObject>
+#include <optional>
 #include <QBluetoothDeviceDiscoveryAgent>
 #include <QMap>
 #include <QString>
@@ -13,6 +14,8 @@ class QTimer;
 class BleInfo
 {
 public:
+    static std::optional<BleInfo> fromManufacturerData(const QByteArray &data);
+
     QString name;
     QString address;
     int leftPodBattery = -1; // -1 indicates not available
@@ -68,7 +71,6 @@ class BleManager : public QObject
     Q_OBJECT
 public:
     explicit BleManager(QObject *parent = nullptr);
-    ~BleManager();
 
     void startScan();
     void stopScan();
@@ -84,6 +86,8 @@ signals:
 
 private:
     QBluetoothDeviceDiscoveryAgent *discoveryAgent;
+    QTimer *m_scanTimer;
+    bool m_scanRequested = false;
 };
 
 #endif // BLEMANAGER_H

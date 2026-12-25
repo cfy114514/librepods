@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QObject>
-#include <QDBusInterface>
 #include <QDBusServiceWatcher>
 
 class PlayerStatusWatcher : public QObject {
@@ -20,6 +19,4 @@ private slots:
 private:
     void updateStatus();
     QString m_playerService;
-    QDBusInterface *m_iface;
-    QDBusServiceWatcher *m_serviceWatcher;
 };

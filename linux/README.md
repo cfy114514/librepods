@@ -38,7 +38,7 @@ A native Linux application to control your AirPods, with support for:
 
 ## Prerequisites
 
-1. Your phone's Bluetooth MAC address (can be found in Settings > About Device)
+1. For Android handoff only, your phone's Bluetooth MAC address (Settings > About Device)
 2. Qt6 packages
 
    ```bash
@@ -103,13 +103,21 @@ A native Linux application to control your AirPods, with support for:
    ctest --output-on-failure
    ```
 
-   The Qt tests exercise retries, cancelled callbacks and short writes without a display or Bluetooth hardware. Use `cmake -DBUILD_TESTING=OFF ..` for a build without Qt Test.
+   The Qt tests cover accessory reports, audio routing, conversational volume, retries and local control without Bluetooth hardware or a display. Install `dbus-run-session` before configuring to also test BlueZ battery providers, service discovery and browser playback on a private D-Bus session. Use `cmake -DBUILD_TESTING=OFF ..` for a build without Qt Test.
 
 2. Run the application:
 
    ```bash
    ./librepods
    ```
+
+## Qt desktop settings
+
+- **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
+- **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.
+- **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
+
+The pairing QR code contains private device keys. Open it only when transferring them to a trusted device.
 
 ## Troubleshooting
 
@@ -119,6 +127,19 @@ LibrePods retries a failed AirPods Bluetooth connection automatically. The
 **Bluetooth Retry Attempts** setting controls how many retries are made after
 the first connection attempt fails. Each new connection starts with a fresh
 retry budget, and a successful connection clears the previous retry history.
+
+### Audio profile and codec selection
+
+The Qt client keeps an active A2DP stream and lets PipeWire negotiate the codec by default. It leaves an active headset microphone alone during calls. After reconnecting, it waits up to 30 seconds for the audio card and its profiles. Removing both buds pauses playback according to your ear detection setting and keeps the audio profile intact.
+
+Choose **Settings → Preferred audio codec** in the app. You can also close LibrePods and add this section to `~/.config/AirPodsTrayApp/AirPodsTrayApp.conf` before reopening it.
+
+```ini
+[audio]
+preferredCodec=sbc_xq
+```
+
+Supported choices are `auto`, `aac`, `sbc_xq` and `sbc`. An explicit choice requires a matching profile in the audio server. If the profile is unavailable, LibrePods falls back to automatic selection. To inspect the current profiles, run `pactl list cards`.
 
 ### Media Controls (Play/Pause/Skip) Not Working
 
@@ -141,6 +162,10 @@ Then restart WirePlumber:
 ```bash
 systemctl --user restart wireplumber
 ```
+
+Disconnect and reconnect your AirPods so the new AVRCP settings take effect.
+
+On AirPods Max, the Digital Crown may change volume while a press sends only `XF86AudioPause` (`KEY_PAUSECD`). If presses do nothing, install `playerctl` and check that `playerctl play-pause` toggles your current player. On COSMIC, open **Settings → Input Devices → Keyboard → Keyboard Shortcuts → Custom Shortcuts**, create a shortcut for `playerctl play-pause`, then press the Crown to record the key. Other desktops can bind the same command to `XF86AudioPause` in their keyboard settings.
 
 > [!WARNING]
 > Do NOT run `mpris-proxy` with WirePlumber - it will conflict and break media controls.

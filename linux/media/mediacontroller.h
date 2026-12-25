@@ -2,12 +2,11 @@
 #define MEDIACONTROLLER_H
 
 #include <QObject>
+#include <QTimer>
 #include "pulseaudiocontroller.h"
 
-class QProcess;
 class EarDetection;
 class PlayerStatusWatcher;
-class QDBusInterface;
 
 class MediaController : public QObject
 {
@@ -29,42 +28,50 @@ public:
   Q_ENUM(EarDetectionBehavior)
 
   explicit MediaController(QObject *parent = nullptr);
-  ~MediaController();
+  explicit MediaController(PulseAudioController &audio, QObject *parent = nullptr);
+  ~MediaController() override;
 
   void handleEarDetection(EarDetection*);
   void followMediaChanges();
   bool isActiveOutputDeviceAirPods();
   void handleConversationalAwareness(const QByteArray &data);
+  void restoreConversationVolume();
+  void setPreferredCodec(const QString &codec);
   void activateA2dpProfile();
-  void removeAudioOutputDevice();
   void setConnectedDeviceMacAddress(const QString &macAddress);
-  bool isA2dpProfileAvailable();
-  QString getPreferredA2dpProfile();
-  bool restartWirePlumber();
 
   void setEarDetectionBehavior(EarDetectionBehavior behavior);
   inline EarDetectionBehavior getEarDetectionBehavior() const { return earDetectionBehavior; }
 
   void play();
   void pause();
-  MediaState getCurrentMediaState() const;
 
 Q_SIGNALS:
   void mediaStateChanged(MediaState state);
+  void a2dpTransportMissing();
 
 private:
   MediaState mediaStateFromPlayerctlOutput(const QString &output) const;
-  QString getAudioDeviceName();
-  QStringList getPlayingMediaPlayers();
+  QString activeAirPodsSink();
+  void retryA2dpProfile(bool missingCard);
+  void stopProfileRetry();
 
   QStringList pausedByAppServices;
-  int initialVolume = -1;
+  struct ConversationVolume {
+    QString sink;
+    pa_cvolume original;
+    pa_cvolume lowered;
+  };
+  std::optional<ConversationVolume> m_conversation;
   QString connectedDeviceMacAddress;
   EarDetectionBehavior earDetectionBehavior = PauseWhenOneRemoved;
-  QString m_deviceOutputName;
+  QString m_preferredProfile;
+  bool m_bothPodsOut = false;
+  bool m_transportRequested = false;
+  QTimer *m_profileRetry = nullptr;
+  int m_profileRetries = 0;
   PlayerStatusWatcher *playerStatusWatcher = nullptr;
   PulseAudioController *m_pulseAudio = nullptr;
-  QString m_cachedA2dpProfile;
 };
 
 #endif // MEDIACONTROLLER_H

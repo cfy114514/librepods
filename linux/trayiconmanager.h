@@ -15,7 +15,9 @@ class TrayIconManager : public QObject
 public:
     explicit TrayIconManager(QObject *parent = nullptr);
 
-    void updateBatteryStatus(const QString &status);
+    void updateBatteryStatus(const QString &status, int level);
+
+    void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio);
 
     void updateNoiseControlState(AirpodsTrayApp::Enums::NoiseControlMode);
 
@@ -53,8 +55,6 @@ private:
     bool m_notificationsEnabled = true;
 
     void setupMenuActions();
-
-    void updateIconFromBattery(const QString &status);
 
 signals:
     void trayClicked();

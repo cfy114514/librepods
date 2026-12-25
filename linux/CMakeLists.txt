@@ -4,7 +4,7 @@ project(linux VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick Widgets Bluetooth DBus Network LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Widgets Bluetooth DBus Network LinguistTools)
 find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
@@ -28,6 +28,7 @@ qt_add_executable(librepods
     trayiconmanager.h
     enums.h
     battery.hpp
+    batteryprovider.hpp
     bluetoothattempt.hpp
     BluetoothMonitor.cpp
     BluetoothMonitor.h
@@ -76,7 +77,7 @@ qt_add_resources(librepods "resources"
 )
 
 target_link_libraries(librepods
-    PRIVATE Qt6::Quick Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
+    PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
 )
 
 qt_add_executable(librepods-ctl
@@ -119,6 +120,43 @@ if(BUILD_TESTING)
     target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME bluetooth-attempt COMMAND bluetooth-attempt-test)
+
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    if(DBUS_RUN_SESSION)
+        add_executable(bluetooth-monitor-test tests/bluetoothmonitor_test.cpp BluetoothMonitor.cpp batteryprovider.hpp)
+        target_include_directories(bluetooth-monitor-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(bluetooth-monitor-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
+        add_test(NAME bluetooth-monitor COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:bluetooth-monitor-test>)
+    endif()
+
+    add_executable(accessory-test
+        tests/accessory_test.cpp
+        ble/blemanager.cpp
+        battery.hpp
+        deviceinfo.hpp
+        eardetection.hpp
+        enums.h
+    )
+    target_include_directories(accessory-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(accessory-test PRIVATE Qt6::Core Qt6::Bluetooth Qt6::Test)
+    add_test(NAME accessory COMMAND accessory-test)
+
+    add_executable(media-controller-test
+        tests/mediacontroller_test.cpp
+        media/mediacontroller.cpp
+        media/pulseaudiocontroller.cpp
+        media/playerstatuswatcher.cpp
+        eardetection.hpp
+        enums.h
+    )
+    target_include_directories(media-controller-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PULSEAUDIO_INCLUDE_DIRS})
+    target_link_libraries(media-controller-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test ${PULSEAUDIO_LIBRARIES})
+    if(DBUS_RUN_SESSION)
+        add_test(NAME media-controller COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:media-controller-test>)
+        set_tests_properties(media-controller PROPERTIES ENVIRONMENT "LIBREPODS_PRIVATE_TEST_BUS=1")
+    else()
+        add_test(NAME media-controller COMMAND media-controller-test)
+    endif()
 
     add_executable(local-control-test tests/localcontrol_test.cpp)
     target_include_directories(local-control-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

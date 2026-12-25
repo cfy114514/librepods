@@ -112,9 +112,9 @@ ApplicationWindow {
                     }
 
                     PodColumn {
-                        visible: airPodsTrayApp.deviceInfo.battery.caseAvailable
+                        visible: airPodsTrayApp.deviceInfo.battery.caseAvailable && airPodsTrayApp.deviceInfo.caseIcon.length > 0
                         inEar: true
-                        iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.caseIcon
+                        iconSource: visible ? "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.caseIcon : ""
                         batteryLevel: airPodsTrayApp.deviceInfo.battery.caseLevel
                         isCharging: airPodsTrayApp.deviceInfo.battery.caseCharging
                     }
@@ -130,14 +130,17 @@ ApplicationWindow {
 
                 SegmentedControl {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    model: [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency"), qsTr("Adaptive")]
+                    model: airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
+                           ? [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency"), qsTr("Adaptive")]
+                           : [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency")]
                     currentIndex: airPodsTrayApp.deviceInfo.noiseControlMode
-                    onCurrentIndexChanged: airPodsTrayApp.setNoiseControlModeInt(currentIndex)
-                    visible: airPodsTrayApp.airpodsConnected
+                    onActivated: index => airPodsTrayApp.setNoiseControlModeInt(index)
+                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsNoiseControl
                 }
 
                 Slider {
-                    visible: airPodsTrayApp.deviceInfo.adaptiveModeActive
+                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
+                             && airPodsTrayApp.deviceInfo.adaptiveModeActive
                     from: 0
                     to: 100
                     stepSize: 1
@@ -159,17 +162,17 @@ ApplicationWindow {
                 }
 
                 Switch {
-                    visible: airPodsTrayApp.airpodsConnected
+                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
                     text: qsTr("Conversational Awareness")
                     checked: airPodsTrayApp.deviceInfo.conversationalAwareness
-                    onCheckedChanged: airPodsTrayApp.setConversationalAwareness(checked)
+                    onToggled: airPodsTrayApp.setConversationalAwareness(checked)
                 }
 
                 Switch {
-                    visible: airPodsTrayApp.airpodsConnected
+                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsHearingAid
                     text: qsTr("Hearing Aid")
                     checked: airPodsTrayApp.deviceInfo.hearingAidEnabled
-                    onCheckedChanged: airPodsTrayApp.setHearingAidEnabled(checked)
+                    onToggled: airPodsTrayApp.setHearingAidEnabled(checked)
                 }
             }
 
@@ -236,16 +239,38 @@ ApplicationWindow {
                     }
 
                     Switch {
+                        text: qsTr("Start Hidden (Tray Only)")
+                        checked: airPodsTrayApp.startHidden
+                        onToggled: airPodsTrayApp.startHidden = checked
+                    }
+
+                    Column {
+                        spacing: 5
+                        Label { text: qsTr("Preferred audio codec") }
+                        ComboBox {
+                            model: [qsTr("Automatic"), "AAC", "SBC-XQ", "SBC"]
+                            currentIndex: airPodsTrayApp.preferredCodec
+                            onActivated: airPodsTrayApp.preferredCodec = currentIndex
+                        }
+                    }
+
+                    Switch {
+                        text: qsTr("Share battery level with BlueZ")
+                        checked: airPodsTrayApp.shareBattery
+                        onToggled: airPodsTrayApp.shareBattery = checked
+                    }
+
+                    Switch {
                         text: qsTr("Enable System Notifications")
                         checked: airPodsTrayApp.notificationsEnabled
                         onCheckedChanged: airPodsTrayApp.notificationsEnabled = checked
                     }
 
                     Switch {
-                        visible: airPodsTrayApp.airpodsConnected
+                        visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsOneBudAnc
                         text: qsTr("One Bud ANC Mode")
                         checked: airPodsTrayApp.deviceInfo.oneBudANCMode
-                        onCheckedChanged: airPodsTrayApp.deviceInfo.oneBudANCMode = checked
+                        onToggled: airPodsTrayApp.setOneBudANCMode(checked)
 
                         ToolTip {
                             visible: parent.hovered
@@ -303,13 +328,15 @@ ApplicationWindow {
 
                     Button {
                         text: qsTr("Show Magic Cloud Keys QR")
+                        enabled: airPodsTrayApp.deviceInfo.hasPairingKeys
                         onClicked: keysQrDialog.show()
                     }
 
-                    KeysQRDialog {
-                        id: keysQrDialog
-                        encKey: airPodsTrayApp.deviceInfo.magicAccEncKey
-                        irk: airPodsTrayApp.deviceInfo.magicAccIRK
+                    KeysQRDialog { id: keysQrDialog }
+
+                    Connections {
+                        target: airPodsTrayApp.deviceInfo
+                        function onPairingKeysChanged() { keysQrDialog.close() }
                     }
                 }
             }

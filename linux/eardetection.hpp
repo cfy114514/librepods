@@ -4,6 +4,7 @@
 #include <QByteArray>
 #include <QPair>
 #include "logger.h"
+#include "airpods_packets.h"
 
 class EarDetection : public QObject
 {
@@ -33,7 +34,7 @@ public:
 
     bool parseData(const QByteArray &data)
     {
-        if (data.size() < 2)
+        if (data.size() != 8 || !data.startsWith(AirPodsPackets::Parse::EAR_DETECTION))
         {
             return false;
         }

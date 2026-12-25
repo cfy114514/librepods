@@ -1,0 +1,236 @@
+#include "ble/blemanager.h"
+#include "deviceinfo.hpp"
+#include <QtTest>
+
+Q_LOGGING_CATEGORY(librepods, "librepods")
+
+namespace {
+QByteArray report(const QByteArray &hex)
+{
+    return AirPodsPackets::Parse::BATTERY_STATUS + QByteArray::fromHex(hex);
+}
+
+QByteArray payload(quint8 primary, quint8 secondary, quint8 chargingCase)
+{
+    QByteArray bytes(16, char(0xff));
+    bytes[1] = char(primary);
+    bytes[2] = char(secondary);
+    bytes[3] = char(chargingCase);
+    return bytes;
+}
+
+const QByteArray maxHeader = QByteArray::fromHex("0719012d20284a12080005");
+const auto maxAdvert = maxHeader + QByteArray(16, char(0x55));
+}
+
+class AccessoryTest : public QObject
+{
+    Q_OBJECT
+private slots:
+    void recognizesMaxAndKeepsSavedModelNumbers()
+    {
+        QCOMPARE(int(AirPodsModel::AirPods4ANC), 10);
+        QCOMPARE(parseModelNumber("A3454"), AirPodsModel::AirPodsMax2);
+        QCOMPARE(parseModelNumber("A3064"), AirPodsModel::AirPodsPro3);
+        QCOMPARE(parseModelNumber("A3531"), AirPodsModel::AirPods5);
+        QCOMPARE(parseModelNumber("A3441"), AirPodsModel::AirPods5WCC);
+        for (const auto &number : {"A2096", "A3184", "A3454"}) {
+            const auto model = parseModelNumber(number);
+            QVERIFY(isModelHeadset(model));
+            QCOMPARE(getModelIcon(model).first, "podmax.png");
+            QVERIFY(getModelIcon(model).second.isEmpty());
+        }
+        QVERIFY(!isModelHeadset(AirPodsModel::AirPodsPro3));
+        QVERIFY(!getModelIcon(AirPodsModel::AirPods5).second.isEmpty());
+    }
+
+    void controlsFollowHardwareCapabilities()
+    {
+        DeviceInfo device;
+        device.setModel(AirPodsModel::AirPodsMaxLightning);
+        QVERIFY(device.supportsNoiseControl());
+        QVERIFY(!device.supportsAdaptiveAudio());
+        QVERIFY(!device.supportsHearingAid());
+        QVERIFY(!device.supportsOneBudAnc());
+        device.setModel(AirPodsModel::AirPodsMax2);
+        QVERIFY(device.supportsAdaptiveAudio());
+        QVERIFY(!device.supportsOneBudAnc());
+        device.setModel(AirPodsModel::AirPods3);
+        QVERIFY(!device.supportsNoiseControl());
+        device.setModel(AirPodsModel::AirPodsPro);
+        QVERIFY(device.supportsOneBudAnc());
+        QVERIFY(!device.supportsAdaptiveAudio());
+        device.setModel(AirPodsModel::AirPodsPro3);
+        QVERIFY(device.supportsHearingAid());
+        QVERIFY(device.supportsAdaptiveAudio());
+    }
+
+    void ignoresShortMaxAdvertisementsAndForeignLayouts()
+    {
+        for (int n = 0; n < maxAdvert.size(); ++n)
+            QVERIFY(!BleInfo::fromManufacturerData(maxAdvert.left(n)));
+        for (const auto &prefix : {"071900", "071906", "071801", "061901", "071a01"})
+            QVERIFY(!BleInfo::fromManufacturerData(QByteArray::fromHex(prefix) + maxAdvert.mid(3)));
+    }
+
+    void parsesOnlyTheProximityRecord()
+    {
+        const auto bytes = QByteArray::fromHex("0101ff") + maxAdvert + QByteArray::fromHex("03028001");
+        const auto device = BleInfo::fromManufacturerData(bytes);
+        QVERIFY(device);
+        QCOMPARE(device->modelName, AirPodsModel::AirPodsMax2);
+        QCOMPARE(device->rawData, maxHeader);
+        QCOMPARE(device->encryptedPayload, maxAdvert.mid(11));
+        QVERIFY(device->primaryLeft);
+        QVERIFY(device->isLeftPodInEar);
+        QVERIFY(!device->isRightPodInEar);
+        QCOMPARE(device->leftPodBattery, 100);
+        QCOMPARE(device->rightPodBattery, 40);
+        auto rightPrimary = maxAdvert;
+        rightPrimary[5] = 0x08;
+        rightPrimary[6] = char(0xfe);
+        const auto flipped = BleInfo::fromManufacturerData(rightPrimary);
+        QVERIFY(flipped);
+        QVERIFY(!flipped->primaryLeft);
+        QVERIFY(flipped->isRightPodInEar);
+        QCOMPARE(flipped->leftPodBattery, -1);
+        QCOMPARE(flipped->rightPodBattery, 100);
+    }
+
+    void modelAndKeysStayWithOneAccessory()
+    {
+        DeviceInfo device;
+        const auto address = QStringLiteral("AA:BB:CC:DD:EE:FF");
+        device.prepareConnection(address);
+        device.setModel(parseModelNumber("A3454"));
+        QSignalSpy keys(&device, &DeviceInfo::pairingKeysChanged);
+        device.setPairingKeys(QByteArray(16, 'a'), QByteArray(16, 'b'));
+        QVERIFY(device.hasPairingKeys());
+        QCOMPARE(keys.size(), 1);
+        QVERIFY(!device.property("magicAccIRK").isValid());
+        QVERIFY(!device.property("magicAccEncKey").isValid());
+        device.setConversationalAwareness(true);
+        QVERIFY(device.getBattery()->parsePacket(report("010101410201")));
+        device.resetConnection();
+        QVERIFY(device.bluetoothAddress().isEmpty());
+        QCOMPARE(device.lastAddress(), address);
+        QVERIFY(!device.conversationalAwareness());
+        QVERIFY(device.batteryStatus().isEmpty());
+        device.applyAdvertisedModel(AirPodsModel::Unknown);
+        QCOMPARE(device.model(), AirPodsModel::AirPodsMax2);
+        device.prepareConnection(address);
+        QCOMPARE(device.magicAccIRK().size(), 16);
+        device.prepareConnection("11:22:33:44:55:66");
+        QCOMPARE(device.model(), AirPodsModel::Unknown);
+        QVERIFY(device.magicAccIRK().isEmpty());
+        QVERIFY(device.magicAccEncKey().isEmpty());
+        QVERIFY(!device.hasPairingKeys());
+        QCOMPARE(keys.size(), 2);
+        device.applyAdvertisedModel(AirPodsModel::AirPods5);
+        QCOMPARE(device.model(), AirPodsModel::AirPods5);
+        device.setModel(AirPodsModel::AirPods5WCC);
+        device.applyAdvertisedModel(AirPodsModel::AirPods5);
+        QCOMPARE(device.model(), AirPodsModel::AirPods5WCC);
+    }
+
+    void persistedIdentityIsSeparateFromALiveConnection()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QSettings settings(directory.filePath("device.ini"), QSettings::IniFormat);
+        DeviceInfo original;
+        original.prepareConnection("AA:BB:CC:DD:EE:FF");
+        original.setModel(AirPodsModel::AirPodsMax2);
+        original.saveToSettings(settings);
+        DeviceInfo restored;
+        restored.loadFromSettings(settings);
+        QCOMPARE(restored.model(), original.model());
+        QCOMPARE(restored.lastAddress(), original.bluetoothAddress());
+        QVERIFY(restored.bluetoothAddress().isEmpty());
+        QVERIFY(restored.batteryStatus().isEmpty());
+    }
+
+    void headsetIsOneBatteryAndNeverInheritsBudReadings()
+    {
+        DeviceInfo device;
+        auto *battery = device.getBattery();
+        QVERIFY(battery->parsePacket(report("03020164020104016301010801110201")));
+        QCOMPARE(device.batteryStatus(), "Left: 99%, Right: 100%, Case: 17%");
+        QCOMPARE(battery->displayLevel(), 99);
+        QVERIFY(battery->parseEncryptedPacket(payload(0xff, 0x80 | 39, 0x7f), false, false, true));
+        QVERIFY(battery->isHeadsetAvailable());
+        QVERIFY(battery->isHeadsetCharging());
+        QCOMPARE(battery->getHeadsetLevel(), 39);
+        QCOMPARE(battery->displayLevel(), 39);
+        QCOMPARE(device.batteryStatus(), "Headset: 39%");
+        QVERIFY(!battery->isLeftPodAvailable());
+        QVERIFY(!battery->isRightPodAvailable());
+        QVERIFY(!battery->isCaseAvailable());
+        QCOMPARE(battery->getSecondaryPod(), Battery::Component::Unknown);
+        QVERIFY(battery->parsePacket(report("010101000201")));
+        QCOMPARE(device.batteryStatus(), "Headset: 0%");
+        QVERIFY(battery->parsePacket(report("010401100201")));
+        QVERIFY(!battery->isHeadsetAvailable());
+        QCOMPARE(device.batteryStatus(), "Left: 16%");
+    }
+
+    void unavailableIsDifferentFromZero()
+    {
+        DeviceInfo device;
+        auto *battery = device.getBattery();
+        QVERIFY(!battery->parseEncryptedPacket(payload(101, 0xff, 0x7f), false, true, false));
+        QVERIFY(!battery->parseEncryptedPacket(payload(0xff, 0x7f, 0xff), false, false, true));
+        QCOMPARE(battery->displayLevel(), -1);
+        QCOMPARE(battery->getPrimaryPod(), Battery::Component::Unknown);
+        QVERIFY(battery->parseEncryptedPacket(payload(0x80, 0x7f, 75), false, true, false));
+        QCOMPARE(device.batteryStatus(), "Right: 0%, Case: 75%");
+        QVERIFY(battery->isRightPodCharging());
+        QCOMPARE(battery->displayLevel(), 0);
+        QCOMPARE(battery->getComponentStatus(Battery::Component::Right), "0% (Charging)");
+        QVERIFY(!battery->isLeftPodAvailable());
+        QVERIFY(battery->parsePacket(report("0204015105010201ff0401")));
+        QCOMPARE(device.batteryStatus(), "Left: 81%, Case: 75%");
+        QVERIFY(battery->isLeftPodCharging());
+        QVERIFY(!battery->isRightPodAvailable());
+        QVERIFY(battery->parsePacket(report("010401000001")));
+        QCOMPARE(device.batteryStatus(), "Case: 75%");
+        QCOMPARE(battery->displayLevel(), 75);
+        QCOMPARE(battery->accessoryLevel(), -1);
+        battery->reset();
+        QCOMPARE(battery->displayLevel(), -1);
+        QVERIFY(device.batteryStatus().isEmpty());
+    }
+
+    void malformedReportsNeverPartiallyApply()
+    {
+        Battery battery;
+        const auto valid = report("03020164020104016301010801110201");
+        QVERIFY(battery.parsePacket(valid));
+        QSignalSpy changed(&battery, &Battery::batteryStatusChanged);
+        for (int n = 0; n < valid.size(); ++n)
+            QVERIFY(!battery.parsePacket(valid.left(n)));
+        for (const auto &invalid : {"00", "010401650201", "010401010901", "011001010201",
+                                     "0202010102010201020201", "0202010102010101120201",
+                                     "0202010102010401630100"})
+            QVERIFY(!battery.parsePacket(report(invalid)));
+        QVERIFY(!battery.parseEncryptedPacket(QByteArray(15, 1), true, true, false));
+        QCOMPARE(changed.size(), 0);
+        QCOMPARE(battery.getRightPodLevel(), 100);
+        QCOMPARE(battery.getPrimaryPod(), Battery::Component::Right);
+    }
+
+    void earDetectionRequiresTheFullPacket()
+    {
+        EarDetection detection;
+        const auto valid = AirPodsPackets::Parse::EAR_DETECTION + QByteArray::fromHex("0001");
+        for (int n = 0; n < valid.size(); ++n)
+            QVERIFY(!detection.parseData(valid.left(n)));
+        QVERIFY(!detection.parseData(QByteArray(8, 0)));
+        QVERIFY(detection.parseData(valid));
+        QVERIFY(detection.isPrimaryInEar());
+        QVERIFY(!detection.isSecondaryInEar());
+    }
+};
+
+QTEST_GUILESS_MAIN(AccessoryTest)
+#include "accessory_test.moc"

@@ -27,6 +27,20 @@ private slots:
         QCOMPARE(channel.data(), QByteArray("command"));
     }
 
+    void retryBackoffResetsOnSuccess()
+    {
+        BluetoothAttempt attempt(this);
+        for (int n = 1; n <= 5; ++n) {
+            QCOMPARE(attempt.retryDelayMs(), qMin(n, 4) * 1500);
+            QVERIFY(attempt.retry(5, [](int) {}, 0));
+            QTRY_COMPARE(attempt.retries(), n);
+        }
+        QVERIFY(!attempt.retry(5, [](int) {}));
+        attempt.connected();
+        QCOMPARE(attempt.retryDelayMs(), 1500);
+        QCOMPARE(attempt.retries(), 0);
+    }
+
     void duplicateErrorsQueueOnlyOneRetry()
     {
         BluetoothAttempt attempt(this);

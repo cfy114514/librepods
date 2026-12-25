@@ -9,6 +9,7 @@ Control {
     // Properties
     property var model: ["Option 1", "Option 2"] // Default model
     property int currentIndex: 0
+    signal activated(int index)
 
     // Colors using system palette
     readonly property color backgroundColor: palette.light
@@ -80,7 +81,7 @@ Control {
 
                 onClicked: {
                     if (root.currentIndex !== index) {
-                        root.currentIndex = index;
+                        root.activated(index);
                     }
                 }
             }
@@ -91,24 +92,24 @@ Control {
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Left) {
             if (root.currentIndex > 0) {
-                root.currentIndex--;
+                root.activated(root.currentIndex - 1);
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Right) {
             if (root.currentIndex < root.model.length - 1) {
-                root.currentIndex++;
+                root.activated(root.currentIndex + 1);
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Home) {
-            root.currentIndex = 0;
+            root.activated(0);
             event.accepted = true;
         } else if (event.key === Qt.Key_End) {
-            root.currentIndex = root.model.length - 1;
+            root.activated(root.model.length - 1);
             event.accepted = true;
         } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
             const index = event.key - Qt.Key_1;
-            if (index <= root.model.length) {
-                root.currentIndex = index;
+            if (index < root.model.length) {
+                root.activated(index);
                 event.accepted = true;
             }
         }

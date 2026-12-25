@@ -68,6 +68,22 @@
         <translation>Oturum Açıldığında Otomatik Başlat</translation>
     </message>
     <message>
+        <source>Start Hidden (Tray Only)</source>
+        <translation>Gizli Başlat (Yalnızca Sistem Tepsisi)</translation>
+    </message>
+    <message>
+        <source>Preferred audio codec</source>
+        <translation>Tercih edilen ses kodeği</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Otomatik</translation>
+    </message>
+    <message>
+        <source>Share battery level with BlueZ</source>
+        <translation>Pil düzeyini BlueZ ile paylaş</translation>
+    </message>
+    <message>
         <source>Enable System Notifications</source>
         <translation>Sistem Bildirimlerini Etkinleştir</translation>
     </message>

@@ -16,9 +16,6 @@ Window {
     width: Math.min(Screen.width * 0.8, 300)
     height: Math.min(Screen.height * 0.7, 350)
 
-    property string irk: ""
-    property string encKey: ""
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 20
@@ -40,7 +37,9 @@ Window {
                 width: Math.min(parent.width * 0.9, parent.height * 0.9)
                 height: width
                 fillMode: Image.PreserveAspectFit
-                source: "image://qrcode/" + root.encKey + ";" + root.irk
+                source: root.visible ? "image://qrcode/current" : ""
+                cache: false
+                asynchronous: false
 
                 BusyIndicator {
                     anchors.centerIn: parent
