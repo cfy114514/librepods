@@ -89,6 +89,7 @@ class BLEManager(
     private var failures = 0
     private var immediate = false
     private var restart: Job? = null
+    private var restartAt = 0L
 
     init {
         scope.coroutineContext[Job]?.invokeOnCompletion { stop() }
@@ -113,8 +114,13 @@ class BLEManager(
     }
 
     private fun scheduleRestart(waitMillis: Long, settings: Boolean = false) {
-        restart?.cancel()
         settingsPending = settings
+        restartAt = SystemClock.elapsedRealtime() + waitMillis
+        armRestart(waitMillis)
+    }
+
+    private fun armRestart(waitMillis: Long) {
+        restart?.cancel()
         restart = scope.launch {
             delay(waitMillis)
             synchronized(this@BLEManager) {
@@ -248,7 +254,8 @@ class BLEManager(
                         scheduleExpiry()
                     }
                     powerChange?.cancel()
-                    if (interactive == awake) return
+                    val pendingWake = awake && restart?.isActive == true
+                    if (interactive == awake && !pendingWake) return
                     val standbyDelay = SCREEN_OFF_GRACE_MS - (now - lastWake)
                     powerChange = scope.launch {
                         // When the display has been on long enough, change the profile
@@ -258,7 +265,18 @@ class BLEManager(
                             if (!isActive || !requested || screenReceiver !== owner || isInteractive() != awake) return@launch
                             val before = profile()
                             interactive = awake
-                            if (before == profile() || restart?.isActive == true) return@launch
+                            if (restart?.isActive == true) {
+                                if (!awake) return@launch
+                                // Coroutine delays can pause in deep sleep. Keep the original
+                                // elapsed-time deadline, even if the scan profile didn't change.
+                                val remaining = restartAt - SystemClock.elapsedRealtime()
+                                if (remaining > 0L) {
+                                    armRestart(remaining)
+                                    return@launch
+                                }
+                                restart?.cancel()
+                                restart = null
+                            } else if (before == profile()) return@launch
                             startScan()
                         }
                     }

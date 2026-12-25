@@ -332,6 +332,56 @@ class BleScanLifecycleTest {
         assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
     }
 
+    @Test fun deepSleepCountsAgainstRegistrationQuotaEvenIfStandbyWasNotYetApplied() {
+        repeat(5) {
+            manager.start()
+            manager.stop()
+        }
+        manager.start()
+        screen(false)
+        assertEquals(BLEManager.ScanStatus.RETRYING, manager.scanStatus())
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(120))
+        screen(true)
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+        val resumed = scanner.scanCallbacks.single()
+        assertEquals(ScanSettings.SCAN_MODE_BALANCED, scanner.activeScans.single().scanSettings()!!.scanMode)
+        elapse(31_000)
+        assertSame(resumed, scanner.scanCallbacks.single())
+    }
+
+    @Test fun shortSleepPreservesTheRemainingPlatformBackoffAcrossRepeatedWakes() {
+        manager.start()
+        scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+        screen(false)
+        elapse(16_000)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(10))
+        screen(true)
+        assertTrue(scanner.activeScans.isEmpty())
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(3))
+        screen(true)
+        elapse(1_999)
+        assertTrue(scanner.activeScans.isEmpty())
+        elapse(1)
+        val resumed = scanner.activeScans.single().scanSettings()!!
+        assertEquals(ScanSettings.SCAN_MODE_BALANCED, resumed.scanMode)
+        assertEquals(250L, resumed.reportDelayMillis)
+    }
+
+    @Test fun expiredBackoffRestoresTheSelectedLowPowerModeOnlyOnce() {
+        manager.configure(ScanSettings.SCAN_MODE_LOW_POWER, 0)
+        manager.start()
+        scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+        screen(false)
+        elapse(16_000)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(120))
+        screen(true)
+        val resumed = scanner.scanCallbacks.single()
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, scanner.activeScans.single().scanSettings()!!.scanMode)
+        elapse(16_000)
+        assertSame(resumed, scanner.scanCallbacks.single())
+    }
+
     @Test fun wakingAfterDeepSleepExpiresStaleReportsEvenWithoutAProfileChange() {
         power.setIsInteractive(false)
         manager.configure(0, 0)
