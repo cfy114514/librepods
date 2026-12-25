@@ -89,24 +89,25 @@ jobs:
           python3 -m unittest discover -s tools
           python3 tools/verify_apk.py debug app/build/outputs/apk/foss/debug/app-foss-debug.apk
 
-      - name: Check minified FOSS release APK
+      - name: Check minified FOSS release and preview APKs
         id: release
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace assembleFossRelease \
+          ./gradlew --no-daemon --stacktrace :app:assembleFossRelease :app:assembleFossPreview \
             2>&1 | tee build/ci-release.log
           python3 tools/verify_apk.py unsigned app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
+          python3 tools/verify_apk.py preview app/build/outputs/apk/foss/preview/app-foss-preview.apk
 
-      - name: Compile the Play variant
+      - name: Check the Play provider and manifest
         id: play
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace :app:compilePlayDebugKotlin \
+          ./gradlew --no-daemon --stacktrace :app:testPlayDebugUnitTest --tests '*BillingArtifactTest*' \
             2>&1 | tee build/ci-play.log
 
       - name: Run JVM and lifecycle regression tests
@@ -120,7 +121,9 @@ jobs:
           ./gradlew --no-daemon --stacktrace :core:testDebugUnitTest :app:testFossDebugUnitTest --rerun \
             2>&1 | tee build/ci-rewrite-tests.log
           for sdk in 33 37; do
-            for page in device-Apple device-Material proximity-Apple proximity-Material live-listen live-translation; do
+            for page in device-Apple device-Material proximity-Apple proximity-Material live-listen live-translation \
+                widgets-light widgets-dark overlay-material overlay-material-compact overlay-material-cover-rtl \
+                overlay-material-single-dark overlay-material-controls-large; do
               test -s "$LIBREPODS_SCREENSHOT_DIR/$page-sdk$sdk.png"
             done
           done
@@ -233,8 +236,8 @@ jobs:
             echo '## LibrePods Android debug validation'
             echo "SDK installation: ${SDK_OUTCOME}"
             echo "APK build: ${APK_OUTCOME}"
-            echo "Minified FOSS release check: ${RELEASE_OUTCOME}"
-            echo "Play debug compilation: ${PLAY_OUTCOME}"
+            echo "Minified FOSS release and preview checks: ${RELEASE_OUTCOME}"
+            echo "Play provider and manifest checks: ${PLAY_OUTCOME}"
             echo "JVM and lifecycle regression tests: ${TEST_OUTCOME}"
             echo "Android Lint: ${LINT_OUTCOME}"
             echo "Checked-out commit: $(git rev-parse HEAD)"

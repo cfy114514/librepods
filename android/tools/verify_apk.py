@@ -53,6 +53,21 @@ def check_native_library(abi, name, data):
     require(loads > 0, f"No loadable segment in {name}")
 
 
+def check_permissions(metadata):
+    # Inspect the final APK, including permissions contributed by transitive dependencies.
+    permissions = set(re.findall(
+        r"^uses-permission(?:-sdk-?\d+)?:\s+name='([^']+)'", metadata, re.MULTILINE
+    ))
+    forbidden = permissions.intersection({
+        "com.android.vending.BILLING",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+    })
+    require(not forbidden, f"Unexpected FOSS permissions: {sorted(forbidden)}")
+    for name in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
+        require("android.permission." + name in permissions, f"Missing Bluetooth permission: {name}")
+
+
 def check_metadata(metadata, kind):
     lines = metadata.splitlines()
     package = dict(re.findall(r"(\w+)='([^']*)'", lines[0]))
@@ -106,6 +121,7 @@ def verify(apk, kind, *, checksums=None, tools=None):
                 require(path in paths, f"Missing library {path}")
         require(package.testzip() is None, "Damaged APK")
     metadata = subprocess.check_output([tools / "aapt2", "dump", "badging", apk], text=True)
+    check_permissions(metadata)
     return check_metadata(metadata, kind)
 
 

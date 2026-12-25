@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from verify_apk import RELEASE_CERTIFICATE, check_metadata, check_native_library, check_signer
+from verify_apk import RELEASE_CERTIFICATE, check_metadata, check_native_library, check_permissions, check_signer
 
 PACKAGE = "package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'"
 OTHER_KEY = "ad" * 32
@@ -52,6 +52,20 @@ class PackageChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_signer(f"Signer #1 certificate SHA-256 digest: {RELEASE_CERTIFICATE}", "preview")
         check_signer(f"Signer #1 certificate SHA-256 digest: {OTHER_KEY}", "preview")
+
+    def test_packaged_foss_permissions(self):
+        connect = "uses-permission: name='android.permission.BLUETOOTH_CONNECT'"
+        scan = "uses-permission: name='android.permission.BLUETOOTH_SCAN' usesPermissionFlags='neverForLocation'"
+        ok = f"{connect}\n{scan}"
+        check_permissions(ok)
+        for missing in ("", connect, scan):
+            with self.assertRaisesRegex(ValueError, "Missing Bluetooth"):
+                check_permissions(missing)
+        for extra in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                      "com.android.vending.BILLING"):
+            for tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-33"):
+                with self.assertRaisesRegex(ValueError, "Unexpected FOSS"):
+                    check_permissions(f"{ok}\n{tag}: name='{extra}'")
 
     def test_only_accept_foss_release(self):
         self.assertEqual("2.0.0-alpha.4", check_metadata(PACKAGE, "release"))
