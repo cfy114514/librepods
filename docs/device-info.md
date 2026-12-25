@@ -8,7 +8,7 @@ description: Information about AirPods, such as model, firmware version, and ser
 
 The device information packet is sent by the accessory to the host upon connection. It contains various details about the AirPods, including model number, software version, and serial number.
 
-Each `null` indicates the start of a new string field.
+The client sends [host capabilities](host-capabilities.md) during setup. Reports can include a binary prefix, a repeated service header or extra zero padding. Android treats the name as UTF-8 and locates the model in the following NUL-delimited field. The manufacturer helps distinguish a name such as `A3049` from a model number. The app displays the reported identifier, which cannot establish the markings on the physical hardware.
 
 The data is in this order:
 - Name

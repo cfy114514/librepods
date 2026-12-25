@@ -504,7 +504,7 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.INFORMATION -> {
                 val informationPacket = InformationPacket.parse(packet).also(::acknowledge)
 
-                device.updateMetadata { informationPacket.metadata }
+                device.updateMetadata(informationPacket::applyTo)
             }
 
             MessageOpcode.CUSTOM_EQ -> {
