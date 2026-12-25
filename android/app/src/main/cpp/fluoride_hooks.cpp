@@ -49,28 +49,23 @@ uint8_t fake_l2c_fcr_chk_chan_modes(void *p_ccb) {
 static tBTA_STATUS (*original_BTA_DmSetLocalDiRecord)(tSDP_DI_RECORD *, uint32_t *) = nullptr;
 
 tBTA_STATUS fake_BTA_DmSetLocalDiRecord(tSDP_DI_RECORD *p_device_info, uint32_t *p_handle) {
-
-    LOGI("fake_BTA_DmSetLocalDiRecord called");
-
-    if (original_BTA_DmSetLocalDiRecord &&
-        enableSdpHook.load(std::memory_order_relaxed))
-        original_BTA_DmSetLocalDiRecord(p_device_info, p_handle);
-
-    LOGI("fake_BTA_DmSetLocalDiRecord: modifying vendor to 0x004C, vendor_id_source to 0x0001");
-
-    if (p_device_info) {
-        p_device_info->vendor = 0x004C;
-        p_device_info->vendor_id_source = 0x0001;
+    const auto registerRecord = original_BTA_DmSetLocalDiRecord;
+    if (!registerRecord) return BTA_FAILURE;
+    if (!p_device_info || !enableSdpHook.load(std::memory_order_relaxed)) {
+        return registerRecord(p_device_info, p_handle);
     }
 
-    LOGI("fake_BTA_DmSetLocalDiRecord: returning status %d",
-         original_BTA_DmSetLocalDiRecord ? original_BTA_DmSetLocalDiRecord(p_device_info, p_handle)
-                                         : BTA_FAILURE);
-    return original_BTA_DmSetLocalDiRecord ? original_BTA_DmSetLocalDiRecord(p_device_info,
-                                                                             p_handle)
-                                           : BTA_FAILURE;
+    // Register once. Preserve the platform's output handle and status, but
+    // leave the caller's identity intact if it reuses this record.
+    const auto vendor = p_device_info->vendor;
+    const auto source = p_device_info->vendor_id_source;
+    p_device_info->vendor = 0x004C;
+    p_device_info->vendor_id_source = 0x0001;
+    const auto status = registerRecord(p_device_info, p_handle);
+    p_device_info->vendor = vendor;
+    p_device_info->vendor_id_source = source;
+    return status;
 }
-
 
 static bool hookLibrary(const char *libname) {
     LOGI("hookLibrary called with libname: %s", libname);

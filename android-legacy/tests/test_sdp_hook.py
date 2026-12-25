@@ -88,70 +88,103 @@ def _find_compiler():
     )
 
 
-temporary = tempfile.TemporaryDirectory()
-root = Path(temporary.name)
-cpp = Path(__file__).resolve().parents[1] / 'app/src/main/cpp'
-src = (cpp / 'l2c_fcr_hook.cpp').read_text(encoding='utf-8')
-fn=src.split('tBTA_STATUS fake_BTA_DmSetLocalDiRecord',1)[1].split('static bool decompressXZ',1)[0]
-harness=r'''
+# Compile the actual functions with a stand-in platform callback. Keep logging
+# arguments evaluated so a second registration hidden inside LOGI is detected.
+HARNESS = r"""
 #include <atomic>
 #include <cstdio>
 #include <initializer_list>
-#include "l2c_fcr_hook.h"
+#include "record.h"
 void log_sink(const char*, ...) {}
 #define LOGI(...) log_sink(__VA_ARGS__)
 #define LOGE(...) log_sink(__VA_ARGS__)
 static std::atomic<bool> enableSdpHook(false);
-static tBTA_STATUS (*original_BTA_DmSetLocalDiRecord)(tSDP_DI_RECORD*,uint32_t*)=nullptr;
-'''+ 'tBTA_STATUS fake_BTA_DmSetLocalDiRecord'+fn+r'''
-int calls=0,failures=0; uint16_t seenVendor=0,seenSource=0;
-tBTA_STATUS fake_original(tSDP_DI_RECORD* p,uint32_t* h) {
-    ++calls; if(p){seenVendor=p->vendor;seenSource=p->vendor_id_source;}
-    if(h)*h=1234; return BTA_BUSY;
-}
-void check(bool ok,const char* msg){if(!ok){std::printf("FAIL: %s\n",msg);++failures;}}
-int main(){
- for(bool enabled:{false,true}){
-    enableSdpHook=enabled;original_BTA_DmSetLocalDiRecord=fake_original;
-    calls=0;tSDP_DI_RECORD p{};p.vendor=0x75;p.vendor_id_source=2;p.product=7;uint32_t h=0;
-    check(fake_BTA_DmSetLocalDiRecord(&p,&h)==BTA_BUSY,"return original status");
-    check(calls==1,"one original call");check(h==1234,"output handle preserved");
-    check(seenVendor==(enabled?0x4c:0x75),"vendor toggle respected");
-    check(seenSource==(enabled?1:2),"vendor source toggle respected");
-    check(p.vendor==0x75&&p.vendor_id_source==2&&p.product==7,"caller record restored");
-    calls=0;check(fake_BTA_DmSetLocalDiRecord(nullptr,nullptr)==BTA_BUSY,"null inputs forwarded");
-    check(calls==1,"one original call for null inputs");
- }
- original_BTA_DmSetLocalDiRecord=nullptr; tSDP_DI_RECORD p{};p.vendor=0x75;
- check(fake_BTA_DmSetLocalDiRecord(&p,nullptr)==BTA_FAILURE,"missing original fails");
- check(p.vendor==0x75,"missing original does not mutate record");
- std::printf("%d failures\n",failures);return failures?1:0;
-}
-'''
-(root/'sdp-regression.cpp').write_text(harness, encoding='utf-8')
-compiler = _find_compiler()
-compiler_name = Path(compiler).name.lower()
-if compiler_name in {'cl', 'cl.exe', 'clang-cl', 'clang-cl.exe'}:
-    compile_command = [
-        compiler,
-        '/nologo',
-        '/std:c++17',
-        '/EHsc',
-        f'/I{cpp}',
-        str(root / 'sdp-regression.cpp'),
-        f'/Fe:{root / "sdp-regression.exe"}',
-    ]
-else:
-    compile_command = [
-        compiler,
-        '-std=c++17',
-        '-I',
-        str(cpp),
-        str(root / 'sdp-regression.cpp'),
-        '-o',
-        str(root / 'sdp-regression.exe'),
-    ]
-subprocess.run(compile_command, cwd=root, check=True)
-result=subprocess.run([str(root/'sdp-regression.exe')],capture_output=True,text=True)
-print(result.stdout);raise SystemExit(result.returncode)
+static tBTA_STATUS (*original_BTA_DmSetLocalDiRecord)(tSDP_DI_RECORD*, uint32_t*) = nullptr;
+#include "hook.inc"
 
+int calls = 0, failures = 0;
+uint16_t seenVendor = 0, seenSource = 0;
+tBTA_STATUS expected = BTA_BUSY;
+
+tBTA_STATUS fake_original(tSDP_DI_RECORD* record, uint32_t* handle) {
+    ++calls;
+    if (record) {
+        seenVendor = record->vendor;
+        seenSource = record->vendor_id_source;
+    }
+    if (handle) *handle = 1234;
+    return expected;
+}
+
+void check(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("FAIL: %s\n", message);
+        ++failures;
+    }
+}
+
+int main() {
+    for (bool enabled : {false, true}) {
+        enableSdpHook = enabled;
+        original_BTA_DmSetLocalDiRecord = fake_original;
+        for (auto status : {BTA_SUCCESS, BTA_BUSY, BTA_FAILURE}) {
+            expected = status;
+            calls = 0;
+            tSDP_DI_RECORD record{};
+            record.vendor = 0x75;
+            record.vendor_id_source = 2;
+            record.product = 7;
+            uint32_t handle = 0;
+            check(fake_BTA_DmSetLocalDiRecord(&record, &handle) == status, "return platform status");
+            check(calls == 1, "one platform call");
+            check(handle == 1234, "output handle preserved");
+            check(seenVendor == (enabled ? 0x4c : 0x75), "vendor toggle respected");
+            check(seenSource == (enabled ? 1 : 2), "vendor source toggle respected");
+            check(record.vendor == 0x75 && record.vendor_id_source == 2 && record.product == 7,
+                  "caller record restored");
+        }
+        calls = 0;
+        expected = BTA_BUSY;
+        check(fake_BTA_DmSetLocalDiRecord(nullptr, nullptr) == BTA_BUSY, "null inputs forwarded");
+        check(calls == 1, "one platform call for null inputs");
+        original_BTA_DmSetLocalDiRecord = nullptr;
+        tSDP_DI_RECORD record{};
+        record.vendor = 0x75;
+        check(fake_BTA_DmSetLocalDiRecord(&record, nullptr) == BTA_FAILURE, "missing original fails");
+        check(record.vendor == 0x75 && record.vendor_id_source == 0,
+              "missing original does not mutate record");
+    }
+    std::printf("%d failures\n", failures);
+    return failures ? 1 : 0;
+}
+"""
+
+
+def check_hook(compiler, project, stem, end_marker):
+    cpp = Path(__file__).resolve().parents[2] / project / 'app/src/main/cpp'
+    source = (cpp / f'{stem}.cpp').read_text(encoding='utf-8')
+    start_marker = 'tBTA_STATUS fake_BTA_DmSetLocalDiRecord('
+    if source.count(start_marker) != 1 or source.count(end_marker) != 1:
+        raise ValueError(f'Unexpected SDP function boundaries in {stem}.cpp')
+    start = source.index(start_marker)
+    end = source.index(end_marker, start)
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'record.h').write_text(f'#include "{stem}.h"\n', encoding='utf-8')
+        (root / 'hook.inc').write_text(source[start:end], encoding='utf-8')
+        test = root / 'sdp-regression.cpp'
+        test.write_text(HARNESS, encoding='utf-8')
+        executable = root / 'sdp-regression.exe'
+        if Path(compiler).name.lower() in {'cl', 'cl.exe', 'clang-cl', 'clang-cl.exe'}:
+            options = ['/nologo', '/std:c++17', '/EHsc', f'/I{cpp}', test, f'/Fe:{executable}']
+        else:
+            options = ['-std=c++17', '-I', cpp, test, '-o', executable]
+        print(f'Testing {project}/{stem}.cpp', flush=True)
+        subprocess.run([compiler, *options], cwd=root, check=True)
+        subprocess.run([executable], cwd=root, check=True)
+
+
+if __name__ == '__main__':
+    compiler = _find_compiler()
+    check_hook(compiler, 'android-legacy', 'l2c_fcr_hook', 'static bool decompressXZ(')
+    check_hook(compiler, 'android', 'fluoride_hooks', 'static bool hookLibrary(')
