@@ -5,6 +5,41 @@ import org.junit.Test
 
 class TranslationSessionsTest {
     private val pair = TranslationPair("en-US", "zh-CN")
+    @Test fun leavingBeforeCleanupClearsTheWholeTranscriptOnlyAtFinish() {
+        for (leavingWhileStopping in listOf(true, false)) {
+            val sessions = TranslationSessions()
+            val lease = sessions.begin(pair, TranslationOutput.CAPTIONS)!!
+            sessions.addLine(lease, TranslationLine(1, "private"), skipped = true)
+            if (leavingWhileStopping) sessions.stop(lease)
+            sessions.clearTranscript()
+            assertEquals(1, sessions.state.value.lines.size)
+            sessions.addLine(lease, TranslationLine(2, "more"))
+            sessions.stop(lease, TranslationError.TIMEOUT)
+            sessions.finish(lease)
+            val state = sessions.state.value
+            assertTrue(state.lines.isEmpty())
+            assertEquals(0, state.skipped)
+            assertEquals(TranslationError.TIMEOUT, state.error)
+            val next = sessions.begin(pair, TranslationOutput.CAPTIONS)!!
+            sessions.addLine(next, TranslationLine(1, "next"))
+            sessions.finish(next)
+            assertEquals("next", sessions.state.value.lines.single().original)
+        }
+    }
+
+    @Test fun emptyAndSkippedResultsClearOnlyTheUnfinishedPreview() {
+        val sessions = TranslationSessions()
+        val lease = sessions.begin(pair, TranslationOutput.CAPTIONS)!!
+        val first = TranslationLine(1, "complete")
+        sessions.addLine(lease, first)
+        for (skipped in listOf(false, true)) {
+            sessions.partial(lease, "unfinished")
+            sessions.addLine(lease, null, skipped)
+            assertEquals("", sessions.state.value.partial)
+            assertEquals(listOf(first), sessions.state.value.lines)
+            assertEquals(if (skipped) 1 else 0, sessions.state.value.skipped)
+        }
+    }
     @Test fun closingSessionKeepsOwnershipUntilItsResourcesHaveFinished() {
         val sessions = TranslationSessions()
         val lease = sessions.begin(pair, TranslationOutput.AIRPODS)!!

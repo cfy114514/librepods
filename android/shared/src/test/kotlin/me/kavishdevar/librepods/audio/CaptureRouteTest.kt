@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.audio
 
+import me.kavishdevar.librepods.translation.TranslationError
 import me.kavishdevar.librepods.translation.TranslationLine
 import me.kavishdevar.librepods.translation.TranslationOutput
 import me.kavishdevar.librepods.translation.TranslationPair
@@ -10,6 +11,11 @@ import org.junit.Test
 class CaptureRouteTest {
     private val pair = TranslationPair("en", "zh")
     private val headset = "01:23:45:67:89:AB"
+
+    @Test fun playbackRouteLossIsNotReportedAsATranslationFailure() {
+        assertEquals(TranslationError.ROUTE_CHANGED, LiveListenError.ROUTE_CHANGED.translationError())
+        assertEquals(TranslationError.AUDIO, LiveListenError.WRITE_FAILED.translationError())
+    }
 
     @Test fun aPendingOrStoppingRelayCannotBeRetargeted() {
         val sessions = LiveListenSessions()

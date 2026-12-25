@@ -12,6 +12,15 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 class WavePcmReaderTest {
+    @Test fun shortPromptsStartWithNoMoreFramesThanTheClipContains() {
+        for (channels in 1..2) for (bits in listOf(8, 16, 32)) for (frames in listOf(1, 127, 255, 256, 300)) {
+            val encoded = wav(ByteArray(frames * channels * bits / 8), bits = bits,
+                format = if (bits == 32) 3 else 1, channels = channels)
+            WavePcmReader(ByteArrayInputStream(encoded)).use {
+                assertEquals(minOf(256, frames), it.startThresholdFrames)
+            }
+        }
+    }
     private fun ByteArrayOutputStream.u16(value: Int) { write(value); write(value shr 8) }
     private fun ByteArrayOutputStream.u32(value: Int) { u16(value); u16(value shr 16) }
     private fun wav(data: ByteArray, bits: Int = 16, format: Int = 1, channels: Int = 1, extra: Boolean = false): ByteArray {

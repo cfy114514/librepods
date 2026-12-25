@@ -11,6 +11,8 @@ internal class WavePcmReader(input: InputStream, maxDataBytes: Long = 8L * 1024 
     val channels: Int
     private val bits: Int
     private var remaining: Long
+    /** Tiny prompts must be able to start even when the track is already routed before the first write. */
+    val startThresholdFrames: Int
     private val bytes = ByteArray(4096)
     init {
         require(maxDataBytes > 0)
@@ -19,6 +21,7 @@ internal class WavePcmReader(input: InputStream, maxDataBytes: Long = 8L * 1024 
         channels = (header ushr 8).toInt() and 0xff
         bits = header.toInt() and 0xff
         remaining = header ushr 32
+        startThresholdFrames = (remaining / (channels * (bits / 8))).coerceIn(1L, 256L).toInt()
     }
     fun read(destination: ShortArray): Int {
         if (remaining == 0L) return 0

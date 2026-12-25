@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import me.kavishdevar.librepods.audio.AudioRelayException
 import me.kavishdevar.librepods.audio.TranslationAudioPlayback
 import me.kavishdevar.librepods.audio.microphoneOwnership
 import me.kavishdevar.librepods.translation.LiveTranslationController
@@ -154,6 +153,7 @@ class LiveTranslationService : LiveAudioService(feature) {
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) = completeSynthesis(utteranceId, true)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = completeSynthesis(utteranceId, false)
             @Deprecated("Compatibility callback")
             override fun onError(utteranceId: String?) = completeSynthesis(utteranceId, false)
             override fun onError(utteranceId: String?, errorCode: Int) = completeSynthesis(utteranceId, false)
@@ -188,8 +188,7 @@ class LiveTranslationService : LiveAudioService(feature) {
                 recognitionWatchdog?.cancel()
                 recognitionFailures = 0
                 val offered = sentences.offer(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
-                if (offered.skipped) sessions.skipped(session)
-                offered.accepted?.let { sessions.addLine(session, TranslationLine(it.id, it.text)) }
+                sessions.addLine(session, offered.accepted?.let { TranslationLine(it.id, it.text) }, offered.skipped)
                 processSentences(session)
                 scheduleListen(session, 500)
             }
@@ -204,7 +203,8 @@ class LiveTranslationService : LiveAudioService(feature) {
                     SpeechRecognizer.ERROR_AUDIO -> RecognitionFailureKind.AUDIO
                     else -> RecognitionFailureKind.SERVICE
                 }
-                if (kind == RecognitionFailureKind.BUSY) recognitionFailures++
+                sessions.partial(session, "")
+                recognitionFailures = if (kind == RecognitionFailureKind.BUSY) recognitionFailures + 1 else 0
                 val plan = planRecognitionFailure(kind, recognitionFailures)
                 val retryMillis = plan.retryMillis
                 if (retryMillis != null) scheduleListen(session, retryMillis)
@@ -220,7 +220,9 @@ class LiveTranslationService : LiveAudioService(feature) {
             installRecognitionListener(session, turn)
             recognizer!!.startListening(speechIntent!!)
             recognitionWatchdog?.cancel()
-            recognitionWatchdog = scope.launch {
+            recognitionWatchdog = launchTranslation({
+                if (it is SecurityException) TranslationError.PERMISSION else TranslationError.SERVICE
+            }) {
                 delay(45_000)
                 if (session.active && recognitionTurns.accepts(turn)) {
                     recognizer?.stopListening()
@@ -238,7 +240,7 @@ class LiveTranslationService : LiveAudioService(feature) {
 
     private fun processSentences(session: TranslationSessions.Lease) {
         if (processing?.isActive == true || !session.active) return
-        processing = launchTranslation({ if (it is AudioRelayException) TranslationError.AUDIO else TranslationError.TRANSLATION }) {
+        processing = launchTranslation({ TranslationError.TRANSLATION }) {
             while (session.active) {
                 val sentence = sentences.take() ?: break
                 val result = withTimeout(10_000) { PlatformTranslationClient(this@LiveTranslationService).translate(translator!!, sentence.text) }
@@ -270,6 +272,7 @@ class LiveTranslationService : LiveAudioService(feature) {
     private suspend fun speak(session: TranslationSessions.Lease, text: String) {
         // Never transcribe our own spoken translation; late ASR callbacks lose their turn.
         pauseRecognition()
+        sessions.partial(session, "")
         try { synthesizeAndPlay(session, text) }
         finally {
             recognitionTurns.resume()
@@ -292,7 +295,10 @@ class LiveTranslationService : LiveAudioService(feature) {
                             synthesis = utterance to continuation
                             continuation.invokeOnCancellation {
                                 mainExecutor.execute {
-                                    if (synthesis?.first == utterance) { synthesis = null; tts?.stop() }
+                                    if (synthesis?.first == utterance) {
+                                        synthesis = null
+                                        runCatching { tts?.stop() }
+                                    }
                                 }
                             }
                             if (tts!!.synthesizeToFile(text, Bundle(), descriptor, utterance) != TextToSpeech.SUCCESS) {

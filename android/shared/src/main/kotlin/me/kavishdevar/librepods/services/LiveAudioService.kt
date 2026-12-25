@@ -23,6 +23,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.CaptureLease
+import me.kavishdevar.librepods.audio.ExclusiveMicrophone
 import me.kavishdevar.librepods.audio.microphoneOwnership
 import me.kavishdevar.librepods.audio.speechAttributes
 
@@ -35,6 +36,35 @@ internal fun Context.hasCapturePermissions(bluetooth: Boolean) =
         (!bluetooth || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
 
 internal enum class CaptureStartError { BUSY, PERMISSION, SERVICE }
+
+/** A foreground-service request does not guarantee that onStartCommand will arrive. */
+internal fun ExclusiveMicrophone.dispatchCapture(
+    session: CaptureLease,
+    hasPermission: () -> Boolean,
+    launch: () -> Boolean,
+    scheduleExpiry: (Runnable) -> Boolean,
+    reject: (CaptureStartError) -> Unit
+) {
+    if (!acquire(session)) return reject(CaptureStartError.BUSY)
+
+    fun rejectPending(error: CaptureStartError) {
+        // A late expiry must never stop a claimed worker or its replacement.
+        if (cancelPending(session)) reject(error)
+    }
+    val error = try {
+        when {
+            !hasPermission() -> CaptureStartError.PERMISSION
+            !launch() -> CaptureStartError.SERVICE
+            !scheduleExpiry(Runnable { rejectPending(CaptureStartError.SERVICE) }) -> CaptureStartError.SERVICE
+            else -> return
+        }
+    } catch (_: SecurityException) {
+        CaptureStartError.PERMISSION
+    } catch (_: RuntimeException) {
+        CaptureStartError.SERVICE
+    }
+    rejectPending(error)
+}
 
 internal enum class LiveAudioFeature(
     val service: Class<out Service>, val channel: String, action: String, val notificationId: Int,
@@ -51,17 +81,15 @@ internal enum class LiveAudioFeature(
     fun <T : CaptureLease> start(context: Context, begin: () -> T?, bluetooth: Boolean,
         reject: (T, CaptureStartError) -> Unit, finish: (T) -> Unit) = context.onAudioServiceMain {
         val session = begin() ?: return@onAudioServiceMain
-        val error = when {
-            !microphoneOwnership.acquire(session) -> CaptureStartError.BUSY
-            !context.hasCapturePermissions(bluetooth) -> CaptureStartError.PERMISSION
-            else -> try {
-                context.startForegroundService(intent(context, startAction, session.id))
-                return@onAudioServiceMain
-            } catch (_: Exception) { CaptureStartError.SERVICE }
+        microphoneOwnership.dispatchCapture(
+            session,
+            hasPermission = { context.hasCapturePermissions(bluetooth) },
+            launch = { context.startForegroundService(intent(context, startAction, session.id)) != null },
+            scheduleExpiry = { Handler(Looper.getMainLooper()).postDelayed(it, 10_000) }
+        ) { error ->
+            reject(session, error)
+            finish(session)
         }
-        reject(session, error)
-        if (error != CaptureStartError.BUSY) microphoneOwnership.release(session)
-        finish(session)
     }
 
     fun <T : Any> stop(context: Context, stopSession: () -> T?, finish: (T) -> Unit) = context.onAudioServiceMain {

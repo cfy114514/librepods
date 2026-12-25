@@ -23,6 +23,7 @@ internal class TranslationSessions : CaptureSessions<TranslationSessions.Lease, 
     class Lease internal constructor(override val id: Long, val pair: TranslationPair, val output: TranslationOutput, val address: String?) : CaptureLease {
         @Volatile override var active = true
             internal set
+        internal var clearOnFinish = false
     }
 
     fun begin(pair: TranslationPair, output: TranslationOutput, address: String? = null): Lease? {
@@ -32,16 +33,25 @@ internal class TranslationSessions : CaptureSessions<TranslationSessions.Lease, 
             TranslationState(CapturePhase.STARTING, pair, output, address = target)
         }
     }
-    fun clearTranscript() = updateIdle { it.copy(lines = emptyList(), skipped = 0, partial = "") }
+    @Synchronized fun clearTranscript() {
+        // Leaving the page may race asynchronous service shutdown. Preserve live captions,
+        // but do not surface the old conversation when the user next opens the page.
+        current?.clearOnFinish = true
+        updateIdle { it.withoutTranscript() }
+    }
+    private fun TranslationState.withoutTranscript() = copy(lines = emptyList(), skipped = 0, partial = "")
     fun listening(lease: Lease) = updateActive(lease) { it.copy(phase = CapturePhase.LISTENING) }
     fun partial(lease: Lease, text: String) = updateActive(lease) { it.copy(partial = text.take(1000)) }
-    fun addLine(lease: Lease, line: TranslationLine) = updateActive(lease) {
-        it.copy(partial = "", lines = (it.lines + line).takeLast(12))
+    fun addLine(lease: Lease, line: TranslationLine?, skipped: Boolean = false) = updateActive(lease) {
+        it.copy(
+            partial = "",
+            lines = if (line == null) it.lines else (it.lines + line).takeLast(12),
+            skipped = if (skipped) (it.skipped + 1).coerceAtMost(999) else it.skipped
+        )
     }
     fun translated(lease: Lease, id: Long, text: String) = updateActive(lease) {
         it.copy(lines = it.lines.map { line -> if (line.id == id) line.copy(translated = text.take(4000)) else line })
     }
-    fun skipped(lease: Lease) = updateActive(lease) { it.copy(skipped = (it.skipped + 1).coerceAtMost(999)) }
     fun stop(lease: Lease? = current, error: TranslationError? = null): Lease? =
         stopSession(lease) { session, state ->
             session.active = false
@@ -49,7 +59,8 @@ internal class TranslationSessions : CaptureSessions<TranslationSessions.Lease, 
         }
     fun finish(lease: Lease) = finishSession(lease) {
         lease.active = false
-        it.copy(phase = CapturePhase.IDLE, partial = "", address = null)
+        val state = if (lease.clearOnFinish) it.withoutTranscript() else it
+        state.copy(phase = CapturePhase.IDLE, partial = "", address = null)
     }
 }
 

@@ -19,6 +19,7 @@ import me.kavishdevar.librepods.audio.AudioRelayException
 import me.kavishdevar.librepods.audio.LiveListenController
 import me.kavishdevar.librepods.audio.LiveListenError
 import me.kavishdevar.librepods.audio.LiveListenSessions
+import me.kavishdevar.librepods.audio.discardAndRelease
 import me.kavishdevar.librepods.audio.microphoneOwnership
 import me.kavishdevar.librepods.audio.isRoutedOnlyTo
 import me.kavishdevar.librepods.audio.pcm16Format
@@ -152,9 +153,8 @@ class LiveListenService : LiveAudioService(feature) {
                 runCatching { player?.removeOnRoutingChangedListener(listener) }
             }
             runCatching { recorder?.stop() }
-            runCatching { player?.pause(); player?.flush() }
+            player?.discardAndRelease()
             runCatching { recorder?.release() }
-            runCatching { player?.release() }
             // Release the global lease only after both native audio resources are gone.
             mainHandler.post { finishOnMain(session) }
         }

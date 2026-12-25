@@ -23,18 +23,17 @@ internal class AudioRelay(
 
     fun run() {
         val pcm = ShortArray(chunkSamples)
-        var lastReadAt = nowMillis()
+        var readStartedAt = nowMillis()
         while (active()) {
             if (!routeSafe()) throw AudioRelayException(LiveListenError.ROUTE_CHANGED)
             val count = read(pcm)
             if (!active()) return
             if (count < 0 || count > pcm.size) throw AudioRelayException(LiveListenError.READ_FAILED)
             if (count == 0) {
-                if (nowMillis() - lastReadAt >= stallMillis) throw AudioRelayException(LiveListenError.READ_FAILED)
+                if (nowMillis() - readStartedAt >= stallMillis) throw AudioRelayException(LiveListenError.READ_FAILED)
                 idle()
                 continue
             }
-            lastReadAt = nowMillis()
             val amplification = gain().takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f
             if (amplification != 1f) NativePcmGain.apply(pcm, count, amplification)
             var offset = 0
@@ -51,6 +50,8 @@ internal class AudioRelay(
                     lastWriteAt = nowMillis()
                 }
             }
+            // Time waiting for the output buffer is not a microphone stall.
+            readStartedAt = lastWriteAt
         }
     }
 }

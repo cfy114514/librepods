@@ -43,7 +43,7 @@ internal class TranslationAudioPlayback(private val context: Context) {
                 if (!active()) return
                 if (track.state != AudioTrack.STATE_INITIALIZED || !track.setPreferredDevice(device))
                     throw TranslationException(TranslationError.AUDIO)
-                var queuedSamples = track.startOn(device, 256, ShortArray(256 * reader.channels), active,
+                var queuedSamples = track.startOn(device, reader.startThresholdFrames, ShortArray(256 * reader.channels), active,
                     routeError = { TranslationException(TranslationError.ROUTE_CHANGED) },
                     writeError = { TranslationException(TranslationError.AUDIO) })
                 var ended = false
@@ -63,11 +63,18 @@ internal class TranslationAudioPlayback(private val context: Context) {
                     if (SystemClock.elapsedRealtime() >= drainUntil) throw TranslationException(TranslationError.AUDIO)
                     Thread.sleep(4)
                 }
+            } catch (error: AudioRelayException) {
+                throw TranslationException(error.reason.translationError())
             } finally {
-                runCatching { track.stop() }
-                runCatching { track.flush() }
-                track.release()
+                track.discardAndRelease()
             }
         }
     }
+}
+
+internal fun LiveListenError.translationError() = when (this) {
+    LiveListenError.ROUTE_CHANGED -> TranslationError.ROUTE_CHANGED
+    LiveListenError.PERMISSION -> TranslationError.PERMISSION
+    LiveListenError.NO_HEADPHONES -> TranslationError.NO_HEADPHONES
+    else -> TranslationError.AUDIO
 }

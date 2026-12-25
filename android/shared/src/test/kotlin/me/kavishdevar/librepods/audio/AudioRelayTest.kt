@@ -94,6 +94,18 @@ class AudioRelayTest {
         assertEquals(captured, consumed)
     }
 
+    @Test fun slowPartialWritesDoNotExhaustTheNextMicrophoneReadTimeout() {
+        var now = 0L
+        var reads = 0
+        var active = true
+        AudioRelay(read = { if (++reads == 1) 3 else 0 },
+            write = { _, _, _ -> now += 600; 1 },
+            active = { active }, routeSafe = { true }, gain = { 1f },
+            idle = { active = false }, nowMillis = { now }).run()
+        assertEquals(1800L, now)
+        assertEquals(2, reads)
+    }
+
     @Test fun repeatedZeroReadsYieldAndTimeout() {
         var now = 0L
         var yields = 0
