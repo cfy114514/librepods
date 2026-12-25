@@ -180,6 +180,11 @@ class MaterialOverlayTest {
         val case = compose.onNode(hasContentDescription("13%", substring = true)).assertIsDisplayed()
         assertTrue(right.fetchSemanticsNode().boundsInRoot.bottom <= case.fetchSemanticsNode().boundsInRoot.top)
         compose.onNodeWithText(activity.get().getString(R.string.connect)).assertIsDisplayed()
+        val subtitle = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(activity.get().getString(R.string.not_connected))
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(subtitle) }
+        val layout = subtitle.single()
+        assertFalse(layout.isLineEllipsized(layout.lineCount - 1))
         snapshot("material-cover-rtl")
     }
 

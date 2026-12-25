@@ -116,12 +116,17 @@ internal fun MaterialProximitySummary(
     // Leave drag-to-dismiss in charge when the whole card is visible.
     Column(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DeviceBadge(iconName, Modifier.size(48.dp))
-            DeviceTitle(name, stringResource(if (connected) R.string.island_connected_text else R.string.not_connected), lines = 2)
-            if (showClose) {
-                IconButton(onClick = materialClick(onClose)) {
-                    Icon(LocalIcons.current.Close, stringResource(R.string.hide_prox_card))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = maxWidth - if (showClose) 48.dp else 0.dp
+            // Keep the status readable on a foldable cover display, especially at large font scales.
+            val showBadge = available >= with(LocalDensity.current) { 64.dp + 124.sp.toDp() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showBadge) DeviceBadge(iconName, Modifier.size(48.dp))
+                DeviceTitle(name, stringResource(if (connected) R.string.island_connected_text else R.string.not_connected), lines = 2)
+                if (showClose) {
+                    IconButton(onClick = materialClick(onClose)) {
+                        Icon(LocalIcons.current.Close, stringResource(R.string.hide_prox_card))
+                    }
                 }
             }
         }
