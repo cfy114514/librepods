@@ -30,6 +30,14 @@ class AudioLinksTest {
         scope.runCurrent()
     }
 
+    private fun resume(
+        address: MacAddress,
+        owner: Long,
+        detecting: Boolean = true,
+        disconnectWhenNotWearing: Boolean = true,
+        wearing: Boolean = true
+    ) = links.resumeIfNeeded(address, owner, detecting, disconnectWhenNotWearing, wearing)
+
     @Test fun onlyTheLastProfileDroppingReleasesControlAfterGracePeriod() {
         links.seed(A2DP, listOf(a))
         links.seed(HEADSET, listOf(a))
@@ -86,7 +94,7 @@ class AudioLinksTest {
         links.changed(b, A2DP, STATE_DISCONNECTED)
         waitFor()
         assertEquals(listOf(b to 11L), released)
-        links.unpark(a)
+        assertTrue(resume(a, 10L))
         links.changed(a, A2DP, STATE_CONNECTED)
         links.changed(a, A2DP, STATE_DISCONNECTED)
         waitFor()
@@ -116,5 +124,123 @@ class AudioLinksTest {
         waitFor()
         assertTrue(released.isEmpty())
         assertFalse(links.attached(b))
+    }
+
+    @Test fun lateEmptySnapshotCompletesExpiredCheckForTheOriginalOwnerOnly() {
+        links.seed(A2DP, listOf(a, b))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(b, A2DP, STATE_DISCONNECTED)
+        waitFor(3_001)
+        assertTrue(released.isEmpty())
+        active[b] = 12L
+        links.seed(HEADSET, emptyList())
+        assertEquals(listOf(a to 10L), released)
+        links.seed(HEADSET, emptyList())
+        waitFor()
+        assertEquals(1, released.size)
+    }
+
+    @Test fun lateConnectedSnapshotAndForgetBothCancelExpiredChecks() {
+        links.seed(A2DP, listOf(a, b))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(b, A2DP, STATE_DISCONNECTED)
+        waitFor(10_000)
+        links.forget(b)
+        assertEquals(listOf(a), links.seed(HEADSET, listOf(a, b)))
+        waitFor()
+        assertTrue(links.attached(a))
+        assertFalse(links.attached(b))
+        assertTrue(released.isEmpty())
+    }
+
+    @Test fun aLateSnapshotCannotReviveWorkAfterScopeCancellation() {
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        waitFor()
+        scope.cancel()
+        links.seed(HEADSET, emptyList())
+        assertTrue(released.isEmpty())
+    }
+
+    @Test fun resumingAfterEarRemovalAllowsGraceForRecoveryButNotAnIndefiniteExemption() {
+        links.seed(A2DP, listOf(a, b))
+        links.seed(HEADSET, emptyList())
+        links.park(a, 10L)
+        links.park(b, 11L)
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(b, A2DP, STATE_DISCONNECTED)
+        waitFor(20_000)
+        assertFalse(resume(a, 10L, wearing = false))
+        assertTrue(released.isEmpty())
+        assertTrue(resume(a, 10L))
+        assertTrue(resume(b, 11L))
+        waitFor(2_999)
+        assertFalse(resume(a, 10L))
+        links.changed(b, HEADSET, STATE_CONNECTED)
+        assertTrue(released.isEmpty())
+        waitFor(1)
+        assertEquals(listOf(a to 10L), released)
+    }
+
+    @Test fun disablingEitherSettingRestoresAudioOnceEvenWithoutANewEarReport() {
+        links.seed(A2DP, emptyList())
+        links.seed(HEADSET, emptyList())
+        links.park(a, 10L)
+        links.park(b, 11L)
+        assertTrue(resume(a, 10L, detecting = false, wearing = false))
+        assertFalse(resume(a, 10L, detecting = false, wearing = false))
+        assertTrue(resume(b, 11L, disconnectWhenNotWearing = false, wearing = false))
+        links.changed(a, A2DP, STATE_CONNECTED)
+        links.changed(b, HEADSET, STATE_CONNECTED)
+        waitFor()
+        assertTrue(released.isEmpty())
+    }
+
+    @Test fun staleEarEventsDoNotUnparkOrExemptANewLink() {
+        links.seed(A2DP, emptyList())
+        links.seed(HEADSET, emptyList())
+        active[a] = 12L
+        links.park(a, 12L)
+        assertFalse(resume(a, 10L))
+        links.park(a, 10L)
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        waitFor()
+        assertTrue(released.isEmpty())
+        assertTrue(resume(a, 12L))
+        links.park(a, 10L)
+        waitFor()
+        assertEquals(listOf(a to 12L), released)
+    }
+
+    @Test fun automaticLinkThatOpensAfterTheLastProfileDropsIsRechecked() {
+        active.clear()
+        links.seed(A2DP, listOf(a, b))
+        links.seed(HEADSET, emptyList())
+        // Both requests passed admission. IO has not yet entered CONNECTING.
+        assertTrue(links.attached(a))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(b, A2DP, STATE_DISCONNECTED)
+        waitFor()
+        active[a] = 10L
+        active[b] = 11L
+        links.connectedFromProfile(a, 10L)
+        // b was opened manually or by a call and has no automatic completion.
+        waitFor(2_999)
+        assertTrue(released.isEmpty())
+        waitFor(1)
+        assertEquals(listOf(a to 10L), released)
+    }
+
+    @Test fun automaticCompletionCannotExtendAnEarlierDeadlineOrTargetAReplacement() {
+        links.seed(HEADSET, emptyList())
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(b, A2DP, STATE_DISCONNECTED)
+        waitFor(2_500)
+        active[b] = 12L
+        links.connectedFromProfile(a, 10L)
+        links.connectedFromProfile(b, 11L)
+        waitFor(500)
+        assertEquals(listOf(a to 10L), released)
+        waitFor()
+        assertEquals(1, released.size)
     }
 }

@@ -517,7 +517,7 @@ class LibrePodsService: Service() {
         parent = serviceCoroutineScope,
         restore = ::restoreDevice,
         publish = ::publishDevice,
-        connect = { pair -> requestConnection(pair) { audioLinks.attached(pair.macAddress) } },
+        connect = { pair -> requestConnection(pair, fromProfile = true) },
         retire = ::retireDevice,
         failed = { Log.w(TAG, "Could not restore saved accessory state", it) }
     )
@@ -554,7 +554,11 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun requestConnection(device: Device<*, *, *>, stillWanted: (() -> Boolean)? = null) {
+    private fun requestConnection(
+        device: Device<*, *, *>,
+        fromProfile: Boolean = false,
+        stillWanted: (() -> Boolean)? = null
+    ) {
         if (device !is AppleDevice || device.connectionState.value == ConnectionState.CONNECTED) return
         val generation = device.aacp.sessionId
         serviceCoroutineScope.launch {
@@ -563,10 +567,22 @@ class LibrePodsService: Service() {
                 runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
             // Recheck after the Bluetooth permission and bond lookup. The user may have disabled
             // the rule or another host may have started a call since the original event.
+            if (fromProfile && !withContext(Dispatchers.Main.immediate) {
+                audioLinks.attached(device.macAddress)
+            }) return@launch
             if (stillWanted != null && !withContext(Dispatchers.Main.immediate) { stillWanted() }) return@launch
-            if (devices.value[device.macAddress] !== device) return@launch
-            if (device.connect(generation) && device.settings.value.hrmAlertEnabled) {
-                device.aacp.setHeartRateMonitoring(true, device.aacp.sessionId)
+            if (devices.value[device.macAddress] !== device || !device.connect(generation)) return@launch
+            val connectedSession = device.aacp.sessionId
+            if (device.aacp.linkId != generation) return@launch
+            if (fromProfile) withContext(Dispatchers.Main.immediate) {
+                // The pre-handshake generation is this socket's stable linkId. A late completion
+                // must never start a grace period on a replacement or a manual connection.
+                if (devices.value[device.macAddress] === device) {
+                    audioLinks.connectedFromProfile(device.macAddress, generation)
+                }
+            }
+            if (device.settings.value.hrmAlertEnabled) {
+                device.aacp.setHeartRateMonitoring(true, connectedSession)
             }
         }
     }
@@ -1292,6 +1308,7 @@ class LibrePodsService: Service() {
                 Triple(connection, state, settings)
             }.collect { (connection, state, settings) ->
                 if (devices.value[device.macAddress] !== device) return@collect
+                val link = device.aacp.linkId
                 val current = device.audioOwner().takeIf {
                     connection == ConnectionState.CONNECTED && device.connectionState.value == connection
                 }
@@ -1309,8 +1326,15 @@ class LibrePodsService: Service() {
                     (controls[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.firstOrNull()?.toInt() ?: 1) == 1
                 val next = earPresenceOf(state.componentState)
                 if (!ears && detecting) media.release(device.macAddress)
+                val resumed = audioLinks.resumeIfNeeded(
+                    device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE
+                )
                 if (ears && next != presence) {
-                    processComponentStateChange(device, current, presence, next, settings.disconnectWhenNotWearing)
+                    processComponentStateChange(device, current, link, presence, next, settings.disconnectWhenNotWearing)
+                } else if (resumed) {
+                    // A setting can end the exemption without a new in-ear report.
+                    device.enableAudio()
+                    device.connectA2dp()
                 }
                 detecting = ears
                 presence = next
@@ -1329,6 +1353,7 @@ class LibrePodsService: Service() {
     private fun processComponentStateChange(
         device: AppleDevice,
         owner: AudioOwner,
+        link: Long,
         old: EarPresence,
         new: EarPresence,
         disconnectWhenNotWearing: Boolean
@@ -1336,7 +1361,6 @@ class LibrePodsService: Service() {
         when {
             old == EarPresence.NONE -> {
                 showIsland(device = device, type = IslandType.CONNECTED)
-                audioLinks.unpark(device.macAddress)
                 device.enableAudio()
                 device.connectA2dp()
                 media.inserted(owner)
@@ -1345,7 +1369,7 @@ class LibrePodsService: Service() {
                 if (appDataRepository.settings.value.islandSettings.keepCompactVisible) closeIsland(device)
                 media.removed(owner)
                 if (disconnectWhenNotWearing) {
-                    audioLinks.park(device.macAddress, device.aacp.linkId)
+                    audioLinks.park(device.macAddress, link)
                     device.disableAudio()
                     device.disconnectAudio()
                 }

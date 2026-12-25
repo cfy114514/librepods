@@ -16,6 +16,7 @@ import androidx.annotation.MainThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 
@@ -32,27 +33,45 @@ internal class AudioLinks(
     private val states = mapOf(A2DP to mutableMapOf<MacAddress, Int>(), HEADSET to mutableMapOf())
     private val sampled = mutableSetOf<Int>()
     private val parked = mutableMapOf<MacAddress, Long>()
-    private val checks = mutableMapOf<MacAddress, Job>()
+    // A null timer means grace has elapsed but at least one initial snapshot is outstanding.
+    private class Check(val owner: Long) {
+        var timer: Job? = null
+    }
+    private val checks = mutableMapOf<MacAddress, Check>()
     private var generation = 0L
 
     fun attached(address: MacAddress): Boolean = states.values.any { it[address] == STATE_CONNECTED }
 
     private fun clear(address: MacAddress) {
-        checks.remove(address)?.cancel()
+        checks.remove(address)?.timer?.cancel()
     }
 
     fun park(address: MacAddress, owner: Long) {
         // Ear detection intentionally drops the audio profiles but needs the control
         // socket to observe reinsertion. This exemption ends with that exact session.
+        if (session(address) != owner) return
         parked[address] = owner
         clear(address)
     }
 
-    fun unpark(address: MacAddress) { parked.remove(address) }
+    fun resumeIfNeeded(
+        address: MacAddress,
+        owner: Long,
+        detecting: Boolean,
+        disconnectWhenNotWearing: Boolean,
+        wearing: Boolean
+    ): Boolean {
+        if (detecting && disconnectWhenNotWearing && !wearing) return false
+        if (parked[address] != owner || session(address) != owner || !main.isActive) return false
+        parked.remove(address)
+        // Restoring a profile may fail without a broadcast, e.g. on an unprivileged install.
+        checkAfterGrace(address, owner)
+        return true
+    }
 
     fun forget(address: MacAddress) {
         clear(address)
-        unpark(address)
+        parked.remove(address)
         // Mark this address absent even if a startup snapshot is still in flight.
         states.forEach { (id, peers) ->
             if (id in sampled) peers.remove(address) else peers[address] = STATE_DISCONNECTED
@@ -61,7 +80,7 @@ internal class AudioLinks(
 
     fun reset() {
         generation++
-        checks.values.forEach { it.cancel() }
+        checks.values.forEach { it.timer?.cancel() }
         checks.clear()
         parked.clear()
         sampled.clear()
@@ -76,18 +95,39 @@ internal class AudioLinks(
             else -> return
         }
         clear(address)
-        if (status != STATE_DISCONNECTED || attached(address)) return
-        val owner = session(address) ?: return
-        if (parked[address] == owner) return
-        checks[address] = main.launch {
+        if (status == STATE_DISCONNECTED) session(address)?.let { checkAfterGrace(address, it) }
+    }
+
+    // Only for a connection started by Android's audio profiles. The last profile may have
+    // disappeared between the main-thread admission check and the IO connection attempt.
+    fun connectedFromProfile(address: MacAddress, owner: Long) = checkAfterGrace(address, owner)
+
+    private fun checkAfterGrace(address: MacAddress, owner: Long) {
+        if (!main.isActive || attached(address) || parked[address] == owner || session(address) != owner) return
+        if (checks[address]?.owner == owner) return
+        clear(address)
+        val check = Check(owner)
+        checks[address] = check
+        check.timer = main.launch {
             // A2DP and HFP can bounce separately during calls and codec changes.
             delay(3_000)
-            checks.remove(address)
-            if (session(address) != owner || parked[address] == owner) return@launch
-            val gone = states.all { (id, peers) ->
-                peers[address]?.let { it == STATE_DISCONNECTED } ?: (id in sampled)
-            }
-            if (gone) released(address, owner)
+            check.timer = null
+            finishCheck(address, check)
+        }
+    }
+
+    private fun finishCheck(address: MacAddress, check: Check) {
+        if (checks[address] !== check || check.timer != null) return
+        val owner = check.owner
+        if (!main.isActive || session(address) != owner || parked[address] == owner || attached(address)) {
+            clear(address)
+            return
+        }
+        // Missing is not disconnected until that profile's startup snapshot arrives.
+        if (states.any { (id, peers) -> id !in sampled && address !in peers }) return
+        checks.remove(address)
+        if (states.values.all { (it[address] ?: STATE_DISCONNECTED) == STATE_DISCONNECTED }) {
+            released(address, owner)
         }
     }
 
@@ -97,6 +137,8 @@ internal class AudioLinks(
         // Broadcasts received since binding are newer than the initial profile list.
         val fresh = connected.filter { known.putIfAbsent(it, STATE_CONNECTED) == null }
         known.values.removeAll { it == STATE_DISCONNECTED }
+        fresh.forEach(::clear)
+        checks.toList().forEach { (address, check) -> finishCheck(address, check) }
         return fresh
     }
 
