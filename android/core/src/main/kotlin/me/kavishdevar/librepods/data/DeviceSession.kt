@@ -4,11 +4,23 @@ import android.os.SystemClock
 import kotlinx.coroutines.*
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 import me.kavishdevar.librepods.core.devices.BatteryComponent as Component
 import me.kavishdevar.librepods.core.devices.BatteryStatus as DeviceStatus
+
+/** A missing reading must not turn a known headset into two earbuds and a case. */
+internal fun headsetWidgetReading(model: AirPodsModel, readings: Set<DeviceBattery>): DisplayBattery? {
+    val headset = readings.singleOrNull { it.component == Component.HEADSET && it.isUsable() }
+    if (headset != null) {
+        return DisplayBattery(DisplayBattery.HEADSET, headset.level, headset.status != DeviceStatus.NOT_CHARGING)
+    }
+    val component = AirPodsSpecs.getSpec(model).components.singleOrNull()?.type
+    return if (component == DeviceComponent.HEADSET) DisplayBattery(DisplayBattery.HEADSET) else null
+}
 
 /** One owner per device, independent of the currently visible settings screen. */
 internal class DeviceSession(private val device: AppleDevice) {
@@ -75,9 +87,7 @@ internal class DeviceSession(private val device: AppleDevice) {
                     it.source != me.kavishdevar.librepods.core.devices.BatterySource.AACP)
         }
         // Headsets have a single component and no left/right history slots.
-        readings.singleOrNull { it.component == Component.HEADSET && it.isUsable() }?.let {
-            return listOf(DisplayBattery(DisplayBattery.HEADSET, it.level, it.status != DeviceStatus.NOT_CHARGING))
-        }
+        headsetWidgetReading(device.metadata.value.model, readings)?.let { return listOf(it) }
         return displayBatteries(device.macAddress.value, convert(readings), true, history.snapshot(),
             settings.showBatteryHistory, System.currentTimeMillis(), settings.batteryHistoryDays.coerceIn(1, 30) * 86_400_000L)
     }
