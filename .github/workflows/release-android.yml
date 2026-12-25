@@ -118,11 +118,27 @@ jobs:
       - name: Publish the verified APK
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: '0'
           RELEASE_TAG: ${{ inputs.release_tag }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
         shell: bash
         run: |
           set -euo pipefail
+          # --target only sets the commit for a new tag. A failed lookup must abort.
+          ref="refs/tags/$RELEASE_TAG"
+          refs=$(git -c 'credential.helper=!gh auth git-credential' ls-remote --tags origin "$ref" "$ref^{}")
+          if [[ -n "$refs" ]]; then
+            # Prefer the peeled commit for annotated tags.
+            commit=$(awk -v ref="$ref" '
+              $2 == ref { direct = $1 }
+              $2 == ref "^{}" { peeled = $1 }
+              END { print peeled ? peeled : direct }
+            ' <<< "$refs")
+            if [[ "$commit" != "$SOURCE_SHA" ]]; then
+              echo "::error::Existing tag $RELEASE_TAG does not point to the verified source commit $SOURCE_SHA"
+              exit 1
+            fi
+          fi
           gh release create "$RELEASE_TAG" release-output/*.apk release-output/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease \
             --title "LibrePods $RELEASE_TAG — Android UI and stability preview" \

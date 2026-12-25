@@ -107,7 +107,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace :app:testPlayDebugUnitTest --tests '*BillingArtifactTest*' \
+          ./gradlew --no-daemon --stacktrace :app:testPlayDebugUnitTest --tests 'me.kavishdevar.librepods.billing.*' \
             2>&1 | tee build/ci-play.log
 
       - name: Run JVM and lifecycle regression tests
@@ -162,6 +162,8 @@ jobs:
             2>&1 | tee build/ci-popup-service-window.log
           python3 tests/glass-sheet/run.py \
             2>&1 | tee build/ci-glass-sheet.log
+          python3 tests/card-shape/run.py \
+            2>&1 | tee build/ci-card-shape.log
 
       - name: Run Android Lint
         id: lint
