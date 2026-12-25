@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Özel mod döngüsü (%1$s)</string>
+    <string name="separate_stem_modes_description">En az iki mod seçin. Kulaklık bağlıyken LibrePods bu modlar arasında geçiş yapar. Kulaklıkta kayıtlı ortak listeyi kullanmak için bu seçeneği kapatın.</string>
+</resources>

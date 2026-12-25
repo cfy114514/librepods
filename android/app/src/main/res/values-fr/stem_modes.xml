@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Cycle personnalisé (%1$s)</string>
+    <string name="separate_stem_modes_description">Choisissez au moins deux modes. LibrePods alterne entre eux tant que les écouteurs sont connectés. Désactivez cette option pour utiliser la liste commune enregistrée sur les écouteurs.</string>
+</resources>

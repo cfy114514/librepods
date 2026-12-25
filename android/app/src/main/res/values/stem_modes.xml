@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="separate_stem_modes">Custom cycle for %1$s</string>
     <string name="separate_stem_modes_description">Choose at least two modes. LibrePods switches them while connected. Turn this off to use the shared list stored on the headphones.</string>
 </resources>

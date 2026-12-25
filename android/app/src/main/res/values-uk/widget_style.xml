@@ -1,0 +1,6 @@
+<resources>
+    <string name="material_widgets">Віджети Material 3</string>
+    <string name="material_widgets_description">Використовувати системні кольори для заряду й режимів прослуховування. Хвилясте кільце вказує на заряджання.</string>
+    <string name="widget_charging">Заряджається</string>
+    <string name="widget_anc">ANC</string>
+</resources>

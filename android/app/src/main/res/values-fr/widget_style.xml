@@ -1,0 +1,6 @@
+<resources>
+    <string name="material_widgets">Widgets Material 3</string>
+    <string name="material_widgets_description">Utiliser les couleurs du système pour la batterie et les modes d’écoute. Un anneau ondulé indique que la charge est en cours.</string>
+    <string name="widget_charging">En charge</string>
+    <string name="widget_anc">ANC</string>
+</resources>

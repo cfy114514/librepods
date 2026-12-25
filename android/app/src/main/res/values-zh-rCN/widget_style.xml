@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="material_widgets">Material 3 小组件</string>
     <string name="material_widgets_description">电量和聆听模式小组件跟随系统配色，波浪圆环表示正在充电。</string>
     <string name="widget_charging">正在充电</string>

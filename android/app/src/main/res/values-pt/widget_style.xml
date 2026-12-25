@@ -1,0 +1,6 @@
+<resources>
+    <string name="material_widgets">Widgets do Material 3</string>
+    <string name="material_widgets_description">Usar as cores do sistema para a bateria e os modos de escuta. Um anel ondulado indica que a bateria está carregando.</string>
+    <string name="widget_charging">Carregando</string>
+    <string name="widget_anc">ANC</string>
+</resources>

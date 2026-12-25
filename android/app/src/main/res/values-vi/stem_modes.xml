@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Chu kỳ riêng (%1$s)</string>
+    <string name="separate_stem_modes_description">Chọn ít nhất hai chế độ. Khi tai nghe được kết nối, LibrePods sẽ lần lượt chuyển giữa các chế độ này. Tắt tùy chọn này để dùng danh sách chung lưu trên tai nghe.</string>
+</resources>

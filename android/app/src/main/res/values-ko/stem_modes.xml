@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">전환할 모드 개별 설정(%1$s)</string>
+    <string name="separate_stem_modes_description">모드를 두 개 이상 선택하세요. 연결 중에는 LibrePods가 선택한 모드를 번갈아 적용합니다. 이 설정을 끄면 이어폰에 저장된 공통 목록을 사용합니다.</string>
+</resources>

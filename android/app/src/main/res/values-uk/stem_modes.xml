@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Власний цикл режимів (%1$s)</string>
+    <string name="separate_stem_modes_description">Виберіть щонайменше два режими. Поки навушники під’єднано, LibrePods перемикає ці режими по черзі. Вимкніть цю опцію, щоб використовувати спільний список, збережений у навушниках.</string>
+</resources>

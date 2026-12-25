@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Ciclo personalizado (%1$s)</string>
+    <string name="separate_stem_modes_description">Elige al menos dos modos. LibrePods alterna entre ellos mientras los auriculares están conectados. Desactiva esta opción para usar la lista compartida que guardan los auriculares.</string>
+</resources>

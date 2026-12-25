@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="separate_stem_modes">單獨設定%1$s長按模式</string>
     <string name="separate_stem_modes_description">請至少選擇兩種模式。連線至 LibrePods 時由應用程式切換，關閉後使用耳機儲存的共用清單。</string>
 </resources>

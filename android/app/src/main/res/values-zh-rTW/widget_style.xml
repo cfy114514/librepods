@@ -1,6 +1,6 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="material_widgets">Material 3 小工具</string>
-    <string name="material_widgets_description">電量與聆聽模式小工具跟隨系統配色，波浪圓環表示正在充電。</string>
+    <string name="material_widgets_description">電量與聽覺模式小工具會套用系統配色，波浪狀圓環表示充電中。</string>
     <string name="widget_charging">充電中</string>
     <string name="widget_anc">降噪</string>
 </resources>

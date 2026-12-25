@@ -1,0 +1,6 @@
+<resources>
+    <string name="overlay_material_style">Estilo Material 3</string>
+    <string name="overlay_material_island">Usar as cores do tema e um ícone plano de fones de ouvido nos dois tamanhos.</string>
+    <string name="overlay_material_card">Mostrar os níveis de bateria e o ícone do modelo em um cartão arredondado. Ocultar o vídeo ou a foto.</string>
+    <string name="overlay_charging">Carregando</string>
+</resources>

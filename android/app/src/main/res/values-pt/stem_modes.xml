@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Ciclo personalizado (%1$s)</string>
+    <string name="separate_stem_modes_description">Escolha pelo menos dois modos. O LibrePods alterna entre eles enquanto os fones estão conectados. Desative esta opção para usar a lista compartilhada salva nos fones.</string>
+</resources>

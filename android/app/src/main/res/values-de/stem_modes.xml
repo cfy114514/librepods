@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Eigene Modusfolge (%1$s)</string>
+    <string name="separate_stem_modes_description">Wähle mindestens zwei Modi. LibrePods wechselt bei bestehender Verbindung zwischen ihnen. Deaktiviere diese Option, um die gemeinsame Liste der Kopfhörer zu verwenden.</string>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="overlay_material_style">Material 3 スタイル</string>
+    <string name="overlay_material_island">どちらのサイズでもテーマの色とフラットなヘッドフォンアイコンを使用します。</string>
+    <string name="overlay_material_card">角の丸いカードにバッテリー残量と機種のアイコンを表示し、動画や写真は非表示にします。</string>
+    <string name="overlay_charging">充電中</string>
+</resources>

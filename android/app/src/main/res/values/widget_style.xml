@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="material_widgets">Material 3 widgets</string>
     <string name="material_widgets_description">Use system colours for battery and listening controls. A wavy ring indicates charging.</string>
     <string name="widget_charging">Charging</string>
