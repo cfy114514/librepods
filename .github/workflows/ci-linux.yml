@@ -2,39 +2,57 @@ name: Build LibrePods Linux
 
 on:
   workflow_dispatch:
-#  push:
-#    branches:
-#      - '*'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - '.github/workflows/ci-linux.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'linux/**'
+      - '.github/workflows/ci-linux.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build \
+          sudo apt-get install -y build-essential cmake ninja-build dbus-daemon \
             qt6-base-dev qt6-declarative-dev qt6-svg-dev \
             qt6-tools-dev qt6-tools-dev-tools qt6-connectivity-dev \
             libxkbcommon-dev libpulse-dev libssl-dev pkg-config
 
-      - name: Build project
-        working-directory: linux
+      - name: Build Qt client and tests
         run: |
-          mkdir build
-          cd build
-          cmake .. -G Ninja
-          ninja
-          ctest --output-on-failure
+          command -v dbus-run-session
+          cmake -S linux -B build/linux -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/linux --parallel 2
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Test including isolated D-Bus sessions
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build/linux --no-tests=error --output-on-failure --timeout 90
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: librepods-linux
+          if-no-files-found: error
           path: |
-            linux/build/librepods
-            linux/build/librepods-ctl
+            build/linux/librepods
+            build/linux/librepods-ctl
