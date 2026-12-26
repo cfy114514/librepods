@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.onboarding
 
+import android.Manifest
 import android.app.Application
 import android.graphics.Bitmap
 import android.os.Build
@@ -18,6 +19,9 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import java.io.File
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -25,6 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -83,6 +89,44 @@ class OnboardingUiTest {
         val title = compose.onNodeWithText(activity.getString(R.string.privacy_policy)).assertIsDisplayed()
         assertTrue("Reading column is too wide", title.getUnclippedBoundsInRoot().width <= 660.dp)
         compose.onNodeWithText(activity.getString(R.string.i_agree)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h536dp-hdpi")
+    fun requiredAccessKeepsContinueInReachWithoutGrantingExtras() = checkAccess("large-zh", 1.65f)
+
+    @Test @Config(qualifiers = "w640dp-h268dp-land-night-xhdpi")
+    fun largeTypeAndShortWindowsKeepContinueInReach() = checkAccess("short-dark", 2f)
+
+    @Test @Config(qualifiers = "w393dp-h855dp-xxhdpi")
+    fun requiredAccessHasAPrimaryActionOfItsOwn() = checkAccess("portrait", 1f)
+
+    private fun checkAccess(name: String, fontScale: Float) {
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        app.grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        app.denyPermissions(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_PHONE_STATE)
+        host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = host.get()
+        var advanced = 0
+        activity.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                LibrePodsTheme(design = Design(system = DesignSystem.Material)) {
+                    PermissionsPage({ fail("Unexpected back") }) { advanced++ }
+                }
+            }
+        }
+        compose.waitForIdle()
+        snapshot("permissions-$name")
+        val proceed = compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue))
+        proceed.assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText(activity.getString(R.string.permissions_continue)).assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.permissions_grant_all)).performScrollTo().assertIsDisplayed()
+        snapshot("optional-$name")
+        proceed.assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals(1, advanced)
+            assertNull(shadowOf(activity).lastRequestedPermission)
+            assertNull(shadowOf(activity).nextStartedActivity)
+        }
     }
 
     private fun snapshot(name: String) {
