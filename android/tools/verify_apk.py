@@ -94,6 +94,35 @@ def xml_nodes(dump, name):
         )}
 
 
+def compiled_xml(resources, ref, kind):
+    """Resolve the actual APK path, including R8 renaming and API-specific alternatives."""
+    require(re.fullmatch(r"@0x[\da-fA-F]+", ref or ""), f"Missing {kind} reference")
+    block = re.search(rf"resource {ref[1:]} {kind}/\S+((?:\s+\([^\n]*)+)", resources)
+    paths = re.findall(r"\(file\) (\S+) type=XML", block[1]) if block else []
+    require(paths, f"Missing compiled {kind} XML for {ref}")
+    return paths
+
+
+def check_app_resources(manifest, resources, read_xml):
+    apps = list(xml_nodes(manifest, "application"))
+    require(len(apps) == 1, "Missing application metadata")
+    app = apps[0]
+    for key in ("icon", "roundIcon"):
+        for path in compiled_xml(resources, app.get(key), "mipmap"):
+            icon = read_xml(path)
+            require(len(list(xml_nodes(icon, "adaptive-icon"))) == 1, f"Missing adaptive {key}")
+            for layer in ("background", "foreground", "monochrome"):
+                nodes = list(xml_nodes(icon, layer))
+                require(len(nodes) == 1, f"Missing {key} {layer}")
+                compiled_xml(resources, nodes[0].get("drawable"), "drawable")
+
+    supported = {"en", "de", "es", "fr", "ja", "ko", "pt", "tr", "uk", "vi", "zh-CN", "zh-TW"}
+    for path in compiled_xml(resources, app.get("localeConfig"), "xml"):
+        config = read_xml(path)
+        tags = [node.get("name") for node in xml_nodes(config, "locale")]
+        require(len(tags) == len(set(tags)) and set(tags) == supported, f"Unexpected app languages in {path}: {tags}")
+
+
 def check_listening_shortcut(manifest, resources, read_xml, kind):
     # A launcher takes targetPackage literally, including a compiled @string ID.
     # The preview must resolve within its own application ID, even with R8 file renaming.
@@ -104,7 +133,7 @@ def check_listening_shortcut(manifest, resources, read_xml, kind):
     refs = [node.get("resource") for node in xml_nodes(manifest, "meta-data")
             if node.get("name") == "android.app.shortcuts"]
     require(len(refs) == 1 and re.fullmatch(r"@0x[\da-fA-F]+", refs[0] or ""), "Missing shortcut metadata")
-    files = re.findall(rf"resource {refs[0][1:]} xml/\S+\s+\(\) \(file\) (\S+) type=XML", resources)
+    files = compiled_xml(resources, refs[0], "xml")
     require(len(files) == 1, "Missing compiled shortcut XML")
     shortcuts = read_xml(files[0])
     ids = [node for node in xml_nodes(shortcuts, "shortcut") if node.get("shortcutId") == "toggle_listening_mode"]
@@ -159,7 +188,9 @@ def verify(apk, kind, *, checksums=None, tools=None):
             return subprocess.check_output([tools / "aapt2", "dump", "xmltree", "--file", path, apk], text=True)
 
         resources = subprocess.check_output([tools / "aapt2", "dump", "resources", apk], text=True)
-        check_listening_shortcut(read_xml("AndroidManifest.xml"), resources, read_xml, kind)
+        manifest = read_xml("AndroidManifest.xml")
+        check_listening_shortcut(manifest, resources, read_xml, kind)
+        check_app_resources(manifest, resources, read_xml)
     return version
 
 

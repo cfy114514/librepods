@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_language">Ngôn ngữ ứng dụng</string>
+    <string name="app_language_system">Mặc định của hệ thống</string>
+    <string name="app_language_unavailable">Không thể mở phần cài đặt ngôn ngữ. Hãy thử đổi ngôn ngữ ứng dụng trong phần cài đặt Android.</string>
+</resources>

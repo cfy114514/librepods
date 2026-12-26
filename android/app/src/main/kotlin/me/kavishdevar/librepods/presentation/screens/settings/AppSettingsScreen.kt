@@ -18,7 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens.settings
 
-import me.kavishdevar.librepods.utils.androidSdkLabel
 import android.content.Intent
 import android.os.Build
 import android.os.Process
@@ -45,9 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +62,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeInput
-import java.util.concurrent.TimeUnit
-import kotlin.system.exitProcess
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.components.AppLanguagePreference
 import me.kavishdevar.librepods.presentation.components.common.AppInfoCard
 import me.kavishdevar.librepods.presentation.components.common.DeviceInfoCard
 import me.kavishdevar.librepods.presentation.components.primitives.StyledBottomSheet
@@ -85,6 +83,9 @@ import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.utils.XposedState
+import me.kavishdevar.librepods.utils.androidSdkLabel
+import java.util.concurrent.TimeUnit
+import kotlin.system.exitProcess
 
 @Composable
 fun AppSettingsScreen(
@@ -130,6 +131,9 @@ fun AppSettingsScreen(
             Spacer(modifier = Modifier.height(topPadding))
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            AppLanguagePreference()
+            Spacer(modifier = Modifier.height(16.dp))
 
             if (!state.isPremium && state.state.hasConnectedToAACP) {
                 StyledButton(

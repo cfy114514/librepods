@@ -78,6 +78,11 @@ class OnboardingUiTest : ComposeScreenTest() {
         val height = with(button.fetchSemanticsNode().layoutInfo.density) { measured.height.toPx() }
         assertEquals("Partially hidden call to action", height, visible.height, 1f)
         assertTrue("Offscreen call to action", measured.bottom <= compose.onRoot().getUnclippedBoundsInRoot().bottom)
+        val language = row(R.string.app_language).assertIsDisplayed()
+        val languageNode = language.fetchSemanticsNode()
+        assertEquals(
+            "Language chooser is clipped", languageNode.size.height.toFloat(), languageNode.boundsInRoot.height, 1f
+        )
         button.performScrollTo().assertIsDisplayed().performClick()
         compose.waitForIdle()
         snapshot("policy-$name")

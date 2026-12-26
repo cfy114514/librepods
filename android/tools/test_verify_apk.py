@@ -2,7 +2,7 @@ import struct
 import unittest
 
 from verify_apk import (
-    RELEASE_CERTIFICATE, check_listening_shortcut, check_metadata, check_native_library, check_permissions, check_signer,
+    RELEASE_CERTIFICATE, check_app_resources, check_listening_shortcut, check_metadata, check_native_library, check_permissions, check_signer,
 )
 
 PACKAGE = "package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'"
@@ -64,6 +64,40 @@ class PackageChecks(unittest.TestCase):
             check(f'"{name}"', raw=manifest.replace("false", "true"))
         with self.assertRaisesRegex(ValueError, "compiled"):
             check(f'"{name}"', table=resources.replace("0x7f130001", "0x7f130002"))
+
+    def test_resolve_launcher_layers_and_every_locale_config_after_r8(self):
+        app = """  E: application (line=1)
+    A: android:icon(0x0201)=@0x1
+    A: android:roundIcon(0x0202)=@0x1
+    A: android:localeConfig(0x0203)=@0x3
+"""
+        icon = "E: adaptive-icon (line=1)\n" + "".join(
+            f"  E: {layer} (line=1)\n    A: android:drawable(0x23)=@0x2\n"
+            for layer in ("background", "foreground", "monochrome")
+        )
+        resources = """resource 0x1 mipmap/icon
+  (anydpi) (file) res/a.xml type=XML
+resource 0x2 drawable/layer
+  () (file) res/b.xml type=XML
+resource 0x3 xml/locale_config
+  () (file) res/c.xml type=XML
+  (v35) (file) res/d.xml type=XML
+"""
+        locales = "".join(
+            f'  E: locale (line=2)\n    A: android:name(0x1)="{tag}"\n'
+            for tag in "en de es fr ja ko pt tr uk vi zh-CN zh-TW".split()
+        )
+        pages = {"res/a.xml": icon, "res/c.xml": locales, "res/d.xml": locales}
+        check_app_resources(app, resources, pages.__getitem__)
+        for broken in (
+            {**pages, "res/a.xml": icon.replace("monochrome", "invalid")},
+            {**pages, "res/a.xml": icon.replace("@0x2", "@0x3")},
+            {**pages, "res/c.xml": locales.replace("zh-CN", "zh-TW")},
+            {**pages, "res/d.xml": locales.replace("vi", "en")},
+            {**pages, "res/d.xml": locales * 2},
+        ):
+            with self.assertRaises(ValueError):
+                check_app_resources(app, resources, broken.__getitem__)
 
     def test_sdk_certificate_formats(self):
         for signer in ["Signer #1", "V2 Signer:", "V3.1 Signer:"]:

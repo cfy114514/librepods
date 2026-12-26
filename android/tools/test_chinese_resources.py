@@ -35,6 +35,7 @@ class ChineseResources(unittest.TestCase):
     def test_first_run_and_permission_actions_in_every_locale(self):
         root = ANDROID / "app/src/main/res"
         keys = {
+            "app_language", "app_language_system", "app_language_unavailable",
             "welcome_to_appname", "onboarding_read_privacy", "privacy_policy", "i_agree", "not_supported",
             "permissions", "required_permissions", "optional_permissions", "bluetooth",
             "permission_description_bluetooth", "notifications", "permission_description_notification",

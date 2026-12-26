@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_language">App language</string>
+    <string name="app_language_system">System default</string>
+    <string name="app_language_unavailable">Couldn’t open language settings. Try changing the app language in Android settings.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_language">Мова застосунку</string>
+    <string name="app_language_system">Мова системи</string>
+    <string name="app_language_unavailable">Не вдалося відкрити налаштування мови. Спробуйте змінити мову застосунку в налаштуваннях Android.</string>
+</resources>

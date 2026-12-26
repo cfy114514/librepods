@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -24,12 +25,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.R as CoreR
+import me.kavishdevar.librepods.presentation.components.AppLanguagePreference
 
 @Composable
 internal fun WelcomePage(onReadPolicy: () -> Unit) {
@@ -43,16 +46,16 @@ internal fun WelcomePage(onReadPolicy: () -> Unit) {
         if (landscape && maxHeight < 220.dp + 110.dp * fontScale) {
             // On short windows let both columns scroll together, so the logo
             // never takes all the space available to the action.
+            val height = maxHeight - 16.dp
             val artSize = minOf(154.dp, maxHeight * 0.4f)
             Row(
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Column(Modifier.weight(0.46f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    WelcomeArtwork(artSize)
-                    Spacer(Modifier.height(12.dp))
+                WelcomeStack(Modifier.weight(0.46f), height, artSize, 12.dp) {
                     WelcomeHeading()
+                    AppLanguagePreference(welcome = true)
                 }
                 Column(Modifier.weight(0.54f), horizontalAlignment = Alignment.CenterHorizontally) {
                     WelcomeAction(compact = true, onReadPolicy)
@@ -96,18 +99,45 @@ private fun WelcomeArtwork(size: Dp) {
 
 @Composable
 private fun WelcomeMessage(compact: Boolean, artwork: Dp?, onReadPolicy: () -> Unit) {
-    Column(
-        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (artwork != null) {
-            WelcomeArtwork(artwork)
-            Spacer(Modifier.height(if (compact) 16.dp else 28.dp))
+    BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+        WelcomeStack(
+            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            maxHeight - 16.dp, artwork, if (compact) 16.dp else 28.dp
+        ) {
+            WelcomeHeading()
+            Spacer(Modifier.height(12.dp))
+            WelcomeAction(compact, onReadPolicy)
+            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+            AppLanguagePreference(welcome = true)
         }
-        WelcomeHeading()
-        Spacer(Modifier.height(12.dp))
-        WelcomeAction(compact, onReadPolicy)
+    }
+}
+
+// Measure translated text and actions first. Only the illustration yields space to
+// large type. The enclosing scroll still works if the actions alone exceed the window.
+@Composable
+private fun WelcomeStack(
+    modifier: Modifier, height: Dp, artwork: Dp?, spacing: Dp, content: @Composable ColumnScope.() -> Unit
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+            if (artwork != null) WelcomeArtwork(artwork)
+        }
+    ) { children, constraints ->
+        val text = children.first().measure(constraints.copy(minHeight = 0))
+        val gap = spacing.roundToPx()
+        val room = height.roundToPx() - text.height - gap
+        val art = if (artwork == null || room < 56.dp.roundToPx()) null else {
+            val size = minOf(room, artwork.roundToPx(), text.width)
+            children.last().measure(Constraints.fixed(size, size))
+        }
+        val top = art?.let { it.height + gap } ?: 0
+        layout(text.width, text.height + top) {
+            art?.placeRelative((text.width - art.width) / 2, 0)
+            text.placeRelative(0, top)
+        }
     }
 }
 
