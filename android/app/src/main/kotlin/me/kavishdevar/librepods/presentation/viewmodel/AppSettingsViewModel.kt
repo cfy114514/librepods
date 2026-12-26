@@ -28,13 +28,8 @@ class AppSettingsViewModel(
     private val appDataRepository: AppDataRepository,
 ) : ViewModel() {
 
-    private val xposedRemotePref = XposedRemotePrefProvider.create()
-
-    private val vendorIdHook = MutableStateFlow(
-        xposedRemotePref.getBoolean("vendor_id_hook", false)
-    )
-
-    private var _showResetDialog = MutableStateFlow(false)
+    private val vendorSetting = XposedRemotePrefProvider.vendorSetting
+    private val _showResetDialog = MutableStateFlow(false)
 
     private val appData = combine(
         appDataRepository.state,
@@ -43,26 +38,20 @@ class AppSettingsViewModel(
         Pair(appState, appSettings)
     }
 
-    private val extras = combine(
-        vendorIdHook,
-        LibrePodsAccessibilityService.instance,
-    ) {
-        Pair(vendorIdHook, LibrePodsAccessibilityService.instance)
-    }
-
     val uiState = combine(
         appData,
         BillingManager.provider.isPremium,
-        extras,
+        vendorSetting.displayed,
+        LibrePodsAccessibilityService.instance,
         _showResetDialog
-    ) { (state, settings), isPremium, (vendorIdHook, accessibilityService), _showResetDialog ->
+    ) { (state, settings), isPremium, vendorIdHook, accessibilityService, showReset ->
         AppUiState(
             state = state,
             settings = settings,
             isPremium = isPremium,
-            vendorIdHook = vendorIdHook.value,
-            accessibilityServiceAvailable = accessibilityService.value != null,
-            showResetDialog = _showResetDialog
+            vendorIdHook = vendorIdHook,
+            accessibilityServiceAvailable = accessibilityService != null,
+            showResetDialog = showReset
         )
     }.stateIn(
         viewModelScope,
@@ -71,7 +60,7 @@ class AppSettingsViewModel(
             state = appDataRepository.state.value,
             settings = appDataRepository.settings.value,
             isPremium = BillingManager.provider.isPremium.value,
-            vendorIdHook = vendorIdHook.value,
+            vendorIdHook = vendorSetting.displayed.value,
             accessibilityServiceAvailable = LibrePodsAccessibilityService.instance.value != null,
             showResetDialog = _showResetDialog.value
         )
@@ -86,8 +75,7 @@ class AppSettingsViewModel(
     ) = appDataRepository.updateState(transform)
 
     fun setVendorIdHook(enabled: Boolean) {
-        xposedRemotePref.putBoolean("vendor_id_hook", enabled)
-        vendorIdHook.value = enabled
+        vendorSetting.set(enabled)
     }
 
     fun showResetDialog() {

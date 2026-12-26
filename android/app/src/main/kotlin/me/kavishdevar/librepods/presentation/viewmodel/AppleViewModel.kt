@@ -70,10 +70,8 @@ class AppleViewModel(
 
     val connection get() = device.connectionState
     val connectionNumber get() = device.connectionNumber
-    private fun vendorEnabled() = runCatching {
-        XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false)
-    }.getOrDefault(false)
-    private fun canAccess(handle: ATTHandle) = vendorEnabled() &&
+    private val vendorSetting = XposedRemotePrefProvider.vendorSetting
+    private fun canAccess(handle: ATTHandle) = vendorSetting.readCurrent() &&
         (handle == ATTHandle.HEARING_AID || billingManager.provider.isPremium.value)
 
     val heartRateHistory = heartRateRepository.recent(device.macAddress)
@@ -98,14 +96,15 @@ class AppleViewModel(
     val uiState = combine(
         deviceDetails,
         appData,
-        billingManager.provider.isPremium
-    ) { (state, settings, metadata), (appState, appSettings), isPremium ->
+        billingManager.provider.isPremium,
+        vendorSetting.displayed
+    ) { (state, settings, metadata), (appState, appSettings), isPremium, vendorIdHook ->
         AppleUiState(
             state = state,
             settings = settings,
             metadata = metadata,
             isPremium = isPremium,
-            vendorIdHook = vendorEnabled(),
+            vendorIdHook = vendorIdHook,
             appState = appState,
             appSettings = appSettings
         )
@@ -117,7 +116,9 @@ class AppleViewModel(
             settings = device.settings.value,
             metadata = device.metadata.value,
             isPremium = billingManager.provider.isPremium.value,
-            vendorIdHook = vendorEnabled()
+            vendorIdHook = vendorSetting.displayed.value,
+            appState = appDataRepository.state.value,
+            appSettings = appDataRepository.settings.value
         )
     )
 

@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.billing.BillingProviderFactory
 import me.kavishdevar.librepods.core.utils.GestureFeedback
+import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.LibrePodsDatabase
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
@@ -109,18 +110,25 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     override fun onResume(owner: LifecycleOwner) {
         activeService.value?.observeCalls()
         if (appDataRepository.status.value == LoadStatus.READY) BillingManager.provider.queryPurchases()
-        XposedState.isAvailable = XposedServiceHolder.service != null
-        XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
+        refreshServiceStatus()
+    }
+
+    private fun refreshServiceStatus() {
+        val service = XposedServiceHolder.service
+        val packages = runCatching { service?.scope }.getOrNull().orEmpty()
+        XposedState.isAvailable = service != null
+        XposedState.bluetoothScopeEnabled = "com.google.android.bluetooth" in packages || "com.android.bluetooth" in packages
+        XposedRemotePrefProvider.vendorSetting.refresh()
     }
 
     override fun onServiceBind(service: XposedService) {
         XposedServiceHolder.service = service
-        XposedState.isAvailable = true
-        XposedState.bluetoothScopeEnabled = XposedServiceHolder.service?.scope?.contains("com.google.android.bluetooth") == true || XposedServiceHolder.service?.scope?.contains("com.android.bluetooth") == true
+        refreshServiceStatus()
     }
 
-    override fun onServiceDied(p0: XposedService) {
+    override fun onServiceDied(service: XposedService) {
+        if (XposedServiceHolder.service !== service) return
         XposedServiceHolder.service = null
-        XposedState.isAvailable = false
+        refreshServiceStatus()
     }
 }
