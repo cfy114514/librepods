@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.NavBackStack
 import me.kavishdevar.librepods.LibrePodsApplication
@@ -12,6 +13,7 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
 @Composable
@@ -25,11 +27,14 @@ internal fun AppNavGraph(
     onboardingComplete: () -> Unit = {},
 ) {
     val devices by devicesState
-    val context = LocalContext.current
-
-    val appDataRepository by lazy { (context.applicationContext as LibrePodsApplication).appDataRepository }
-    val recordingRepository by lazy { (context.applicationContext as LibrePodsApplication).recordingRepository }
-    val heartRateRepository by lazy { (context.applicationContext as LibrePodsApplication).heartRateRepository }
+    val application = LocalContext.current.applicationContext as LibrePodsApplication
+    val appDataRepository = application.appDataRepository
+    val models = rememberDeviceModelScope(devices, devicesReady)
+    val createModel = remember(application) {
+        { device: AppleDevice ->
+            AppleViewModel(device, appDataRepository, application.recordingRepository, application.heartRateRepository)
+        }
+    }
 
     ObserveDeviceRoute(backStack, devices, devicesReady)
 
@@ -44,8 +49,8 @@ internal fun AppNavGraph(
                 navigateBack = navigateBack,
                 devices = devices,
                 appDataRepository = appDataRepository,
-                recordingRepository = recordingRepository,
-                heartRateRepository = heartRateRepository,
+                models = models,
+                createModel = createModel,
                 showReleaseNotes = showReleaseNotes,
                 updatesShown = updatesShown,
                 onboardingComplete = onboardingComplete

@@ -1,26 +1,22 @@
 package me.kavishdevar.librepods.presentation.navigation
 
-import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRoute
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.StemShortcutSide
-import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
 import me.kavishdevar.librepods.presentation.screens.PurchaseScreen
@@ -54,6 +50,7 @@ import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
 import me.kavishdevar.librepods.presentation.screens.settings.AppAccessibilitySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.AppSettingsScreen
 import me.kavishdevar.librepods.presentation.screens.settings.BLESettingsScreenRoute
+import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppAppearanceSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppColorSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.HazeSettingsRoute
@@ -68,26 +65,7 @@ import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.presentation.viewmodel.PurchaseViewModel
 import me.kavishdevar.librepods.repository.AppDataRepository
-import me.kavishdevar.librepods.repository.HeartRateRepository
-import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
-
-
-private fun createAppleViewModelFactory(
-    device: AppleDevice,
-    appDataRepository: AppDataRepository,
-    recordingRepository: RecordingRepository,
-    heartRateRepository: HeartRateRepository
-): ViewModelProvider.Factory = viewModelFactory {
-    initializer {
-        AppleViewModel(
-            device = device,
-            appDataRepository = appDataRepository,
-            recordingRepository = recordingRepository,
-            heartRateRepository = heartRateRepository
-        )
-    }
-}
 
 /** A preview page remains composed during a swipe and may still have pending callbacks. */
 internal fun NavBackStack<Screen>.navigateFrom(origin: Screen, target: Screen): Boolean {
@@ -97,15 +75,15 @@ internal fun NavBackStack<Screen>.navigateFrom(origin: Screen, target: Screen): 
 }
 
 @Composable
-fun RenderScreenContent(
+internal fun RenderScreenContent(
     screen: Screen,
     splitPane: Boolean,
     backStack: NavBackStack<Screen>,
     navigateBack: (() -> Unit)?,
     devices: Map<MacAddress, Device<*, *, *>>,
     appDataRepository: AppDataRepository,
-    recordingRepository: RecordingRepository,
-    heartRateRepository: HeartRateRepository,
+    models: DeviceModelScope,
+    createModel: (AppleDevice) -> AppleViewModel,
     showReleaseNotes: Boolean,
     updatesShown: () -> Unit,
     onboardingComplete: () -> Unit
@@ -114,13 +92,6 @@ fun RenderScreenContent(
     fun navigateToPurchase() = navigate(Screen.Purchase)
     fun openReleaseNotes() {
         if (backStack.navigateFrom(screen, Screen.ReleaseNotes) && showReleaseNotes) updatesShown()
-    }
-
-    if (screen is DeviceScreen && devices[screen.macAddress] !is AppleDevice) {
-        StyledScaffold(title = stringResource(R.string.devices), navigateBack = navigateBack) { _, _ ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        }
-        return
     }
 
     when (screen) {
@@ -155,16 +126,167 @@ fun RenderScreenContent(
             )
         }
 
-        is Screen.AppleScreen -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
+        is DeviceScreen -> {
+            val device = devices[screen.macAddress] as? AppleDevice
+            if (device == null) {
+                StyledScaffold(title = stringResource(R.string.devices), navigateBack = navigateBack) { _, _ ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+            } else {
+                RenderDeviceScreen(screen, device, navigateBack, navigate) {
+                    viewModel(viewModelStoreOwner = models.owner(device)) { createModel(device) }
+                }
+            }
+        }
 
+        is Screen.LiveListen -> LiveListenScreen(screen.initialDevice, devices, navigateBack)
+        is Screen.LiveTranslation -> LiveTranslationScreen(screen.initialDevice, devices, navigateBack)
+
+        Screen.Troubleshooting -> TroubleshootingRoute(navigateBack)
+
+        Screen.AppSettings -> {
+            AppSettingsScreen(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack,
+                navigateToPurchase = ::navigateToPurchase,
+                navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
+                navigateToLiveListen = { navigate(Screen.LiveListen()) },
+                navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
+                navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
+                navigateToReleaseNotesScreen = ::openReleaseNotes,
+                navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
+                navigateToAppAppearanceScreen = { navigate(Screen.AppAppearance) },
+                navigateToAppAccessibilityScreen = { navigate(Screen.AppAccessibilitySettings) },
+                navigateToIslandSettingsScreen = { navigate(Screen.IslandSettings) },
+                navigateToProxCardSizeAndPosition = { navigate(Screen.ProxCardSizeAndPosition) },
+                navigateToProxCardCustomize = { navigate(Screen.ProxCardCustomize) }
+            )
+        }
+
+        Screen.OpenSourceLicenses -> OpenSourceLicensesScreen(navigateBack)
+
+        is Screen.Purchase -> {
+            val viewModel: PurchaseViewModel = viewModel()
+            PurchaseScreen(
+                viewModel = viewModel,
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.ReleaseNotes -> ReleaseNotesScreen(navigateBack)
+
+        is Screen.BLESettings -> {
+            BLESettingsScreenRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.AppAccessibilitySettings -> {
+            AppAccessibilitySettingsRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.AppAppearance -> {
+            AppAppearanceSettingsRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack,
+                navigateToAppColorSettingsScreen = { navigate(Screen.AppColorSettings) },
+                navigateToHazeSettingsScreen = { navigate(Screen.HazeSettings) }
+            )
+        }
+
+        Screen.IslandSettings -> {
+            IslandSettingsRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack,
+
+                navigateToExpandedSizeAndPosition = { navigate(Screen.IslandExpandedSizeAndPosition) },
+                navigateToCompactSizeAndPosition = { navigate(Screen.IslandCompactSizeAndPosition) },
+                navigateToExpandedCustomize = { navigate(Screen.IslandExpandedCustomize) },
+                navigateToCompactCustomize = { navigate(Screen.IslandCompactCustomize) }
+            )
+        }
+
+        Screen.IslandCompactCustomize -> {
+            IslandCompactCustomizeRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.IslandCompactSizeAndPosition -> {
+            IslandCompactSizeAndPositionRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.IslandExpandedSizeAndPosition -> {
+            IslandExpandedSizeAndPositionRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.IslandExpandedCustomize -> {
+            IslandExpandedCustomizeRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.AppColorSettings -> {
+            AppColorSettingsRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.HazeSettings -> {
+            HazeSettingsRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.ProxCardSizeAndPosition -> {
+            ProximityCardSizeAndPositionRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+        Screen.ProxCardCustomize -> {
+            ProximityCardCustomizeRoute(
+                viewModel = settingsModel(appDataRepository),
+                navigateBack = navigateBack
+            )
+        }
+
+    }
+}
+
+@Composable
+private fun settingsModel(repository: AppDataRepository): AppSettingsViewModel =
+    viewModel { AppSettingsViewModel(repository) }
+
+@Composable
+private fun RenderDeviceScreen(
+    screen: DeviceScreen,
+    device: AppleDevice,
+    navigateBack: (() -> Unit)?,
+    navigate: (Screen) -> Unit,
+    model: @Composable () -> AppleViewModel
+) {
+    fun navigateToPurchase() = navigate(Screen.Purchase)
+
+    when (screen) {
+        is Screen.AppleScreen -> {
             AppleSettingsRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToRename = { navigate(Screen.Rename(screen.macAddress)) },
                 navigateToHearingProtection = { navigate(Screen.HearingProtection(screen.macAddress)) },
@@ -192,71 +314,23 @@ fun RenderScreenContent(
         }
 
         is Screen.Rename -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             RenameScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
-            )
-        }
-
-        is Screen.LiveListen -> LiveListenScreen(screen.initialDevice, devices, navigateBack)
-        is Screen.LiveTranslation -> LiveTranslationScreen(screen.initialDevice, devices, navigateBack)
-
-        Screen.Troubleshooting -> TroubleshootingRoute(navigateBack)
-
-        Screen.AppSettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-
-            AppSettingsScreen(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack,
-                navigateToPurchase = ::navigateToPurchase,
-                navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
-                navigateToLiveListen = { navigate(Screen.LiveListen()) },
-                navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
-                navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
-                navigateToReleaseNotesScreen = ::openReleaseNotes,
-                navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
-                navigateToAppAppearanceScreen = { navigate(Screen.AppAppearance) },
-                navigateToAppAccessibilityScreen = { navigate(Screen.AppAccessibilitySettings) },
-                navigateToIslandSettingsScreen = { navigate(Screen.IslandSettings) },
-                navigateToProxCardSizeAndPosition = { navigate(Screen.ProxCardSizeAndPosition) },
-                navigateToProxCardCustomize = { navigate(Screen.ProxCardCustomize) }
             )
         }
 
         is Screen.HeadTracking -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             HeadTrackingScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
             )
         }
 
         is Screen.Accessibility -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
-
             AccessibilitySettingsScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase,
                 navigateToTransparencyCustomization = {
@@ -266,28 +340,15 @@ fun RenderScreenContent(
         }
 
         is Screen.TransparencyCustomization -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             TransparencySettingsScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
             )
         }
 
         is Screen.HearingAid -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
-
             HearingAidScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToHearingAidAdjustments = { navigate(Screen.HearingAidAdjustments(screen.macAddress)) },
                 navigateToHearingTest = { navigate(Screen.UpdateHearingTest(screen.macAddress)) }
@@ -295,90 +356,44 @@ fun RenderScreenContent(
         }
 
         is Screen.HearingAidAdjustments -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             HearingAidAdjustmentsScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
             )
         }
 
-        Screen.OpenSourceLicenses -> OpenSourceLicensesScreen(navigateBack)
-
         is Screen.UpdateHearingTest -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             UpdateHearingTestRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
             )
         }
 
         is Screen.VersionInfo -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             VersionScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
         is Screen.HearingProtection -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             HearingProtectionScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
             )
         }
 
-        is Screen.Purchase -> {
-            val viewModel: PurchaseViewModel = viewModel()
-            PurchaseScreen(
-                viewModel = viewModel,
-                navigateBack = navigateBack
-            )
-        }
-
         is Screen.Equalizer -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             EqualizerRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
         is Screen.LongPress -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             LongPress(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 bud = screen.bud,
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase
@@ -386,12 +401,10 @@ fun RenderScreenContent(
         }
 
         is Screen.SleepTimer -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
             SleepTimerRoute(device, navigateBack)
         }
 
         is Screen.CameraControl -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
             if (!device.metadata.collectAsState().value.model.supportsCameraRemote()) return
             CameraControlScreen(
                 settings = device.settings.collectAsState().value,
@@ -401,14 +414,8 @@ fun RenderScreenContent(
         }
 
         is Screen.CallControl -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             CallControlScreen(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 action = screen.action,
                 navigateBack = navigateBack,
                 onCallControlValueChanged = { flipped ->
@@ -421,221 +428,44 @@ fun RenderScreenContent(
         }
 
         is Screen.MicrophoneSettings -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             MicrophoneSettingsRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
-        Screen.ReleaseNotes -> ReleaseNotesScreen(navigateBack)
-
         is Screen.Recording -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             RecordingScreenRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
         is Screen.Debug -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             DebugRoute(
-                viewModel = appleViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        is Screen.BLESettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            BLESettingsScreenRoute(
-                viewModel = appSettingsViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
         is Screen.HeartRate -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             HeartRateRoute(
-                viewModel = appleViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.AppAccessibilitySettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            AppAccessibilitySettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.AppAppearance -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            AppAppearanceSettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack,
-                navigateToAppColorSettingsScreen = { navigate(Screen.AppColorSettings) },
-                navigateToHazeSettingsScreen = { navigate(Screen.HazeSettings) }
-            )
-        }
-
-        Screen.IslandSettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandSettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack,
-
-                navigateToExpandedSizeAndPosition = { navigate(Screen.IslandExpandedSizeAndPosition) },
-                navigateToCompactSizeAndPosition = { navigate(Screen.IslandCompactSizeAndPosition) },
-                navigateToExpandedCustomize = { navigate(Screen.IslandExpandedCustomize) },
-                navigateToCompactCustomize = { navigate(Screen.IslandCompactCustomize) }
-            )
-        }
-
-        Screen.IslandCompactCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandCompactCustomizeRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandCompactSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandCompactSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandExpandedSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            IslandExpandedCustomizeRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.AppColorSettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            AppColorSettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.HazeSettings -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            HazeSettingsRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.ProxCardSizeAndPosition -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            ProximityCardSizeAndPositionRoute(
-                viewModel = appSettingsViewModel,
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.ProxCardCustomize -> {
-            val factory = viewModelFactory {
-                initializer { AppSettingsViewModel(appDataRepository = appDataRepository) }
-            }
-            val appSettingsViewModel: AppSettingsViewModel = viewModel(factory = factory)
-            ProximityCardCustomizeRoute(
-                viewModel = appSettingsViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack
             )
         }
 
         is Screen.OverlaySettings -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             OverlaySettingsRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
                 navigateToAppSettings = { navigate(Screen.AppSettings) }
             )
         }
 
         is Screen.ProxConnectSettings -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
             ProxConnectSettingsRoute(
-                viewModel = appleViewModel,
+                viewModel = model(),
                 navigateBack = navigateBack,
             )
         }
