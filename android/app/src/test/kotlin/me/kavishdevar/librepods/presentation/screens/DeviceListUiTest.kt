@@ -53,6 +53,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
         assertEquals(0, stored.level)
         assertEquals(false, stored.charging)
         row(R.string.battery_history).assertIsDisplayed()
+        row(R.string.not_connected).assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.headphones) + " 0%", substring = true).assertIsDisplayed()
         compose.onNodeWithText("72%", substring = true).assertDoesNotExist()
         snapshot("device-headset-history")
@@ -86,6 +87,19 @@ class DeviceListUiTest : AccessoryScreenTest() {
 
     private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
 
+    @Test fun nearbyBatteriesDoNotImplyAControlConnection() {
+        val nearby = device("Studio", connection = ConnectionState.AVAILABLE, state = AppleState(
+            battery = setOf(charge(BatteryComponent.CASE, 65))
+        ))
+        show(DesignSystem.Material, nearby, fontScale = 1.65f)
+        compose.onNodeWithText("65%", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        row(R.string.nearby_tap_to_connect).assertIsDisplayed()
+        icon(R.string.transparency).assertDoesNotExist()
+        snapshot("devices-nearby")
+        compose.onNodeWithText("Studio").performClick()
+        assertEquals(Triple(nearby, ConnectionState.AVAILABLE, nearby.aacp.sessionId), toggles.single())
+    }
+
     @Test fun awaitingFirstBatteryAndModeAreNotDisconnectedOrNoiseCancelling() {
         val first = device("Office")
         show(DesignSystem.Apple, first)
@@ -107,7 +121,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
             controlStates = mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(3))
         ))
         show(DesignSystem.Apple, original)
-        row(R.string.available).assertIsDisplayed()
+        row(R.string.nearby_tap_to_connect).assertIsDisplayed()
         compose.onNodeWithText("Office").performClick()
         compose.runOnIdle { rows.value = listOf(replacement) }
         compose.onNodeWithText("Office").assertDoesNotExist()

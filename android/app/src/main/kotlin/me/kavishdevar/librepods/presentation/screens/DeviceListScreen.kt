@@ -223,20 +223,17 @@ private fun DeviceRow(
 private fun DeviceRowStatus(state: ConnectionState, row: DeviceRowState, spec: AirPodsSpec) {
     if (row.battery.isNotEmpty() && (state == ConnectionState.AVAILABLE || state == ConnectionState.CONNECTED)) {
         BatterySummary(row.battery, spec)
-    } else {
-        val status = when (state) {
-            ConnectionState.CONNECTING -> R.string.connecting
-            ConnectionState.CONNECTED -> R.string.island_connected_text
-            ConnectionState.AVAILABLE -> R.string.available
-            ConnectionState.DISCONNECTING -> R.string.connection_health_disconnecting
-            ConnectionState.DISCONNECTED -> R.string.not_connected
-        }
-        Text(
-            text = stringResource(status),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (state == ConnectionState.CONNECTED) return
     }
+    // BLE advertisements can carry fresh levels without an active control connection.
+    val status = when (state) {
+        ConnectionState.CONNECTING -> stringResource(R.string.connecting)
+        ConnectionState.CONNECTED -> stringResource(R.string.island_connected_text)
+        ConnectionState.AVAILABLE -> stringResource(R.string.nearby_tap_to_connect)
+        ConnectionState.DISCONNECTING -> stringResource(R.string.connection_health_disconnecting)
+        ConnectionState.DISCONNECTED -> stringResource(R.string.not_connected)
+    }
+    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
