@@ -33,8 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -51,7 +49,6 @@ fun HearingProtectionScreen(
     navigateBack: (() -> Unit)?,
     navigateToPurchase: () -> Unit
 ) {
-    val backdrop = rememberLayerBackdrop()
     val uiState by viewModel.uiState.collectAsState()
 
     val state = uiState.state
@@ -63,14 +60,12 @@ fun HearingProtectionScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.height(topPadding))
             if (!uiState.isPremium) {
                 StyledButton(
                     onClick = navigateToPurchase,
-                    backdrop = rememberLayerBackdrop(),
                     modifier = Modifier.fillMaxWidth(),
                     maxScale = 0.05f,
                     surfaceColor = MaterialTheme.colorScheme.primary

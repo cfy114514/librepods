@@ -134,7 +134,6 @@ fun AppSettingsScreen(
             if (!state.isPremium && state.state.hasConnectedToAACP) {
                 StyledButton(
                     onClick = navigateToPurchase,
-                    backdrop = rememberLayerBackdrop(),
                     modifier = Modifier.fillMaxWidth(),
                     maxScale = 0.05f,
                     surfaceColor = MaterialTheme.colorScheme.primary

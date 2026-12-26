@@ -56,7 +56,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
@@ -65,8 +64,6 @@ import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.utils.inspectDragGestures
-import kotlin.math.abs
-import kotlin.math.tanh
 
 @Composable
 fun StyledIconButton(
@@ -160,16 +157,7 @@ fun StyledIconButton(
                         onClick = materialClick(onClick, enabled)
                     )
                     .graphicsLayer {
-                        // Read pointer movement during drawing. A single spring returns the
-                        // scale and offset to rest without a coroutine for each move event.
-                        val amount = progress.coerceIn(0f, 1.08f)
-                        val extent = size.minDimension.coerceAtLeast(1f)
-                        val x = tanh(offset.x / extent)
-                        val y = tanh(offset.y / extent)
-                        translationX = extent * 0.16f * x * amount
-                        translationY = extent * 0.16f * y * amount
-                        scaleX = lerp(1f, 1.16f + 0.08f * abs(x), amount)
-                        scaleY = lerp(1f, 1.16f + 0.08f * abs(y), amount)
+                        applyPressMotion(progress, offset, expansion = 0.16f, stretch = 0.08f, travel = 0.16f)
                         alpha = if (enabled) 1f else 0.38f
                     }
                     .then(background)

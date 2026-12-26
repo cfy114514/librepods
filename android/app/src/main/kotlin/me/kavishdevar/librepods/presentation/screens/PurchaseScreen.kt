@@ -37,8 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
@@ -59,15 +57,12 @@ fun PurchaseScreen(
 
     val state by viewModel.uiState.collectAsState()
 
-    val backdrop = rememberLayerBackdrop()
-
     StyledScaffold(
         title = stringResource(R.string.unlock_advanced_features),
         navigateBack = navigateBack
     ) { topPadding, bottomPadding ->
         Column(
             modifier = Modifier
-                .layerBackdrop(backdrop)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
         ) {
@@ -171,7 +166,6 @@ fun PurchaseScreen(
                     onClick = {
                         viewModel.purchase(context)
                     },
-                    backdrop = rememberLayerBackdrop(),
                     modifier = Modifier.fillMaxWidth(),
                     maxScale = 0.05f,
                     surfaceColor = MaterialTheme.colorScheme.primary,
@@ -190,7 +184,6 @@ fun PurchaseScreen(
                     onClick = {
                         viewModel.restorePurchases()
                     },
-                    backdrop = rememberLayerBackdrop(),
                     modifier = Modifier.fillMaxWidth(),
                     maxScale = 0.05f,
                     isInteractive = false,

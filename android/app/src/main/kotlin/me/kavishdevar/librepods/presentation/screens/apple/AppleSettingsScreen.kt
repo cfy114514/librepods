@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -498,7 +497,6 @@ fun AppleSettingsScreen(
                     Spacer(modifier = Modifier.height(28.dp))
                     StyledButton(
                         onClick = navigateToPurchase,
-                        backdrop = rememberLayerBackdrop(),
                         modifier = Modifier.fillMaxWidth(),
                         maxScale = 0.05f,
                         surfaceColor = MaterialTheme.colorScheme.primary
@@ -697,7 +695,6 @@ fun AppleSettingsScreen(
             item(key = "disconnect_button") {
                 StyledButton(
                     onClick = disconnect,
-                    backdrop = rememberLayerBackdrop(),
                     isInteractive = false,
                     modifier = Modifier
                         .fillMaxWidth()
