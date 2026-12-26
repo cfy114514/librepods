@@ -1,0 +1,66 @@
+package me.kavishdevar.librepods.presentation
+
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import java.io.File
+import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
+import org.junit.After
+import org.junit.Rule
+import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
+
+/** A real themed tree with an optional font override and opt-in image capture. */
+abstract class ComposeScreenTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    protected lateinit var host: ActivityController<ComponentActivity>
+
+    protected fun render(
+        design: DesignSystem = DesignSystem.Material,
+        fontScale: Float? = null,
+        content: @Composable () -> Unit
+    ) {
+        host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        host.get().setContent {
+            val density = LocalDensity.current
+            val override = fontScale?.let { Density(density.density, it) } ?: density
+            CompositionLocalProvider(LocalDensity provides override) {
+                LibrePodsTheme(design = Design(system = design), content = content)
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    protected fun row(label: Int) = compose.onNodeWithText(host.get().getString(label))
+
+    protected fun snapshot(name: String) = compose.onRoot().saveSnapshot(name)
+
+    @After fun close() {
+        if (::host.isInitialized) host.pause().stop().destroy()
+    }
+}
+
+internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
+    val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
+    val bitmap = captureToImage().asAndroidBitmap()
+    try {
+        val file = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
+        file.parentFile?.mkdirs()
+        file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    } finally {
+        bitmap.recycle()
+    }
+}

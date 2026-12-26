@@ -1,0 +1,12 @@
+<resources>
+    <string name="listening_shortcut_pair" translatable="false">%1$s ↔ %2$s</string>
+    <string name="listening_shortcut_short">Switch mode</string>
+    <string name="listening_shortcut_long">Switch listening mode</string>
+    <string name="listening_shortcut_ambiguous">Wear just one pair to switch modes.</string>
+    <string name="listening_shortcut_unavailable">Listening mode unavailable. Check the connection and try again.</string>
+    <string name="listening_shortcut_requested">Requested %1$s</string>
+    <string name="listening_shortcut_title">Home screen shortcut</string>
+    <string name="listening_shortcut_description">Long press the LibrePods icon and choose “Switch mode”. Each pair of headphones remembers its own modes.</string>
+    <string name="listening_shortcut_pin">Add to home screen</string>
+    <string name="listening_shortcut_pin_unavailable">This launcher could not add the shortcut. Try holding the LibrePods icon.</string>
+</resources>

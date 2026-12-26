@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Đổi chế độ</string>
+    <string name="listening_shortcut_long">Đổi chế độ nghe</string>
+    <string name="listening_shortcut_ambiguous">Chỉ đeo một cặp tai nghe để đổi chế độ.</string>
+    <string name="listening_shortcut_unavailable">Chế độ nghe không khả dụng. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="listening_shortcut_requested">Đã yêu cầu %1$s</string>
+    <string name="listening_shortcut_title">Lối tắt màn hình chính</string>
+    <string name="listening_shortcut_description">Nhấn giữ biểu tượng LibrePods để chuyển giữa hai chế độ. Lựa chọn này chỉ áp dụng cho cặp tai nghe này.</string>
+    <string name="listening_shortcut_pin">Thêm vào màn hình chính</string>
+    <string name="listening_shortcut_pin_unavailable">Không thể thêm lối tắt. Hãy thử nhấn giữ biểu tượng LibrePods.</string>
+</resources>

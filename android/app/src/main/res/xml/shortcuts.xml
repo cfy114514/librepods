@@ -1,13 +1,13 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-<!--    <shortcut-->
-<!--        android:shortcutId="test"-->
-<!--        android:enabled="true"-->
-<!--        android:icon="@drawable/ic_smartphone"-->
-<!--        android:shortcutShortLabel="@string/test">-->
-
-<!--        <intent-->
-<!--            android:action="android.intent.action.VIEW"-->
-<!--            android:targetPackage="me.kavishdevar.librepods"-->
-<!--            android:targetClass="me.kavishdevar.librepods.presentation.activities.TestActivity" />-->
-<!--    </shortcut>-->
+    <shortcut
+        android:shortcutId="toggle_listening_mode"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_listening"
+        android:shortcutShortLabel="@string/listening_shortcut_short"
+        android:shortcutLongLabel="@string/listening_shortcut_long">
+        <intent
+            android:action="me.kavishdevar.librepods.action.TOGGLE_LISTENING_MODE"
+            android:targetPackage="me.kavishdevar.librepods"
+            android:targetClass="me.kavishdevar.librepods.shortcuts.ListeningShortcutActivity" />
+    </shortcut>
 </shortcuts>

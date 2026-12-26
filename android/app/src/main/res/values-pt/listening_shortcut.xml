@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Alternar modo</string>
+    <string name="listening_shortcut_long">Alternar modo de escuta</string>
+    <string name="listening_shortcut_ambiguous">Use apenas um par para trocar de modo.</string>
+    <string name="listening_shortcut_unavailable">Modo de escuta indisponível. Verifique a conexão e tente novamente.</string>
+    <string name="listening_shortcut_requested">Modo solicitado — %1$s</string>
+    <string name="listening_shortcut_title">Atalho da tela inicial</string>
+    <string name="listening_shortcut_description">Mantenha o ícone do LibrePods pressionado para alternar entre dois modos. A escolha só vale para estes fones.</string>
+    <string name="listening_shortcut_pin">Adicionar à tela inicial</string>
+    <string name="listening_shortcut_pin_unavailable">Não foi possível adicionar o atalho. Mantenha o ícone do LibrePods pressionado.</string>
+</resources>

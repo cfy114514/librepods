@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Modus wechseln</string>
+    <string name="listening_shortcut_long">Hörmodus wechseln</string>
+    <string name="listening_shortcut_ambiguous">Trage nur ein Paar, um den Modus zu wechseln.</string>
+    <string name="listening_shortcut_unavailable">Hörmodus nicht verfügbar. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="listening_shortcut_requested">%1$s angefordert</string>
+    <string name="listening_shortcut_title">Startbildschirm-Verknüpfung</string>
+    <string name="listening_shortcut_description">Halte das LibrePods-Symbol gedrückt, um zwischen zwei Modi zu wechseln. Die Auswahl gilt nur für diese Kopfhörer.</string>
+    <string name="listening_shortcut_pin">Zum Startbildschirm hinzufügen</string>
+    <string name="listening_shortcut_pin_unavailable">Die Verknüpfung konnte nicht hinzugefügt werden. Halte das LibrePods-Symbol gedrückt.</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Змінити режим</string>
+    <string name="listening_shortcut_long">Змінити режим прослуховування</string>
+    <string name="listening_shortcut_ambiguous">Для зміни режиму надягніть лише одну пару.</string>
+    <string name="listening_shortcut_unavailable">Режим недоступний. Перевірте з’єднання та повторіть спробу.</string>
+    <string name="listening_shortcut_requested">Запитано режим %1$s</string>
+    <string name="listening_shortcut_title">Ярлик на головному екрані</string>
+    <string name="listening_shortcut_description">Утримуйте значок LibrePods, щоб перемикати два режими. Вибір діє лише для цих навушників.</string>
+    <string name="listening_shortcut_pin">Додати на головний екран</string>
+    <string name="listening_shortcut_pin_unavailable">Не вдалося додати ярлик. Спробуйте утримувати значок LibrePods.</string>
+</resources>

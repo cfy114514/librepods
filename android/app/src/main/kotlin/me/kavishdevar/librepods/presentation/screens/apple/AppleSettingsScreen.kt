@@ -72,7 +72,9 @@ import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.data.availableListeningModes
 import me.kavishdevar.librepods.presentation.components.apple.AboutCard
+import me.kavishdevar.librepods.presentation.components.apple.ListeningShortcutSettings
 import me.kavishdevar.librepods.presentation.components.apple.AudioSettings
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.apple.CallControlSettings
@@ -398,6 +400,15 @@ fun AppleSettingsScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
                         }
+                    }
+                }
+                item(key = "home_listening_shortcut") {
+                    Spacer(Modifier.height(16.dp))
+                    ListeningShortcutSettings(
+                        modes = remember(baseCapabilities) { availableListeningModes(baseCapabilities, allowOff = false) },
+                        selected = settings.listeningShortcut
+                    ) { pair ->
+                        updateSettings { it.copy(listeningShortcut = pair) }
                     }
                 }
             }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">모드 전환</string>
+    <string name="listening_shortcut_long">듣기 모드 전환</string>
+    <string name="listening_shortcut_ambiguous">한 쌍만 착용한 후 모드를 전환하세요.</string>
+    <string name="listening_shortcut_unavailable">듣기 모드를 사용할 수 없습니다. 연결을 확인한 후 다시 시도하세요.</string>
+    <string name="listening_shortcut_requested">%1$s 모드 요청됨</string>
+    <string name="listening_shortcut_title">홈 화면 바로가기</string>
+    <string name="listening_shortcut_description">LibrePods 아이콘을 길게 눌러 두 모드 사이를 전환합니다. 선택한 설정은 이 이어폰에만 적용됩니다.</string>
+    <string name="listening_shortcut_pin">홈 화면에 추가</string>
+    <string name="listening_shortcut_pin_unavailable">바로가기를 추가할 수 없습니다. LibrePods 아이콘을 길게 누르세요.</string>
+</resources>

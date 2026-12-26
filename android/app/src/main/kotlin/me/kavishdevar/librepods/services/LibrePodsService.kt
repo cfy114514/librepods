@@ -213,6 +213,8 @@ class LibrePodsService: Service() {
         requestConnection(pair) { tileAction() == action }
     }
 
+    internal fun toggleFromLauncher() = runListeningShortcut(serviceCoroutineScope)
+
     internal fun cycleListeningMode(target: ListeningTarget) {
         val mode = target.next() ?: return
         serviceCoroutineScope.launch {

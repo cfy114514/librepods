@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Cambiar modo</string>
+    <string name="listening_shortcut_long">Cambiar modo de escucha</string>
+    <string name="listening_shortcut_ambiguous">Usa un solo par para cambiar de modo.</string>
+    <string name="listening_shortcut_unavailable">Modo de escucha no disponible. Comprueba la conexión y vuelve a intentarlo.</string>
+    <string name="listening_shortcut_requested">Se ha solicitado %1$s</string>
+    <string name="listening_shortcut_title">Acceso directo de inicio</string>
+    <string name="listening_shortcut_description">Mantén pulsado el icono de LibrePods para alternar entre dos modos. La selección solo se aplica a estos auriculares.</string>
+    <string name="listening_shortcut_pin">Añadir a la pantalla de inicio</string>
+    <string name="listening_shortcut_pin_unavailable">No se pudo añadir el acceso directo. Mantén pulsado el icono de LibrePods.</string>
+</resources>

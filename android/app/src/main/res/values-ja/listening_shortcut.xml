@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">モード切替</string>
+    <string name="listening_shortcut_long">リスニングモードを切り替える</string>
+    <string name="listening_shortcut_ambiguous">イヤホンを1組だけ装着して切り替えてください。</string>
+    <string name="listening_shortcut_unavailable">リスニングモードを利用できません。接続を確認してからもう一度お試しください。</string>
+    <string name="listening_shortcut_requested">%1$sをリクエストしました</string>
+    <string name="listening_shortcut_title">ホーム画面のショートカット</string>
+    <string name="listening_shortcut_description">LibrePods アイコンを長押しして2つのモードを切り替えます。この選択はこのイヤホンにのみ適用されます。</string>
+    <string name="listening_shortcut_pin">ホーム画面に追加</string>
+    <string name="listening_shortcut_pin_unavailable">追加できませんでした。LibrePods アイコンを長押ししてください。</string>
+</resources>

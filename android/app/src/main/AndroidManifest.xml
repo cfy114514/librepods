@@ -72,6 +72,13 @@
         </receiver>
 
         <activity
+            android:name=".shortcuts.ListeningShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
             android:name=".shortcuts.StemShortcutDispatchActivity"
             android:exported="false"
             android:excludeFromRecents="true"

@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">切換模式</string>
+    <string name="listening_shortcut_long">切換聆聽模式</string>
+    <string name="listening_shortcut_ambiguous">請只戴一副耳機再切換模式。</string>
+    <string name="listening_shortcut_unavailable">聆聽模式暫時無法使用，請檢查連線後再試。</string>
+    <string name="listening_shortcut_requested">已要求切換至%1$s</string>
+    <string name="listening_shortcut_title">主畫面捷徑</string>
+    <string name="listening_shortcut_description">長按 LibrePods 圖示，選擇「切換模式」。每副耳機可單獨設定。</string>
+    <string name="listening_shortcut_pin">加入主畫面</string>
+    <string name="listening_shortcut_pin_unavailable">目前的啟動器無法新增捷徑，請嘗試長按 LibrePods 圖示。</string>
+</resources>

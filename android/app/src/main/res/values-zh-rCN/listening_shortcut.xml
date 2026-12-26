@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">切换模式</string>
+    <string name="listening_shortcut_long">切换聆听模式</string>
+    <string name="listening_shortcut_ambiguous">请只佩戴一副耳机再切换模式。</string>
+    <string name="listening_shortcut_unavailable">聆听模式暂不可用，请检查连接后重试。</string>
+    <string name="listening_shortcut_requested">已请求切换到%1$s</string>
+    <string name="listening_shortcut_title">桌面快捷方式</string>
+    <string name="listening_shortcut_description">长按 LibrePods 图标，选择「切换模式」。每副耳机可单独设置。</string>
+    <string name="listening_shortcut_pin">添加到桌面</string>
+    <string name="listening_shortcut_pin_unavailable">当前桌面无法添加快捷方式，可尝试长按 LibrePods 图标。</string>
+</resources>

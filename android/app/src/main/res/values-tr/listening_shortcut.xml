@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Mod değiştir</string>
+    <string name="listening_shortcut_long">Dinleme modunu değiştir</string>
+    <string name="listening_shortcut_ambiguous">Mod değiştirmek için tek bir çift takın.</string>
+    <string name="listening_shortcut_unavailable">Dinleme modu kullanılamıyor. Bağlantıyı kontrol edip tekrar deneyin.</string>
+    <string name="listening_shortcut_requested">%1$s istendi</string>
+    <string name="listening_shortcut_title">Ana ekran kısayolu</string>
+    <string name="listening_shortcut_description">İki mod arasında geçiş yapmak için LibrePods simgesini basılı tutun. Seçim yalnızca bu kulaklık için geçerlidir.</string>
+    <string name="listening_shortcut_pin">Ana ekrana ekle</string>
+    <string name="listening_shortcut_pin_unavailable">Kısayol eklenemedi. LibrePods simgesini basılı tutun.</string>
+</resources>

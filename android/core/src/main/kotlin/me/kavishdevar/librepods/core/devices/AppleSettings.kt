@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.core.devices
 import androidx.annotation.IntRange
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.data.ListeningShortcut
 import me.kavishdevar.librepods.data.RepeatedPresses
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -38,6 +39,8 @@ data class AppleSettings(
     // Null delegates to the shared on-device mask. Local overrides require a stem event.
     val leftListeningMask: Int? = null,
     val rightListeningMask: Int? = null,
+
+    val listeningShortcut: ListeningShortcut = ListeningShortcut.CANCELLATION_TRANSPARENCY,
 
     val showIslandPopup: Boolean = true, // show_island_popup
     val showBottomSheetPopup: Boolean = true, // show_bottom_sheet_popup
