@@ -55,7 +55,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -109,6 +108,7 @@ import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
+import me.kavishdevar.librepods.presentation.widgets.WidgetUpdates
 import me.kavishdevar.librepods.presentation.widgets.batteryViews
 import me.kavishdevar.librepods.presentation.widgets.phoneReading
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
@@ -243,7 +243,7 @@ class LibrePodsService: Service() {
                 _listeningTargets.update {
                     if (target == null) it - device.macAddress else it + (device.macAddress to target)
                 }
-                updateWidgets()
+                widgetRefresh.request()
                 if (target != null) updateDeviceNotification(device)
             }
         }
@@ -477,7 +477,7 @@ class LibrePodsService: Service() {
             runTimerTask { (application as LibrePodsApplication).sleepTimers.restore() }
         }
         serviceCoroutineScope.launch {
-            for (request in widgetRefresh) {
+            widgetRefresh.collect {
                 try {
                     renderWidgets()
                 } catch (e: Exception) {
@@ -798,7 +798,7 @@ class LibrePodsService: Service() {
                 intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
             if (sample != last) {
                 last = sample
-                updateWidgets()
+                widgetRefresh.request()
             }
         }
     }
@@ -943,7 +943,7 @@ class LibrePodsService: Service() {
                         showIsland(device)
                     }
                 }
-                updateWidgets()
+                widgetRefresh.request()
 
                 if (previousConnectionState != state) updateDeviceNotification(device)
 
@@ -959,7 +959,7 @@ class LibrePodsService: Service() {
     }
 
     private fun observeAppSettings() {
-        serviceCoroutineScope.launch { BillingManager.provider.isPremium.collect { updateWidgets() } }
+        serviceCoroutineScope.launch { BillingManager.provider.isPremium.collect { widgetRefresh.request() } }
         serviceCoroutineScope.launch {
             appDataRepository.settings.map { it.bleOptions() }
                 .distinctUntilChanged()
@@ -968,7 +968,7 @@ class LibrePodsService: Service() {
     }
 
     private fun CoroutineScope.observeAppleState(device: AppleDevice) {
-        launch { device.aacp.historyChanges.collect { updateWidgets() } }
+        launch { device.aacp.historyChanges.collect { widgetRefresh.request() } }
         launch {
             appDataRepository.settings.map { it.debugMode }.distinctUntilChanged()
                 .collect(device.aacp::setPacketTracing)
@@ -1001,7 +1001,7 @@ class LibrePodsService: Service() {
 
                 val batteryChanged = !state.battery.hasSameState(previousState.battery)
                 if (batteryChanged) {
-                    updateWidgets()
+                    widgetRefresh.request()
                     withContext(Dispatchers.Main.immediate) {
                         if (device.connectionState.value == ConnectionState.CONNECTED) showIsland(device)
                         if (islandOwner === device && islandWindow.isVisible) {
@@ -1045,7 +1045,7 @@ class LibrePodsService: Service() {
 
                     if (!settings.showIslandPopup) withContext(Dispatchers.Main.immediate) { closeIsland(device) }
                     if (settings.showBatteryHistory != previousSettings.showBatteryHistory ||
-                        settings.batteryHistoryDays != previousSettings.batteryHistoryDays) updateWidgets()
+                        settings.batteryHistoryDays != previousSettings.batteryHistoryDays) widgetRefresh.request()
                 }
                 previousSettings = settings
             }
@@ -1314,33 +1314,32 @@ class LibrePodsService: Service() {
         updateWidgets()
     }
 
-    private val widgetRefresh = Channel<Unit>(Channel.CONFLATED)
+    private val widgetRefresh = WidgetUpdates()
 
-    fun updateWidgets() {
-        widgetRefresh.trySend(Unit)
-    }
+    /** Launcher restores, explicit redraws and configuration changes bypass the previous frame. */
+    fun updateWidgets() = widgetRefresh.request(force = true)
 
     private suspend fun renderWidgets() {
         val manager = AppWidgetManager.getInstance(this)
         val ids = manager.getAppWidgetIds(ComponentName(this, BatteryWidget::class.java))
         val controlIds = manager.getAppWidgetIds(ComponentName(this, NoiseControlWidget::class.java))
-        if (ids.isEmpty() && controlIds.isEmpty()) return
+        if (ids.isEmpty() && controlIds.isEmpty()) return widgetRefresh.clear()
         val configs = widgetConfigRepository.configs().associateBy { it.appWidgetId }
         val targets = listeningTargets.value
         val material = BatteryWidget.materialEnabled(this)
-        for (id in controlIds) {
-            val target = configs[id]?.let { targets[it.macAddress] }
+        widgetRefresh.listening(controlIds, { id -> configs[id]?.let { targets[it.macAddress] } }) { id, target ->
             manager.updateAppWidget(id, NoiseControlWidget.views(this, id, target, material))
         }
-        if (ids.isEmpty()) return
+        if (ids.isEmpty()) return widgetRefresh.clearBatteries()
         val candidates = devices.value.values.filterIsInstance<AppleDevice>().map {
             WidgetDevice(it.macAddress.value, it.connectionState.value == ConnectionState.CONNECTED, it.aacp.widgetReadings())
         }
         val phone = if (BillingManager.provider.isPremium.value && BatteryWidget.phoneEnabled(this))
             phoneReading(this) else null
-        for (id in ids) {
-            val readings = candidates.widgetTarget(configs[id]?.macAddress?.value)?.readings.orEmpty()
-            manager.updateAppWidget(id, batteryViews(this, readings, phone, material))
+        widgetRefresh.battery(ids, phone, { id ->
+            candidates.widgetTarget(configs[id]?.macAddress?.value)?.readings.orEmpty()
+        }) { group, readings ->
+            manager.updateAppWidget(group, batteryViews(this, readings, phone, material))
         }
     }
 
