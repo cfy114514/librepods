@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Perfiles por situación</string>
-    <string name="scene_presets_description">Concentración, viajes y conversaciones</string>
     <string name="scene_close">Cerrar</string>
     <string name="scene_manual_explanation">Elige un grupo, revisa los ajustes y pulsa Aplicar. Los perfiles solo se aplican cuando pulsas el botón. Los ajustes se mantienen hasta que vuelvas a cambiarlos.</string>
     <string name="scene_firmware_explanation">Las opciones dependen del modelo de tus AirPods. Es posible que el firmware no acepte todos los cambios o no informe de ellos. Los ajustes excluidos no se modifican.</string>

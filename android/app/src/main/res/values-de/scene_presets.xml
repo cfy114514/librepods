@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Szenenprofile</string>
-    <string name="scene_presets_description">Konzentration, Reisen und Gespräche</string>
     <string name="scene_close">Schließen</string>
     <string name="scene_manual_explanation">Wähle eine Gruppe, prüfe die Einstellungen und tippe auf Anwenden. Profile werden nur durch Antippen angewendet. Die Einstellungen bleiben bestehen, bis du sie erneut änderst.</string>
     <string name="scene_firmware_explanation">Die Optionen richten sich nach deinem AirPods-Modell. Die Firmware akzeptiert oder meldet möglicherweise nicht jede Änderung. Nicht enthaltene Einstellungen bleiben unverändert.</string>

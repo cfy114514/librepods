@@ -2,5 +2,4 @@
     <string name="overlay_material_style">Material 3 stili</string>
     <string name="overlay_material_island">Her iki boyutta da tema renklerini ve düz bir kulaklık simgesini kullan.</string>
     <string name="overlay_material_card">Pil düzeylerini ve model simgesini yuvarlatılmış bir kartta göster. Video veya fotoğrafı gizle.</string>
-    <string name="overlay_charging">Şarj oluyor</string>
 </resources>

@@ -16,8 +16,6 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.presentation.components.apple
 
 import androidx.compose.runtime.Composable
@@ -26,7 +24,6 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Composable
 fun ConnectionSettings(
@@ -65,53 +62,4 @@ fun ConnectionSettings(
             onClick = navigateToProxConnectSettings
         )
     }
-
-//    StyledList(title = stringResource(R.string.takeover_airpods_state)) {
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_disconnected),
-//            description = stringResource(R.string.takeover_disconnected_desc),
-//            checked = takeoverWhenDisconnected,
-//            onCheckedChange = onTakeoverWhenDisconnectedChanged,
-//            enabled = isPremium
-//        )
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_idle),
-//            description = stringResource(R.string.takeover_idle_desc),
-//            checked = takeoverWhenIdle,
-//            onCheckedChange = onTakeoverWhenIdleChanged,
-//            enabled = isPremium
-//        )
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_music),
-//            description = stringResource(R.string.takeover_music_desc),
-//            checked = takeoverWhenMusic,
-//            onCheckedChange = onTakeoverWhenMusicChanged,
-//            enabled = isPremium
-//        )
-//
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_call),
-//            description = stringResource(R.string.takeover_call_desc),
-//            checked = takeoverWhenCall,
-//            onCheckedChange = onTakeoverWhenCallChanged,
-//            enabled = isPremium
-//        )
-//    }
-//
-//    StyledList(title = stringResource(R.string.takeover_phone_state)) {
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_ringing_call),
-//            description = stringResource(R.string.takeover_ringing_call_desc),
-//            checked = takeoverWhenRingingCall,
-//            onCheckedChange = onTakeoverWhenRingingCallChanged,
-//            enabled = isPremium
-//        )
-//        StyledToggle(
-//            label = stringResource(R.string.takeover_media_start),
-//            description = stringResource(R.string.takeover_media_start_desc),
-//            checked = takeoverWhenMediaStart,
-//            onCheckedChange = onTakeoverWhenMediaStartChanged,
-//            enabled = isPremium
-//        )
-//    }
 }

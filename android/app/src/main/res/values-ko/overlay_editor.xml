@@ -37,7 +37,6 @@
     <string name="monochrome">단색</string>
     <string name="not_available">사용할 수 없음</string>
     <string name="open_something">%s 열기</string>
-    <string name="press_and_hold">길게 누르기</string>
     <string name="reset_island_settings">아일랜드 설정 초기화</string>
     <string name="ring">링</string>
     <string name="tap_to_expand">탭하여 펼치기</string>

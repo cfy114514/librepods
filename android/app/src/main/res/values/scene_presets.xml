@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="scene_presets_title">Scene presets</string>
-    <string name="scene_presets_description">Focus, travel, and conversations</string>
     <string name="scene_close">Close</string>
     <string name="scene_manual_explanation">Choose a group, review the settings, then tap Apply. Presets run only when you tap. Settings stay changed until you change them again.</string>
     <string name="scene_firmware_explanation">Options are based on your AirPods model. Firmware may not accept or report every change. Omitted settings stay unchanged.</string>

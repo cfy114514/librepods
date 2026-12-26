@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Préréglages par situation</string>
-    <string name="scene_presets_description">Concentration, déplacements et conversations</string>
     <string name="scene_close">Fermer</string>
     <string name="scene_manual_explanation">Choisissez un groupe, vérifiez les réglages, puis appuyez sur Appliquer. Les préréglages ne sont appliqués que lorsque vous appuyez sur ce bouton. Les réglages restent modifiés jusqu’à ce que vous les changiez à nouveau.</string>
     <string name="scene_firmware_explanation">Les options dépendent du modèle de vos AirPods. Le micrologiciel peut ne pas accepter ou signaler chaque modification. Les réglages exclus restent inchangés.</string>

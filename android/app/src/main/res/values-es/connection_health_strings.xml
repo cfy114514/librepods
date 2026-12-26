@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">Estado de la conexión</string>
-    <string name="connection_health_open">Comprobar la conexión</string>
     <string name="connection_health_scope">Para los AirPods seleccionados. Las conexiones de los perfiles no confirman la salida actual de multimedia o llamadas.</string>
     <string name="connection_health_media">Audio multimedia (A2DP)</string>
     <string name="connection_health_calls">Audio de llamadas (HEADSET)</string>

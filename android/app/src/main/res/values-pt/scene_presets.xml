@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Predefinições de cenário</string>
-    <string name="scene_presets_description">Foco, viagens e conversas</string>
     <string name="scene_close">Fechar</string>
     <string name="scene_manual_explanation">Escolha um grupo, confira as configurações e toque em Aplicar. As predefinições só são aplicadas quando você toca no botão. As configurações permanecem alteradas até que você as mude novamente.</string>
     <string name="scene_firmware_explanation">As opções dependem do modelo dos seus AirPods. O firmware pode não aceitar ou informar todas as alterações. As configurações não incluídas permanecem inalteradas.</string>

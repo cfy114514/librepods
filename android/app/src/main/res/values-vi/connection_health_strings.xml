@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">Trạng thái kết nối</string>
-    <string name="connection_health_open">Kiểm tra kết nối</string>
     <string name="connection_health_scope">Dành cho AirPods đã chọn. Kết nối cấu hình không xác nhận đầu ra âm thanh phương tiện hoặc cuộc gọi hiện tại.</string>
     <string name="connection_health_media">Âm thanh phương tiện (A2DP)</string>
     <string name="connection_health_calls">Âm thanh cuộc gọi (HEADSET)</string>

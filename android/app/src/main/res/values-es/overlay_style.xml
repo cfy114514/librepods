@@ -2,5 +2,4 @@
     <string name="overlay_material_style">Estilo Material 3</string>
     <string name="overlay_material_island">Usar los colores del tema y un icono plano de auriculares en ambos tamaños.</string>
     <string name="overlay_material_card">Mostrar los niveles de batería y el icono del modelo en una tarjeta redondeada. Ocultar el vídeo o la foto.</string>
-    <string name="overlay_charging">Cargando</string>
 </resources>

@@ -2,5 +2,4 @@
     <string name="overlay_material_style">Стиль Material 3</string>
     <string name="overlay_material_island">Використовувати кольори теми й плоский значок навушників для обох розмірів.</string>
     <string name="overlay_material_card">Показувати рівні заряду та значок моделі на картці із заокругленими кутами. Приховати відео або фото.</string>
-    <string name="overlay_charging">Заряджається</string>
 </resources>

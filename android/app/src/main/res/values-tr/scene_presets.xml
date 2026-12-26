@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Senaryo ön ayarları</string>
-    <string name="scene_presets_description">Odaklanma, yolculuk ve konuşmalar</string>
     <string name="scene_close">Kapat</string>
     <string name="scene_manual_explanation">Bir grup seçin, ayarları gözden geçirin ve Uygula düğmesine dokunun. Ön ayarlar yalnızca dokunduğunuzda uygulanır. Ayarlar, siz yeniden değiştirene kadar aynı kalır.</string>
     <string name="scene_firmware_explanation">Seçenekler AirPods modelinize göre sunulur. Aygıt yazılımı her değişikliği kabul etmeyebilir veya bildirmeyebilir. Dahil edilmeyen ayarlar değişmeden kalır.</string>

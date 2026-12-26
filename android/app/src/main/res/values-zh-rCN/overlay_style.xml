@@ -2,5 +2,4 @@
     <string name="overlay_material_style">Material 3 风格</string>
     <string name="overlay_material_island">展开和紧凑视图均使用主题配色和扁平耳机图标。</string>
     <string name="overlay_material_card">在圆角卡片上显示电量，使用对应型号的图标替代视频或照片。</string>
-    <string name="overlay_charging">正在充电</string>
 </resources>

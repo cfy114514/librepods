@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Профілі для ситуацій</string>
-    <string name="scene_presets_description">Зосередження, подорожі та розмови</string>
     <string name="scene_close">Закрити</string>
     <string name="scene_manual_explanation">Виберіть групу, перегляньте налаштування та натисніть «Застосувати». Профілі застосовуються лише після натискання. Налаштування зберігаються, доки ви не зміните їх знову.</string>
     <string name="scene_firmware_explanation">Доступні параметри залежать від моделі AirPods. Прошивка може не приймати деякі зміни або не повідомляти про них. Налаштування, не включені до профілю, залишаються без змін.</string>

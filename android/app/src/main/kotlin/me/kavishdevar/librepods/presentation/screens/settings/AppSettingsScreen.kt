@@ -375,73 +375,8 @@ fun AppSettingsScreen(
                 onClick = viewModel::showResetDialog,
             )
 
-
             Spacer(modifier = Modifier.height(bottomPadding))
 
-//        if (state.showCameraDialog) {
-//            AlertDialog(onDismissRequest = { viewModel.setShowCameraDialog(false) }, title = {
-//                Text(
-//                    stringResource(R.string.set_custom_camera_package),
-//                    style = MaterialTheme.typography.titleSmall,
-//                )
-//            }, text = {
-//                Column {
-//                    Text(
-//                        stringResource(R.string.enter_custom_camera_package),
-//                        style = MaterialTheme.typography.bodyMedium,
-//                        modifier = Modifier.padding(bottom = 8.dp)
-//                    )
-//
-//                    OutlinedTextField(
-//                        value = state.cameraPackageValue,
-//                        onValueChange = {
-//                            viewModel.setCameraPackageValue(it)
-//                            viewModel.setCameraPackageError(null)
-//                        },
-//                        modifier = Modifier.fillMaxWidth(),
-//                        isError = state.cameraPackageError != null,
-//                        keyboardOptions = KeyboardOptions(
-//                            keyboardType = KeyboardType.Ascii,
-//                            capitalization = KeyboardCapitalization.None
-//                        ),
-//                        colors = OutlinedTextFieldDefaults.colors(
-//                            focusedBorderColor = if (isDarkTheme) Color(0xFF007AFF) else Color(
-//                                0xFF3C6DF5
-//                            ),
-//                            unfocusedBorderColor = if (isDarkTheme) Color.Gray else Color.LightGray
-//                        ),
-//                        supportingText = {
-//                            if (state.cameraPackageError != null) {
-//                                Text(
-//                                    state.cameraPackageError ?: "",
-//                                    color = MaterialTheme.colorScheme.error
-//                                )
-//                            }
-//                        },
-//                        label = { Text(stringResource(R.string.custom_camera_package)) })
-//                }
-//            }, confirmButton = {
-//                val successText = stringResource(R.string.custom_camera_package_set_success)
-//                TextButton(
-//                    onClick = {
-//                        viewModel.saveCameraPackage()
-//                        Toast.makeText(context, successText, Toast.LENGTH_SHORT).show()
-//                    }) {
-//                    Text(
-//                        "Save",
-//                        style = MaterialTheme.typography.labelMedium
-//                    )
-//                }
-//            }, dismissButton = {
-//                TextButton(
-//                    onClick = { viewModel.setShowCameraDialog(false) }) {
-//                    Text(
-//                        "Cancel",
-//                        style = MaterialTheme.typography.labelMedium
-//                    )
-//                }
-//            })
-//        }
         }
     }
 

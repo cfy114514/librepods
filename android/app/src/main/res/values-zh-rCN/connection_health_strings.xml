@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">连接状态</string>
-    <string name="connection_health_open">检查连接状态</string>
     <string name="connection_health_scope">仅针对所选 AirPods。音频配置文件的连接状态不能确认当前媒体或通话的输出设备。</string>
     <string name="connection_health_media">媒体音频（A2DP）</string>
     <string name="connection_health_calls">通话音频（HEADSET）</string>

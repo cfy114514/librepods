@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">Bağlantı durumu</string>
-    <string name="connection_health_open">Bağlantıyı denetle</string>
     <string name="connection_health_scope">Seçili AirPods için. Profil bağlantıları, geçerli medya veya arama ses çıkışını doğrulamaz.</string>
     <string name="connection_health_media">Medya sesi (A2DP)</string>
     <string name="connection_health_calls">Arama sesi (HEADSET)</string>

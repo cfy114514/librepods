@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">Стан з’єднання</string>
-    <string name="connection_health_open">Перевірити з’єднання</string>
     <string name="connection_health_scope">Для вибраних AirPods. З’єднання профілів не підтверджують поточний вихід звуку медіа чи викликів.</string>
     <string name="connection_health_media">Звук медіа (A2DP)</string>
     <string name="connection_health_calls">Звук викликів (HEADSET)</string>

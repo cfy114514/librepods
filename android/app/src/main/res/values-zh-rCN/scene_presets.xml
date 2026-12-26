@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">场景预设</string>
-    <string name="scene_presets_description">专注、出行与交谈</string>
     <string name="scene_close">关闭</string>
     <string name="scene_manual_explanation">选择分组，查看设置后点击应用。预设仅在点击时执行；设置会保持，直到你再次更改。</string>
     <string name="scene_firmware_explanation">选项依据 AirPods 型号提供。固件可能不接受或不回报某些更改。未包含的设置保持不变。</string>

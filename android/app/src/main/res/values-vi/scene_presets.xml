@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scene_presets_title">Cấu hình theo tình huống</string>
-    <string name="scene_presets_description">Tập trung, di chuyển và trò chuyện</string>
     <string name="scene_close">Đóng</string>
     <string name="scene_manual_explanation">Chọn một nhóm, kiểm tra các thiết lập rồi nhấn Áp dụng. Cấu hình chỉ được áp dụng khi bạn nhấn nút. Các thiết lập sẽ được giữ cho đến khi bạn thay đổi lại.</string>
     <string name="scene_firmware_explanation">Các tùy chọn dựa trên mẫu AirPods của bạn. Phần mềm cơ sở có thể không chấp nhận hoặc không phản hồi mọi thay đổi. Các thiết lập không được đưa vào cấu hình sẽ giữ nguyên.</string>

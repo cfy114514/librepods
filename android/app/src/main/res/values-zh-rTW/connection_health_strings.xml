@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">連線狀態</string>
-    <string name="connection_health_open">檢查連線狀態</string>
     <string name="connection_health_scope">僅針對所選 AirPods。音訊設定檔的連線狀態無法確認目前媒體或通話的輸出裝置。</string>
     <string name="connection_health_media">媒體音訊（A2DP）</string>
     <string name="connection_health_calls">通話音訊（HEADSET）</string>
