@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.data
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -25,31 +26,45 @@ class AndroidStemShortcuts(private val context: Context) {
             )
         }
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packages.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
-            .mapNotNull { match ->
-                val info = match.activityInfo ?: return@mapNotNull null
-                val target = StemShortcutTarget.App(info.packageName)
-                if (intentFor(target) == null) return@mapNotNull null
-                val label = try { info.applicationInfo.loadLabel(packages).toString() }
-                catch (_: RuntimeException) { info.packageName }
-                StemShortcutOption(target, label, info.packageName)
-            }.distinctBy { it.target }.sortedBy { it.label.lowercase() }
+        // ResolveInfo already includes the launcher activity and its application.
+        // Re-resolve only the chosen package at selection and again at launch.
+        val matches = packages.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+        val seen = HashSet<String>(matches.size)
+        val apps = ArrayList<StemShortcutOption>(matches.size)
+        for (match in matches) {
+            val info = match.activityInfo ?: continue
+            val name = info.packageName ?: continue
+            if (name in seen || !usable(info) || info.applicationInfo.packageName != name) continue
+            seen.add(name)
+            val target = StemShortcutTarget.App(name)
+            if (StemShortcutCodec.encode(target) == null) continue
+            apps += StemShortcutOption(target, label(info.applicationInfo, name), name)
+        }
+        apps.sortWith(compareBy<StemShortcutOption, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
+            .thenBy { it.detail })
         return actions + apps
     }
+
+    private fun label(app: ApplicationInfo, fallback: String): String = try {
+        app.loadLabel(packages).toString().lineSequence().first().trim().ifBlank { fallback }
+    } catch (_: RuntimeException) {
+        fallback
+    }
+
+    fun isAvailable(target: StemShortcutTarget): Boolean = intentFor(target) != null
 
     fun describe(target: StemShortcutTarget): StemShortcutDescription {
         val label = when (target) {
             is StemShortcutTarget.SystemAction -> actionLabel(target.action)
             is StemShortcutTarget.App -> try {
-                packages.getApplicationInfo(target.packageName, PackageManager.ApplicationInfoFlags.of(0))
-                    .loadLabel(packages).toString()
+                label(packages.getApplicationInfo(target.packageName, PackageManager.ApplicationInfoFlags.of(0)), target.packageName)
             } catch (_: PackageManager.NameNotFoundException) {
                 target.packageName
             } catch (_: RuntimeException) {
                 target.packageName
             }
         }
-        return StemShortcutDescription(label, intentFor(target) != null)
+        return StemShortcutDescription(label, isAvailable(target))
     }
 
     private fun actionLabel(action: SupportedStemShortcut) = context.getString(when (action) {
@@ -95,10 +110,12 @@ class AndroidStemShortcuts(private val context: Context) {
     private fun availableIntent(intent: Intent): Intent? {
         val info = packages.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             ?.activityInfo ?: return null
-        return intent.takeIf {
-            info.exported && info.enabled && info.applicationInfo.enabled &&
-                info.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED == 0 &&
-                (info.permission == null || context.checkSelfPermission(info.permission) == PackageManager.PERMISSION_GRANTED)
-        }
+        return intent.takeIf { usable(info) && (it.component == null || info.packageName == it.component?.packageName) }
+    }
+
+    private fun usable(info: ActivityInfo): Boolean {
+        val app = info.applicationInfo ?: return false
+        return info.exported && info.enabled && app.enabled && app.flags and ApplicationInfo.FLAG_SUSPENDED == 0 &&
+            (info.permission == null || context.checkSelfPermission(info.permission) == PackageManager.PERMISSION_GRANTED)
     }
 }
