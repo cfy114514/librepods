@@ -32,6 +32,8 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import kotlin.math.roundToInt
 
+private val reportDelayTicks = listOf(50f, 100f, 250f, 500f, 750f, 1000f, 1500f, 2000f, 2500f)
+
 @Composable
 fun BLESettingsScreenRoute(
     viewModel: AppSettingsViewModel,
@@ -135,7 +137,9 @@ internal fun BLESettingsScreen(
                         )
                     },
                     valueRange = 50f..2500f,
-                    snapPoints = listOf(50f, 100f, 250f, 500f, 750f, 1000f, 1500f, 2000f, 2500f),
+                    snapPoints = reportDelayTicks,
+                    // The shared slider takes an absolute threshold in the range's units.
+                    snapThreshold = 20f,
                     description = stringResource(R.string.delay_milliseconds, current.reportDelay),
                     independent = true
                 )

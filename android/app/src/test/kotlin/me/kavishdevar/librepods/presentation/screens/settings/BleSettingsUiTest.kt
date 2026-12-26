@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager.Options
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -136,6 +138,60 @@ class BleSettingsUiTest : ComposeScreenTest() {
         assertEquals(Options(0, 250, true), stored)
         slider.performScrollTo().assertIsDisplayed()
     }
+
+    private fun delayTicks(design: DesignSystem) {
+        stored = Options(1, 254L)
+        show(design)
+        compose.mainClock.autoAdvance = false
+        advanceUiBy(1_100)
+        assertTrue(writes.isEmpty())
+        fun value() = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertEquals(254f, value(), 0f)
+        val set = checkNotNull(slider.fetchSemanticsNode().config[SemanticsActions.SetProgress].action)
+        fun select(raw: Float, expected: Float) {
+            compose.runOnIdle { set(raw) }
+            advanceUiBy(32)
+            assertEquals("raw=$raw", expected, value(), 0f)
+        }
+        for (tick in listOf(50f, 100f, 250f, 500f, 750f, 1_000f, 1_500f, 2_000f, 2_500f)) {
+            if (tick != 50f) select(tick - 20f, tick)
+            if (tick != 2_500f) select(tick + 20f, tick)
+        }
+        select(2_386.4f, 2_386f)
+        select(1_002.7057f, 1_000f)
+        select(1_021.4f, 1_021f)
+        select(254f, 250f)
+        assertTrue(writes.isEmpty())
+        advanceUiBy(1_100)
+        assertEquals(listOf(Options(1, 250L)), writes)
+    }
+
+    @Test fun materialSnapsOnlyNewEditsToTheNineDelayTicks() = delayTicks(DesignSystem.Material)
+    @Test fun appleSnapsOnlyNewEditsToTheNineDelayTicks() = delayTicks(DesignSystem.Apple)
+
+    private fun dragOffTick(design: DesignSystem, rtl: Boolean) {
+        stored = Options(1, 1_000L)
+        show(design)
+        slider.performScrollTo().assertIsDisplayed()
+        slider.performTouchInput {
+            val start = (1_000f - 50f) / (2_500f - 50f)
+            down(Offset(width * (if (rtl) 1f - start else start), centerY))
+            repeat(72) { moveBy(Offset(if (rtl) -1f else 1f, 0f), 5L) }
+            up()
+        }
+        compose.waitForIdle()
+        val value = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertTrue("stuck at $value", value in 1_040f..1_480f)
+        compose.mainClock.autoAdvance = false
+        advanceUiBy(1_100)
+        assertEquals(listOf(stored.copy(reportDelay = value.toLong())), writes)
+    }
+
+    @Test @Config(qualifiers = "w390dp-h920dp-xxhdpi")
+    fun finePointerDeltasCanEscapeAMaterialTick() = dragOffTick(DesignSystem.Material, rtl = false)
+
+    @Test @Config(qualifiers = "he-rIL-ldrtl-w390dp-h920dp-xxhdpi")
+    fun finePointerDeltasCanEscapeAnAppleTickInRtl() = dragOffTick(DesignSystem.Apple, rtl = true)
 
     private fun checkText() {
         for (res in listOf(
