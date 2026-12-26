@@ -30,7 +30,7 @@ class PostureTracker(private val elapsedMs: () -> Long = { System.nanoTime() / 1
         forgetReading()
     }
 
-    private fun forgetReading() {
+    @Synchronized internal fun forgetReading() {
         tiltedSinceMs = null
         lastReadingMs = null
         _hint.value = PostureHint.WAITING

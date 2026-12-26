@@ -18,6 +18,9 @@
 
 package me.kavishdevar.librepods.core.utils
 
+import com.google.protobuf.ByteString
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
@@ -53,112 +56,107 @@ class HeadTracking {
         }
     }
 
-    @Synchronized fun updateFromPayload(payload: ByteArray, threshold: Int? = 20): Boolean {
-        if (payload.size < SERVICE_HEADER_SIZE) return false
-        val report = payload.copyOfRange(SERVICE_HEADER_SIZE, payload.size)
-        if (report.isEmpty()) return false
-        val version = report[0].toInt() and 0xFF
-        val validSize = (version == LEGACY_VERSION && report.size == LEGACY_REPORT_SIZE) ||
-            (version >= 4 && report.size == COMPACT_REPORT_SIZE)
-        if (!validSize) return false
+    fun updateFromPayload(payload: ByteArray, threshold: Int? = 20): Boolean =
+        decode(ByteBuffer.wrap(payload), threshold)
 
-        fun u8(offset: Int) = report[offset].toInt() and 0xFF
-        fun u16(offset: Int): Int = u8(offset) or (u8(offset + 1) shl 8)
-        fun s16(offset: Int): Int = u16(offset).let { if (it and 0x8000 != 0) it - 0x10000 else it }
-        fun u32(offset: Int): UInt = u16(offset).toUInt() or (u16(offset + 2).toUInt() shl 16)
-        fun s8(offset: Int): Int = report[offset].toInt()
-        fun vector16(offset: Int, scale: Float): List<Float> =
-            (0..2).map { s16(offset + it * 2) * scale }
+    internal fun updateFromPayload(payload: ByteString, threshold: Int?): Boolean =
+        decode(payload.asReadOnlyByteBuffer(), threshold)
+
+    private fun discard(threshold: Int?): Boolean {
+        continuity++
+        if (threshold != null) posture.forgetReading()
+        return false
+    }
+
+    /** Absolute offsets are relative to the current message, including for a protobuf slice.
+     * Nothing in the published report retains the transport buffer. */
+    @Synchronized private fun decode(payload: ByteBuffer, threshold: Int?): Boolean {
+        val size = payload.remaining() - SERVICE_HEADER_SIZE
+        if (size != LEGACY_REPORT_SIZE && size != COMPACT_REPORT_SIZE) return discard(threshold)
+        val start = payload.position() + SERVICE_HEADER_SIZE
+        val data = payload.order(ByteOrder.LITTLE_ENDIAN)
+        fun s8(offset: Int) = data[start + offset].toInt()
+        fun u8(offset: Int) = s8(offset) and 0xFF
+        fun s16(offset: Int) = data.getShort(start + offset).toInt()
+        fun u16(offset: Int) = s16(offset) and 0xFFFF
+        fun vector16(offset: Int, scale: Float): List<Float> = floatArrayOf(
+            s16(offset) * scale, s16(offset + 2) * scale, s16(offset + 4) * scale
+        ).asList()
+
+        val version = u8(0)
+        val valid = (version == LEGACY_VERSION && size == LEGACY_REPORT_SIZE) ||
+            (version >= 4 && size == COMPACT_REPORT_SIZE)
+        if (!valid) return discard(threshold)
 
         val flags = u16(1)
-        val timestamp = u32(3).toULong() or (u32(7).toULong() shl 32)
-        val sequence = u16(45)
-        val dropped = flags and DROP_FLAG != 0
+        if (flags and DROP_FLAG != 0) return discard(threshold)
 
         val qx = s16(11) / 32767f
         val qy = s16(13) / 32767f
         val qz = s16(15) / 32767f
         val qw = sqrt((1f - qx * qx - qy * qy - qz * qz).coerceAtLeast(0f))
+        // Zero input yields the identity (qw = 1), so the norm is always nonzero.
         val norm = sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-        val q = if (norm == 0f) listOf(0f, 0f, 0f, 1f)
-        else listOf(qx / norm, qy / norm, qz / norm, qw / norm)
-        val (x, y, z, w) = q
-
+        val x = qx / norm
+        val y = qy / norm
+        val z = qz / norm
+        val w = qw / norm
         val pitch = Math.toDegrees(atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))).toFloat()
         val yaw = Math.toDegrees(atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))).toFloat()
 
+        val variance = u16(23) * (1f / 8388608f)
         val covariance = if (version < 5) {
-            (0..2).map { u16(23 + it * 2) * (1f / 8388608f) }
+            floatArrayOf(variance, u16(25) * (1f / 8388608f), u16(27) * (1f / 8388608f))
         } else {
-            val value = u16(23) * (1f / 8388608f)
-            listOf(value, value, value)
+            floatArrayOf(variance, variance, variance)
         }
-        val hasAuxiliaryStatus = version > 5
-        val auxiliaryStatus = if (hasAuxiliaryStatus) u8(25) else null
-        val rawGyroBias = listOf(s8(26), s8(27), s8(28))
-        val hasGyroBias = version >= 5 && rawGyroBias.any { it != 0 } && flags and GYRO_BIAS_FLAG != 0
-        val gyroBias = if (version >= 5) rawGyroBias.map { it / 127f } else null
-        val noise = Float.fromBits(u32(41).toInt())
-        val quiescentMode = when {
-            flags and 0x4000 != 0 -> 1
-            flags and 0x8000 != 0 -> 2
-            else -> 0
-        }
+        val bias = if (version >= 5 && flags and GYRO_BIAS_FLAG != 0 &&
+            (s8(26) != 0 || s8(27) != 0 || s8(28) != 0)
+        ) floatArrayOf(s8(26) / 127f, s8(27) / 127f, s8(28) / 127f).asList() else null
 
         val parsed = AppleMotionReport(
             version = version,
             flags = flags,
-            sensorTimestampUs = timestamp,
-            quaternion = q,
+            sensorTimestampUs = data.getLong(start + 3).toULong(),
+            quaternion = floatArrayOf(x, y, z, w).asList(),
             rotationRate = vector16(17, 1f / 512f),
-            biasCovariance = covariance,
-            auxiliaryStatus = auxiliaryStatus,
-            gyroBias = if (hasGyroBias) gyroBias else null,
+            biasCovariance = covariance.asList(),
+            auxiliaryStatus = if (version > 5) u8(25) else null,
+            gyroBias = bias,
             userAcceleration = vector16(29, 1f / 1024f),
             filteredAcceleration = vector16(35, 1f / 1024f),
-            quiescentNoise = noise,
-            quiescentMode = quiescentMode,
-            sequence = sequence,
+            quiescentNoise = data.getFloat(start + 41),
+            quiescentMode = when {
+                flags and 0x4000 != 0 -> 1
+                flags and 0x8000 != 0 -> 2
+                else -> 0
+            },
+            sequence = u16(45),
             pitchDegrees = pitch,
             yawDegrees = yaw,
-            dropped = dropped,
+            dropped = false,
             continuity = continuity
         )
-
-        if (dropped) {
-            continuity++
-            if (threshold != null) posture.evaluatePosture(parsed, threshold)
-            return false
-        }
         _motionReport.value = parsed
-
-        val rawQ = parsed.quaternion
-        val isIdentity = rawQ.size == 4 && rawQ[0] == 0f && rawQ[1] == 0f && rawQ[2] == 0f && rawQ[3] == 1f
-
-        if (!isIdentity) {
-            if (_referenceQuaternion.value == null) {
-                _referenceQuaternion.value = rawQ.toFloatArray()
-            }
-            val r = _referenceQuaternion.value!!
-            val rel = multiplyQuaternions(
-                listOf(-r[0], -r[1], -r[2], r[3]),
-                rawQ
-            )
-            val sx = rel[0]
-            val sy = rel[1]
-            val sz = rel[2]
-            val sw = rel[3]
-
-            val hx = -sz
-            val hy = -(sx * 0.78f + sy * 0.62f)
-            val hz = (-sx * 0.62f + sy * 0.78f)
-
-            _headQuaternion.value = floatArrayOf(hx, hy, hz, sw)
-        }
-
+        if (x != 0f || y != 0f || z != 0f || w != 1f) updateHeadQuaternion(x, y, z, w)
         if (threshold != null) posture.evaluatePosture(parsed, threshold)
-
         return true
+    }
+
+    private fun updateHeadQuaternion(x: Float, y: Float, z: Float, w: Float) {
+        val reference = _referenceQuaternion.value ?: floatArrayOf(x, y, z, w).also {
+            _referenceQuaternion.value = it
+        }
+        // Relative rotation = conjugate(reference) * sample, then map sensor to head axes.
+        val rx = -reference[0]
+        val ry = -reference[1]
+        val rz = -reference[2]
+        val rw = reference[3]
+        val sx = rw * x + rx * w + ry * z - rz * y
+        val sy = rw * y - rx * z + ry * w + rz * x
+        val sz = rw * z + rx * y - ry * x + rz * w
+        val sw = rw * w - rx * x - ry * y - rz * z
+        _headQuaternion.value = floatArrayOf(-sz, -(sx * .78f + sy * .62f), -sx * .62f + sy * .78f, sw)
     }
 
     @Synchronized fun reset() {
@@ -168,16 +166,4 @@ class HeadTracking {
         _headQuaternion.value = floatArrayOf(0f, 0f, 0f, 1f)
         posture.reset()
     }
-}
-
-
-private fun multiplyQuaternions(q1: List<Float>, q2: List<Float>): List<Float> {
-    val (x1, y1, z1, w1) = q1
-    val (x2, y2, z2, w2) = q2
-    return listOf(
-        w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-        w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
-        w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
-        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2
-    )
 }

@@ -1012,7 +1012,7 @@ class AACPManager(private val device: AppleDevice) {
         if (data.hasCommand()) {
             val stream = motion
             if (stream?.accepts(data.command.serviceValue) == true) {
-                val payload = data.command.payload.toByteArray()
+                val payload = data.command.payload
                 val settings = device.settings.value
                 val threshold = settings.postureAlertThreshold.takeIf {
                     settings.postureAlertEnabled && stream.previewState != BuddyState.INACTIVE
