@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Đang chờ Android…</string>
     <string name="bluetooth_control_enabled">Đã cho phép điều khiển Bluetooth</string>
     <string name="bluetooth_control_failed">Không xác minh được quyền truy cập Bluetooth. Hãy kiểm tra kết nối và thử lại.</string>
-    <string name="bluetooth_control_prompt">Không bắt buộc. Xác nhận trên Android để LibrePods cũng có thể ngắt kết nối cuộc gọi và nội dung nghe nhìn của tai nghe này.</string>
-    <string name="bluetooth_control_detail">Khi ngắt kết nối, các kết nối cuộc gọi và nội dung nghe nhìn của tai nghe này cũng có thể bị ngắt.</string>
+    <string name="bluetooth_control_prompt">Không bắt buộc. Cho phép LibrePods kết nối và ngắt âm thanh cuộc gọi và nội dung đa phương tiện của tai nghe này qua Android.</string>
+    <string name="bluetooth_control_detail">Nhấn vào biểu tượng thiết bị để kết nối hoặc ngắt âm thanh cuộc gọi và nội dung đa phương tiện.</string>
+    <string name="bluetooth_reconnect_failed">Không kết nối được · Nhấn để thử lại</string>
 </resources>

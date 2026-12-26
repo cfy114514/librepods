@@ -140,7 +140,7 @@ class BluetoothControlTest : ComposeScreenTest() {
         val callback = request()
         val asked = Manager.pending.single().first
         assertTrue(asked.isSingleDevice)
-        assertTrue(asked.isForceConfirmation)
+        assertFalse(asked.isForceConfirmation)
         assertFalse(asked.isSelfManaged)
         assertNull(asked.deviceProfile)
         assertTrue(asked.extraPermissions.isEmpty())

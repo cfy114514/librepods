@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">等待 Android 确认…</string>
     <string name="bluetooth_control_enabled">已允许控制蓝牙连接</string>
     <string name="bluetooth_control_failed">无法确认蓝牙授权。请检查连接后重试。</string>
-    <string name="bluetooth_control_prompt">可选。在 Android 中确认后，LibrePods 断开这副耳机时也能断开通话和媒体音频连接。</string>
-    <string name="bluetooth_control_detail">点按“断开连接”还可同时断开这副耳机的通话和媒体音频连接。</string>
+    <string name="bluetooth_control_prompt">可选。允许 LibrePods 通过 Android 连接或断开这副耳机的通话和媒体音频。</string>
+    <string name="bluetooth_control_detail">点按设备图标，即可连接或断开这副耳机的通话和媒体音频。</string>
+    <string name="bluetooth_reconnect_failed">连接失败 · 点按重试</string>
 </resources>

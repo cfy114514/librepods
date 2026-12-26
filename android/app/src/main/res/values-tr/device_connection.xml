@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Android bekleniyor…</string>
     <string name="bluetooth_control_enabled">Bluetooth denetimine izin verildi</string>
     <string name="bluetooth_control_failed">Bluetooth erişimi doğrulanamadı. Bağlantıyı kontrol edip tekrar deneyin.</string>
-    <string name="bluetooth_control_prompt">İsteğe bağlı. LibrePods’un bu kulaklığın arama ve medya bağlantılarını da kesebilmesi için Android’de onaylayın.</string>
-    <string name="bluetooth_control_detail">Bağlantıyı keserken bu kulaklığın arama ve medya bağlantıları da kesilebilir.</string>
+    <string name="bluetooth_control_prompt">İsteğe bağlı. LibrePods’un bu kulaklığın arama ve medya sesini Android üzerinden bağlamasına ve bağlantıyı kesmesine izin ver.</string>
+    <string name="bluetooth_control_detail">Arama ve medya sesini bağlamak veya bağlantıyı kesmek için cihaz simgesine dokun.</string>
+    <string name="bluetooth_reconnect_failed">Bağlantı kurulamadı · Yeniden denemek için dokun</string>
 </resources>

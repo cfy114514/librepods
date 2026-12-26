@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Android の確認を待っています…</string>
     <string name="bluetooth_control_enabled">Bluetooth 接続の制御を許可済み</string>
     <string name="bluetooth_control_failed">Bluetooth の権限を確認できませんでした。接続を確認してもう一度お試しください。</string>
-    <string name="bluetooth_control_prompt">任意です。Android で許可すると、LibrePods でこのヘッドフォンの通話とメディアの接続も切断できます。</string>
-    <string name="bluetooth_control_detail">切断時に、このヘッドフォンの通話とメディアの接続も解除できます。</string>
+    <string name="bluetooth_control_prompt">任意です。Android を通じて、このヘッドフォンの通話とメディアの接続や切断を LibrePods に許可します。</string>
+    <string name="bluetooth_control_detail">デバイスのアイコンをタップすると、通話とメディアの接続や切断ができます。</string>
+    <string name="bluetooth_reconnect_failed">接続できませんでした · タップして再試行</string>
 </resources>

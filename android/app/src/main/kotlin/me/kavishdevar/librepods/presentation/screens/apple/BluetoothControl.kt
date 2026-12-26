@@ -6,7 +6,6 @@ import android.companion.AssociationRequest
 import android.companion.BluetoothDeviceFilter
 import android.companion.CompanionDeviceManager
 import android.content.IntentSender
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -34,7 +33,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
+import me.kavishdevar.librepods.services.audioControlManager
+import me.kavishdevar.librepods.services.controlledAddresses
 import java.util.Locale
 
 private enum class Access { Checking, Ready, Pending, Allowed, Failed }
@@ -45,7 +47,6 @@ internal fun bluetoothControlRequest(address: String): AssociationRequest {
     return AssociationRequest.Builder()
         .addDeviceFilter(BluetoothDeviceFilter.Builder().setAddress(address).build())
         .setSingleDevice(true)
-        .setForceConfirmation(true)
         .build()
 }
 
@@ -55,11 +56,7 @@ internal fun BluetoothControl(peer: String, session: Long, current: () -> Boolea
     val context = LocalContext.current
     val address = remember(peer) { peer.uppercase(Locale.ROOT) }
     if (!BluetoothAdapter.checkBluetoothAddress(address)) return
-    val manager = remember(context) {
-        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)) {
-            context.getSystemService(CompanionDeviceManager::class.java)
-        } else null
-    } ?: return
+    val manager = remember(context) { context.audioControlManager() } ?: return
     key(address, session) { BluetoothConfirmation(manager, address, current) }
 }
 
@@ -97,9 +94,7 @@ private fun BluetoothConfirmation(manager: CompanionDeviceManager, address: Stri
         if (access != Access.Checking) return@LaunchedEffect
         val result = try {
             val allowed = withContext(Dispatchers.IO) {
-                manager.myAssociations.any {
-                    !it.isSelfManaged && it.deviceMacAddress?.toString().equals(address, ignoreCase = true)
-                }
+                MacAddress(address) in manager.controlledAddresses()
             }
             if (allowed) Access.Allowed else Access.Ready
         } catch (cancelled: CancellationException) {

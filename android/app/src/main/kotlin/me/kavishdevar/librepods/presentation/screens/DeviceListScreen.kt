@@ -28,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.billing.BillingManager
@@ -52,6 +54,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.services.Reconnect
 import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import me.kavishdevar.librepods.utils.isCompatibleDevice
 
@@ -72,6 +75,11 @@ fun DeviceListScreen(
     val failed = active?.deviceReadFailed?.collectAsState()?.value == true
     val unsaved = active?.deviceWriteFailures?.collectAsState()?.value?.isNotEmpty() == true
     val enabled = active?.bluetoothEnabled?.collectAsState()?.value ?: true
+    val reconnects = active?.audioReconnects?.collectAsState()?.value.orEmpty()
+    LifecycleResumeEffect(active, enabled, devices.isNotEmpty()) {
+        if (enabled && devices.isNotEmpty()) active?.refreshAudioControls()
+        onPauseOrDispose { }
+    }
     val prompt = when {
         failed -> DeviceListPrompt.STORAGE
         unsaved -> DeviceListPrompt.UNSAVED
@@ -85,6 +93,7 @@ fun DeviceListScreen(
         splitPane = splitPane,
         releaseNotice = releaseNotice,
         isPremium = isPremium,
+        reconnects = reconnects,
         prompt = prompt,
         showCompatibilityWarning = prompt == DeviceListPrompt.PAIR && !isCompatibleDevice() &&
             hasCompatibilityOverride(context.getSharedPreferences("settings", Context.MODE_PRIVATE)),
@@ -113,6 +122,7 @@ internal fun DeviceListContent(
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
+    reconnects: Map<MacAddress, Reconnect> = emptyMap(),
     releaseNotice: (@Composable () -> Unit)? = null
 ) {
     val design = LocalDesign.current
@@ -165,7 +175,8 @@ internal fun DeviceListContent(
             items(devices, key = { it.macAddress.value }) { device ->
                 // A service restart may replace the object behind an unchanged address.
                 key(device) {
-                    DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, toggleConnection)
+                    DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, toggleConnection,
+                        reconnects[device.macAddress])
                 }
             }
         }
@@ -178,35 +189,42 @@ private fun DeviceRow(
     isPremium: Boolean,
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
-    toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit
+    toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
+    reconnect: Reconnect?
 ) {
-    val state by device.connectionState.collectAsState()
+    val observed = device.connectionState.collectAsState().value
+    val state = if (reconnect == Reconnect.Pending &&
+        (observed == ConnectionState.DISCONNECTED || observed == ConnectionState.AVAILABLE)
+    ) ConnectionState.CONNECTING else observed
     val metadata by device.metadata.collectAsState()
-    val number by device.connectionNumber.collectAsState()
-    val owner = remember(number, state) { device.aacp.sessionId }
+    val owner = device.aacp.sessions.collectAsState().value
     val row by remember(device) { device.state.deviceRowStates() }
         .collectAsState(remember(device) { device.state.value.deviceRowState() })
     val spec = AirPodsSpecs.getSpec(metadata.model)
     val name = metadata.name.ifBlank { spec.name }
-    val toggle = { toggleConnection(device, state, owner) }
+    val toggle = { toggleConnection(device, observed, owner) }
+    val connectable = state == ConnectionState.AVAILABLE ||
+        (state == ConnectionState.DISCONNECTED && reconnect != null)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StyledListItem(
-            onClick = when (state) {
-                ConnectionState.CONNECTED -> ({ navigateToDevice(device.macAddress) })
-                ConnectionState.AVAILABLE -> toggle
+            onClick = when {
+                state == ConnectionState.CONNECTED -> ({ navigateToDevice(device.macAddress) })
+                connectable -> toggle
                 else -> null
             },
             content = {
                 Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             },
-            leadingContent = { DeviceConnectionIcon(name, metadata.iconName, state, toggle) },
+            leadingContent = { DeviceConnectionIcon(name, metadata.iconName, state, connectable, toggle) },
+            trailingContent = if (connectable) ({
+                Icon(LocalIcons.current.Bluetooth, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DeviceRowStatus(state, row, spec, reconnect)
                     if (state == ConnectionState.DISCONNECTED) {
                         key(metadata.model) { BatteryHistorySummary(device) }
-                    } else {
-                        DeviceRowStatus(state, row, spec)
                     }
                 }
             },
@@ -220,20 +238,24 @@ private fun DeviceRow(
 }
 
 @Composable
-private fun DeviceRowStatus(state: ConnectionState, row: DeviceRowState, spec: AirPodsSpec) {
+private fun DeviceRowStatus(state: ConnectionState, row: DeviceRowState, spec: AirPodsSpec, reconnect: Reconnect?) {
     if (row.battery.isNotEmpty() && (state == ConnectionState.AVAILABLE || state == ConnectionState.CONNECTED)) {
         BatterySummary(row.battery, spec)
         if (state == ConnectionState.CONNECTED) return
     }
     // BLE advertisements can carry fresh levels without an active control connection.
     val status = when (state) {
-        ConnectionState.CONNECTING -> stringResource(R.string.connecting)
-        ConnectionState.CONNECTED -> stringResource(R.string.island_connected_text)
-        ConnectionState.AVAILABLE -> stringResource(R.string.nearby_tap_to_connect)
-        ConnectionState.DISCONNECTING -> stringResource(R.string.connection_health_disconnecting)
-        ConnectionState.DISCONNECTED -> stringResource(R.string.not_connected)
+        ConnectionState.CONNECTING -> R.string.connecting
+        ConnectionState.CONNECTED -> R.string.island_connected_text
+        ConnectionState.DISCONNECTING -> R.string.connection_health_disconnecting
+        ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED -> when {
+            reconnect == Reconnect.Failed -> R.string.bluetooth_reconnect_failed
+            state == ConnectionState.AVAILABLE || reconnect == Reconnect.Ready -> R.string.nearby_tap_to_connect
+            else -> R.string.not_connected
+        }
     }
-    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(status), style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

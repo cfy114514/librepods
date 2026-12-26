@@ -45,6 +45,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacketType
@@ -103,8 +105,10 @@ class AACPManager(
         if (diagnostics.record(packet)) ticket?.let { health.controlPacket(it) }
     }
 
-    @Volatile var sessionId = nextControlSession()
-        private set
+    // A second loss can retire an attempt without changing the visible DISCONNECTED state.
+    private val _sessions = MutableStateFlow(nextControlSession())
+    val sessions = _sessions.asStateFlow()
+    val sessionId: Long get() = _sessions.value
     // Stable across the handshake, unlike sessionId. Invalidated as soon as a link is retired.
     @Volatile var linkId = sessionId
         private set
@@ -266,7 +270,7 @@ class AACPManager(
                 retire(owner)
                 return false
             }
-            sessionId = nextControlSession()
+            _sessions.value = nextControlSession()
             session.open()
             startup.begin()
             ticket = health.selection()?.let(health::controlOpened)
@@ -887,7 +891,7 @@ class AACPManager(
         }
         val previous = socket
         socket = null
-        sessionId = nextControlSession()
+        _sessions.value = nextControlSession()
         linkId = sessionId
         device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)
         device.att.disconnect()

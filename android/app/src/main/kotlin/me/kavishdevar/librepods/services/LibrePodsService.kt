@@ -23,6 +23,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.appwidget.AppWidgetManager
+import android.os.Build
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -249,8 +250,16 @@ class LibrePodsService: Service() {
     }
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val mainScope = CoroutineScope(serviceCoroutineScope.coroutineContext + Dispatchers.Main.immediate)
+    private val reconnects = AudioReconnects(mainScope)
+    internal val audioReconnects get() = reconnects.cards
+
+    internal fun refreshAudioControls() {
+        if (Build.VERSION.SDK_INT >= 37 && bluetoothEnabled.value) reconnects.refresh { audioControls() }
+    }
+
     private val audioLinks = AudioLinks(
-        CoroutineScope(serviceCoroutineScope.coroutineContext + Dispatchers.Main.immediate),
+        mainScope,
         session = { address ->
             (devices.value[address] as? AppleDevice)?.let { pair ->
                 when (pair.connectionState.value) {
@@ -592,6 +601,7 @@ class LibrePodsService: Service() {
         activeCard?.owner?.let(::closeCard)
         islandOwner?.let(::closeIsland)
         if (started) media.close()
+        reconnects.reset()
         audioLinks.reset()
         registry.close()
         serviceCoroutineScope.cancel("Service stopped")
@@ -679,7 +689,25 @@ class LibrePodsService: Service() {
                     if (devices.value[device.macAddress] === device) device.disconnect(generation)
                 }
             }
-            ConnectionState.AVAILABLE -> requestConnection(device)
+            ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED -> {
+                val address = device.macAddress
+                when {
+                    !bluetoothEnabled.value -> return
+                    address !in audioReconnects.value -> {
+                        if (shown == ConnectionState.AVAILABLE) requestConnection(device)
+                    }
+                    audioLinks.attached(address) -> requestConnection(device, fromProfile = true)
+                    else -> {
+                        fun current() = bluetoothEnabled.value && devices.value[address] === device &&
+                            device.aacp.sessionId == generation && device.connectionState.value == shown
+                        reconnects.start(address, submit = {
+                            connectAudio(device.bluetoothDevice, ::current)
+                        }, fallback = {
+                            if (shown == ConnectionState.AVAILABLE && current()) requestConnection(device)
+                        })
+                    }
+                }
+            }
             else -> Unit
         }
     }
@@ -687,6 +715,7 @@ class LibrePodsService: Service() {
     private fun onDeviceDisconnected(mac: MacAddress, expectedLink: Long? = null) {
         val device = devices.value[mac] as? AppleDevice
         if (device != null && !device.linkLost(expectedLink)) return
+        reconnects.lost(mac)
         audioLinks.forget(mac)
         accessoryServices.forget(mac)
         registry.disconnected(mac)
@@ -700,7 +729,10 @@ class LibrePodsService: Service() {
 
     private fun discoverFromAudio(pair: BluetoothDevice) {
         try {
-            if (hasBluetoothAccess()) discover(pair, fromProfile = true)
+            if (hasBluetoothAccess()) {
+                reconnects.connected(MacAddress(pair.address))
+                discover(pair, fromProfile = true)
+            }
         } catch (_: SecurityException) {
             stopSelf()
         } catch (_: RuntimeException) {
@@ -756,6 +788,7 @@ class LibrePodsService: Service() {
                         islandOwner?.let(::closeIsland)
                         media.release()
                         accessoryServices.reset()
+                        reconnects.reset()
                         audioLinks.reset()
                         registry.adapterOff()
                         shownConnections.clear()
@@ -778,7 +811,9 @@ class LibrePodsService: Service() {
                         val address = MacAddress(bluetoothDevice.address)
                         val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                         val mediaProfile = action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED
-                        audioLinks.changed(address, if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET, status)
+                        val profileId = if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET
+                        audioLinks.changed(address, profileId, status)
+                        reconnects.changed(address, profileId, status)
                         if (status == BluetoothProfile.STATE_CONNECTED) discoverFromAudio(bluetoothDevice)
                         else if (!audioLinks.attached(address)) registry.disconnected(address)
                         val device = devices.value[address] as? AppleDevice ?: return
@@ -811,6 +846,7 @@ class LibrePodsService: Service() {
                                     runTimerTask { (application as LibrePodsApplication).sleepTimers.cancel(mac) }
                                 }
                                 accessoryServices.forget(mac)
+                                reconnects.forget(mac)
                                 audioLinks.forget(mac)
                                 registry.remove(mac)
                             }
@@ -915,6 +951,7 @@ class LibrePodsService: Service() {
 
     private fun retireDevice(device: AppleDevice) {
         val mac = device.macAddress
+        reconnects.forget(mac)
         audioLinks.forget(mac)
         media.release(mac)
         _devices.update { it - mac }

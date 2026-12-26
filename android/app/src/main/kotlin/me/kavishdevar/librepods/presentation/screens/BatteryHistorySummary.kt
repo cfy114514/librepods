@@ -15,7 +15,6 @@ import java.util.Date
 @Composable
 internal fun BatteryHistorySummary(device: AppleDevice) {
     val settings by device.settings.collectAsState()
-    Text(stringResource(R.string.not_connected), style = MaterialTheme.typography.bodySmall)
     if (!settings.showBatteryHistory) return
     val days = settings.batteryHistoryDays
     key(device, days) {

@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">In attesa di Android…</string>
     <string name="bluetooth_control_enabled">Controllo Bluetooth consentito</string>
     <string name="bluetooth_control_failed">Impossibile verificare l’accesso Bluetooth. Controlla la connessione e riprova.</string>
-    <string name="bluetooth_control_prompt">Facoltativo. Conferma in Android per consentire a LibrePods di disconnettere queste cuffie anche per chiamate e contenuti multimediali.</string>
-    <string name="bluetooth_control_detail">La disconnessione può interrompere anche i collegamenti di queste cuffie per chiamate e contenuti multimediali.</string>
+    <string name="bluetooth_control_prompt">Facoltativo. Consenti a LibrePods di connettere e disconnettere queste cuffie per chiamate e contenuti multimediali tramite Android.</string>
+    <string name="bluetooth_control_detail">Tocca l’icona del dispositivo per connettere o disconnettere queste cuffie per chiamate e contenuti multimediali.</string>
+    <string name="bluetooth_reconnect_failed">Connessione non riuscita · Tocca per riprovare</string>
 </resources>

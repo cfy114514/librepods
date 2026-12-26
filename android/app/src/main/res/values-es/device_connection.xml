@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Esperando a Android…</string>
     <string name="bluetooth_control_enabled">Control de Bluetooth permitido</string>
     <string name="bluetooth_control_failed">No se pudo verificar el acceso a Bluetooth. Comprueba la conexión e inténtalo de nuevo.</string>
-    <string name="bluetooth_control_prompt">Opcional. Confirma en Android para que LibrePods pueda desconectar también el audio de llamadas y multimedia de estos auriculares.</string>
-    <string name="bluetooth_control_detail">Al desconectar también se pueden cerrar las conexiones de llamadas y multimedia de estos auriculares.</string>
+    <string name="bluetooth_control_prompt">Opcional. Permite que LibrePods conecte y desconecte el audio de llamadas y multimedia de estos auriculares mediante Android.</string>
+    <string name="bluetooth_control_detail">Toca el icono del dispositivo para conectar o desconectar el audio de llamadas y multimedia.</string>
+    <string name="bluetooth_reconnect_failed">Error de conexión · Toca para reintentar</string>
 </resources>

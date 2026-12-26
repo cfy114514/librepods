@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Очікування підтвердження Android…</string>
     <string name="bluetooth_control_enabled">Керування Bluetooth дозволено</string>
     <string name="bluetooth_control_failed">Не вдалося перевірити доступ до Bluetooth. Перевірте підключення та повторіть спробу.</string>
-    <string name="bluetooth_control_prompt">Необов’язково. Підтвердьте в Android, щоб LibrePods міг також відключати ці навушники від дзвінків і медіа.</string>
-    <string name="bluetooth_control_detail">Під час відключення можна також розірвати з’єднання цих навушників для дзвінків і медіа.</string>
+    <string name="bluetooth_control_prompt">Необов’язково. Дозвольте LibrePods підключати та відключати ці навушники для викликів і мультимедіа через Android.</string>
+    <string name="bluetooth_control_detail">Торкніться значка пристрою, щоб підключити або відключити ці навушники для викликів і мультимедіа.</string>
+    <string name="bluetooth_reconnect_failed">Не вдалося підключитися · Торкніться, щоб повторити</string>
 </resources>

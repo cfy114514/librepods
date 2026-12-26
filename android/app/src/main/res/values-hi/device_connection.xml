@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Android के जवाब का इंतज़ार है…</string>
     <string name="bluetooth_control_enabled">ब्लूटूथ नियंत्रण की अनुमति मिली</string>
     <string name="bluetooth_control_failed">ब्लूटूथ ऐक्सेस की पुष्टि नहीं हुई। कनेक्शन जाँचकर फिर कोशिश करें।</string>
-    <string name="bluetooth_control_prompt">वैकल्पिक। Android में पुष्टि करने पर LibrePods इन हेडफ़ोन के कॉल और मीडिया कनेक्शन भी बंद कर सकता है।</string>
-    <string name="bluetooth_control_detail">डिसकनेक्ट करने पर इन हेडफ़ोन के कॉल और मीडिया कनेक्शन भी बंद हो सकते हैं।</string>
+    <string name="bluetooth_control_prompt">वैकल्पिक। LibrePods को Android के ज़रिए इन हेडफ़ोन पर कॉल और मीडिया ऑडियो कनेक्ट या डिसकनेक्ट करने की अनुमति दें।</string>
+    <string name="bluetooth_control_detail">कॉल और मीडिया ऑडियो कनेक्ट या डिसकनेक्ट करने के लिए डिवाइस के आइकॉन पर टैप करें।</string>
+    <string name="bluetooth_reconnect_failed">कनेक्ट नहीं हुआ · फिर से कोशिश करने के लिए टैप करें</string>
 </resources>

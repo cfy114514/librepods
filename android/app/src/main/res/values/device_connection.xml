@@ -4,6 +4,7 @@
     <string name="bluetooth_control_pending">Waiting for Android…</string>
     <string name="bluetooth_control_enabled">Bluetooth control allowed</string>
     <string name="bluetooth_control_failed">Couldn’t verify Bluetooth access. Check your connection and try again.</string>
-    <string name="bluetooth_control_prompt">Optional. Confirm in Android to let LibrePods disconnect calls and media for these headphones too.</string>
-    <string name="bluetooth_control_detail">Disconnect can also close the call and media connections for these headphones.</string>
+    <string name="bluetooth_control_prompt">Optional. Allow LibrePods to connect and disconnect call and media audio for these headphones through Android.</string>
+    <string name="bluetooth_control_detail">Tap the device icon to connect or disconnect these headphones for calls and media.</string>
+    <string name="bluetooth_reconnect_failed">Couldn’t connect · Tap to retry</string>
 </resources>

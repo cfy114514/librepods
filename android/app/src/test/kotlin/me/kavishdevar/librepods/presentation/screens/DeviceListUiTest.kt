@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.presentation.screens
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -23,6 +24,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import me.kavishdevar.librepods.services.Reconnect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
     }
 
     private val rows = mutableStateOf<List<AppleDevice>>(emptyList())
+    private val access = mutableStateOf<Map<MacAddress, Reconnect>>(emptyMap())
     private val opened = mutableListOf<MacAddress>()
     private val toggles = mutableListOf<Triple<AppleDevice, ConnectionState, Long>>()
     private var settingsRequests = 0
@@ -72,6 +75,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
         render(design, fontScale) {
             DeviceListContent(
                 devices = rows.value,
+                reconnects = access.value,
                 splitPane = split,
                 isPremium = true,
                 prompt = null,
@@ -86,6 +90,55 @@ class DeviceListUiTest : AccessoryScreenTest() {
     }
 
     private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
+
+    @Test @Config(sdk = [37], qualifiers = "zh-rCN-w320dp-h720dp-xhdpi")
+    fun exactAssociationEnablesTheRowAndIconAndFailureAllowsRetryAfterAnotherLoss() {
+        val pair = device("Studio", connection = ConnectionState.DISCONNECTED)
+        val next = device("Desk", connection = ConnectionState.DISCONNECTED)
+        fun update(value: Reconnect?) = compose.runOnIdle {
+            access.value = if (value != null) mapOf(pair.macAddress to value) else emptyMap()
+        }
+        show(DesignSystem.Material, pair, next, fontScale = 1.65f)
+        compose.onNodeWithText("Studio").assertHasNoClickAction()
+        update(Reconnect.Ready)
+        compose.onNodeWithText("Desk").assertHasNoClickAction()
+        row(R.string.nearby_tap_to_connect).assertIsDisplayed().performClick()
+        val before = pair.aacp.sessionId
+        assertEquals(Triple(pair, ConnectionState.DISCONNECTED, before), toggles.single())
+        update(Reconnect.Pending)
+        row(R.string.connecting).assertIsDisplayed()
+        compose.onNodeWithText("Studio").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("Studio").assertDoesNotExist()
+        snapshot("devices-reconnecting")
+        update(Reconnect.Failed)
+        row(R.string.bluetooth_reconnect_failed).assertIsDisplayed()
+        snapshot("devices-retry")
+        compose.runOnIdle { pair.linkLost() }
+        compose.onNodeWithContentDescription("Studio").assertIsDisplayed().performClick()
+        assertEquals(false, before == pair.aacp.sessionId)
+        assertEquals(listOf(before, pair.aacp.sessionId), toggles.map { it.third })
+        update(null)
+        compose.onNodeWithText("Studio").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("Studio").assertDoesNotExist()
+    }
+
+    @Test @Config(sdk = [37])
+    fun pendingAudioOverridesAnAdvertisementButNeverHidesTheActiveSession() {
+        val pair = device("Studio", connection = ConnectionState.AVAILABLE)
+        val live = device("Desk")
+        access.value = listOf(pair, live).associate { it.macAddress to Reconnect.Pending }
+        show(DesignSystem.Apple, pair, live)
+        row(R.string.connecting).assertIsDisplayed()
+        compose.onNodeWithText("Studio").assertHasNoClickAction()
+        compose.onNodeWithText("Desk").performClick()
+        assertEquals(listOf(live.macAddress), opened)
+        compose.runOnIdle { access.value = mapOf(pair.macAddress to Reconnect.Failed) }
+        row(R.string.bluetooth_reconnect_failed).assertIsDisplayed()
+        compose.runOnIdle { access.value = emptyMap() }
+        row(R.string.nearby_tap_to_connect).assertIsDisplayed()
+        compose.onNodeWithText("Studio").performClick()
+        assertEquals(Triple(pair, ConnectionState.AVAILABLE, pair.aacp.sessionId), toggles.single())
+    }
 
     @Test fun nearbyBatteriesDoNotImplyAControlConnection() {
         val nearby = device("Studio", connection = ConnectionState.AVAILABLE, state = AppleState(

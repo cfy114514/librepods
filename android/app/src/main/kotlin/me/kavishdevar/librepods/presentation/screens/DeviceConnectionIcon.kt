@@ -24,8 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.center
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
@@ -44,26 +44,27 @@ internal fun DeviceConnectionIcon(
     name: String,
     icon: String,
     state: ConnectionState,
+    connectable: Boolean,
     onToggle: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val background = animateColorAsState(
-        when (state) {
-            ConnectionState.CONNECTED -> colors.primaryContainer
-            ConnectionState.AVAILABLE -> colors.secondaryContainer
+        when {
+            state == ConnectionState.CONNECTED -> colors.primaryContainer
+            connectable -> colors.secondaryContainer
             else -> colors.surfaceDim
         }, label = "Accessory background"
     )
     val tint by animateColorAsState(
-        when (state) {
-            ConnectionState.CONNECTED -> colors.onPrimaryContainer
-            ConnectionState.AVAILABLE -> colors.onSecondaryContainer
+        when {
+            state == ConnectionState.CONNECTED -> colors.onPrimaryContainer
+            connectable -> colors.onSecondaryContainer
             else -> colors.onSurface
         }, label = "Accessory tint"
     )
-    val action = when (state) {
-        ConnectionState.CONNECTED -> stringResource(R.string.disconnect)
-        ConnectionState.AVAILABLE -> stringResource(R.string.connect)
+    val action = when {
+        state == ConnectionState.CONNECTED -> stringResource(R.string.disconnect)
+        connectable -> stringResource(R.string.connect)
         else -> null
     }
 
