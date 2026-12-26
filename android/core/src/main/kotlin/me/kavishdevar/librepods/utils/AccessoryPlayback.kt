@@ -74,6 +74,12 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         routeReady(owner)
     }
 
+    fun stopEarDetection(owner: AudioOwner) {
+        // Cancelling a pending insertion must leave an independent speech fade or pause alone.
+        val held = pause ?: return
+        if (held.owner == owner && (held.removed || held.waiting != null)) pause = null
+    }
+
     fun routeReady(owner: AudioOwner) {
         val previous = pause?.takeIf { it.owner == owner && !it.forSpeech } ?: return
         val waiting = previous.waiting ?: return

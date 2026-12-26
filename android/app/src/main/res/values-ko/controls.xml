@@ -1,0 +1,4 @@
+<resources>
+    <string name="conversation_only_both">양쪽 이어버드를 모두 착용할 때만</string>
+    <string name="conversation_only_both_description">한쪽만 착용하면 말을 해도 LibrePods가 음악을 일시 정지하거나 음량을 낮추지 않습니다.</string>
+</resources>

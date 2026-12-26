@@ -53,6 +53,7 @@ data class AppleSettings(
     val connectOnMediaWhenAccessoryCall: Boolean = false,
 
     val conversationAwarenessPauseMusicEnabled: Boolean = false, // conversation_awareness_pause_music
+    val conversationAwarenessBothBudsOnly: Boolean = false,
     val relativeConversationAwarenessVolumeEnabled: Boolean = true, // relative_conversation_awareness_volume
 
     val conversationAwarenessVolume: Float = 43f,

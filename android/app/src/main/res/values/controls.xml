@@ -154,4 +154,6 @@
     <string name="prox_call_phone">Switch on an incoming call even during another call</string>
     <string name="prox_call_media">Switch when media starts even during another call</string>
     <string name="prox_call_warning">This may interrupt a call or ringing on the other device.</string>
+    <string name="conversation_only_both">Only with both earbuds in</string>
+    <string name="conversation_only_both_description">With one earbud in, LibrePods won’t pause or lower your music when you speak.</string>
 </resources>

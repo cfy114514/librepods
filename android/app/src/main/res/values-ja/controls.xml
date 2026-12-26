@@ -1,0 +1,4 @@
+<resources>
+    <string name="conversation_only_both">両耳に装着しているときのみ</string>
+    <string name="conversation_only_both_description">片耳だけで使用中は、話し始めても LibrePods が音楽を一時停止したり音量を下げたりすることはありません。</string>
+</resources>

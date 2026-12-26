@@ -100,6 +100,7 @@ fun AudioSettings(
 @Composable
 internal fun ConversationControls(
     settings: AppleSettings,
+    hasSeparateEarbuds: Boolean,
     update: ((AppleSettings) -> AppleSettings) -> Unit
 ) {
     val pause = settings.conversationAwarenessPauseMusicEnabled
@@ -107,6 +108,14 @@ internal fun ConversationControls(
     val reduced = settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StyledList(title = stringResource(R.string.conversation_awareness)) {
+            if (hasSeparateEarbuds) {
+                styledToggle(
+                    label = stringResource(R.string.conversation_only_both),
+                    description = stringResource(R.string.conversation_only_both_description),
+                    checked = settings.conversationAwarenessBothBudsOnly,
+                    onCheckedChange = { enabled -> update { it.copy(conversationAwarenessBothBudsOnly = enabled) } }
+                )
+            }
             styledToggle(
                 label = stringResource(R.string.conversation_awareness_pause_music),
                 description = stringResource(R.string.conversation_awareness_pause_music_description),

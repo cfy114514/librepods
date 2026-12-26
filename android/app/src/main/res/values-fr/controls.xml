@@ -1,0 +1,4 @@
+<resources>
+    <string name="conversation_only_both">Uniquement avec les deux écouteurs</string>
+    <string name="conversation_only_both_description">Si vous ne portez qu’un écouteur, LibrePods ne coupe pas la musique et ne baisse pas le volume quand vous parlez.</string>
+</resources>

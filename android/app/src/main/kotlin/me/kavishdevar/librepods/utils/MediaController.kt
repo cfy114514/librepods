@@ -199,6 +199,7 @@ internal class MediaController(
     }
 
     fun removed(owner: AudioOwner) = playback.removed(owner)
+    fun stopEarDetection(owner: AudioOwner) = playback.stopEarDetection(owner)
     fun inserted(owner: AudioOwner) {
         playback.inserted(owner)
         scheduleRouteCheck(owner)

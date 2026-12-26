@@ -37,6 +37,7 @@ class LegacySettingsTest {
             "takeover_when_media_start" to true, "takeover_when_idle" to true,
             "takeover_when_disconnected" to false, "takeover_when_music" to true,
             "conversational_awareness_pause_music" to true,
+            "conversational_awareness_both_pods_only" to true,
             "relative_conversational_awareness_volume" to false,
             "conversational_awareness_volume" to 12
         )))
@@ -47,6 +48,7 @@ class LegacySettingsTest {
         assertFalse(old.connectOnPhoneWhenAccessoryIdle)
         assertFalse(old.connectOnPhoneWhenAccessoryMusic)
         assertTrue(old.conversationAwarenessPauseMusicEnabled)
+        assertTrue(old.conversationAwarenessBothBudsOnly)
         assertFalse(old.relativeConversationAwarenessVolumeEnabled)
         assertEquals(12f, old.conversationAwarenessVolume)
         assertEquals(12f, old.conversationAwarenessReducedVolume)
@@ -55,6 +57,7 @@ class LegacySettingsTest {
     @Test fun noImplicitTakeoverOrInvalidVolumeOnImport() {
         val old = requireNotNull(legacySettings(peer, values + ("conversational_awareness_volume" to "loud")))
         assertEquals(43f, old.conversationAwarenessVolume)
+        assertFalse(old.conversationAwarenessBothBudsOnly)
         assertFalse(old.alwaysConnectWhenAccessoryDisconnected)
         assertFalse(old.connectOnMediaWhenAccessoryIdle)
         assertFalse(old.connectOnPhoneWhenAccessoryDisconnected)

@@ -202,6 +202,33 @@ class AccessoryPlaybackTest {
         assertEquals(2, level)
     }
 
+    @Test fun disablingAutomaticEarDetectionCancelsOnlyTheInsertion() {
+        audio.conversation(buds, 1, settings)
+        audio.stopEarDetection(buds)
+        drain()
+        assertEquals(5, level)
+        audio.finish(buds)
+        drain()
+        assertEquals(10, level)
+
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.conversation(buds, 2, pause)
+        audio.stopEarDetection(buds)
+        audio.finish(buds)
+        assertEquals(listOf("pause", "play"), keys)
+
+        audio.removed(buds)
+        route = null
+        audio.inserted(buds)
+        audio.stopEarDetection(other)
+        assertEquals(buds, audio.awaitingRoute)
+        audio.stopEarDetection(buds)
+        route = buds
+        audio.routeReady(buds)
+        assertNull(audio.awaitingRoute)
+        assertEquals(listOf("pause", "play", "pause"), keys)
+    }
+
     @Test fun disconnectRestoresOnlyTheOwnedRouteAndDoesNotResume() {
         audio.conversation(buds, 2, settings)
         audio.tick()

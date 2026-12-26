@@ -46,6 +46,7 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         conversationAwarenessVolume = volume,
         conversationAwarenessReducedVolume = minOf(volume, defaults.conversationAwarenessReducedVolume),
         conversationAwarenessPauseMusicEnabled = flag("conversational_awareness_pause_music", false),
+        conversationAwarenessBothBudsOnly = flag("conversational_awareness_both_pods_only", false),
         relativeConversationAwarenessVolumeEnabled = flag("relative_conversational_awareness_volume", true),
         // A stored package is a suggestion only. Sending camera keys needs a new explicit opt-in.
         cameraPackage = (values["custom_camera_package"] as? String)?.trim()?.takeIf {

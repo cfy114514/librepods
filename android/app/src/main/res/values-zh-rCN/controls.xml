@@ -151,4 +151,6 @@
     <string name="prox_call_phone">其他设备通话时，本机来电可接管耳机</string>
     <string name="prox_call_media">其他设备通话时，本机开始播放可接管耳机</string>
     <string name="prox_call_warning">这可能会打断另一台设备上的通话或响铃。</string>
+    <string name="conversation_only_both">仅在双耳佩戴时生效</string>
+    <string name="conversation_only_both_description">只戴一只耳机时，说话不会让 LibrePods 暂停音乐或降低音量。</string>
 </resources>

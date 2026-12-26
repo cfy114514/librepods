@@ -87,7 +87,6 @@ import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.core.devices.DeviceComponent
-import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.LidHistory
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
@@ -110,7 +109,10 @@ import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import me.kavishdevar.librepods.presentation.widgets.listeningIcon
 import me.kavishdevar.librepods.presentation.widgets.listeningLabel
 import me.kavishdevar.librepods.utils.AudioOwner
+import me.kavishdevar.librepods.utils.EarPresence
 import me.kavishdevar.librepods.utils.MediaController
+import me.kavishdevar.librepods.utils.PlaybackReport
+import me.kavishdevar.librepods.utils.playbackReports
 
 private const val TAG = "LibrePodsService"
 
@@ -708,7 +710,7 @@ class LibrePodsService: Service() {
                         device.aacp.profileChanged(profile, status)
                         if (mediaProfile && status == BluetoothProfile.STATE_CONNECTED) {
                             if (device.connectionState.value == ConnectionState.CONNECTED &&
-                                earPresenceOf(device.state.value.componentState) != EarPresence.NONE) {
+                                device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }) {
                                 media.routeReady(device.audioOwner())
                             }
                         }
@@ -1296,6 +1298,14 @@ class LibrePodsService: Service() {
         }
     }
 
+    private data class PlaybackUpdate(
+        val owner: AudioOwner,
+        val link: Long,
+        val report: PlaybackReport,
+        val settings: AppleSettings,
+        val phase: Int
+    )
+
     // Audio events must not queue behind a Room cache write or a notification refresh.
     private fun CoroutineScope.observeAudio(device: AppleDevice) {
         launch(Dispatchers.Main.immediate) {
@@ -1303,14 +1313,20 @@ class LibrePodsService: Service() {
             var presence = EarPresence.NONE
             var speech = 0
             var detecting = false
-            combine(device.connectionState, device.state, device.settings) { connection, state, settings ->
-                Triple(connection, state, settings)
-            }.collect { (connection, state, settings) ->
+            val earbuds = device.metadata.map { AirPodsSpecs.getSpec(it.model).hasSeparateEarbuds }
+                .distinctUntilChanged()
+            combine(
+                device.connectionState, device.connectionNumber, device.state.playbackReports(), device.settings, earbuds
+            ) { connection, generation, report, settings, hasBuds ->
+                if (connection != ConnectionState.CONNECTED || device.connectionState.value != connection ||
+                    generation != device.connectionNumber.value) null
+                else PlaybackUpdate(
+                    device.audioOwner(), device.aacp.linkId, report, settings,
+                    report.conversationPhase(hasBuds && settings.conversationAwarenessBothBudsOnly)
+                )
+            }.collect { update ->
                 if (devices.value[device.macAddress] !== device) return@collect
-                val link = device.aacp.linkId
-                val current = device.audioOwner().takeIf {
-                    connection == ConnectionState.CONNECTED && device.connectionState.value == connection
-                }
+                val current = update?.owner
                 if (current != owner) {
                     if (owner != null) media.release(device.macAddress)
                     owner = current
@@ -1318,18 +1334,21 @@ class LibrePodsService: Service() {
                     presence = EarPresence.NONE
                     detecting = false
                 }
-                if (current == null) return@collect
+                if (update == null) return@collect
 
-                val controls = state.controlStates
-                val ears = settings.earDetectionEnabled &&
-                    (controls[ControlCommandIdentifier.EAR_DETECTION_CONFIG]?.firstOrNull()?.toInt() ?: 1) == 1
-                val next = earPresenceOf(state.componentState)
-                if (!ears && detecting) media.release(device.macAddress)
+                val (_, link, report, settings, phase) = update
+                val ears = settings.earDetectionEnabled && report.earDetection
+                val next = report.presence
+                if (!ears && detecting) media.stopEarDetection(update.owner)
+                // If putting a bud back also enables speech pause, claim the pause before
+                // insertion can resume. On removal, process the ear pause before restoring.
+                val pauseFirst = phase != speech && phase in 1..3 && settings.conversationAwarenessPauseMusicEnabled
+                if (pauseFirst) media.conversation(update.owner, phase, settings)
                 val resumed = audioLinks.resumeIfNeeded(
                     device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE
                 )
                 if (ears && next != presence) {
-                    processComponentStateChange(device, current, link, presence, next, settings.disconnectWhenNotWearing)
+                    processComponentStateChange(device, update.owner, link, presence, next, settings.disconnectWhenNotWearing)
                 } else if (resumed) {
                     // A setting can end the exemption without a new in-ear report.
                     device.enableAudio()
@@ -1338,13 +1357,8 @@ class LibrePodsService: Service() {
                 detecting = ears
                 presence = next
 
-                val enabled = (controls[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]
-                    ?.firstOrNull()?.toInt() ?: 1) == 1
-                val phase = if (enabled) state.conversationAwarenessState else 0
-                if (phase != speech) {
-                    media.conversation(current, phase, settings)
-                    speech = phase
-                }
+                if (phase != speech && !pauseFirst) media.conversation(update.owner, phase, settings)
+                speech = phase
             }
         }
     }
@@ -1534,18 +1548,5 @@ class LibrePodsService: Service() {
         )
         Log.d(TAG, "Metadata set for apple device ${device.macAddress.toRedactedString()}")
      */
-    }
-}
-
-// TODO: move out of this file
-private enum class EarPresence { NONE, PARTIAL, FULL }
-
-private fun earPresenceOf(components: Set<DeviceComponentState>): EarPresence {
-    if (components.isEmpty()) return EarPresence.NONE
-    val inEarCount = components.count { it.status == ComponentStatus.IN_EAR }
-    return when (inEarCount) {
-        0 -> EarPresence.NONE
-        components.size -> EarPresence.FULL
-        else -> EarPresence.PARTIAL
     }
 }

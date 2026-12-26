@@ -544,7 +544,7 @@ fun AppleSettingsScreen(
                 state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.firstOrNull() == 1.toByte()) {
                 item(key = "conversation_controls") {
                     Spacer(Modifier.height(16.dp))
-                    ConversationControls(settings, updateSettings)
+                    ConversationControls(settings, spec.hasSeparateEarbuds, updateSettings)
                 }
             }
 

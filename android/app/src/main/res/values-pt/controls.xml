@@ -1,0 +1,4 @@
+<resources>
+    <string name="conversation_only_both">Apenas com os dois fones</string>
+    <string name="conversation_only_both_description">Com apenas um fone, o LibrePods não pausa a música nem diminui o volume quando você fala.</string>
+</resources>

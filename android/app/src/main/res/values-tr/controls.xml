@@ -1,0 +1,4 @@
+<resources>
+    <string name="conversation_only_both">Yalnızca iki kulaklık da takılıyken</string>
+    <string name="conversation_only_both_description">Tek kulaklık takılıyken konuşursanız LibrePods müziği duraklatmaz veya ses seviyesini düşürmez.</string>
+</resources>
