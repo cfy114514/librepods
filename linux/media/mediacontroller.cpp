@@ -30,65 +30,50 @@ MediaController::~MediaController()
 
 void MediaController::handleEarDetection(EarDetection *earDetection)
 {
-  if (earDetectionBehavior == Disabled)
-  {
-    LOG_DEBUG("Ear detection is disabled, ignoring status");
+  if (earDetectionBehavior == Disabled || connectedDeviceMacAddress.isEmpty())
     return;
+
+  // The first report describes the state at connection, not an insertion.
+  // A primary/secondary role swap also leaves the number worn unchanged.
+  const int worn = int(earDetection->isPrimaryInEar()) + int(earDetection->isSecondaryInEar());
+  const auto previous = std::exchange(m_wornCount, worn);
+  if (previous == worn)
+    return;
+
+  const int required = earDetectionBehavior == PauseWhenOneRemoved ? 2 : 1;
+  if (previous && worn < *previous && worn < required) {
+    if (isActiveOutputDeviceAirPods())
+      pause();
+    else
+      pausedByAppServices.clear();
   }
 
-  bool primaryInEar = earDetection->isPrimaryInEar();
-  bool secondaryInEar = earDetection->isSecondaryInEar();
-  m_bothPodsOut = !primaryInEar && !secondaryInEar;
-
-  LOG_DEBUG("Ear detection status: primaryInEar="
-            << primaryInEar << ", secondaryInEar=" << secondaryInEar
-            << ", isAirPodsActive=" << isActiveOutputDeviceAirPods());
-
-  // First handle playback pausing based on selected behavior
-  bool shouldPause = false;
-  bool shouldResume = false;
-
-  if (earDetectionBehavior == PauseWhenOneRemoved)
-  {
-    shouldPause = !primaryInEar || !secondaryInEar;
-    shouldResume = primaryInEar && secondaryInEar;
-  }
-  else if (earDetectionBehavior == PauseWhenBothRemoved)
-  {
-    shouldPause = !primaryInEar && !secondaryInEar;
-    shouldResume = primaryInEar || secondaryInEar;
-  }
-
-  if (shouldPause && isActiveOutputDeviceAirPods())
-    pause();
-
-  // Then handle device profile switching
-  if (primaryInEar || secondaryInEar)
-  {
-    LOG_INFO("At least one AirPod is in ear");
-    activateA2dpProfile();
-
-    // Resume if conditions are met and we previously paused
-    if (shouldResume && !pausedByAppServices.isEmpty() && isActiveOutputDeviceAirPods())
-    {
-      play();
-    }
-  }
-  else
-  {
-    LOG_INFO("Both AirPods are out of ear");
-    // WirePlumber persists "off" across reconnects. Pause playback above
-    // and let BlueZ remove the sink on actual disconnection.
+  if (!worn) {
+    // Block delayed profile requests even if the first report has both out.
     stopProfileRetry();
     restoreConversationVolume();
+    return;
+  }
+  if (!previous || worn < *previous)
+    return;
+
+  activateA2dpProfile();
+  if (*previous < required && worn >= required && !pausedByAppServices.isEmpty()) {
+    if (isActiveOutputDeviceAirPods())
+      play();
+    else
+      pausedByAppServices.clear();
   }
 }
 
 void MediaController::setEarDetectionBehavior(EarDetectionBehavior behavior)
 {
+  if (behavior == earDetectionBehavior)
+    return;
+  pausedByAppServices.clear();
   earDetectionBehavior = behavior;
   if (behavior == Disabled)
-    m_bothPodsOut = false;
+    m_wornCount.reset();
   LOG_INFO("Set ear detection behavior to: " << behavior);
 }
 
@@ -185,7 +170,7 @@ void MediaController::setPreferredCodec(const QString &codec)
 
 void MediaController::activateA2dpProfile()
 {
-  if (connectedDeviceMacAddress.isEmpty() || m_bothPodsOut)
+  if (connectedDeviceMacAddress.isEmpty() || m_wornCount == 0)
     return;
   const auto card = m_pulseAudio->getCardForDevice(connectedDeviceMacAddress);
   if (card.name.isEmpty()) {
@@ -271,7 +256,7 @@ void MediaController::setConnectedDeviceMacAddress(const QString &macAddress)
   restoreConversationVolume();
   m_conversation.reset();
   pausedByAppServices.clear();
-  m_bothPodsOut = false;
+  m_wornCount.reset();
   m_transportRequested = false;
   stopProfileRetry();
   connectedDeviceMacAddress = normalized;

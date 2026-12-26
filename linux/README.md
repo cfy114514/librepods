@@ -138,6 +138,8 @@ retry budget, and a successful connection clears the previous retry history.
 
 The Qt client keeps an active A2DP stream and lets PipeWire negotiate the codec by default. It leaves an active headset microphone alone during calls. After reconnecting, it waits up to 30 seconds for the audio card and its profiles. Removing both buds pauses playback according to your ear detection setting and keeps the audio profile intact.
 
+The first wear report after connecting establishes how many earbuds you are wearing. If you connect with one earbud already in, LibrePods leaves your player alone. Further reports with the same number of earbuds in your ears do not pause a player you manually restarted. Changing the ear detection setting cancels a pending automatic resume.
+
 Choose **Settings → Preferred audio codec** in the app. You can also close LibrePods and add this section to `~/.config/AirPodsTrayApp/AirPodsTrayApp.conf` before reopening it.
 
 ```ini

@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <optional>
 #include "pulseaudiocontroller.h"
 
 class EarDetection;
@@ -66,7 +67,7 @@ private:
   QString connectedDeviceMacAddress;
   EarDetectionBehavior earDetectionBehavior = PauseWhenOneRemoved;
   QString m_preferredProfile;
-  bool m_bothPodsOut = false;
+  std::optional<int> m_wornCount;
   bool m_transportRequested = false;
   QTimer *m_profileRetry = nullptr;
   int m_profileRetries = 0;

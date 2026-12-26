@@ -29,9 +29,11 @@ public:
     bool quantize = false;
     QStringList volumeWrites;
     QStringList switches;
+    int cardReads = 0;
+    int sinkReads = 0;
     Card card{"bluez_card.AA_BB_CC_DD_EE_FF", "off", {"a2dp-sink-sbc_xq", "a2dp-sink"}};
 
-    QString getDefaultSink() override { return defaultSink; }
+    QString getDefaultSink() override { ++sinkReads; return defaultSink; }
     std::optional<pa_cvolume> getSinkVolume(const QString &sink) override
     {
         if (!readable || sink != output) return std::nullopt;
@@ -50,6 +52,7 @@ public:
     }
     Card getCardForDevice(const QString &mac) override
     {
+        ++cardReads;
         return mac == "AA_BB_CC_DD_EE_FF" ? card : Card{};
     }
     bool setCardProfile(const QString &name, const QString &profile) override
@@ -85,6 +88,38 @@ class MediaControllerTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void firstReadingAndRepeatedReportsDoNotRequestAProfile()
+    {
+        Audio audio;
+        audio.defaultSink.clear(); // This test never addresses the session's media players.
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        for (int i = 0; i < 1000; ++i)
+            media.handleEarDetection(&detection);
+        QCOMPARE(audio.cardReads, 0);
+        QCOMPARE(audio.sinkReads, 0);
+        QVERIFY(audio.switches.isEmpty());
+
+        detection.overrideEarDetectionStatus(false, false);
+        media.handleEarDetection(&detection);
+        media.activateA2dpProfile();
+        QVERIFY(audio.switches.isEmpty());
+        detection.overrideEarDetectionStatus(false, true);
+        media.handleEarDetection(&detection);
+        QCOMPARE(audio.switches, QStringList{"a2dp-sink"});
+        detection.overrideEarDetectionStatus(true, false); // Primary and secondary swapped.
+        media.handleEarDetection(&detection);
+        QCOMPARE(audio.cardReads, 1);
+
+        media.setConnectedDeviceMacAddress({});
+        media.setConnectedDeviceMacAddress(address);
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QCOMPARE(audio.cardReads, 1);
+    }
+
     void pausesAnUnintrospectableBrowserAndResumesOnlyOurPause()
     {
         if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
@@ -99,6 +134,8 @@ private slots:
         MediaController media(audio);
         media.setConnectedDeviceMacAddress(address);
         EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
         detection.overrideEarDetectionStatus(true, false);
         media.handleEarDetection(&detection);
         media.handleEarDetection(&detection);
@@ -111,6 +148,44 @@ private slots:
         media.handleEarDetection(&detection);
         detection.overrideEarDetectionStatus(true, true);
         media.handleEarDetection(&detection);
+        QCOMPARE(player.commands.size(), 2);
+        bus.unregisterObject(path);
+        QVERIFY(bus.unregisterService(service));
+    }
+
+    void oneBudAtConnectAndRepeatedReportsLeaveManualPlaybackAlone()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        auto bus = QDBusConnection::sessionBus();
+        BrowserPlayer player;
+        const QString service = "org.mpris.MediaPlayer2.Manual";
+        const QString path = "/org/mpris/MediaPlayer2";
+        QVERIFY(bus.registerService(service));
+        QVERIFY(bus.registerVirtualObject(path, &player));
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        EarDetection detection;
+        auto report = [&](bool left, bool right) {
+            detection.overrideEarDetectionStatus(left, right);
+            media.handleEarDetection(&detection);
+        };
+        report(true, false);
+        report(true, false);
+        report(true, true);
+        QCOMPARE(player.commands.size(), 0);
+        report(false, true);
+        QCOMPARE(player.commands, QStringList{"Pause"});
+        player.status = "Playing"; // User continued with one earbud.
+        report(false, true);
+        report(true, false);
+        QCOMPARE(player.commands.size(), 1);
+        report(false, false);
+        QCOMPARE(player.commands.size(), 2);
+        media.setEarDetectionBehavior(MediaController::Disabled);
+        media.setEarDetectionBehavior(MediaController::PauseWhenOneRemoved);
+        report(true, true);
         QCOMPARE(player.commands.size(), 2);
         bus.unregisterObject(path);
         QVERIFY(bus.unregisterService(service));
