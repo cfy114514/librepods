@@ -65,7 +65,7 @@ import android.os.Build
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
-import me.kavishdevar.librepods.presentation.utils.createAirPodsBatteryRichText
+import me.kavishdevar.librepods.presentation.components.apple.BatterySummary
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.Battery
@@ -878,10 +878,9 @@ class ControlsUiTest {
         val invalid = left.copy(component = BatteryComponent.HEADSET, level = -1, status = BatteryStatus.DISCONNECTED)
         val state = mutableStateOf(setOf(left))
         render {
-            val summary = createAirPodsBatteryRichText(state.value, AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_1))
-            Text(text = summary.text, inlineContent = summary.inlineContent)
+            BatterySummary(state.value, AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_1))
         }
-        fun level(value: Int) = compose.onNodeWithText("$value%", substring = true)
+        fun level(value: Int) = compose.onNodeWithContentDescription("$value%", substring = true)
         level(0).assertIsDisplayed()
         compose.runOnIdle { state.value = setOf(right, case, invalid) }
         level(80).assertIsDisplayed()

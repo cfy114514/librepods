@@ -1,0 +1,142 @@
+package me.kavishdevar.librepods.presentation.screens
+
+import android.app.Application
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.AccessoryScreenTest
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(ControlsTestRunner::class)
+@Config(application = Application::class, sdk = [33, 37], qualifiers = "w390dp-h844dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DeviceListUiTest : AccessoryScreenTest() {
+    private val rows = mutableStateOf<List<AppleDevice>>(emptyList())
+    private val opened = mutableListOf<MacAddress>()
+    private val toggles = mutableListOf<Triple<AppleDevice, ConnectionState, Long>>()
+    private var settingsRequests = 0
+
+    private fun show(design: DesignSystem, vararg devices: AppleDevice, split: Boolean = false, fontScale: Float = 1f) {
+        rows.value = devices.toList()
+        render(design, fontScale) {
+            DeviceListContent(
+                devices = rows.value,
+                splitPane = split,
+                isPremium = true,
+                prompt = null,
+                showCompatibilityWarning = false,
+                guideAction = {},
+                navigateToAppSettings = { settingsRequests++ },
+                navigateToDevice = { opened.add(it) },
+                navigateToHeartRateScreen = { error("Unexpected heart rate navigation") },
+                toggleConnection = { device, state, session -> toggles.add(Triple(device, state, session)) }
+            )
+        }
+    }
+
+    private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
+
+    @Test fun awaitingFirstBatteryAndModeAreNotDisconnectedOrNoiseCancelling() {
+        val first = device("Office")
+        show(DesignSystem.Apple, first)
+        row(R.string.island_connected_text).assertIsDisplayed()
+        row(R.string.not_connected).assertDoesNotExist()
+        icon(R.string.noise_cancellation).assertIsNotSelected()
+        icon(R.string.transparency).assertIsNotSelected()
+        compose.onNodeWithText("Office").performClick()
+        compose.onNodeWithContentDescription("Office").performClick()
+        icon(R.string.settings).performClick()
+        assertEquals(1, settingsRequests)
+        assertEquals(listOf(first.macAddress), opened)
+        assertEquals(listOf(Triple(first, ConnectionState.CONNECTED, first.aacp.sessionId)), toggles)
+    }
+
+    @Test fun reconnectAtTheSameAddressUsesTheNewObjectAndLiveControls() {
+        val original = device("Office", connection = ConnectionState.AVAILABLE)
+        val replacement = device("Kitchen", slot = 0, state = AppleState(
+            controlStates = mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(3))
+        ))
+        show(DesignSystem.Apple, original)
+        row(R.string.available).assertIsDisplayed()
+        compose.onNodeWithText("Office").performClick()
+        compose.runOnIdle { rows.value = listOf(replacement) }
+        compose.onNodeWithText("Office").assertDoesNotExist()
+        icon(R.string.transparency).assertIsSelected()
+        compose.onNodeWithContentDescription("Kitchen").performClick()
+        assertEquals(listOf(
+            Triple(original, ConnectionState.AVAILABLE, original.aacp.sessionId),
+            Triple(replacement, ConnectionState.CONNECTED, replacement.aacp.sessionId)
+        ), toggles)
+    }
+
+    @Test fun farOffScreenAccessoriesAreNotComposedUntilScrolledIntoView() {
+        val devices = List(24) { device("Headphones $it", connection = ConnectionState.AVAILABLE) }
+        show(DesignSystem.Material, *devices.toTypedArray())
+        compose.onNodeWithText("Headphones 23").assertDoesNotExist()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(23)
+        compose.onNodeWithText("Headphones 23").assertIsDisplayed().performClick()
+        assertEquals(devices.last(), toggles.single().first)
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-xxhdpi")
+    fun connectedAndAvailableRowsUseTheirOwnSettingsAndStatus() {
+        val first = device("AirPods Pro 3", state = AppleState(
+            battery = setOf(charge(BatteryComponent.LEFT, 86), charge(BatteryComponent.RIGHT, 82),
+                charge(BatteryComponent.CASE, 56)),
+            controlStates = mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(2))
+        ))
+        val other = device("AirPods Max", AirPodsModel.AIRPODS_MAX_USBC, ConnectionState.AVAILABLE)
+        show(DesignSystem.Material, first, other)
+        compose.onNodeWithText("AirPods Max").assertIsDisplayed()
+        compose.onNodeWithContentDescription("充电盒, 56%", useUnmergedTree = true).assertIsDisplayed()
+        snapshot("devices-zh-material")
+        compose.onNodeWithText("AirPods Max").performClick()
+        compose.onNodeWithText("AirPods Pro 3").performClick()
+        assertEquals(listOf(first.macAddress), opened)
+        assertEquals(other, toggles.single().first)
+    }
+
+    @Test fun splitPaneReservesTheAppSettingsActionForTheSidePanel() {
+        show(DesignSystem.Apple, device("Studio"), device("Travel", connection = ConnectionState.DISCONNECTED), split = true)
+        icon(R.string.settings).assertDoesNotExist()
+        row(R.string.devices).assertIsDisplayed()
+        row(R.string.not_connected).assertIsDisplayed()
+        snapshot("devices-apple")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h740dp-xxhdpi")
+    fun eachPercentageKeepsItsIconAndStatusAtDoubleTextSize() {
+        val first = device("Earbuds", state = AppleState(battery = setOf(
+            charge(BatteryComponent.LEFT, 0), charge(BatteryComponent.RIGHT, 99),
+            charge(BatteryComponent.CASE, 100, BatteryStatus.CHARGING)
+        )))
+        show(DesignSystem.Apple, first, fontScale = 2f)
+        for (part in listOf("Left, 0%", "Right, 99%", "Case, 100%, Charging")) {
+            compose.onNodeWithContentDescription(part, useUnmergedTree = true).assertIsDisplayed()
+        }
+        snapshot("devices-large-font")
+    }
+}

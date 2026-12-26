@@ -593,11 +593,11 @@ class LibrePodsService: Service() {
         }
     }
 
-    internal fun toggleConnection(device: Device<*, *, *>) {
-        if (device !is AppleDevice || devices.value[device.macAddress] !== device) return
-        when (device.connectionState.value) {
+    internal fun toggleConnection(device: AppleDevice, shown: ConnectionState, generation: Long) {
+        if (devices.value[device.macAddress] !== device || device.connectionState.value != shown ||
+            device.aacp.sessionId != generation) return
+        when (shown) {
             ConnectionState.CONNECTED -> {
-                val generation = device.aacp.sessionId
                 serviceCoroutineScope.launch {
                     if (devices.value[device.macAddress] === device) device.disconnect(generation)
                 }
