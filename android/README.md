@@ -38,6 +38,26 @@ python3 tools/verify_apk.py preview app/build/outputs/apk/foss/preview/app-foss-
 
 The preview uses the release optimization settings and is excluded from release collection. Standard FOSS packages retain their package ID.
 
+### Check the installed app
+
+Use a disposable Android 13 or newer emulator for device tests. The debug
+package shares its ID with the regular FOSS installation. Build both APKs
+and target a single test emulator by its adb serial.
+
+```sh
+./gradlew :app:assembleFossDebug :app:assembleFossDebugAndroidTest
+adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/foss/debug/app-foss-debug.apk
+adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/androidTest/foss/debug/app-foss-debug-androidTest.apk
+adb -s "$ANDROID_SERIAL" shell am instrument -w -e allowEmulatorVolume true \
+  me.kavishdevar.librepods.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The tests exercise the packaged Rust library in the app process and check
+that a disconnected session cannot adjust audio. The explicit
+`allowEmulatorVolume` argument also tests a real media step in each direction
+on a supported emulator. That test checks the ringtone and voice-call streams
+and restores the initial music volume. Omit the argument to skip volume changes.
+
 ### Capture the UI
 
 For reproducible UI captures, run the following command in `android/`. The tests render the Compose screens with simulated readings using Robolectric on Android 13 and 17.
