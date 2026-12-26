@@ -121,6 +121,10 @@
 <context>
     <name>TrayIconManager</name>
     <message>
+        <source>Charging</source>
+        <translation>In carica</translation>
+    </message>
+    <message>
         <source>Battery Status: </source>
         <translation>Stato batteria: </translation>
     </message>

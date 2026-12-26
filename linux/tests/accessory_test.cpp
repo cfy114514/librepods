@@ -201,6 +201,56 @@ private slots:
         QVERIFY(device.batteryStatus().isEmpty());
     }
 
+    void repeatedReportsOnlyRefreshChangedBatteryProperties()
+    {
+        Battery battery;
+        QSignalSpy readings(&battery, &Battery::batteryStatusChanged);
+        QSignalSpy primary(&battery, &Battery::primaryChanged);
+        const auto leftFirst = report("0204012802010201320201");
+        const auto rightFirst = report("0202013202010401280201");
+        QVERIFY(battery.parsePacket(leftFirst));
+        for (int i = 0; i < 5000; ++i) {
+            QVERIFY(battery.parsePacket(i % 2 ? rightFirst : leftFirst));
+            QVERIFY(battery.parseEncryptedPacket(payload(50, 40, 0xff), false, false, false));
+        }
+        QCOMPARE(readings.size(), 1);
+        QVERIFY(primary.size() > 1);
+        QVERIFY(battery.parsePacket(report("010401280501")));
+        QCOMPARE(readings.size(), 2);
+        battery.reset();
+        battery.reset();
+        QCOMPARE(readings.size(), 3);
+    }
+
+    void trayChargeTracksTheDisplayedComponentEvenWhenTheLevelDoesNotMove()
+    {
+        DeviceInfo device;
+        auto *battery = device.getBattery();
+        QSignalSpy updates(&device, &DeviceInfo::trayBatteryChanged);
+        QSignalSpy labels(&device, &DeviceInfo::batteryStatusChanged);
+        const auto check = [&](const QByteArray &data, int level, bool charging) {
+            QVERIFY(battery->parsePacket(report(data)));
+            QCOMPARE(updates.size(), 1);
+            const auto change = updates.takeFirst();
+            QCOMPARE(change.at(0).toString(), device.batteryStatus());
+            QCOMPARE(change.at(1).toInt(), level);
+            QCOMPARE(change.at(2).toBool(), charging);
+            QCOMPARE(battery->displayLevel(), level);
+        };
+        // A charging case and a fuller charging bud cannot tint the lower bud.
+        check("03040128020102013201010801100101", 40, false);
+        check("010401280501", 40, true); // optimized charging
+        QCOMPARE(labels.size(), 1);
+        check("010201280201", 40, false); // tied, only one charging
+        check("010201280101", 40, true);
+        check("010401ff0401", 40, true); // single bud
+        check("010201ff0401", 16, true); // case only
+        QCOMPARE(battery->accessoryLevel(), -1);
+        check("010101000201", 0, false); // Max at 0%
+        check("010101000101", 0, true);
+        check("010101ff0401", -1, false);
+    }
+
     void malformedReportsNeverPartiallyApply()
     {
         Battery battery;

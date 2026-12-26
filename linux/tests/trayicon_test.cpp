@@ -127,6 +127,27 @@ private slots:
         QCOMPARE(small, 0);
     }
 
+    void everyChargingPercentageFitsAndRemainsVisibleWhenScaled()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        for (int value = 0; value <= 100; ++value) {
+            manager.updateBatteryStatus("Headphones", value, true);
+            const auto image = tray->icon().pixmap(64).toImage();
+            QVERIFY(image.rect().adjusted(1, 1, -1, -1).contains(paintedArea(image)));
+            for (int size : {16, 22, 24, 32}) {
+                const auto scaled = tray->icon().pixmap(size).toImage();
+                const auto bolt = scaled.copy(0, 0, size, size / 4);
+                const auto digits = scaled.copy(0, size / 3, size, size * 2 / 3);
+                QVERIFY(!paintedArea(bolt).isEmpty());
+                QVERIFY(paintedArea(digits).height() >= size / 4);
+            }
+            if (value == 100)
+                saveSample(image, "charging-100");
+        }
+    }
+
     void identicalLevelsOnlyRefreshTheTooltip()
     {
         TrayIconManager manager;
@@ -139,6 +160,44 @@ private slots:
         QCOMPARE(tray->icon().cacheKey(), key);
         manager.updateBatteryStatus("Right 1%", 1);
         QVERIFY(tray->icon().cacheKey() != key);
+    }
+
+    void chargeChangesAtTheSameLevelRemainVisibleWithOrWithoutThemeColors()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        manager.updateBatteryStatus("Left 42%", 42);
+        const auto plain = tray->icon().pixmap(64).toImage();
+        manager.updateBatteryStatus("Left 42%", 42, true);
+        const auto charged = tray->icon().pixmap(64).toImage();
+        QVERIFY(paintedArea(charged).top() < paintedArea(plain).top());
+        QCOMPARE(foreground(tray), QColor(Qt::white));
+        QVERIFY(tray->toolTip().contains("Charging"));
+        const auto key = tray->icon().cacheKey();
+        manager.updateBatteryStatus("Left 42%", 42, true);
+        QCOMPARE(tray->icon().cacheKey(), key);
+        manager.setTrayUsesThemeColor(true);
+        auto palette = QApplication::palette();
+        palette.setColor(QPalette::WindowText, Qt::black);
+        palette.setColor(QPalette::Window, Qt::white);
+        QApplication::setPalette(palette);
+        QCoreApplication::processEvents();
+        const auto darkInk = foreground(tray);
+        QVERIFY(darkInk.green() > darkInk.red());
+        QVERIFY(darkInk.lightness() < 128);
+        saveSample(tray->icon().pixmap(64).toImage(), "charging-light");
+        palette.setColor(QPalette::WindowText, Qt::white);
+        palette.setColor(QPalette::Window, Qt::black);
+        QApplication::setPalette(palette);
+        QCoreApplication::processEvents();
+        const auto lightInk = foreground(tray);
+        QVERIFY(lightInk.green() > lightInk.red());
+        QVERIFY(lightInk.lightness() > 128);
+        saveSample(tray->icon().pixmap(64).toImage(), "charging-dark");
+        manager.updateBatteryStatus("Left 42%", 42, false);
+        QCOMPARE(tray->icon().pixmap(64).toImage(), plain);
+        QVERIFY(!tray->toolTip().contains("Charging"));
     }
 
     void invalidReadingsRestoreTheFallbackAndClearTheTooltip()

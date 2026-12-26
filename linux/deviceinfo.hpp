@@ -262,9 +262,12 @@ public:
         if (m_battery->isCaseAvailable())
             parts << QString("Case: %1%").arg(m_battery->getCaseLevel());
         setBatteryStatus(parts.join(", "));
+        const auto displayed = m_battery->displayReading();
+        emit trayBatteryChanged(m_batteryStatus, displayed.level, displayed.charging);
     }
 
 signals:
+    void trayBatteryChanged(const QString &status, int level, bool charging);
     void batteryStatusChanged(const QString &status);
     void noiseControlModeChanged(NoiseControlMode mode);
     void noiseControlModeChangedInt(int mode);

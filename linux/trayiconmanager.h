@@ -18,7 +18,7 @@ public:
     explicit TrayIconManager(QObject *parent = nullptr);
     ~TrayIconManager() override;
 
-    void updateBatteryStatus(const QString &status, int level);
+    void updateBatteryStatus(const QString &status, int level, bool charging = false);
 
     void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio);
 
@@ -59,6 +59,7 @@ private:
     QActionGroup *noiseControlGroup;
     bool m_notificationsEnabled = true;
     bool m_trayUsesThemeColor = false;
+    bool m_charging = false;
     int m_batteryLevel = -1;
 
     void setupMenuActions();

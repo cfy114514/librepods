@@ -11,8 +11,34 @@
 #include <QFont>
 #include <QColor>
 #include <QActionGroup>
+#include <cmath>
 
 using namespace AirpodsTrayApp::Enums;
+
+namespace {
+double luminance(const QColor &color)
+{
+    const auto linear = [](double value) {
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+}
+
+QColor batteryTextColor(const QPalette &palette, bool charging)
+{
+    const auto ink = palette.color(QPalette::Active, QPalette::WindowText);
+    if (!charging) return ink;
+    const auto background = luminance(palette.color(QPalette::Active, QPalette::Window));
+    const auto contrast = [background](const QColor &color) {
+        const auto level = luminance(color);
+        return (qMax(level, background) + 0.05) / (qMin(level, background) + 0.05);
+    };
+    const QColor dark(0x08, 0x6b, 0x3b), light(0x81, 0xf0, 0xac);
+    if (contrast(dark) >= 4.5) return dark;
+    if (contrast(light) >= 4.5) return light;
+    return ink;
+}
+}
 
 TrayIconManager::TrayIconManager(QObject *parent) : QObject(parent)
 {
@@ -140,18 +166,21 @@ void TrayIconManager::setupMenuActions()
     connect(quitAction, &QAction::triggered, qApp, &QApplication::quit);
 }
 
-void TrayIconManager::updateBatteryStatus(const QString &status, int level)
+void TrayIconManager::updateBatteryStatus(const QString &status, int level, bool charging)
 {
     if (level < 0 || level > 100) {
         resetTrayIcon();
         return;
     }
-    const auto tooltip = tr("Battery Status: ") + status;
+    auto tooltip = tr("Battery Status: ") + status;
+    if (charging)
+        tooltip += QStringLiteral("\n") + tr("Charging");
     if (trayIcon->toolTip() != tooltip)
         trayIcon->setToolTip(tooltip);
-    if (m_batteryLevel == level)
+    if (m_batteryLevel == level && m_charging == charging)
         return;
     m_batteryLevel = level;
+    m_charging = charging;
     redrawBatteryIcon();
 }
 
@@ -160,6 +189,7 @@ void TrayIconManager::resetTrayIcon()
     if (m_batteryLevel < 0)
         return;
     m_batteryLevel = -1;
+    m_charging = false;
     trayIcon->setIcon(QIcon(":/icons/assets/airpods.png"));
     trayIcon->setToolTip({});
 }
@@ -180,14 +210,22 @@ void TrayIconManager::redrawBatteryIcon()
     if (bounds.isEmpty())
         return;
     const QColor ink = m_trayUsesThemeColor
-        ? trayMenu->palette().color(QPalette::Active, QPalette::WindowText) : QColor(Qt::white);
+        ? batteryTextColor(trayMenu->palette(), m_charging) : QColor(Qt::white);
     QPixmap pixmap(64, 64);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.translate(pixmap.width() / 2., pixmap.height() / 2.);
+    // The bolt remains visible on monochrome panels and with theme colors off.
+    const qreal reserved = m_charging ? 16. : 0.;
+    if (m_charging) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(ink);
+        painter.drawPolygon(QPolygonF{{32, 2}, {42, 2}, {35, 8}, {40, 8},
+                                     {26, 17}, {30, 10}, {23, 10}});
+    }
+    painter.translate(pixmap.width() / 2., (pixmap.height() + reserved) / 2.);
     painter.scale(qMin(1., (pixmap.width() - 4.) / bounds.width()),
-                  qMin(1., (pixmap.height() - 4.) / bounds.height()));
+                  qMin(1., (pixmap.height() - reserved - 4.) / bounds.height()));
     painter.translate(-bounds.center());
     painter.fillPath(glyphs, ink);
     painter.end();

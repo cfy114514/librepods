@@ -121,6 +121,10 @@
 <context>
     <name>TrayIconManager</name>
     <message>
+        <source>Charging</source>
+        <translation>充電中</translation>
+    </message>
+    <message>
         <source>Battery Status: </source>
         <translation>電池狀態： </translation>
     </message>

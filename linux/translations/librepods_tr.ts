@@ -121,6 +121,10 @@
 <context>
     <name>TrayIconManager</name>
     <message>
+        <source>Charging</source>
+        <translation>Şarj oluyor</translation>
+    </message>
+    <message>
         <source>Battery Status: </source>
         <translation>Pil Durumu: </translation>
     </message>

@@ -35,9 +35,7 @@ public:
 
     void reset()
     {
-        states.clear();
-        setPrimary(Component::Unknown);
-        emit batteryStatusChanged();
+        publish({}, Component::Unknown);
     }
 
     // Enum for AirPods components
@@ -66,6 +64,17 @@ public:
     {
         quint8 level = 0; // Battery level (0-100), 0 if unknown
         BatteryStatus status = BatteryStatus::Disconnected;
+
+        bool operator==(const BatteryState &other) const
+        {
+            return level == other.level && status == other.status;
+        }
+    };
+
+    struct DisplayReading
+    {
+        int level = -1;
+        bool charging = false;
     };
 
     // Apply a report atomically. Partial reports update only the components present.
@@ -120,9 +129,7 @@ public:
             if (first == Component::Unknown && primaryPod != Component::Headset)
                 first = primaryPod;
         }
-        states = next;
-        setPrimary(first);
-        emit batteryStatusChanged();
+        publish(next, first);
         return true;
     }
 
@@ -152,28 +159,35 @@ public:
         if (readings.isEmpty())
             return false;
 
+        auto next = states;
         if (isHeadset || primaryPod == Component::Headset)
-            states.clear();
-        states.insert(readings);
-        setPrimary(isHeadset ? Component::Headset : primary);
-        emit batteryStatusChanged();
+            next.clear();
+        next.insert(readings);
+        publish(next, isHeadset ? Component::Headset : primary);
         return true;
     }
 
-    int accessoryLevel() const
+    DisplayReading accessoryReading() const
     {
-        if (isHeadsetAvailable()) return getHeadsetLevel();
-        if (isLeftPodAvailable() && isRightPodAvailable())
-            return qMin(getLeftPodLevel(), getRightPodLevel());
-        if (isLeftPodAvailable()) return getLeftPodLevel();
-        return isRightPodAvailable() ? getRightPodLevel() : -1;
+        const auto headset = reading(Component::Headset);
+        if (headset.level >= 0) return headset;
+        const auto left = reading(Component::Left);
+        const auto right = reading(Component::Right);
+        if (left.level < 0) return right;
+        if (right.level < 0) return left;
+        if (left.level != right.level) return left.level < right.level ? left : right;
+        // A shared minimum is only charging when both buds are charging.
+        return {left.level, left.charging && right.charging};
     }
 
-    int displayLevel() const
+    DisplayReading displayReading() const
     {
-        const int level = accessoryLevel();
-        return level < 0 && isCaseAvailable() ? getCaseLevel() : level;
+        const auto accessory = accessoryReading();
+        return accessory.level < 0 ? reading(Component::Case) : accessory;
     }
+
+    int accessoryLevel() const { return accessoryReading().level; }
+    int displayLevel() const { return displayReading().level; }
 
     // Get the raw state for a component
     BatteryState getState(Component comp) const
@@ -236,6 +250,21 @@ signals:
     void primaryChanged();
 
 private:
+    DisplayReading reading(Component component) const
+    {
+        const auto state = getState(component);
+        if (state.status == BatteryStatus::Disconnected || state.status == BatteryStatus::Unknown) return {};
+        return {state.level, state.status == BatteryStatus::Charging || state.status == BatteryStatus::OptimizedCharging};
+    }
+
+    void publish(const QMap<Component, BatteryState> &next, Component primary)
+    {
+        const bool changed = states != next;
+        if (changed) states = next;
+        setPrimary(primary);
+        if (changed) emit batteryStatusChanged();
+    }
+
     bool isStatus(Component component, BatteryStatus status) const
     {
         const auto current = states.value(component).status;

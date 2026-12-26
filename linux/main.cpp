@@ -78,9 +78,7 @@ public:
         connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, updateControls);
         updateControls();
         connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
-        connect(m_deviceInfo, &DeviceInfo::batteryStatusChanged, this, [this](const QString &status) {
-            trayManager->updateBatteryStatus(status, m_deviceInfo->getBattery()->displayLevel());
-        });
+        connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager, &TrayIconManager::updateBatteryStatus);
         connect(m_deviceInfo, &DeviceInfo::noiseControlModeChanged, trayManager, &TrayIconManager::updateNoiseControlState);
         connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
