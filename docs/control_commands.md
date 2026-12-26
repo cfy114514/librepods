@@ -1,12 +1,10 @@
 # Control Commands
 
-AACP uses opcode `9` for control commands. opcodes are 16 bit integers that specify the kind of action being done. The length of a control command is fixed to 7 bytes + 4 bytes header (`04 00 04 00`)
-
-An AACP packet is formated as:
+AACP opcodes are 16-bit little-endian integers. Each packet begins with a four-byte header, followed by the opcode and its data.
 
 `04 00 04 00 [opcode, little endian] [data]`
 
-So, our control commands becomes
+Control commands use opcode `9`. A complete control packet is 11 bytes long.
 
 ```
 04 00 04 00 09 00 [identifier] [data1] [data2] [data3] [data4]

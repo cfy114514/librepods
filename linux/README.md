@@ -1,120 +1,93 @@
-# LibrePods on Linux
+# LibrePods for Linux · Qt
 
-A new rewrite is being worked upon. Please look at the list of features in the root README to see what's supported in the new version. 
+This branch builds the Qt desktop client and its companion tool, `librepods-ctl`.
+It supports noise control on compatible models, battery status, media controls,
+Conversation Awareness, ear detection and optional handoff with Android.
 
-The rewrite can be found in the `linux/rust` branch [here](https://github.com/kavishdevar/librepods/tree/linux/rust/linux-rust). Follow the development in [PR #241](https://github.com/kavishdevar/librepods/pull/241). 
+![LibrePods Qt desktop window](imgs/main-app.png)
 
+## Get the desktop client
 
-## Installation
+Open [Build LibrePods Linux](https://github.com/cfy114514/librepods/actions/workflows/ci-linux.yml)
+and choose a successful run for `main`. Sign in to GitHub to download the
+**librepods-linux** artifact. Extract both binaries into the same folder.
+These are Linux executables built on Ubuntu 24.04 for x86-64. Install the Qt
+runtime modules for your distribution, then run these commands from that folder.
 
-### GitHub Releases
+```bash
+chmod u+x librepods librepods-ctl
+./librepods
+```
 
-The app is ready to download as an AppImage or an executable. You can download the latest pre-release from the [GitHub releases](https://github.com/kavishdevar/librepods/releases?q="linux-v0").
+Keep the app running and try `./librepods-ctl show` in a second terminal.
+See [keyboard shortcuts](#cli-control) to switch between listening modes.
+For Android handoff you will also need the phone's Bluetooth address.
 
-### Nightly Builds (recommended)
+Upstream develops a separate [Rust client](https://github.com/librepods-org/librepods/tree/linux/rust/linux-rust).
+See [PR #241](https://github.com/librepods-org/librepods/pull/241) for its design,
+[upstream releases](https://github.com/librepods-org/librepods/releases?q=linux-v0)
+for published builds and [Rust CI](https://github.com/librepods-org/librepods/actions/workflows/ci-linux-rust.yml)
+for development artifacts.
 
-You can also try the latest build of the new version from the [GitHub Actions artifacts](https://github.com/kavishdevar/librepods/actions/workflows/ci-linux-rust.yml). On the latest successful workflow run, download the **librepods-x86_64.AppImage** or **librepods** binary from **Artifacts**.
+## Build from source
 
+Choose one set of dependencies, then run the build from the repository root.
+The Qt project uses CMake, Qt Quick Controls, Qt Bluetooth, D-Bus, Linguist Tools,
+OpenSSL and the PulseAudio client library. A PipeWire desktop can provide the
+PulseAudio interface through `pipewire-pulse`.
 
-![new version screenshot](https://github.com/user-attachments/assets/86b3c871-89a8-4e49-861a-5119de1e1d28)
+### Debian and Ubuntu
 
-<details>
-  <summary>README for the old version</summary>
+```bash
+sudo apt-get install build-essential cmake ninja-build pkg-config dbus-daemon \
+    libssl-dev libpulse-dev libxkbcommon-dev qt6-base-dev qt6-connectivity-dev \
+    qt6-declarative-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools \
+    qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+    qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
+```
 
-# LibrePods Linux
+### Arch Linux and EndeavourOS
 
-![screenshot](imgs/main-app.png)
+```bash
+sudo pacman -S --needed base-devel cmake ninja pkgconf dbus openssl libpulse \
+    qt6-base qt6-connectivity qt6-declarative qt6-svg qt6-tools
+```
 
-A native Linux application to control your AirPods, with support for:
+### Fedora
 
-- Noise Control modes (Off, Transparency, Adaptive, Noise Cancellation)
-- Conversational Awareness
-- Battery monitoring
-- Auto play/pause on ear detection
-- Hearing Aid features
-   - Supports adjusting hearing aid- amplification, balance, tone, ambient noise reduction, own voice amplification, and conversation boost
-   - Supports setting the values for left and right hearing aids (this is not a hearing test! you need to have an audiogram to set the values)
-- Seamless handoff between Android and Linux
+```bash
+sudo dnf install gcc-c++ cmake ninja-build pkgconf-pkg-config dbus-daemon \
+    openssl-devel pulseaudio-libs-devel qt6-qtbase-devel qt6-qtconnectivity-devel \
+    qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qttools-devel qt6-linguist
+```
 
-## Prerequisites
+### Compile, test and run
 
-1. For Android handoff only, your phone's Bluetooth MAC address (Settings > About Device)
-2. Qt6 packages
+Run these commands in the directory containing `linux/CMakeLists.txt` and `android/`.
+The last line starts the desktop app and requires a graphical session.
 
-   ```bash
-   # For Arch Linux / EndeavourOS
-   sudo pacman -S qt6-base qt6-connectivity qt6-multimedia-ffmpeg qt6-multimedia
+```bash
+cmake -S linux -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DLIBREPODS_TEST_WINDOW=ON
+cmake --build build/linux --parallel 2
+ctest --test-dir build/linux --output-on-failure --no-tests=error --timeout 90
+./build/linux/librepods
+```
 
-   # For Debian
-   sudo apt-get install qt6-base-dev qt6-declarative-dev qt6-connectivity-dev qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools \
-        qml6-module-qtquick-controls qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
-        qml6-module-qtquick-window qml6-module-qtquick-layouts
+The tests use an offscreen window, a temporary profile and private D-Bus sessions.
+They exercise reconnection, controls, battery reporting, media playback and the
+window without Bluetooth hardware. Install `dbus-run-session` before configuring
+for this set of tests. If you only want to build the binaries, use
+`-DBUILD_TESTING=OFF` and omit the window option and the `ctest` command.
 
-    # For Fedora
-    sudo dnf install qt6-qtbase-devel qt6-qtconnectivity-devel \
-        qt6-qtmultimedia-devel qt6-qtdeclarative-devel
-   ```
-3. OpenSSL development headers
+### Install for your user
 
-    ```bash
-    # On Arch Linux / EndevaourOS, these are included in the OpenSSL package, so you might already have them installed.
-    sudo pacman -S openssl
-    
-    # For Debian / Ubuntu
-    sudo apt-get install libssl-dev
-    
-    # For Fedora
-    sudo dnf install openssl-devel
-    ```
-4. Libpulse development headers
+```bash
+cmake --install build/linux --prefix "$HOME/.local"
+```
 
-    ```bash
-    # On Arch Linux / EndevaourOS, these are included in the libpulse package, so you might already have them installed.
-    sudo pacman -S libpulse
-
-    # For Debian / Ubuntu
-    sudo apt-get install libpulse-dev
-
-    # For Fedora
-    sudo dnf install pulseaudio-libs-devel
-    ```
-5. Cmake
-
-    ```bash
-    # For Arch Linux / EndeavourOS
-    sudo pacman -S cmake
-
-    # For Debian / Ubuntu
-    sudo apt-get install cmake
-
-    # For Fedora
-    sudo dnf install cmake
-    ```
-
-## Setup
-
-1. Build the application:
-
-   ```bash
-   mkdir build
-   cd build
-   cmake ..
-   make -j $(nproc)
-   ctest --output-on-failure
-   ```
-
-   The Qt tests cover accessory reports, audio routing, conversational volume, retries and local control without Bluetooth hardware or a display. Install `dbus-run-session` before configuring to also test BlueZ battery providers, service discovery and browser playback on a private D-Bus session. Use `cmake -DBUILD_TESTING=OFF ..` for a build without Qt Test.
-
-   To test the actual window, install the Qt Quick Controls, Templates, Window, Layouts
-   and QML WorkerScript runtime modules. Configure with
-   `cmake -DLIBREPODS_TEST_WINDOW=ON ..`, rebuild and run `ctest --output-on-failure`.
-   The optional test uses a temporary profile, offscreen display and private D-Bus session.
-
-2. Run the application:
-
-   ```bash
-   ./librepods
-   ```
+Make sure `$HOME/.local/bin` is on your desktop session's `PATH`. The install step
+includes both executables, the application launcher, its icon and translations.
+For a desktop shortcut, you can also use the absolute path to `librepods-ctl`.
 
 ## Qt desktop settings
 
@@ -153,11 +126,11 @@ Supported choices are `auto`, `aac`, `sbc_xq` and `sbc`. An explicit choice requ
 
 ### Media Controls (Play/Pause/Skip) Not Working
 
-If tap gestures on your AirPods aren't working for media control, you need to enable AVRCP support. The solution depends on your audio stack:
+First check that your music player responds to a keyboard play/pause key. Then run `pactl info` to identify your audio server. A server name containing `PipeWire` means you should follow the PipeWire instructions.
 
 #### PipeWire/WirePlumber (Recommended)
 
-Create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf`:
+Check `wireplumber --version`. For WirePlumber 0.5 and later, create `~/.config/wireplumber/wireplumber.conf.d/51-bluez-avrcp.conf` with the following contents. Create the parent directory first if needed. Earlier releases use a different configuration format.
 
 ```conf
 monitor.bluez.properties = {
@@ -167,13 +140,13 @@ monitor.bluez.properties = {
 }
 ```
 
-Then restart WirePlumber:
+Restart WirePlumber outside of a call. This may briefly interrupt audio.
 
 ```bash
 systemctl --user restart wireplumber
 ```
 
-Disconnect and reconnect your AirPods so the new AVRCP settings take effect.
+Disconnect and reconnect your AirPods. To undo this change, remove the new file and restart WirePlumber again.
 
 On AirPods Max, the Digital Crown may change volume while a press sends only `XF86AudioPause` (`KEY_PAUSECD`). If presses do nothing, install `playerctl` and check that `playerctl play-pause` toggles your current player. On COSMIC, open **Settings → Input Devices → Keyboard → Keyboard Shortcuts → Custom Shortcuts**, create a shortcut for `playerctl play-pause`, then press the Crown to record the key. Other desktops can bind the same command to `XF86AudioPause` in their keyboard settings.
 
@@ -182,7 +155,7 @@ On AirPods Max, the Digital Crown may change volume while a press sends only `XF
 
 #### PulseAudio
 
-If you're using PulseAudio instead of PipeWire, enable and start `mpris-proxy`:
+If your distribution provides a PulseAudio `mpris-proxy` user service, enable and start it with the following command.
 
 ```bash
 systemctl --user enable --now mpris-proxy
@@ -214,14 +187,14 @@ enabled and available.
   - View battery levels
   - Control playback
 
-
 ## CLI Control
 
 `librepods-ctl` is a small command-line tool that lets you access LibrePods from the terminal or via scripts, as long as the main application is running.
 
 ### Usage
+
 ```bash
-librepods-ctl
+librepods-ctl show
 ```
 
 Install the desktop app and command-line tool together. Both use a private local socket in the current user’s runtime directory. Starting the app again asks the existing window to reopen. For noise controls, a successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
@@ -260,37 +233,44 @@ LibrePods skips Adaptive on models known to lack it. The command fails if fewer
 than two choices remain or if the headphones have yet to report their mode after
 reconnecting. Pressing the key again before a new report requests the same mode.
 
-
 ## Hearing Aid
 
-To use hearing aid features, you need to have an audiogram. To enable/disable hearing aid, you can use the toggle in the main app. But, to adjust the settings and set the audiogram, you need to use a different script which is located in this folder as `hearing_aid.py`. You can run it with:
+On supported devices, the main app lets you turn the feature on or off.
+To adjust settings with an existing audiogram, the separate
+[adjustment tool](hearing-aid-adjustments.py) needs Python 3 and PyQt5.
+This tool does not perform a hearing test. Check your saved settings and the
+device address before making changes.
+
+From the repository root, replace the example address with the Bluetooth
+address of your headphones.
 
 ```bash
-python3 hearing_aid.py
+python3 linux/hearing-aid-adjustments.py 00:11:22:33:44:55
 ```
 
 The script will load the current settings from the AirPods and allow you to adjust them. You can set the audiogram by providing the values for 8 frequencies (250Hz, 500Hz, 1kHz, 2kHz, 3kHz, 4kHz, 6kHz, 8kHz) for both left and right ears. There are also options to adjust amplification, balance, tone, ambient noise reduction, own voice amplification, and conversation boost.
 
-AirPods check for the DeviceID characteristic to see if the connected device is an Apple device and only then allow hearing aid features. To set the DeviceID characteristic, you need to add this line to your bluetooth configuration file (usually located at `/etc/bluetooth/main.conf`):
+> [!CAUTION]
+> The following workaround changes the system Bluetooth identity for every device. Restarting Bluetooth disconnects keyboards, mice and audio devices. Have another way to control your computer and save the original configuration before proceeding. Normal Qt playback and battery controls do not need this change.
+
+Some firmware checks the host DeviceID before allowing hearing aid adjustments. If this affects your device, the adjustment script may need the following temporary `DeviceID` value in the `[General]` section of `/etc/bluetooth/main.conf`. Keep only one active `DeviceID` line.
 
 ```
 DeviceID = bluetooth:004C:0000:0000
 ```
 
-Then, restart the bluetooth service:
+Restart Bluetooth to apply the change.
 
 ```bash
 sudo systemctl restart bluetooth
 ```
 
-Here, you might need to re-pair your AirPods because they seem to cache this info.
+You may need to pair your headphones again. When finished, restore the original configuration and restart Bluetooth again.
 
 ### Troubleshooting
 
-It is possible that the AirPods disconnect after a short period of time and play the disconnect sound. This is likely due to the AirPods expecting some information from an Apple device. Since I have not implemented everything that an Apple device does, the AirPods may disconnect. You don't need to reconnect them manually; the script will handle reconnection automatically for hearing aid features. So, once you are done setting the hearing aid features, change back the `DeviceID` to whatever it was before.
+The script attempts to reconnect if the headphones disconnect. If the connection continues to drop, stop the script and restore your previous Bluetooth settings.
 
 ### Why a separate script?
 
-Because I discovered that QBluetooth doesn't support connecting to a socket with its PSM, only a UUID can be used. I could add a dependency on BlueZ, but then having two bluetooth interfaces seems unnecessary. So, I decided to use a separate script for hearing aid features. In the future, QBluetooth will be replaced with BlueZ native calls, and then everything will be in one application.
-
-</details>
+The adjustment tool needs a Bluetooth socket addressed by PSM. The Qt client uses QBluetooth with service UUIDs.
