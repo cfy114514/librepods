@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.core.devices
 
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.data.StemShortcutCodec
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.batteryHistoryIdentity
@@ -33,7 +34,9 @@ fun legacySettings(peer: String, values: Map<String, *>): AppleSettings? {
         showBottomSheetPopup = flag("show_bottom_sheet_popup", defaults.showBottomSheetPopup),
         earDetectionEnabled = flag("automatic_ear_detection", defaults.earDetectionEnabled),
         disconnectWhenNotWearing = flag("disconnect_when_not_wearing", false),
-        headGesturesEnabled = flag("head_gestures", defaults.headGesturesEnabled),
+        headGesturesEnabled = flag("head_gestures", defaults.headGesturesEnabled) &&
+            flag("head_gestures_enabled", true),
+        incomingCallGestures = if (flag("head_gestures_answer_call", true)) HeadGestures.Both else HeadGestures.None,
         alwaysConnectWhenAccessoryDisconnected = disconnected,
         connectOnPhoneWhenAccessoryDisconnected = phoneTrigger && disconnected,
         connectOnPhoneWhenAccessoryIdle = phoneTrigger && idle,

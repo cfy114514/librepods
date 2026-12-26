@@ -57,6 +57,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.icons.MaterialIcons
 import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import me.kavishdevar.librepods.services.hasBluetoothAccess
+import me.kavishdevar.librepods.services.callGesturePermissions
 import me.kavishdevar.librepods.services.requiredBluetoothPermissions
 
 @Composable
@@ -90,9 +91,7 @@ fun PermissionsPage(
         else requestOverlay()
     }
 
-    val phonePermissionState = rememberMultiplePermissionsState(
-        listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS)
-    ) {
+    val phonePermissionState = rememberMultiplePermissionsState(callGesturePermissions) {
         if (grantingAll) requestOptionalHealth()
     }
 

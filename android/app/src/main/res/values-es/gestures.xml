@@ -1,0 +1,6 @@
+<resources>
+    <string name="gesture_incoming_calls">Llamadas entrantes</string>
+    <string name="gesture_nod_answer">Asentir para contestar</string>
+    <string name="gesture_shake_decline">Negar con la cabeza para rechazar</string>
+    <string name="gesture_phone_permission">Para usar gestos en las llamadas entrantes, concede el permiso de teléfono en los ajustes de la app.</string>
+</resources>

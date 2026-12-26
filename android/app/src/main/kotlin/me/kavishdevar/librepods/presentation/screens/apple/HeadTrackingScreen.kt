@@ -246,14 +246,7 @@ fun HeadTrackingScreen(
                     PostureFeedback(viewModel.headTracking.posture)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                StyledToggle(
-                    label = stringResource(R.string.head_gestures),
-                    checked = settings.headGesturesEnabled,
-                    onCheckedChange = { viewModel.setHeadGesturesEnabled(it) },
-                    enabled = uiState.isPremium || settings.headGesturesEnabled,
-                    description = stringResource(R.string.head_gestures_details),
-                    header = true
-                )
+                IncomingCallGestures(settings, uiState.isPremium, viewModel::updateSettings)
 
                 Spacer(modifier = Modifier.height(16.dp))
                 if (active) {

@@ -1,0 +1,6 @@
+<resources>
+    <string name="gesture_incoming_calls">Chamadas recebidas</string>
+    <string name="gesture_nod_answer">Acenar com a cabeça para atender</string>
+    <string name="gesture_shake_decline">Balançar a cabeça para recusar</string>
+    <string name="gesture_phone_permission">Para usar gestos nas chamadas recebidas, permita o acesso ao telefone nas configurações do app.</string>
+</resources>

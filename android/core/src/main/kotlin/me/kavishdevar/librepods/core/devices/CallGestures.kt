@@ -1,8 +1,12 @@
 package me.kavishdevar.librepods.core.devices
 
+import me.kavishdevar.librepods.core.data.apple.HeadGestures
+
 /** Main-thread state. Request identity distinguishes two calls even on the same Bluetooth socket. */
 class CallGestures<T>(private val start: (Request<T>) -> Unit, private val stop: (T) -> Unit) {
-    class Request<T> internal constructor(val owner: T, val session: Long)
+    data class Target<T>(val owner: T, val session: Long, val gestures: HeadGestures)
+    class Request<T> internal constructor(val target: Target<T>)
+
     var ringing = false
         private set
     private var current: Request<T>? = null
@@ -12,22 +16,20 @@ class CallGestures<T>(private val start: (Request<T>) -> Unit, private val stop:
         if (!value) clear()
     }
 
-    fun reconcile(candidates: List<Pair<T, Long>>) {
+    fun reconcile(candidates: List<Target<T>>) {
         if (!ringing) return
-        val candidate = candidates.singleOrNull()
-        val previous = current
-        if (candidate != null && previous != null &&
-            previous.owner == candidate.first && previous.session == candidate.second) return
+        val candidate = candidates.singleOrNull { it.gestures.enabled }
+        if (current?.target == candidate) return
         clear()
         if (candidate != null) {
-            val next = Request(candidate.first, candidate.second)
+            val next = Request(candidate)
             current = next
             start(next)
         }
     }
 
-    fun consume(request: Request<T>): Boolean {
-        if (!ringing || request !== current) return false
+    fun consume(request: Request<T>, answer: Boolean): Boolean {
+        if (!ringing || request !== current || !request.target.gestures.allows(answer)) return false
         setRinging(false)
         return true
     }
@@ -35,6 +37,6 @@ class CallGestures<T>(private val start: (Request<T>) -> Unit, private val stop:
     private fun clear() {
         val old = current ?: return
         current = null
-        stop(old.owner)
+        stop(old.target.owner)
     }
 }

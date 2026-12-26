@@ -1,0 +1,6 @@
+<resources>
+    <string name="gesture_incoming_calls">Вхідні виклики</string>
+    <string name="gesture_nod_answer">Кивнути, щоб відповісти</string>
+    <string name="gesture_shake_decline">Похитати головою, щоб відхилити</string>
+    <string name="gesture_phone_permission">Щоб керувати викликами жестами, надайте дозвіл «Телефон» у налаштуваннях програми.</string>
+</resources>

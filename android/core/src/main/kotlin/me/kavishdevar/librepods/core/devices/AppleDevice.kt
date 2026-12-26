@@ -21,6 +21,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.core.utils.GestureDetector
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
@@ -195,21 +196,16 @@ class AppleDevice(
 
     fun stopGesturePreview() = previewDetector.stopDetection()
 
-    fun beginCallGesture(session: Long, callback: (Boolean) -> Unit) {
+    fun beginCallGesture(session: Long, gestures: HeadGestures, callback: (Boolean) -> Unit) {
+        if (!gestures.enabled || gestures != settings.value.activeCallGestures) return
         aacp.startGesture(MotionConsumer.CALL, session) {
-            callDetector.startDetection(headTracking.motionReport, callback)
+            callDetector.startDetection(headTracking.motionReport, callback, gestures)
         }
     }
 
     fun endCallGesture() {
         callDetector.stopDetection()
         aacp.motionRequested(MotionConsumer.CALL, false)
-    }
-
-    fun setHeadGesturesEnabled(enabled: Boolean) {
-        _settings.update {
-            it.copy(headGesturesEnabled = enabled)
-        }
     }
 
     fun setHeadTrackingInterval(interval: Duration) {

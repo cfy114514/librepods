@@ -203,7 +203,6 @@ class AppleViewModel(
     fun startHeadTracking() = device.startHeadTracking()
     fun stopHeadTracking() = device.stopHeadTracking()
 
-    fun setHeadGesturesEnabled(enabled: Boolean) = device.setHeadGesturesEnabled(enabled)
 
     fun setCustomEqEnabled(enabled: Boolean, session: Long) = device.setCustomEqEnabled(enabled, session)
     fun setCustomEq(low: Int, mid: Int, high: Int, session: Long) = device.setCustomEq(low, mid, high, session)

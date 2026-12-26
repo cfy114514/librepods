@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.core.devices
 import androidx.annotation.IntRange
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.data.ListeningShortcut
 import me.kavishdevar.librepods.data.RepeatedPresses
 import kotlin.time.Duration
@@ -25,6 +26,7 @@ data class AppleSettings(
     val postureAlertThreshold: Int = 20,
 
     val headGesturesEnabled: Boolean = true, // head_gestures_enabled
+    val incomingCallGestures: HeadGestures = HeadGestures.Both,
     val headTrackingInterval: Duration = 40.milliseconds,
 
     val cameraGesture: CameraGesture = CameraGesture.OFF,
@@ -67,4 +69,6 @@ data class AppleSettings(
     val keepHeartRateHistory: Boolean = false,
     val hrmAlertEnabled: Boolean = false,
     @IntRange(from = 120, to = 200) val hrmAlertThreshold: Int = 150,
-): DeviceSettings
+) : DeviceSettings {
+    val activeCallGestures get() = if (headGesturesEnabled) incomingCallGestures else HeadGestures.None
+}

@@ -17,6 +17,15 @@ internal fun Context.hasBluetoothAccess() = requiredBluetoothPermissions.all {
     checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
 }
 
+internal val callGesturePermissions = listOf(
+    Manifest.permission.READ_PHONE_STATE,
+    Manifest.permission.ANSWER_PHONE_CALLS
+)
+
+internal fun Context.canControlCalls() = callGesturePermissions.all {
+    checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+}
+
 /** Check again at each entry point. A package update can arrive before onboarding or after revocation. */
 internal fun Context.startAccessoryService(): Boolean {
     val app = applicationContext as LibrePodsApplication

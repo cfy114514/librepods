@@ -628,7 +628,7 @@ fun AppleSettingsScreen(
                 item(key = "head_tracking") {
                     StyledListItem(
                         contentText = stringResource(R.string.head_gestures),
-                        supportingText = if (settings.headGesturesEnabled) stringResource(R.string.on) else stringResource(R.string.off),
+                        supportingText = stringResource(if (settings.activeCallGestures.enabled) R.string.on else R.string.off),
                         onClick = navigateToHeadTracking
                     )
                 }

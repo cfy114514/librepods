@@ -305,14 +305,13 @@ class LibrePodsService: Service() {
     private var observingCalls = false
     private val calls = CallGestures<AppleDevice>(
         start = { request ->
-            request.owner.beginCallGesture(request.session) { answer -> handleCallGesture(request, answer) }
+            val target = request.target
+            target.owner.beginCallGesture(target.session, target.gestures) { answer ->
+                handleCallGesture(request, answer)
+            }
         },
         stop = AppleDevice::endCallGesture
     )
-
-    private fun canControlCalls() =
-        checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
 
     private val telephonyCallback = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
         override fun onCallStateChanged(state: Int) {
@@ -326,17 +325,24 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun AppleDevice.gestureSession(): Long? = aacp.sessionId.takeIf {
-        settings.value.headGesturesEnabled && connectionState.value == ConnectionState.CONNECTED &&
-            state.value.componentState.any { it.status == ComponentStatus.IN_EAR } &&
-            BaseCapability.HEAD_GESTURES in AirPodsSpecs.getSpec(metadata.value.model).baseCapabilities
+    private fun AppleState.worn() = componentState.any { it.status == ComponentStatus.IN_EAR }
+
+    private fun AppleDevice.gestureTarget(): CallGestures.Target<AppleDevice>? {
+        val gestures = settings.value.activeCallGestures
+        if (!gestures.enabled || connectionState.value != ConnectionState.CONNECTED || !state.value.worn()) return null
+        if (BaseCapability.HEAD_GESTURES !in AirPodsSpecs.getSpec(metadata.value.model).baseCapabilities) return null
+        return CallGestures.Target(this, aacp.sessionId, gestures)
     }
 
     private fun CoroutineScope.observeGestureEligibility(device: AppleDevice) {
         launch {
-            combine(device.state, device.settings, device.metadata, device.connectionState) { _, _, _, _ ->
-                device.gestureSession()
-            }.distinctUntilChanged().collect {
+            combine(
+                device.state.map { it.worn() }.distinctUntilChanged(),
+                device.settings.map { it.activeCallGestures }.distinctUntilChanged(),
+                device.metadata.map { it.model }.distinctUntilChanged(),
+                device.connectionState,
+                device.connectionNumber
+            ) { _, _, _, _, _ -> device.gestureTarget() }.distinctUntilChanged().collect {
                 withContext(Dispatchers.Main.immediate) { refreshCallGestures() }
             }
         }
@@ -344,15 +350,13 @@ class LibrePodsService: Service() {
 
     private fun refreshCallGestures() {
         if (!calls.ringing) return
-        calls.reconcile(devices.value.values.filterIsInstance<AppleDevice>().mapNotNull { device ->
-            device.gestureSession()?.let { device to it }
-        })
+        calls.reconcile(devices.value.values.mapNotNull { (it as? AppleDevice)?.gestureTarget() })
     }
 
     @Suppress("DEPRECATION")
     private fun handleCallGesture(request: CallGestures.Request<AppleDevice>, answer: Boolean) {
         refreshCallGestures()
-        if (!calls.consume(request) || !canControlCalls()) return
+        if (!canControlCalls() || !calls.consume(request, answer)) return
         try {
             // A queued gesture can arrive just after the user answers on the phone.
             if (getSystemService(TelephonyManager::class.java)?.callState != TelephonyManager.CALL_STATE_RINGING) return
@@ -1440,7 +1444,7 @@ class LibrePodsService: Service() {
     }
 
     private fun showHeartRateAlert(tag: String, device: AppleDevice, sample: HeartRateSample) {
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val notification = NotificationCompat.Builder(this, "hrm_alert")
             .setSmallIcon(R.drawable.ic_pulse_alert)
             .setContentTitle(getString(R.string.high_heart_rate))
