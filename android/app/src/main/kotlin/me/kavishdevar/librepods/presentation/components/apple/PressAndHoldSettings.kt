@@ -27,7 +27,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 
 @StringRes
-internal fun StemAction.longPressLabel(): Int = when (this) {
+internal fun StemAction.stemActionLabel(): Int = when (this) {
     StemAction.CYCLE_listening_mode_MODES -> R.string.listening_mode
     StemAction.DIGITAL_ASSISTANT -> R.string.digital_assistant
     StemAction.HEADSET_ASSISTANT -> R.string.stem_headset_assistant
@@ -51,12 +51,12 @@ fun PressAndHoldSettings(
     ) {
         styledListItem(
             contentText = stringResource(R.string.left),
-            supportingText = stringResource(leftAction.longPressLabel()),
+            supportingText = stringResource(leftAction.stemActionLabel()),
             onClick = navigateToLeftLongPress
         )
         styledListItem(
             contentText = stringResource(R.string.right),
-            supportingText = stringResource(rightAction.longPressLabel()),
+            supportingText = stringResource(rightAction.stemActionLabel()),
             onClick = navigateToRightLongPress,
         )
     }

@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">一般方式無效時可嘗試。僅在手機已解鎖且未通話時，向系統送出耳機長按操作。部分手機可能會控制播放。</string>
     <string name="stem_volume_down">調低音量</string>
     <string name="stem_volume_up">調高音量</string>
+    <string name="stem_repeat_title">按兩下與按三下</string>
+    <string name="stem_repeat_default">按兩下播放下一首，按三下播放上一首</string>
+    <string name="stem_repeat_custom">已自訂按鍵</string>
+    <string name="stem_repeat_help">自訂操作需要保持與 LibrePods 的連線。通話時由耳機處理通話按鍵。</string>
+    <string name="stem_repeat_double">%1$s · 按兩下</string>
+    <string name="stem_repeat_triple">%1$s · 按三下</string>
+    <string name="stem_repeat_volume">按兩下調整音量（左減右加）</string>
+    <string name="stem_repeat_save">儲存</string>
 </resources>

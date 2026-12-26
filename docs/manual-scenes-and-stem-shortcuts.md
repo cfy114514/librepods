@@ -67,6 +67,24 @@ the custom cycle for that side. Choose at least two supported modes. The app
 must stay connected to apply separate cycles. Turn the option off to use the
 shared list stored on the headphones.
 
+### Double and triple press
+
+In the device settings, open **Double and triple press** on a supported
+earbud model, such as AirPods 4 with ANC. Select the side and press count,
+choose an action and tap **Save**. **Cancel** leaves all four assignments
+unchanged. The volume preset sets double press to quieter on the left and
+louder on the right. It preserves both triple presses. **Reset** followed
+by **Save** restores the native next-track and previous-track gestures.
+
+The firmware forwards a press type for both ears together. With only one
+side remapped, LibrePods handles the other side's original media key too.
+With both sides at their defaults, that press type stays on the earbuds.
+LibrePods requests native handling during detected calls and reapplies
+the saved choices afterward. Keep the app connected for custom actions.
+App launches and headset-button assistant activation remain long-press
+options. The regular assistant request is available for double and triple
+presses.
+
 ### Voice assistants
 
 Select **Digital Assistant** for either ear to use the phone's configured

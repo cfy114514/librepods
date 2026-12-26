@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Thử khi cách gọi thông thường không hoạt động. Android nhận thao tác nhấn giữ khi máy đã mở khóa và không có cuộc gọi. Một số máy có thể điều khiển phát nhạc.</string>
     <string name="stem_volume_down">Giảm âm lượng</string>
     <string name="stem_volume_up">Tăng âm lượng</string>
+    <string name="stem_repeat_title">Nhấn hai lần và ba lần</string>
+    <string name="stem_repeat_default">Nhấn hai lần để chuyển bài tiếp theo, ba lần để về bài trước</string>
+    <string name="stem_repeat_custom">Thao tác tùy chỉnh</string>
+    <string name="stem_repeat_help">Các thao tác tùy chỉnh cần duy trì kết nối với LibrePods. Tai nghe xử lý các nút điều khiển khi có cuộc gọi.</string>
+    <string name="stem_repeat_double">%1$s · Nhấn hai lần</string>
+    <string name="stem_repeat_triple">%1$s · Nhấn ba lần</string>
+    <string name="stem_repeat_volume">Nhấn hai lần để chỉnh âm lượng (trái −, phải +)</string>
+    <string name="stem_repeat_save">Lưu</string>
 </resources>

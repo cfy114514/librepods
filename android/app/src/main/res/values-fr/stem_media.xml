@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Si la méthode habituelle échoue, Android reçoit un appui long hors appel, téléphone déverrouillé. Certains appareils peuvent contrôler la lecture à la place.</string>
     <string name="stem_volume_down">Baisser le volume</string>
     <string name="stem_volume_up">Monter le volume</string>
+    <string name="stem_repeat_title">Double et triple pression</string>
+    <string name="stem_repeat_default">Deux pressions pour le titre suivant, trois pour le précédent</string>
+    <string name="stem_repeat_custom">Actions personnalisées</string>
+    <string name="stem_repeat_help">Gardez la connexion à LibrePods pour les actions personnalisées. Les écouteurs gèrent les commandes pendant les appels.</string>
+    <string name="stem_repeat_double">%1$s · Double pression</string>
+    <string name="stem_repeat_triple">%1$s · Triple pression</string>
+    <string name="stem_repeat_volume">Deux pressions pour le volume (gauche −, droite +)</string>
+    <string name="stem_repeat_save">Enregistrer</string>
 </resources>

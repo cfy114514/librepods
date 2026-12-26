@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Якщо звичайний виклик не працює, Android отримає довге натискання лише на розблокованому телефоні поза дзвінками. На деяких моделях це керує відтворенням.</string>
     <string name="stem_volume_down">Зменшити гучність</string>
     <string name="stem_volume_up">Збільшити гучність</string>
+    <string name="stem_repeat_title">Подвійне й потрійне натискання</string>
+    <string name="stem_repeat_default">Двічі для наступної композиції, тричі для попередньої</string>
+    <string name="stem_repeat_custom">Власні дії</string>
+    <string name="stem_repeat_help">Для власних дій потрібне з’єднання з LibrePods. Під час виклику керування переходить до навушників.</string>
+    <string name="stem_repeat_double">%1$s · Двічі</string>
+    <string name="stem_repeat_triple">%1$s · Тричі</string>
+    <string name="stem_repeat_volume">Двічі для гучності (ліворуч −, праворуч +)</string>
+    <string name="stem_repeat_save">Зберегти</string>
 </resources>

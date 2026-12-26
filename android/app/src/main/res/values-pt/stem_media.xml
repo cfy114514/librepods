@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Se a solicitação normal falhar, o Android recebe um toque longo com o aparelho desbloqueado e fora de chamadas. Em alguns aparelhos, isso pode controlar a reprodução.</string>
     <string name="stem_volume_down">Diminuir volume</string>
     <string name="stem_volume_up">Aumentar volume</string>
+    <string name="stem_repeat_title">Pressionar duas ou três vezes</string>
+    <string name="stem_repeat_default">Duas vezes para a faixa seguinte, três para a anterior</string>
+    <string name="stem_repeat_custom">Ações personalizadas</string>
+    <string name="stem_repeat_help">Mantenha a conexão com o LibrePods para as ações personalizadas. Durante ligações, os fones controlam a chamada.</string>
+    <string name="stem_repeat_double">%1$s · Duas vezes</string>
+    <string name="stem_repeat_triple">%1$s · Três vezes</string>
+    <string name="stem_repeat_volume">Duas vezes para o volume (esq. −, dir. +)</string>
+    <string name="stem_repeat_save">Salvar</string>
 </resources>

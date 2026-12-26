@@ -10,7 +10,10 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,13 +21,17 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.data.RepeatedPresses
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
+import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressEditor
+import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressSettings
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,6 +73,9 @@ class StemMediaUiTest {
 
     private fun row(label: Int) = compose.onNodeWithText(host.get().getString(label))
 
+    private fun press(label: Int, side: Int) =
+        compose.onNodeWithText(host.get().getString(label, host.get().getString(side)))
+
     private fun actions(design: DesignSystem) = render(design) {
         LongPressActions(
             bud.value, model.value, selected.value, premium.value, "Shortcut",
@@ -82,6 +92,81 @@ class StemMediaUiTest {
     }
 
     @Test fun materialRoutesActionsOnlyToTheRequestedEar() = select(DesignSystem.Material)
+
+    @Test fun materialDoubleAndTripleAreSavedTogether() = editPresses(DesignSystem.Material)
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w360dp-h760dp-xxhdpi")
+    fun appleDoubleAndTripleAreSavedTogether() = editPresses(DesignSystem.Apple)
+
+    private fun editPresses(design: DesignSystem) {
+        val initial = RepeatedPresses(leftTriple = StemAction.PLAY_PAUSE)
+        val records = mutableListOf<RepeatedPresses>()
+        render(design) {
+            RepeatedPressEditor(AirPodsModel.AIRPODS_4_ANC, initial, onCancel = {}) { records += it }
+        }
+        row(R.string.stem_repeat_save).assertIsNotEnabled()
+        row(R.string.stem_repeat_volume).performClick()
+        row(R.string.stem_repeat_volume).assertIsNotEnabled().assertIsSelected()
+        row(R.string.stem_volume_down).assertIsDisplayed()
+        row(R.string.stem_volume_up).assertIsDisplayed()
+        row(R.string.stem_media_play_pause).assertIsDisplayed()
+        snapshot("repeated-$design")
+        press(R.string.stem_repeat_triple, R.string.right).performScrollTo().performClick()
+        row(R.string.stem_media_previous).assertIsSelected()
+        snapshot("repeated-picker-$design")
+        row(R.string.digital_assistant).performScrollTo().performClick()
+        press(R.string.stem_repeat_double, R.string.left).performScrollTo().performClick()
+        row(R.string.stem_volume_down).assertIsSelected()
+        row(R.string.back).performClick()
+        compose.runOnIdle { assertTrue(records.isEmpty()) }
+        row(R.string.stem_repeat_save).assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(RepeatedPresses(StemAction.VOLUME_DOWN, StemAction.VOLUME_UP,
+                StemAction.PLAY_PAUSE, StemAction.DIGITAL_ASSISTANT)), records)
+        }
+    }
+
+    @Test fun cancellingTheDialogDiscardsTheDraftAndResetReturnsToNativeControls() {
+        val saved = mutableStateOf(RepeatedPresses())
+        var commits = 0
+        render(DesignSystem.Material) {
+            RepeatedPressSettings(model.value, saved.value) { saved.value = it; commits++ }
+        }
+        row(R.string.stem_repeat_default).performClick()
+        row(R.string.stem_repeat_volume).performClick()
+        row(R.string.cancel).performClick()
+        row(R.string.stem_repeat_default).assertIsDisplayed().performClick()
+        row(R.string.stem_repeat_save).assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(0, commits) }
+        row(R.string.stem_repeat_volume).performClick()
+        row(R.string.stem_repeat_save).performClick()
+        row(R.string.stem_repeat_custom).assertIsDisplayed().performClick()
+        row(R.string.reset).performScrollTo().performClick()
+        row(R.string.stem_repeat_save).performClick()
+        compose.runOnIdle {
+            assertEquals(RepeatedPresses(), saved.value)
+            assertEquals(2, commits)
+            model.value = AirPodsModel.AIRPODS_MAX_2
+        }
+        row(R.string.stem_repeat_title).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h520dp-xxhdpi")
+    fun narrowRepeatedPressEditorKeepsTheLastChoiceReachableAtLargeFontScale() {
+        val saved = mutableListOf<RepeatedPresses>()
+        render(DesignSystem.Apple) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.65f)) {
+                RepeatedPressEditor(AirPodsModel.AIRPODS_PRO_3, RepeatedPresses(), onCancel = {}) { saved += it }
+            }
+        }
+        snapshot("repeated-narrow")
+        press(R.string.stem_repeat_triple, R.string.right).performScrollTo().assertIsDisplayed().performClick()
+        row(R.string.digital_assistant).performScrollTo().assertIsDisplayed().performClick()
+        row(R.string.stem_repeat_save).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(StemAction.DIGITAL_ASSISTANT, saved.single().rightTriple) }
+    }
 
     @Test fun headsetAssistantIsAnExplicitPerEarChoice() = headsetAssistant(DesignSystem.Material)
 

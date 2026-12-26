@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Falls der normale Aufruf scheitert, verarbeitet Android einen langen Tastendruck. Nur bei entsperrtem Gerät und außerhalb von Anrufen. Manche Geräte steuern damit die Wiedergabe.</string>
     <string name="stem_volume_down">Leiser</string>
     <string name="stem_volume_up">Lauter</string>
+    <string name="stem_repeat_title">Zwei- und dreimal drücken</string>
+    <string name="stem_repeat_default">Zweimal für den nächsten Titel, dreimal für den vorherigen</string>
+    <string name="stem_repeat_custom">Eigene Belegung</string>
+    <string name="stem_repeat_help">Eigene Aktionen erfordern eine Verbindung zu LibrePods. Bei Anrufen übernehmen die Ohrhörer die Anrufsteuerung.</string>
+    <string name="stem_repeat_double">%1$s · Zweimal drücken</string>
+    <string name="stem_repeat_triple">%1$s · Dreimal drücken</string>
+    <string name="stem_repeat_volume">Zweimal für Lautstärke (links −, rechts +)</string>
+    <string name="stem_repeat_save">Speichern</string>
 </resources>

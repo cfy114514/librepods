@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Normal istek başarısızsa deneyin. Telefonun kilidi açıkken ve arama yokken Android uzun basma alır. Bazı telefonlarda bu işlem oynatmayı kontrol edebilir.</string>
     <string name="stem_volume_down">Sesi azalt</string>
     <string name="stem_volume_up">Sesi artır</string>
+    <string name="stem_repeat_title">İki ve üç kez basma</string>
+    <string name="stem_repeat_default">Sonraki parça için iki, önceki için üç kez basın</string>
+    <string name="stem_repeat_custom">Özel eylemler</string>
+    <string name="stem_repeat_help">Özel eylemler için LibrePods bağlı kalmalıdır. Arama sırasında denetimler kulaklıklara bırakılır.</string>
+    <string name="stem_repeat_double">%1$s · İki kez basma</string>
+    <string name="stem_repeat_triple">%1$s · Üç kez basma</string>
+    <string name="stem_repeat_volume">Ses seviyesi için iki kez basın (sol −, sağ +)</string>
+    <string name="stem_repeat_save">Kaydet</string>
 </resources>

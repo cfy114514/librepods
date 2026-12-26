@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">일반 호출이 실패할 때 사용하세요. 잠금이 풀려 있고 통화 중이 아닐 때만 Android에 길게 누르기를 전달합니다. 일부 기기에서는 재생을 제어할 수 있습니다.</string>
     <string name="stem_volume_down">음량 낮추기</string>
     <string name="stem_volume_up">음량 높이기</string>
+    <string name="stem_repeat_title">두 번 및 세 번 누르기</string>
+    <string name="stem_repeat_default">두 번 눌러 다음 곡, 세 번 눌러 이전 곡</string>
+    <string name="stem_repeat_custom">사용자 지정 동작</string>
+    <string name="stem_repeat_help">사용자 지정 동작을 사용하려면 LibrePods에 연결된 상태여야 합니다. 통화 중에는 이어버드에서 통화를 제어합니다.</string>
+    <string name="stem_repeat_double">%1$s · 두 번 누르기</string>
+    <string name="stem_repeat_triple">%1$s · 세 번 누르기</string>
+    <string name="stem_repeat_volume">두 번 눌러 음량 조절(왼쪽 −, 오른쪽 +)</string>
+    <string name="stem_repeat_save">저장</string>
 </resources>

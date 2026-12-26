@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Try this if the usual assistant request fails. When unlocked and outside calls, Android handles a headset long press. Some phones may control playback instead.</string>
     <string name="stem_volume_down">Volume down</string>
     <string name="stem_volume_up">Volume up</string>
+    <string name="stem_repeat_title">Double and triple press</string>
+    <string name="stem_repeat_default">Double for next track, triple for previous</string>
+    <string name="stem_repeat_custom">Custom actions</string>
+    <string name="stem_repeat_help">LibrePods needs to stay connected for custom actions. During calls, the earbuds handle call controls.</string>
+    <string name="stem_repeat_double">%1$s · Double press</string>
+    <string name="stem_repeat_triple">%1$s · Triple press</string>
+    <string name="stem_repeat_volume">Double press for volume (left −, right +)</string>
+    <string name="stem_repeat_save">Save</string>
 </resources>

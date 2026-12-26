@@ -7,4 +7,12 @@
     <string name="stem_headset_assistant_hint">Si falla la solicitud habitual, Android recibe una pulsación larga con el teléfono desbloqueado y sin llamadas. En algunos teléfonos puede controlar la reproducción.</string>
     <string name="stem_volume_down">Bajar volumen</string>
     <string name="stem_volume_up">Subir volumen</string>
+    <string name="stem_repeat_title">Doble y triple pulsación</string>
+    <string name="stem_repeat_default">Dos veces para la pista siguiente, tres para la anterior</string>
+    <string name="stem_repeat_custom">Acciones personalizadas</string>
+    <string name="stem_repeat_help">Las acciones personalizadas requieren conexión con LibrePods. Los auriculares gestionan los controles durante las llamadas.</string>
+    <string name="stem_repeat_double">%1$s · Doble pulsación</string>
+    <string name="stem_repeat_triple">%1$s · Triple pulsación</string>
+    <string name="stem_repeat_volume">Doble pulsación para el volumen (izq. −, der. +)</string>
+    <string name="stem_repeat_save">Guardar</string>
 </resources>

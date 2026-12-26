@@ -46,7 +46,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.data.StemAction
-import me.kavishdevar.librepods.presentation.components.apple.longPressLabel
+import me.kavishdevar.librepods.presentation.components.apple.stemActionLabel
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
@@ -300,7 +300,7 @@ internal fun LongPressActions(
                 StemAction.VOLUME_DOWN, StemAction.VOLUME_UP, StemAction.HEADSET_ASSISTANT -> premium && mediaSupported
             }
             styledListItem(
-                contentText = stringResource(choice.longPressLabel()),
+                contentText = stringResource(choice.stemActionLabel()),
                 supportingText = if (custom) shortcutLabel else null,
                 selected = selected,
                 enabled = allowed,

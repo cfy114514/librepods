@@ -81,6 +81,8 @@ import me.kavishdevar.librepods.presentation.components.apple.ConversationContro
 import me.kavishdevar.librepods.presentation.components.apple.HearingHealthSettings
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
+import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressSettings
+import me.kavishdevar.librepods.data.supportsMediaHold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
@@ -445,6 +447,14 @@ fun AppleSettingsScreen(
                         navigateToLeftLongPress = navigateToLeftLongPress,
                         navigateToRightLongPress = navigateToRightLongPress
                     )
+                }
+                if (uiState.isPremium && metadata.model.supportsMediaHold()) {
+                    item(key = "repeat_presses") {
+                        Spacer(Modifier.height(16.dp))
+                        RepeatedPressSettings(metadata.model, settings.repeatedPresses) { selected ->
+                            updateSettings { it.copy(repeatedPresses = selected) }
+                        }
+                    }
                 }
             }
 
