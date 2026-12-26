@@ -35,20 +35,12 @@ internal class HeadGesturePattern(
 
     /** True is a nod. False is a shake. Uncertain or incomplete motion is silent. */
     fun accept(report: AppleMotionReport?): Boolean? {
-        if (report == null || report.dropped || !allowed.enabled) {
+        if (report == null || !report.hasOrientation || !allowed.enabled) {
             reset()
             return null
         }
-        val q = report.quaternion
-        val rate = report.rotationRate
-        if (q.size != 4 || rate.size != 3 || !q[0].isFinite() || !q[1].isFinite() ||
-            !q[2].isFinite() || !q[3].isFinite() ||
-            (q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f)) {
-            reset()
-            return null
-        }
-        val pitch = rate[2]
-        val yaw = rate[0] * .78f + rate[1] * .62f
+        val pitch = report.pitchRate
+        val yaw = report.yawRate
         if (!pitch.isFinite() || !yaw.isFinite()) {
             reset()
             return null

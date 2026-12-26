@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Hocher la tête pour répondre</string>
     <string name="gesture_shake_decline">Secouer la tête pour refuser</string>
     <string name="gesture_phone_permission">Pour utiliser les gestes lors des appels entrants, autorisez l’accès au téléphone dans les paramètres de l’appli.</string>
+    <string name="posture_alert">Rappel de posture</string>
+    <string name="posture_scope">Un rappel apparaît ici si vous inclinez la tête en avant pendant cinq secondes.</string>
+    <string name="posture_ready">Tenez-vous droit, regardez devant vous et lancez l’étalonnage.</string>
+    <string name="posture_monitoring">Position étalonnée pour cet aperçu.</string>
+    <string name="posture_hint">Votre tête est penchée en avant. Vérifiez votre posture.</string>
+    <string name="posture_calibrate">Étalonner la position droite</string>
+    <string name="posture_recalibrate">Réétalonner</string>
+    <string name="preview_start">Démarrer l’aperçu des mouvements</string>
+    <string name="preview_stop">Suspendre l’aperçu des mouvements</string>
+    <string name="preview_no_data">Aucune donnée de mouvement. Mettez vos écouteurs et appuyez sur Lecture pour réessayer.</string>
+    <string name="gesture_nodded">Hochement de tête détecté</string>
+    <string name="gesture_shaken">Mouvement de tête de gauche à droite détecté</string>
+    <string name="gesture_timeout">Aucun geste détecté. Réessayez.</string>
+    <string name="test_head_gestures">Tester les gestes de la tête</string>
+    <string name="angular_velocity">Vitesse angulaire</string>
+    <string name="motion_pitch">Tangage %1$+.2f rad/s</string>
+    <string name="motion_yaw">Lacet %1$+.2f rad/s</string>
+    <string name="motion_center">Recentrer</string>
+    <string name="motion_interval">Intervalle de mesure · %1$d ms</string>
+    <string name="motion_interval_help">Intervalle entre les envois de données de mouvement des AirPods.</string>
 </resources>

@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Gật đầu để trả lời</string>
     <string name="gesture_shake_decline">Lắc đầu để từ chối</string>
     <string name="gesture_phone_permission">Để dùng cử chỉ cho cuộc gọi đến, hãy cấp quyền Điện thoại trong phần cài đặt ứng dụng.</string>
+    <string name="posture_alert">Nhắc tư thế</string>
+    <string name="posture_scope">Lời nhắc sẽ xuất hiện ở đây nếu bạn cúi đầu liên tục trong 5 giây.</string>
+    <string name="posture_ready">Ngồi thẳng, nhìn về phía trước rồi bắt đầu hiệu chỉnh.</string>
+    <string name="posture_monitoring">Đã hiệu chỉnh cho lần xem trước này.</string>
+    <string name="posture_hint">Bạn đang cúi đầu. Hãy kiểm tra tư thế.</string>
+    <string name="posture_calibrate">Hiệu chỉnh tư thế ngồi thẳng</string>
+    <string name="posture_recalibrate">Hiệu chỉnh lại</string>
+    <string name="preview_start">Bắt đầu xem trước chuyển động</string>
+    <string name="preview_stop">Tạm dừng xem trước chuyển động</string>
+    <string name="preview_no_data">Không có dữ liệu chuyển động. Hãy đeo tai nghe rồi nhấn nút phát để thử lại.</string>
+    <string name="gesture_nodded">Đã phát hiện gật đầu</string>
+    <string name="gesture_shaken">Đã phát hiện lắc đầu</string>
+    <string name="gesture_timeout">Không phát hiện cử chỉ. Hãy thử lại.</string>
+    <string name="test_head_gestures">Thử cử chỉ đầu</string>
+    <string name="angular_velocity">Vận tốc góc</string>
+    <string name="motion_pitch">Gật %1$+.2f rad/s</string>
+    <string name="motion_yaw">Xoay %1$+.2f rad/s</string>
+    <string name="motion_center">Đặt lại tâm</string>
+    <string name="motion_interval">Khoảng lấy mẫu · %1$d ms</string>
+    <string name="motion_interval_help">Khoảng thời gian giữa các lần AirPods gửi dữ liệu chuyển động.</string>
 </resources>

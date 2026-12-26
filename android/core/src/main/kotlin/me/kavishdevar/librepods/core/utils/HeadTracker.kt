@@ -49,11 +49,10 @@ class HeadTracking {
     val headQuaternion = _headQuaternion.asStateFlow()
 
     @Synchronized fun recenter() {
-        _motionReport.value?.quaternion?.let { rawQ ->
-            if (!(rawQ[0] == 0f && rawQ[1] == 0f && rawQ[2] == 0f && rawQ[3] == 1f)) {
-                _referenceQuaternion.value = rawQ.toFloatArray()
-            }
-        }
+        val report = _motionReport.value ?: return
+        if (!report.hasOrientation) return
+        _referenceQuaternion.value = report.quaternion.toFloatArray()
+        _headQuaternion.value = floatArrayOf(0f, 0f, 0f, 1f)
     }
 
     fun updateFromPayload(payload: ByteArray, threshold: Int? = 20): Boolean =

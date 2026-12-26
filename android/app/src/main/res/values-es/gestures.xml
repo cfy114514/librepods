@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Asentir para contestar</string>
     <string name="gesture_shake_decline">Negar con la cabeza para rechazar</string>
     <string name="gesture_phone_permission">Para usar gestos en las llamadas entrantes, concede el permiso de teléfono en los ajustes de la app.</string>
+    <string name="posture_alert">Recordatorio de postura</string>
+    <string name="posture_scope">Aquí aparecerá un aviso si inclinas la cabeza hacia delante durante cinco segundos.</string>
+    <string name="posture_ready">Siéntate con la espalda recta, mira al frente y calibra la posición.</string>
+    <string name="posture_monitoring">Posición calibrada para esta vista previa.</string>
+    <string name="posture_hint">Tienes la cabeza inclinada hacia delante. Revisa tu postura.</string>
+    <string name="posture_calibrate">Calibrar postura erguida</string>
+    <string name="posture_recalibrate">Volver a calibrar</string>
+    <string name="preview_start">Iniciar vista previa del movimiento</string>
+    <string name="preview_stop">Pausar vista previa del movimiento</string>
+    <string name="preview_no_data">Sin datos de movimiento. Ponte los auriculares y toca reproducir para volver a intentarlo.</string>
+    <string name="gesture_nodded">Asentimiento detectado</string>
+    <string name="gesture_shaken">Gesto de negación detectado</string>
+    <string name="gesture_timeout">No se detectó ningún gesto. Inténtalo de nuevo.</string>
+    <string name="test_head_gestures">Probar gestos con la cabeza</string>
+    <string name="angular_velocity">Velocidad angular</string>
+    <string name="motion_pitch">Cabeceo %1$+.2f rad/s</string>
+    <string name="motion_yaw">Giro %1$+.2f rad/s</string>
+    <string name="motion_center">Volver a centrar</string>
+    <string name="motion_interval">Intervalo de muestreo · %1$d ms</string>
+    <string name="motion_interval_help">Cada cuánto tiempo envían los AirPods los datos de movimiento.</string>
 </resources>

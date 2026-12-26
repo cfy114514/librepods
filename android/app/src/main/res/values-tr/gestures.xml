@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Başını sallayarak yanıtla</string>
     <string name="gesture_shake_decline">Başını iki yana sallayarak reddet</string>
     <string name="gesture_phone_permission">Gelen aramalarda hareketleri kullanmak için uygulama ayarlarından Telefon iznini verin.</string>
+    <string name="posture_alert">Duruş hatırlatıcısı</string>
+    <string name="posture_scope">Başınızı beş saniye boyunca öne eğerseniz burada bir uyarı görünür.</string>
+    <string name="posture_ready">Dik oturun, karşıya bakın ve kalibrasyonu başlatın.</string>
+    <string name="posture_monitoring">Bu önizleme için kalibre edildi.</string>
+    <string name="posture_hint">Başınız öne eğik. Duruşunuzu kontrol edin.</string>
+    <string name="posture_calibrate">Dik duruşu kalibre et</string>
+    <string name="posture_recalibrate">Yeniden kalibre et</string>
+    <string name="preview_start">Hareket önizlemesini başlat</string>
+    <string name="preview_stop">Hareket önizlemesini duraklat</string>
+    <string name="preview_no_data">Hareket verisi yok. Kulaklığınızı takın ve tekrar denemek için oynat düğmesine dokunun.</string>
+    <string name="gesture_nodded">Baş sallama algılandı</string>
+    <string name="gesture_shaken">Başı iki yana sallama algılandı</string>
+    <string name="gesture_timeout">Hareket algılanmadı. Tekrar deneyin.</string>
+    <string name="test_head_gestures">Baş hareketlerini dene</string>
+    <string name="angular_velocity">Açısal hız</string>
+    <string name="motion_pitch">Eğim %1$+.2f rad/s</string>
+    <string name="motion_yaw">Dönüş %1$+.2f rad/s</string>
+    <string name="motion_center">Yeniden ortala</string>
+    <string name="motion_interval">Ölçüm aralığı · %1$d ms</string>
+    <string name="motion_interval_help">AirPods’un hareket verilerini gönderme sıklığı.</string>
 </resources>

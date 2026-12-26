@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Durch Nicken annehmen</string>
     <string name="gesture_shake_decline">Durch Kopfschütteln ablehnen</string>
     <string name="gesture_phone_permission">Erlaube in den App-Einstellungen den Telefonzugriff für Gesten bei eingehenden Anrufen.</string>
+    <string name="posture_alert">Haltungserinnerung</string>
+    <string name="posture_scope">Nach fünf Sekunden mit nach vorn geneigtem Kopf erscheint hier ein Hinweis.</string>
+    <string name="posture_ready">Setze dich aufrecht hin, schaue geradeaus und kalibriere die Position.</string>
+    <string name="posture_monitoring">Für diese Vorschau kalibriert.</string>
+    <string name="posture_hint">Dein Kopf ist nach vorn geneigt. Achte auf deine Haltung.</string>
+    <string name="posture_calibrate">Aufrechte Haltung kalibrieren</string>
+    <string name="posture_recalibrate">Neu kalibrieren</string>
+    <string name="preview_start">Bewegungsvorschau starten</string>
+    <string name="preview_stop">Bewegungsvorschau pausieren</string>
+    <string name="preview_no_data">Keine Bewegungsdaten. Setze die Kopfhörer auf und tippe zum erneuten Versuch auf „Start“.</string>
+    <string name="gesture_nodded">Nicken erkannt</string>
+    <string name="gesture_shaken">Kopfschütteln erkannt</string>
+    <string name="gesture_timeout">Keine Geste erkannt. Versuche es erneut.</string>
+    <string name="test_head_gestures">Kopfgesten testen</string>
+    <string name="angular_velocity">Drehrate</string>
+    <string name="motion_pitch">Nicken %1$+.2f rad/s</string>
+    <string name="motion_yaw">Drehen %1$+.2f rad/s</string>
+    <string name="motion_center">Neu zentrieren</string>
+    <string name="motion_interval">Messintervall · %1$d ms</string>
+    <string name="motion_interval_help">So oft senden die AirPods Bewegungsdaten.</string>
 </resources>

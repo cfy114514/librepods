@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">Кивнути, щоб відповісти</string>
     <string name="gesture_shake_decline">Похитати головою, щоб відхилити</string>
     <string name="gesture_phone_permission">Щоб керувати викликами жестами, надайте дозвіл «Телефон» у налаштуваннях програми.</string>
+    <string name="posture_alert">Нагадування про поставу</string>
+    <string name="posture_scope">Якщо голова нахилена вперед упродовж п’яти секунд, тут з’явиться нагадування.</string>
+    <string name="posture_ready">Сядьте рівно, подивіться прямо перед собою та почніть калібрування.</string>
+    <string name="posture_monitoring">Відкалібровано для цього перегляду.</string>
+    <string name="posture_hint">Ви нахилили голову вперед. Перевірте поставу.</string>
+    <string name="posture_calibrate">Відкалібрувати рівне положення</string>
+    <string name="posture_recalibrate">Повторити калібрування</string>
+    <string name="preview_start">Почати перегляд рухів</string>
+    <string name="preview_stop">Призупинити перегляд рухів</string>
+    <string name="preview_no_data">Немає даних про рух. Надягніть навушники й натисніть кнопку відтворення, щоб повторити спробу.</string>
+    <string name="gesture_nodded">Виявлено кивок</string>
+    <string name="gesture_shaken">Виявлено похитування головою</string>
+    <string name="gesture_timeout">Жесту не виявлено. Спробуйте ще раз.</string>
+    <string name="test_head_gestures">Перевірити жести головою</string>
+    <string name="angular_velocity">Кутова швидкість</string>
+    <string name="motion_pitch">Нахил %1$+.2f рад/с</string>
+    <string name="motion_yaw">Поворот %1$+.2f рад/с</string>
+    <string name="motion_center">Відцентрувати</string>
+    <string name="motion_interval">Інтервал вимірювання · %1$d мс</string>
+    <string name="motion_interval_help">Як часто AirPods надсилають дані про рух.</string>
 </resources>

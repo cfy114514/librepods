@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">고개를 끄덕여 받기</string>
     <string name="gesture_shake_decline">고개를 가로저어 거절</string>
     <string name="gesture_phone_permission">수신 전화에 제스처를 사용하려면 앱 설정에서 전화 권한을 허용하세요.</string>
+    <string name="posture_alert">자세 알림</string>
+    <string name="posture_scope">머리를 앞으로 기울인 상태가 5초 동안 이어지면 이 페이지에 알림이 표시됩니다.</string>
+    <string name="posture_ready">허리를 펴고 정면을 바라본 상태에서 보정하세요.</string>
+    <string name="posture_monitoring">이번 미리보기에 사용할 자세를 보정했습니다.</string>
+    <string name="posture_hint">머리가 앞으로 기울었습니다. 자세를 확인하세요.</string>
+    <string name="posture_calibrate">바른 자세 보정</string>
+    <string name="posture_recalibrate">다시 보정</string>
+    <string name="preview_start">동작 미리보기 시작</string>
+    <string name="preview_stop">동작 미리보기 일시 정지</string>
+    <string name="preview_no_data">동작 데이터가 없습니다. 헤드폰을 착용하고 재생 버튼을 눌러 다시 시도하세요.</string>
+    <string name="gesture_nodded">끄덕임 감지됨</string>
+    <string name="gesture_shaken">고개 흔들기 감지됨</string>
+    <string name="gesture_timeout">동작이 감지되지 않았습니다. 다시 시도하세요.</string>
+    <string name="test_head_gestures">머리 제스처 테스트</string>
+    <string name="angular_velocity">각속도</string>
+    <string name="motion_pitch">상하 회전 %1$+.2f rad/s</string>
+    <string name="motion_yaw">좌우 회전 %1$+.2f rad/s</string>
+    <string name="motion_center">중앙으로 재설정</string>
+    <string name="motion_interval">측정 간격 · %1$d밀리초</string>
+    <string name="motion_interval_help">AirPods이 동작 데이터를 전송하는 간격입니다.</string>
 </resources>

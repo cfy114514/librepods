@@ -100,6 +100,7 @@ class HeadTrackingTest {
             assertEquals(old, first.quaternion)
             assertTrue(abs(old.sumOf { (it * it).toDouble() } - 1) < .000001)
             tracker.recenter()
+            assertArrayEquals(floatArrayOf(0f, 0f, 0f, 1f), tracker.headQuaternion.value, 0f)
             assertTrue(tracker.updateFromPayload(original, null))
             assertArrayEquals(floatArrayOf(0f, 0f, 0f, 1f), tracker.headQuaternion.value, .000001f)
         }

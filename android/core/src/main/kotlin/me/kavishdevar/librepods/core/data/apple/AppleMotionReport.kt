@@ -20,6 +20,18 @@ data class AppleMotionReport(
     /** Local stream generation, including dropped frames a state collector may miss. */
     val continuity: Long = 0
 ) {
+    val hasOrientation: Boolean get() {
+        if (dropped || quaternion.size != 4) return false
+        val (x, y, z, w) = quaternion
+        return x.isFinite() && y.isFinite() && z.isFinite() && w.isFinite() &&
+            (x != 0f || y != 0f || z != 0f || w != 1f)
+    }
+
+    val pitchRate: Float get() = if (rotationRate.size == 3) rotationRate[2] else Float.NaN
+    val yawRate: Float get() = if (rotationRate.size == 3) {
+        rotationRate[0] * .78f + rotationRate[1] * .62f
+    } else Float.NaN
+
     fun toDebugString(): String = buildString {
         append("v=$version size=${if (version == 3) 49 else 47} seq=$sequence timestamp=${sensorTimestampUs}us ")
         append(

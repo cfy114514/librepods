@@ -3,4 +3,24 @@
     <string name="gesture_nod_answer">うなずいて応答</string>
     <string name="gesture_shake_decline">首を横に振って拒否</string>
     <string name="gesture_phone_permission">着信時にジェスチャを使うには、アプリの設定で電話へのアクセスを許可してください。</string>
+    <string name="posture_alert">姿勢のリマインダー</string>
+    <string name="posture_scope">頭を前に傾けた状態が5秒続くと、この画面にお知らせを表示します。</string>
+    <string name="posture_ready">背筋を伸ばして正面を向き、姿勢を調整してください。</string>
+    <string name="posture_monitoring">今回のプレビュー用に調整しました。</string>
+    <string name="posture_hint">頭が前に傾いています。姿勢を確認してください。</string>
+    <string name="posture_calibrate">まっすぐな姿勢で調整</string>
+    <string name="posture_recalibrate">再調整</string>
+    <string name="preview_start">動きのプレビューを開始</string>
+    <string name="preview_stop">動きのプレビューを一時停止</string>
+    <string name="preview_no_data">動きのデータがありません。ヘッドフォンを装着し、再生をタップして再試行してください。</string>
+    <string name="gesture_nodded">うなずきを検出しました</string>
+    <string name="gesture_shaken">首を横に振る動きを検出しました</string>
+    <string name="gesture_timeout">ジェスチャを検出できませんでした。もう一度お試しください。</string>
+    <string name="test_head_gestures">頭のジェスチャをテスト</string>
+    <string name="angular_velocity">角速度</string>
+    <string name="motion_pitch">ピッチ %1$+.2f rad/s</string>
+    <string name="motion_yaw">ヨー %1$+.2f rad/s</string>
+    <string name="motion_center">中央に戻す</string>
+    <string name="motion_interval">測定間隔 · %1$d ミリ秒</string>
+    <string name="motion_interval_help">AirPods が動きのデータを送信する間隔です。</string>
 </resources>
