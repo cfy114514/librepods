@@ -1,59 +1,47 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import android.widget.Toast
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.text.style.TextAlign
-import me.kavishdevar.librepods.core.data.recording.RecordingError
-import me.kavishdevar.librepods.core.devices.ConnectionState
 import android.content.Intent
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.toMutableStateList
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import me.kavishdevar.librepods.BuildConfig
-import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.core.data.recording.Recording
-import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
-import me.kavishdevar.librepods.presentation.components.primitives.StyledList
-import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
-import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
-import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
-import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
-import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.Flow
+import me.kavishdevar.librepods.BuildConfig
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.data.audio.MicrophoneState
+import me.kavishdevar.librepods.core.data.recording.Recording
+import me.kavishdevar.librepods.core.data.recording.RecordingError
+import me.kavishdevar.librepods.core.data.recording.RecordingState
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
+import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
+import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 
 @Composable
 fun RecordingScreenRoute(
@@ -66,8 +54,10 @@ fun RecordingScreenRoute(
         if (uiState.state.recordingState.recording == null) value = viewModel.recordings()
     }
 
+    val take = uiState.state.recordingState.recording
     RecordingScreen(
-        uiState = uiState,
+        status = uiState.state.recordingState,
+        samples = remember(viewModel, take) { viewModel.recordingLevels(take) },
         navigateBack = navigateBack,
         recordings = recordings,
         connected = connection == ConnectionState.CONNECTED,
@@ -78,15 +68,14 @@ fun RecordingScreenRoute(
 
 @Composable
 fun RecordingScreen(
-    uiState: AppleUiState,
+    status: RecordingState,
+    samples: Flow<MicrophoneState>,
     navigateBack: (() -> Unit)?,
     recordings: List<Recording>,
     connected: Boolean,
     startRecording: () -> Unit,
     stopRecording: () -> Unit,
 ) {
-    val state = uiState.state
-
     val locale = LocalLocale.current.platformLocale
     val formatter = remember(locale) {
         val datePattern = DateFormat.getBestDateTimePattern(locale, "yMMMd")
@@ -95,28 +84,6 @@ fun RecordingScreen(
     }
 
     val context = LocalContext.current
-
-    val history = rememberSaveable(
-        saver = listSaver(
-            save = { it.toList() },
-            restore = { it.toMutableStateList() }
-        )
-    ) {
-        mutableStateListOf<Float>()
-    }
-
-    LaunchedEffect(state.recordingState.isRecording, state.microphoneState.packetsReceived) {
-        if (!state.recordingState.isRecording) {
-            history.clear()
-            return@LaunchedEffect
-        }
-
-        if (state.microphoneState.isActive) history += state.microphoneState.level
-
-        while (history.size > 240) {
-            history.removeAt(0)
-        }
-    }
 
     StyledScaffold(
         title = stringResource(R.string.recorder),
@@ -130,79 +97,12 @@ fun RecordingScreen(
             Spacer(modifier = Modifier.height(topPadding))
 
             AnimatedContent(
-                targetState = state.recordingState.isRecording,
+                targetState = status.isRecording,
                 label = "recording",
                 modifier = Modifier.padding(vertical = 24.dp).weight(1f)
             ) { recording ->
                 if (recording) {
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxSize()
-                                .weight(1f)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    RoundedCornerShape(28.dp)
-                                )
-                                .padding(vertical = 24.dp)
-                        ) {
-                            if (history.isEmpty()) return@Canvas
-
-                            val spacing = 2.dp.toPx()
-                            val width = 3.dp.toPx()
-
-                            val visible = ((size.width + spacing) / (width + spacing)).toInt()
-
-                            val start = (history.size - visible).coerceAtLeast(0)
-
-                            val centerY = size.height / 2f
-
-                            var x = size.width - width
-
-                            for (i in history.lastIndex downTo start) {
-                                val h = history[i]
-                                    .coerceIn(0f, 1f)
-                                    .let { 6.dp.toPx() + it * (size.height * 0.45f) }
-
-                                drawRoundRect(
-                                    color = Color(0xFFFF4D4D),
-                                    topLeft = Offset(
-                                        x,
-                                        centerY - h
-                                    ),
-                                    size = Size(
-                                        width,
-                                        h * 2
-                                    ),
-                                    cornerRadius = CornerRadius(
-                                        width / 2,
-                                        width / 2
-                                    )
-                                )
-
-                                x -= width + spacing
-
-                                if (x < 0f)
-                                    break
-                            }
-                        }
-
-                        Spacer(Modifier.height(24.dp))
-
-                        val seconds = state.microphoneState.durationMs / 1_000
-                        Text(
-                            text = if (state.microphoneState.isActive) {
-                                "%02d:%02d".format(locale, seconds / 60, seconds % 60)
-                            } else stringResource(R.string.recorder_wait),
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center,
-                            style = if (state.microphoneState.isActive) MaterialTheme.typography.displaySmall
-                            else MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    RecordingMeterPanel(status.recording?.uuid?.toString().orEmpty(), samples)
                 } else {
                     val scrollState = rememberScrollState()
                     Box(
@@ -236,7 +136,7 @@ fun RecordingScreen(
                                     )
                                 }
                             }
-                        } else if (!state.recordingState.finishing) {
+                        } else if (!status.finishing) {
                             Text(
                                 stringResource(R.string.recorder_empty),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -247,7 +147,7 @@ fun RecordingScreen(
                 }
             }
 
-            state.recordingState.error?.let { issue ->
+            status.error?.let { issue ->
                 val message = when (issue) {
                     RecordingError.START -> R.string.recorder_start_failed
                     RecordingError.NO_AUDIO -> R.string.recorder_audio_failed
@@ -264,13 +164,13 @@ fun RecordingScreen(
             }
             StyledButton(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = connected && !state.recordingState.finishing,
-                onClick = if (state.recordingState.isRecording) stopRecording else startRecording
+                enabled = connected && !status.finishing,
+                onClick = if (status.isRecording) stopRecording else startRecording
             ) {
                 Text(
                     text = stringResource(when {
-                        state.recordingState.isRecording -> R.string.recorder_stop
-                        state.recordingState.finishing -> R.string.recorder_saving
+                        status.isRecording -> R.string.recorder_stop
+                        status.finishing -> R.string.recorder_saving
                         else -> R.string.recorder_start
                     }),
                     style = MaterialTheme.typography.labelMedium

@@ -287,11 +287,13 @@ class ControlsUiTest {
 
     private fun checkRecorder(system: DesignSystem) {
         val state = mutableStateOf(AppleState())
+        val samples = kotlinx.coroutines.flow.MutableStateFlow(MicrophoneState())
         var starts = 0
         var stops = 0
         render(system) {
             RecordingScreen(
-                uiState = AppleUiState(state = state.value),
+                status = state.value.recordingState,
+                samples = samples,
                 navigateBack = null,
                 recordings = emptyList(),
                 connected = true,
@@ -309,9 +311,9 @@ class ControlsUiTest {
         }
         compose.onNodeWithText(activity.getString(R.string.recorder_wait)).assertIsDisplayed()
         compose.runOnIdle {
-            state.value = state.value.copy(microphoneState = MicrophoneState(
+            samples.value = MicrophoneState(
                 isActive = true, packetsReceived = 123, durationMs = 65_432, level = .6f
-            ))
+            )
         }
         compose.onNodeWithText("01:05").assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.recorder_stop)).performClick()
