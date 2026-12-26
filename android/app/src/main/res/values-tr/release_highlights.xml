@@ -5,4 +5,6 @@
     <string name="release_max">AirPods Max için tek bir pil grafiği gösterilir. Pil düzeyi yeterince düştüğünde tahmini kalan süreyi görebilirsiniz.</string>
     <string name="release_wide_title">Yan yana</string>
     <string name="release_wide">Geniş ekranlarda ayarların yanından aygıtlar arasında geçiş yapın. Katlanabilir ekranlarda paneller menteşenin dışında kalır.</string>
+    <string name="release_app_language">Ayarların üst kısmından dilini seç. Artık İtalyanca, Rusça ve Hintçe de kullanılabilir.</string>
+    <string name="release_audio_control">Android 17 ve üzeri desteklenen telefonlarda bağlı kulaklığın ayarlarından Bluetooth denetimine izin ver. Arama ve medya sesini yeniden bağlamak için cihaz listesindeki simgeye dokun.</string>
 </resources>

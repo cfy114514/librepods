@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import android.app.Application
+import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,8 +103,16 @@ class ReleaseNotesUiTest : ComposeScreenTest() {
         row(R.string.what_s_new).performClick()
         compose.onNodeWithText(currentRelease).assertIsDisplayed()
         snapshot("release-overview-large")
-        for (label in listOf(R.string.release_stem, R.string.listening_shortcut_description,
-            R.string.release_conversation, R.string.release_max, R.string.release_wide)) {
+        val highlights = buildList {
+            add(R.string.release_stem)
+            add(R.string.listening_shortcut_description)
+            add(R.string.release_conversation)
+            add(R.string.release_max)
+            if (Build.VERSION.SDK_INT >= 37) add(R.string.release_audio_control)
+            add(R.string.release_app_language)
+            add(R.string.release_wide)
+        }
+        for (label in highlights) {
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(host.get().getString(label)))
             row(label).assertIsDisplayed()
         }

@@ -5,4 +5,6 @@
     <string name="release_max">Les AirPods Max affichent une seule courbe de batterie. Dès que la charge a assez baissé, une estimation de l’autonomie restante apparaît.</string>
     <string name="release_wide_title">Côte à côte</string>
     <string name="release_wide">Sur grand écran, changez d’appareil à côté de ses réglages. Sur les écrans pliables, les panneaux évitent la charnière.</string>
+    <string name="release_app_language">Choisissez la langue en haut des réglages. L’italien, le russe et l’hindi sont désormais disponibles.</string>
+    <string name="release_audio_control">Sur les téléphones compatibles sous Android 17 ou ultérieur, autorisez le contrôle Bluetooth dans les réglages des écouteurs connectés. Touchez leur icône dans la liste des appareils pour rétablir le son des appels et des contenus multimédias.</string>
 </resources>

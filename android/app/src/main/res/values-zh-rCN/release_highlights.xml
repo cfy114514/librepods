@@ -5,4 +5,6 @@
     <string name="release_max">AirPods Max 现在显示一条电量曲线。记录到足够的电量变化后，会显示预计剩余续航。</string>
     <string name="release_wide_title">分栏浏览</string>
     <string name="release_wide">宽屏上可以一边切换设备，一边查看设置。折叠屏上的两个面板会避开铰链。</string>
+    <string name="release_app_language">在设置页顶部可以切换应用语言。本版新增意大利语、俄语和印地语。</string>
+    <string name="release_audio_control">在支持此功能的 Android 17 或更新版本手机上，连接耳机后，在设备页底部允许蓝牙控制。以后点按设备列表中的耳机图标即可重新连接通话和媒体音频。</string>
 </resources>

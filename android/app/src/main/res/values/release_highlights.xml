@@ -5,4 +5,6 @@
     <string name="release_max">AirPods Max now show a single battery graph. Once enough charge has been used, you’ll see a rough estimate of time left.</string>
     <string name="release_wide_title">Side by side</string>
     <string name="release_wide">On wide screens, switch between devices beside their settings. On foldables the panels stay clear of the hinge.</string>
+    <string name="release_app_language">Choose your language at the top of Settings. Italian, Russian and Hindi are now available.</string>
+    <string name="release_audio_control">On supported Android 17 or later phones, open the connected headphones’ settings and allow Bluetooth control. Tap their icon in the device list to reconnect calls and media.</string>
 </resources>

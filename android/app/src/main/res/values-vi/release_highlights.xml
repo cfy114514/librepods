@@ -5,4 +5,6 @@
     <string name="release_max">AirPods Max nay hiển thị một biểu đồ pin duy nhất. Khi pin đã giảm đủ, bạn sẽ thấy thời lượng sử dụng còn lại ước tính.</string>
     <string name="release_wide_title">Hai khung cạnh nhau</string>
     <string name="release_wide">Trên màn hình rộng, bạn có thể chuyển thiết bị bên cạnh phần cài đặt. Trên màn hình gập, các khung tránh phần bản lề.</string>
+    <string name="release_app_language">Chọn ngôn ngữ ở đầu trang Cài đặt. Đã thêm tiếng Ý, tiếng Nga và tiếng Hindi.</string>
+    <string name="release_audio_control">Trên điện thoại được hỗ trợ chạy Android 17 trở lên, cho phép điều khiển Bluetooth trong cài đặt tai nghe đang kết nối. Nhấn vào biểu tượng tai nghe trong danh sách thiết bị để kết nối lại âm thanh cuộc gọi và nội dung đa phương tiện.</string>
 </resources>

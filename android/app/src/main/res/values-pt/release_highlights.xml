@@ -5,4 +5,6 @@
     <string name="release_max">Os AirPods Max mostram um único gráfico de bateria. Quando a carga cair o suficiente, você verá uma estimativa do tempo restante.</string>
     <string name="release_wide_title">Lado a lado</string>
     <string name="release_wide">Em telas largas, alterne entre dispositivos ao lado dos ajustes. Em telas dobráveis, os painéis evitam a dobradiça.</string>
+    <string name="release_app_language">Escolha o idioma na parte superior das configurações. Agora há suporte para italiano, russo e hindi.</string>
+    <string name="release_audio_control">Em celulares compatíveis com Android 17 ou posterior, permita o controle Bluetooth nas configurações dos fones conectados. Toque no ícone deles na lista de dispositivos para reconectar o áudio de chamadas e mídia.</string>
 </resources>

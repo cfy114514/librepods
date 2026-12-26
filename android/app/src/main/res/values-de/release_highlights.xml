@@ -5,4 +5,6 @@
     <string name="release_max">Für AirPods Max gibt es jetzt eine einzelne Akkukurve. Sobald der Ladestand ausreichend gesunken ist, siehst du die geschätzte Restlaufzeit.</string>
     <string name="release_wide_title">Nebeneinander</string>
     <string name="release_wide">Auf breiten Bildschirmen wechselst du direkt neben den Einstellungen das Gerät. Bei Faltgeräten bleibt das Scharnier frei.</string>
+    <string name="release_app_language">Wähle deine Sprache oben in den Einstellungen. Italienisch, Russisch und Hindi sind jetzt verfügbar.</string>
+    <string name="release_audio_control">Auf unterstützten Geräten ab Android 17 kannst du die Bluetooth-Steuerung in den Einstellungen der verbundenen Kopfhörer erlauben. Tippe in der Geräteliste auf ihr Symbol, um Anrufe und Medien wieder zu verbinden.</string>
 </resources>

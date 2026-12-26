@@ -5,4 +5,6 @@
     <string name="release_max">Per AirPods Max ora c’è un unico grafico della batteria. Dopo un consumo sufficiente vedrai una stima dell’autonomia residua.</string>
     <string name="release_wide_title">Affiancati</string>
     <string name="release_wide">Sugli schermi ampi puoi scegliere il dispositivo accanto alle sue impostazioni. Sugli schermi pieghevoli i pannelli evitano la cerniera.</string>
+    <string name="release_app_language">Scegli la lingua in cima alle impostazioni. Ora sono disponibili italiano, russo e hindi.</string>
+    <string name="release_audio_control">Sui telefoni compatibili con Android 17 o versioni successive, consenti il controllo Bluetooth nelle impostazioni delle cuffie connesse. Tocca la loro icona nell’elenco dei dispositivi per riconnettere chiamate e audio multimediale.</string>
 </resources>

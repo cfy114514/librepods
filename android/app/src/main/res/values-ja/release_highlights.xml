@@ -5,4 +5,6 @@
     <string name="release_max">AirPods Max のバッテリー残量を1本のグラフで表示します。残量が十分に減ると、使用可能な時間の目安が表示されます。</string>
     <string name="release_wide_title">2つのパネルで表示</string>
     <string name="release_wide">横幅の広い画面では設定の隣でデバイスを切り替えられます。折りたたみ画面ではヒンジを避けて表示します。</string>
+    <string name="release_app_language">設定の上部で言語を選べます。イタリア語、ロシア語、ヒンディー語が追加されました。</string>
+    <string name="release_audio_control">対応する Android 17 以降のスマートフォンでは、接続中のヘッドフォンの設定で Bluetooth 制御を許可できます。デバイス一覧のアイコンをタップすると、通話とメディアを再接続できます。</string>
 </resources>
