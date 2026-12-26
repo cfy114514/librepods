@@ -22,7 +22,7 @@ internal enum class Reconnect { Ready, Pending, Failed }
  * Main-thread state for explicit user requests. Android's existing profile observer
  * starts the control connection. Acceptance alone doesn't mean audio is connected.
  */
-internal class AudioReconnects(private val main: CoroutineScope) {
+internal class AudioReconnects(private val main: CoroutineScope, private val links: AudioLinks) {
     private class Attempt {
         val connecting = mutableSetOf<Int>()
         var request: Job? = null
@@ -49,47 +49,82 @@ internal class AudioReconnects(private val main: CoroutineScope) {
         }
     }
 
+    @MainThread fun connectFromCard(
+        address: MacAddress,
+        nearby: Boolean,
+        current: () -> Boolean,
+        submit: suspend () -> AudioRequest,
+        openControl: (fromProfile: Boolean) -> Unit
+    ) {
+        if (!main.isActive || address in attempts || !current()) return
+        when {
+            address !in cards.value -> if (nearby) openControl(false)
+            !links.needsAudioRequest(address) -> openControl(true)
+            // Submit before opening AACP. Opening a new control session changes
+            // the generation the binder call must still validate.
+            else -> start(address, submit) {
+                if (!current()) return@start
+                val attached = links.attached(address)
+                if (attached || nearby) openControl(attached)
+            }
+        }
+    }
+
     @MainThread fun start(
         address: MacAddress,
         submit: suspend () -> AudioRequest,
-        fallback: () -> Unit
+        openControl: () -> Unit
     ) {
         if (!main.isActive || address !in cards.value || address in attempts) return
         val attempt = Attempt()
         attempts[address] = attempt
         _cards.value = cards.value + (address to Reconnect.Pending)
+        // An already connected profile need not send another CONNECTED event.
+        // Check again after the request, since it may have disconnected meanwhile.
+        fun useExistingAudio(): Boolean {
+            if (!links.attached(address)) return false
+            finish(address, Reconnect.Ready)
+            openControl()
+            return true
+        }
         attempt.deadline = main.launch {
             delay(30_000)
-            if (attempts[address] === attempt) finish(address, Reconnect.Failed)
+            if (attempts[address] === attempt && !useExistingAudio()) finish(address, Reconnect.Failed)
         }
         attempt.request = main.launch {
             val result = submit()
             if (attempts[address] !== attempt) return@launch
             when (result) {
-                AudioRequest.Accepted -> Unit
+                AudioRequest.Accepted -> useExistingAudio()
                 AudioRequest.Obsolete -> finish(address, Reconnect.Ready)
-                AudioRequest.Rejected -> {
+                AudioRequest.Rejected -> if (!useExistingAudio()) {
                     finish(address, Reconnect.Failed)
-                    fallback()
+                    openControl()
                 }
                 AudioRequest.Revoked -> {
                     forget(address)
-                    fallback()
+                    openControl()
                 }
             }
         }
     }
 
-    @MainThread fun changed(address: MacAddress, profile: Int, status: Int) {
+    @MainThread fun changed(address: MacAddress, profile: Int, status: Int, discover: () -> Unit = {}) {
         if (profile != A2DP && profile != HEADSET) return
+        // A duplicate broadcast for the live route must not cancel submission
+        // for the missing one or start a new control session ahead of it.
+        if (status == STATE_CONNECTED && address in attempts && links.attached(address, profile)) return
+        links.changed(address, profile, status)
         if (status == STATE_CONNECTED) {
             connected(address)
+            discover()
             return
         }
         val attempt = attempts[address] ?: return
         when (status) {
             STATE_CONNECTING -> attempt.connecting.add(profile)
-            STATE_DISCONNECTED -> if (attempt.connecting.remove(profile) && attempt.connecting.isEmpty()) {
+            STATE_DISCONNECTED -> if (attempt.connecting.remove(profile) && attempt.connecting.isEmpty() &&
+                !links.attached(address)) {
                 finish(address, Reconnect.Failed)
             }
         }

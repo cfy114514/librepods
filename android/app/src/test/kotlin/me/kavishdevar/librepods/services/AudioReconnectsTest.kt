@@ -24,7 +24,8 @@ class AudioReconnectsTest {
     private val a = MacAddress("AA:BB:CC:DD:EE:01")
     private val b = MacAddress("AA:BB:CC:DD:EE:02")
     private val other = MacAddress("AA:BB:CC:DD:EE:03")
-    private val audio = AudioReconnects(scope)
+    private val links = AudioLinks(scope, { null }) { _, _ -> error("No live control session") }
+    private val audio = AudioReconnects(scope, links)
     private val cards get() = audio.cards.value
     private val launches = mutableListOf<MacAddress>()
     private var fallbacks = 0
@@ -39,6 +40,131 @@ class AudioReconnectsTest {
     }
 
     @After fun cleanup() = scope.cancel()
+
+    private val controls = mutableListOf<Boolean>()
+    private var current = true
+    private fun tap(
+        address: MacAddress = a,
+        nearby: Boolean = false,
+        reply: suspend () -> AudioRequest = { AudioRequest.Accepted }
+    ) = audio.connectFromCard(
+        address, nearby, { current },
+        submit = { launches.add(address); reply() },
+        openControl = controls::add
+    )
+
+    @Test fun eitherMissingProfileNeedsOneManualAudioRequestAlongsideControl() {
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, listOf(b))
+        repeat(100) { tap(a); tap(b, nearby = true) }
+        scope.runCurrent()
+        assertEquals(listOf(a, b), launches)
+        assertEquals(listOf(true, true), controls)
+        assertTrue(cards.values.all { it == Reconnect.Ready })
+    }
+
+    @Test fun bothProfilesOrAnAlreadyConnectingSecondProfileOnlyOpenTheControls() {
+        links.seed(A2DP, listOf(a, b))
+        links.seed(HEADSET, listOf(a))
+        links.changed(b, HEADSET, STATE_CONNECTING)
+        tap(a)
+        tap(b)
+        scope.runCurrent()
+        assertTrue(launches.isEmpty())
+        assertEquals(listOf(true, true), controls)
+        assertTrue(cards.values.all { it == Reconnect.Ready })
+    }
+
+    @Test fun duplicateBroadcastsFromTheCurrentRouteCannotCancelTheOtherRequest() {
+        links.seed(A2DP, listOf(a))
+        tap()
+        repeat(100) { audio.changed(a, A2DP, STATE_CONNECTED) { fail("Duplicate must not restart discovery") } }
+        assertEquals(Reconnect.Pending, cards[a])
+        scope.runCurrent()
+        assertEquals(listOf(a), launches)
+        assertEquals(listOf(true), controls)
+        assertEquals(Reconnect.Ready, cards[a])
+    }
+
+    @Test fun failureOfTheNewProfileCannotDiscardTheWorkingRouteDuringSubmission() {
+        val reply = CompletableDeferred<AudioRequest>()
+        links.seed(HEADSET, listOf(a))
+        tap { reply.await() }
+        scope.runCurrent()
+        audio.changed(a, A2DP, STATE_CONNECTING)
+        audio.changed(a, A2DP, STATE_DISCONNECTED)
+        reply.complete(AudioRequest.Accepted)
+        scope.runCurrent()
+        assertEquals(Reconnect.Ready, cards[a])
+        assertEquals(listOf(true), controls)
+    }
+
+    @Test fun anAssociationIsRequiredForAudioEvenWithAConnectedProfile() {
+        links.seed(A2DP, listOf(other))
+        tap(other)
+        tap(other, nearby = true)
+        current = false
+        tap(a, nearby = true)
+        scope.runCurrent()
+        assertEquals(listOf(false), controls)
+        assertTrue(launches.isEmpty())
+    }
+
+    @Test fun anExistingRouteKeepsControlsWhenTheOtherProfileIsNotAllowed() {
+        links.seed(HEADSET, listOf(a, b))
+        tap(a) { AudioRequest.Rejected }
+        tap(b) { AudioRequest.Revoked }
+        scope.runCurrent()
+        assertEquals(listOf(true, true), controls)
+        assertEquals(mapOf(a to Reconnect.Ready), cards)
+    }
+
+    @Test fun linkLossDuringSubmissionWaitsForAnActualConnection() {
+        val reply = CompletableDeferred<AudioRequest>()
+        links.seed(A2DP, listOf(a))
+        tap { reply.await() }
+        scope.runCurrent()
+        audio.changed(a, A2DP, STATE_DISCONNECTED)
+        reply.complete(AudioRequest.Accepted)
+        scope.runCurrent()
+        assertEquals(Reconnect.Pending, cards[a])
+        assertTrue(controls.isEmpty())
+        var discoveries = 0
+        audio.changed(a, HEADSET, STATE_CONNECTED) { discoveries++ }
+        assertEquals(1, discoveries)
+        assertEquals(Reconnect.Ready, cards[a])
+        // Normal profile discovery owns the control open in this case.
+        assertTrue(controls.isEmpty())
+    }
+
+    @Test fun aNewProfileBroadcastOrSessionChangeBeatsALateBinderReply() {
+        val reply = CompletableDeferred<AudioRequest>()
+        links.seed(A2DP, listOf(a, b))
+        tap(a) { withContext(NonCancellable) { reply.await() } }
+        tap(b) { reply.await() }
+        scope.runCurrent()
+        audio.changed(a, HEADSET, STATE_CONNECTED)
+        current = false
+        reply.complete(AudioRequest.Accepted)
+        scope.runCurrent()
+        assertTrue(controls.isEmpty())
+        assertTrue(cards.values.all { it == Reconnect.Ready })
+    }
+
+    @Test fun aBinderTimeoutCanRecoverControlsOnlyFromAnExistingAudioRoute() {
+        val reply = CompletableDeferred<AudioRequest>()
+        links.seed(HEADSET, listOf(a))
+        tap(a) { reply.await() }
+        tap(b) { reply.await() }
+        scope.advanceTimeBy(30_000)
+        scope.runCurrent()
+        assertEquals(listOf(true), controls)
+        assertEquals(Reconnect.Ready, cards[a])
+        assertEquals(Reconnect.Failed, cards[b])
+        reply.complete(AudioRequest.Accepted)
+        scope.runCurrent()
+        assertEquals(listOf(true), controls)
+    }
 
     @Test fun acceptsOnlyKnownAddressesAndKeepsOneOutstandingRequestPerHeadset() {
         repeat(100) { request(); request(other); request(b) }

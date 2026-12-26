@@ -42,6 +42,13 @@ internal class AudioLinks(
 
     fun attached(address: MacAddress): Boolean = states.values.any { it[address] == STATE_CONNECTED }
 
+    fun attached(address: MacAddress, profile: Int): Boolean = states[profile]?.get(address) == STATE_CONNECTED
+
+    // A live call route does not imply that the media route is up, or vice versa.
+    // Leave an in-flight second profile alone when the first is already usable.
+    fun needsAudioRequest(address: MacAddress): Boolean = !attached(address) ||
+        states.values.any { it[address] != STATE_CONNECTED && it[address] != STATE_CONNECTING }
+
     fun discovery(address: MacAddress, fromProfile: Boolean) = when {
         !attached(address) -> AccessoryDiscovery.BONDED
         fromProfile -> AccessoryDiscovery.PROFILE_CONNECTED

@@ -251,13 +251,6 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mainScope = CoroutineScope(serviceCoroutineScope.coroutineContext + Dispatchers.Main.immediate)
-    private val reconnects = AudioReconnects(mainScope)
-    internal val audioReconnects get() = reconnects.cards
-
-    internal fun refreshAudioControls() {
-        if (Build.VERSION.SDK_INT >= 37 && bluetoothEnabled.value) reconnects.refresh { audioControls() }
-    }
-
     private lateinit var audioReleases: AudioReleases
     private val audioLinks = AudioLinks(
         mainScope,
@@ -271,6 +264,12 @@ class LibrePodsService: Service() {
         },
         released = ::onDeviceDisconnected
     )
+    private val reconnects = AudioReconnects(mainScope, audioLinks)
+    internal val audioReconnects get() = reconnects.cards
+
+    internal fun refreshAudioControls() {
+        if (Build.VERSION.SDK_INT >= 37 && bluetoothEnabled.value) reconnects.refresh { audioControls() }
+    }
 
     private val irkMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
     private val encKeyMap = java.util.concurrent.ConcurrentHashMap<MacAddress, ByteArray>()
@@ -695,22 +694,13 @@ class LibrePodsService: Service() {
             }
             ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED -> {
                 val address = device.macAddress
-                when {
-                    !bluetoothEnabled.value -> return
-                    address !in audioReconnects.value -> {
-                        if (shown == ConnectionState.AVAILABLE) requestConnection(device)
-                    }
-                    audioLinks.attached(address) -> requestConnection(device, fromProfile = true)
-                    else -> {
-                        fun current() = bluetoothEnabled.value && devices.value[address] === device &&
-                            device.aacp.sessionId == generation && device.connectionState.value == shown
-                        reconnects.start(address, submit = {
-                            connectAudio(device.bluetoothDevice, ::current)
-                        }, fallback = {
-                            if (shown == ConnectionState.AVAILABLE && current()) requestConnection(device)
-                        })
-                    }
-                }
+                fun current() = bluetoothEnabled.value && devices.value[address] === device &&
+                    device.aacp.sessionId == generation && device.connectionState.value == shown
+                reconnects.connectFromCard(
+                    address, shown == ConnectionState.AVAILABLE, ::current,
+                    submit = { connectAudio(device.bluetoothDevice, ::current) },
+                    openControl = { fromProfile -> requestConnection(device, fromProfile = fromProfile) }
+                )
             }
             else -> Unit
         }
@@ -822,10 +812,8 @@ class LibrePodsService: Service() {
                         val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                         val mediaProfile = action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED
                         val profileId = if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET
-                        audioLinks.changed(address, profileId, status)
-                        reconnects.changed(address, profileId, status)
-                        if (status == BluetoothProfile.STATE_CONNECTED) discoverFromAudio(bluetoothDevice)
-                        else if (!audioLinks.attached(address)) registry.disconnected(address)
+                        reconnects.changed(address, profileId, status) { discoverFromAudio(bluetoothDevice) }
+                        if (!audioLinks.attached(address)) registry.disconnected(address)
                         val device = devices.value[address] as? AppleDevice ?: return
                         val profile = if (mediaProfile)
                             me.kavishdevar.librepods.data.HealthAudioProfile.MEDIA
