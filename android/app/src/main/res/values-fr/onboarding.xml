@@ -1,0 +1,26 @@
+<resources>
+    <string name="welcome_to_appname">Bienvenue sur</string>
+    <string name="onboarding_read_privacy">Lire la politique de confidentialité</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
+    <string name="i_agree">J’accepte</string>
+    <string name="not_supported">Non pris en charge</string>
+    <string name="permissions">Autorisations</string>
+    <string name="required_permissions">Autorisations nécessaires</string>
+    <string name="optional_permissions">Autorisations facultatives</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Nécessaire pour communiquer avec vos AirPods.</string>
+    <string name="notifications">Notifications</string>
+    <string name="permission_description_notification">Affiche le niveau de batterie, les alertes de fréquence cardiaque élevée (sur les modèles compatibles) et plus encore.</string>
+    <string name="permission_description_phone">Répondez aux appels en bougeant la tête.</string>
+    <string name="permission_healthconnect">Enregistrer la fréquence cardiaque dans Santé Connect</string>
+    <string name="permission_description_healthconnect">Permet à LibrePods d’enregistrer les données de fréquence cardiaque dans Santé Connect sur Android.</string>
+    <string name="permission_overlay">Afficher par-dessus d’autres applications</string>
+    <string name="permission_description_overlay">Affiche une fenêtre lorsque vos AirPods sont à proximité ou que le son bascule vers eux.</string>
+    <string name="permissions_grant_all">Tout autoriser</string>
+    <string name="permissions_continue">Continuer</string>
+    <string name="permission_granted">Accordée</string>
+    <string name="permission_not_granted">Non accordée</string>
+    <string name="permission_open_settings">Ouvrir les paramètres de l’application</string>
+    <string name="permission_bluetooth_recovery">Dans les paramètres de LibrePods, ouvrez Autorisations et autorisez l’accès aux appareils à proximité pour connecter vos écouteurs.</string>
+    <string name="permission_overlay_unavailable">Dans les paramètres système, autorisez LibrePods à s’afficher par-dessus d’autres applications.</string>
+</resources>

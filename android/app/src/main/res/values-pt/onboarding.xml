@@ -1,0 +1,26 @@
+<resources>
+    <string name="welcome_to_appname">Boas-vindas ao</string>
+    <string name="onboarding_read_privacy">Ler a política de privacidade</string>
+    <string name="privacy_policy">Política de privacidade</string>
+    <string name="i_agree">Concordo</string>
+    <string name="not_supported">Não compatível</string>
+    <string name="permissions">Permissões</string>
+    <string name="required_permissions">Permissões necessárias</string>
+    <string name="optional_permissions">Permissões opcionais</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Necessário para se comunicar com os AirPods.</string>
+    <string name="notifications">Notificações</string>
+    <string name="permission_description_notification">Mostra a bateria, alertas de frequência cardíaca alta (em modelos compatíveis) e muito mais.</string>
+    <string name="permission_description_phone">Atenda ou recuse chamadas com gestos de cabeça.</string>
+    <string name="permission_healthconnect">Gravar a frequência cardíaca no Health Connect</string>
+    <string name="permission_description_healthconnect">Permite gravar os dados de frequência cardíaca no Health Connect do Android.</string>
+    <string name="permission_overlay">Exibir sobre outros apps</string>
+    <string name="permission_description_overlay">Mostra janelas quando os AirPods estão por perto ou quando o áudio muda para eles.</string>
+    <string name="permissions_grant_all">Permitir tudo</string>
+    <string name="permissions_continue">Continuar</string>
+    <string name="permission_granted">Concedida</string>
+    <string name="permission_not_granted">Não concedida</string>
+    <string name="permission_open_settings">Abrir configurações do app</string>
+    <string name="permission_bluetooth_recovery">Nas configurações do LibrePods, abra Permissões e permita o acesso a Dispositivos próximos para conectar os fones.</string>
+    <string name="permission_overlay_unavailable">Nas configurações do sistema, permita que o LibrePods seja exibido sobre outros apps.</string>
+</resources>

@@ -1,0 +1,26 @@
+<resources>
+    <string name="welcome_to_appname">Вітаємо в</string>
+    <string name="onboarding_read_privacy">Прочитати політику конфіденційності</string>
+    <string name="privacy_policy">Політика конфіденційності</string>
+    <string name="i_agree">Погоджуюся</string>
+    <string name="not_supported">Не підтримується</string>
+    <string name="permissions">Дозволи</string>
+    <string name="required_permissions">Обов’язкові дозволи</string>
+    <string name="optional_permissions">Необов’язкові дозволи</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Потрібен для зв’язку з AirPods.</string>
+    <string name="notifications">Сповіщення</string>
+    <string name="permission_description_notification">Показують заряд акумулятора, попередження про високий пульс на сумісних моделях тощо.</string>
+    <string name="permission_description_phone">Приймайте або відхиляйте виклики рухами голови.</string>
+    <string name="permission_healthconnect">Записувати пульс у Health Connect</string>
+    <string name="permission_description_healthconnect">Дає змогу записувати дані про пульс у Health Connect на Android.</string>
+    <string name="permission_overlay">Показ поверх інших застосунків</string>
+    <string name="permission_description_overlay">Показує спливні вікна, коли AirPods поруч або звук перемикається на них.</string>
+    <string name="permissions_grant_all">Дозволити все</string>
+    <string name="permissions_continue">Далі</string>
+    <string name="permission_granted">Надано</string>
+    <string name="permission_not_granted">Не надано</string>
+    <string name="permission_open_settings">Відкрити налаштування застосунку</string>
+    <string name="permission_bluetooth_recovery">Щоб під’єднати навушники, у налаштуваннях LibrePods відкрийте «Дозволи» та надайте доступ до пристроїв поблизу.</string>
+    <string name="permission_overlay_unavailable">У налаштуваннях системи дозвольте показ LibrePods поверх інших застосунків.</string>
+</resources>

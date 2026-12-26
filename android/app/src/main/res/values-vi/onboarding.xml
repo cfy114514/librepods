@@ -1,0 +1,26 @@
+<resources>
+    <string name="welcome_to_appname">Chào mừng bạn đến với</string>
+    <string name="onboarding_read_privacy">Đọc chính sách quyền riêng tư</string>
+    <string name="privacy_policy">Chính sách quyền riêng tư</string>
+    <string name="i_agree">Tôi đồng ý</string>
+    <string name="not_supported">Không được hỗ trợ</string>
+    <string name="permissions">Quyền</string>
+    <string name="required_permissions">Quyền bắt buộc</string>
+    <string name="optional_permissions">Quyền không bắt buộc</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Cần thiết để giao tiếp với AirPods.</string>
+    <string name="notifications">Thông báo</string>
+    <string name="permission_description_notification">Hiển thị mức pin, cảnh báo nhịp tim cao (trên các mẫu hỗ trợ) và các thông tin khác.</string>
+    <string name="permission_description_phone">Nhận hoặc từ chối cuộc gọi bằng cử chỉ đầu.</string>
+    <string name="permission_healthconnect">Ghi nhịp tim vào Health Connect</string>
+    <string name="permission_description_healthconnect">Cho phép ghi dữ liệu nhịp tim vào Health Connect trên Android.</string>
+    <string name="permission_overlay">Hiển thị trên ứng dụng khác</string>
+    <string name="permission_description_overlay">Hiện cửa sổ khi AirPods ở gần hoặc khi âm thanh chuyển sang AirPods.</string>
+    <string name="permissions_grant_all">Cho phép tất cả</string>
+    <string name="permissions_continue">Tiếp tục</string>
+    <string name="permission_granted">Đã cấp</string>
+    <string name="permission_not_granted">Chưa cấp</string>
+    <string name="permission_open_settings">Mở cài đặt ứng dụng</string>
+    <string name="permission_bluetooth_recovery">Để kết nối tai nghe, hãy mở mục Quyền trong cài đặt ứng dụng LibrePods và cho phép truy cập Thiết bị ở gần.</string>
+    <string name="permission_overlay_unavailable">Hãy mở cài đặt hệ thống và cho phép LibrePods hiển thị trên các ứng dụng khác.</string>
+</resources>

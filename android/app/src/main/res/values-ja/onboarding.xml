@@ -1,0 +1,22 @@
+<resources>
+    <string name="welcome_to_appname">ようこそ</string>
+    <string name="onboarding_read_privacy">プライバシーポリシーを読む</string>
+    <string name="required_permissions">必要な権限</string>
+    <string name="optional_permissions">任意の権限</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">AirPods との通信に必要です。</string>
+    <string name="notifications">通知</string>
+    <string name="permission_description_notification">バッテリー残量や高心拍数の警告（対応機種のみ）などを表示します。</string>
+    <string name="permission_description_phone">首の動きで着信に応答または拒否します。</string>
+    <string name="permission_healthconnect">ヘルスコネクトに心拍数を書き込む</string>
+    <string name="permission_description_healthconnect">Android のヘルスコネクトに心拍数データを書き込むことを許可します。</string>
+    <string name="permission_overlay">他のアプリの上に重ねて表示</string>
+    <string name="permission_description_overlay">AirPods が近くにあるときや、音声の出力先が AirPods に切り替わったときにポップアップを表示します。</string>
+    <string name="permissions_grant_all">すべて許可</string>
+    <string name="permissions_continue">続行</string>
+    <string name="permission_granted">許可済み</string>
+    <string name="permission_not_granted">未許可</string>
+    <string name="permission_open_settings">アプリの設定を開く</string>
+    <string name="permission_bluetooth_recovery">イヤホンを接続するには、LibrePods のアプリ設定で「権限」を開き、「付近のデバイス」を許可してください。</string>
+    <string name="permission_overlay_unavailable">システム設定で LibrePods に「他のアプリの上に重ねて表示」を許可してください。</string>
+</resources>

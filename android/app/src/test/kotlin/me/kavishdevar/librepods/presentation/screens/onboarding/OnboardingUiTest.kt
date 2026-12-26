@@ -35,6 +35,18 @@ class OnboardingUiTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "zh-rTW-w1100dp-h760dp-land-night-mdpi")
     fun wideDarkWelcomeKeepsThePolicyWithinReadingWidth() = checkWelcome("tablet-dark", 1f)
 
+    @Test @Config(qualifiers = "es-w320dp-h560dp-xhdpi")
+    fun spanishWelcomeAdaptsToLongGreeting() = checkWelcome("es", 1.65f)
+
+    @Test @Config(qualifiers = "vi-w320dp-h560dp-xhdpi")
+    fun vietnameseWelcomeAdaptsToLongGreeting() = checkWelcome("vi", 1.65f)
+
+    @Test @Config(qualifiers = "uk-w390dp-h844dp-night-hdpi")
+    fun longPolicyLabelFitsATwoHundredPercentScreen() = checkWelcome("uk", 2f)
+
+    @Test @Config(qualifiers = "de-w640dp-h320dp-land-hdpi")
+    fun germanPolicyInCompactLandscape() = checkWelcome("de", 1.6f)
+
     private fun checkWelcome(name: String, fontScale: Float) {
         renderRaw(fontScale) {
             OnboardingScreen { fail("Onboarding completed without confirming the policy") }
@@ -49,6 +61,16 @@ class OnboardingUiTest : ComposeScreenTest() {
             "line=${layout.getLineLeft(0)}..${layout.getLineRight(0)}, overflow=${layout.hasVisualOverflow}"
         assertEquals(bounds, 1, layout.lineCount)
         assertFalse(bounds, layout.hasVisualOverflow)
+        for (label in listOf(R.string.welcome_to_appname, R.string.app_description, R.string.onboarding_read_privacy)) {
+            val text = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(activity.getString(label), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(text)) }
+            val result = text.single()
+            val info = "${activity.getString(label)} size=${result.size} " +
+                "paragraph=${result.multiParagraph.width}×${result.multiParagraph.height}, " +
+                "first=${result.getLineLeft(0)}..${result.getLineRight(0)}"
+            assertFalse(info, result.hasVisualOverflow)
+        }
         val button = compose.onNodeWithContentDescription(activity.getString(R.string.onboarding_read_privacy))
         button.assertIsDisplayed()
         val visible = button.fetchSemanticsNode().boundsInRoot
@@ -73,6 +95,12 @@ class OnboardingUiTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "w393dp-h855dp-xxhdpi")
     fun requiredAccessHasAPrimaryActionOfItsOwn() = checkAccess("portrait", 1f)
 
+    @Test @Config(qualifiers = "uk-w320dp-h560dp-xhdpi")
+    fun longPermissionLabelsRemainReachable() = checkAccess("uk", 2f)
+
+    @Test @Config(qualifiers = "fr-w320dp-h548dp-hdpi")
+    fun frenchPermissionActionsStayOnOneLine() = checkAccess("fr", 2f)
+
     private fun checkAccess(name: String, fontScale: Float) {
         val app = shadowOf(RuntimeEnvironment.getApplication())
         app.grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -83,7 +111,11 @@ class OnboardingUiTest : ComposeScreenTest() {
         snapshot("permissions-$name")
         val proceed = compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue))
         proceed.assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText(activity.getString(R.string.permissions_continue)).assertIsDisplayed()
+        val text = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(activity.getString(R.string.permissions_continue), useUnmergedTree = true)
+            .assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(text)) }
+        assertEquals(1, text.single().lineCount)
+        assertFalse(text.single().hasVisualOverflow)
         compose.onNodeWithText(activity.getString(R.string.permissions_grant_all)).performScrollTo().assertIsDisplayed()
         snapshot("optional-$name")
         proceed.assertIsDisplayed().performClick()

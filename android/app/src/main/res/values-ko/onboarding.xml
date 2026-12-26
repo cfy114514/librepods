@@ -1,0 +1,22 @@
+<resources>
+    <string name="welcome_to_appname">환영합니다</string>
+    <string name="onboarding_read_privacy">개인정보처리방침 읽기</string>
+    <string name="required_permissions">필수 권한</string>
+    <string name="optional_permissions">선택 권한</string>
+    <string name="bluetooth">블루투스</string>
+    <string name="permission_description_bluetooth">AirPods와 통신하려면 필요합니다.</string>
+    <string name="notifications">알림</string>
+    <string name="permission_description_notification">배터리 잔량, 높은 심박수 알림(지원 모델) 등을 표시합니다.</string>
+    <string name="permission_description_phone">고개를 움직여 전화를 받거나 거절합니다.</string>
+    <string name="permission_healthconnect">헬스 커넥트에 심박수 기록</string>
+    <string name="permission_description_healthconnect">Android 헬스 커넥트에 심박수 데이터를 기록하도록 허용합니다.</string>
+    <string name="permission_overlay">다른 앱 위에 표시</string>
+    <string name="permission_description_overlay">AirPods가 근처에 있거나 오디오 출력이 AirPods로 전환되면 팝업을 표시합니다.</string>
+    <string name="permissions_grant_all">모두 허용</string>
+    <string name="permissions_continue">계속</string>
+    <string name="permission_granted">허용됨</string>
+    <string name="permission_not_granted">허용되지 않음</string>
+    <string name="permission_open_settings">앱 설정 열기</string>
+    <string name="permission_bluetooth_recovery">이어폰을 연결하려면 LibrePods 앱 설정에서 권한을 열고 근처 기기 접근을 허용하세요.</string>
+    <string name="permission_overlay_unavailable">시스템 설정에서 LibrePods가 다른 앱 위에 표시되도록 허용하세요.</string>
+</resources>

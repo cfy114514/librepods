@@ -1,0 +1,26 @@
+<resources>
+    <string name="welcome_to_appname">Te damos la bienvenida a</string>
+    <string name="onboarding_read_privacy">Leer la política de privacidad</string>
+    <string name="privacy_policy">Política de privacidad</string>
+    <string name="i_agree">Acepto</string>
+    <string name="not_supported">No compatible</string>
+    <string name="permissions">Permisos</string>
+    <string name="required_permissions">Permisos necesarios</string>
+    <string name="optional_permissions">Permisos opcionales</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Necesario para comunicarse con los AirPods.</string>
+    <string name="notifications">Notificaciones</string>
+    <string name="permission_description_notification">Muestra la batería, alertas de frecuencia cardíaca alta (en modelos compatibles) y más.</string>
+    <string name="permission_description_phone">Responde a llamadas con gestos de la cabeza.</string>
+    <string name="permission_healthconnect">Guardar la frecuencia cardíaca en Health Connect</string>
+    <string name="permission_description_healthconnect">Permite a LibrePods escribir datos de frecuencia cardíaca en Health Connect de Android.</string>
+    <string name="permission_overlay">Mostrar sobre otras aplicaciones</string>
+    <string name="permission_description_overlay">Muestra ventanas emergentes cuando los AirPods están cerca o cuando el audio pasa a los AirPods.</string>
+    <string name="permissions_grant_all">Permitir todo</string>
+    <string name="permissions_continue">Continuar</string>
+    <string name="permission_granted">Concedido</string>
+    <string name="permission_not_granted">No concedido</string>
+    <string name="permission_open_settings">Abrir ajustes de la aplicación</string>
+    <string name="permission_bluetooth_recovery">En los ajustes de LibrePods, abre Permisos y permite el acceso a Dispositivos cercanos para conectar los auriculares.</string>
+    <string name="permission_overlay_unavailable">Abre los ajustes del sistema y permite que LibrePods se muestre sobre otras aplicaciones.</string>
+</resources>

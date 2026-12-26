@@ -1,0 +1,25 @@
+<resources>
+    <string name="welcome_to_appname">Willkommen bei</string>
+    <string name="onboarding_read_privacy">Datenschutz lesen</string>
+    <string name="privacy_policy">Datenschutzerklärung</string>
+    <string name="i_agree">Ich stimme zu</string>
+    <string name="permissions">Berechtigungen</string>
+    <string name="required_permissions">Erforderliche Berechtigungen</string>
+    <string name="optional_permissions">Optionale Berechtigungen</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="permission_description_bluetooth">Für die Kommunikation mit den AirPods erforderlich.</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="permission_description_notification">Zeigt den Akkustand, Warnungen bei hoher Herzfrequenz (bei unterstützten Modellen) und mehr an.</string>
+    <string name="permission_description_phone">Anrufe per Kopfbewegung annehmen oder ablehnen.</string>
+    <string name="permission_healthconnect">Herzfrequenz in Health Connect speichern</string>
+    <string name="permission_description_healthconnect">Erlaubt LibrePods, Herzfrequenzdaten in Health Connect auf Android zu speichern.</string>
+    <string name="permission_overlay">Über anderen Apps einblenden</string>
+    <string name="permission_description_overlay">Zeigt ein Fenster an, wenn AirPods in der Nähe sind oder die Audiowiedergabe zu ihnen wechselt.</string>
+    <string name="permissions_grant_all">Alle erlauben</string>
+    <string name="permissions_continue">Weiter</string>
+    <string name="permission_granted">Erteilt</string>
+    <string name="permission_not_granted">Nicht erteilt</string>
+    <string name="permission_open_settings">App-Einstellungen öffnen</string>
+    <string name="permission_bluetooth_recovery">Öffne in den App-Einstellungen von LibrePods die Berechtigungen und erlaube den Zugriff auf Geräte in der Nähe, um die Kopfhörer zu verbinden.</string>
+    <string name="permission_overlay_unavailable">Erlaube LibrePods in den Systemeinstellungen, über anderen Apps angezeigt zu werden.</string>
+</resources>

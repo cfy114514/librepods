@@ -153,7 +153,12 @@ private fun WelcomeAction(compact: Boolean, onReadPolicy: () -> Unit) {
         modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = policy },
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
     ) {
-        Text(policy, Modifier.weight(1f, fill = false), textAlign = TextAlign.Center, style = type.titleMedium)
+        Text(
+            policy,
+            modifier = Modifier.weight(1f, fill = false).width(IntrinsicSize.Max),
+            textAlign = TextAlign.Center,
+            style = type.titleMedium
+        )
         Spacer(Modifier.width(12.dp))
         Icon(Icons.AutoMirrored.Default.ArrowForward, contentDescription = null)
     }
