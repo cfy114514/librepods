@@ -66,7 +66,7 @@ class BleScanLifecycleTest {
     private val devices = mutableMapOf(device.macAddress to device)
     private val key = ByteArray(16) { it.toByte() }
     private val keys = mapOf(device.macAddress to key)
-    private val manager = BLEManager(app, scope, 1, 250, { devices }, emptyMap(), keys)
+    private val manager = BLEManager(app, scope, BLEManager.Options(1, 250), { devices }, emptyMap(), keys)
 
     init {
         power.setIsInteractive(true)
@@ -132,10 +132,10 @@ class BleScanLifecycleTest {
     @Test fun settingsAreCoalescedBoundedAndNeverRestartAStoppedScanner() {
         manager.start()
         val original = scanner.scanCallbacks.single()
-        manager.configure(1, 250)
+        manager.configure(BLEManager.Options(1, 250))
         assertSame(original, scanner.scanCallbacks.single())
-        manager.configure(0, 1000)
-        manager.configure(2, 100)
+        manager.configure(BLEManager.Options(0, 1000))
+        manager.configure(BLEManager.Options(2, 100))
         tick(499)
         assertTrue(scanner.scanCallbacks.isEmpty())
         tick(1)
@@ -144,7 +144,7 @@ class BleScanLifecycleTest {
         assertEquals(ScanSettings.SCAN_MODE_LOW_LATENCY, scan.scanSettings()!!.scanMode)
         assertEquals(2, scan.scanFilters().size)
         manager.stop()
-        manager.configure(-9, -1)
+        manager.configure(BLEManager.Options(-9, -1))
         tick(4_000)
         assertTrue(scanner.scanCallbacks.isEmpty())
         manager.start()
@@ -218,6 +218,189 @@ class BleScanLifecycleTest {
         assertTrue(scanner.scanCallbacks.isEmpty())
     }
 
+    private fun enableScreenPause(mode: Int = 1, delay: Long = 250L) =
+        manager.configure(BLEManager.Options(mode, delay, pauseWhenScreenOff = true))
+
+    @Test fun screenPauseAtColdStartKeepsOnlyTheWakeReceiverDuringLongStandby() {
+        power.setIsInteractive(false)
+        enableScreenPause()
+        manager.start()
+        scope.runCurrent()
+        assertTrue(scanner.activeScans.isEmpty())
+        assertEquals(BLEManager.ScanStatus.PAUSED, manager.scanStatus())
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(47))
+        enableScreenPause(2, 750)
+        manager.updateEncKeyMap(keys)
+        manager.start()
+        tick(120_000)
+        assertTrue(scanner.activeScans.isEmpty())
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        screen(true)
+        val restarted = scanner.activeScans.single().scanSettings()!!
+        assertEquals(750L, restarted.reportDelayMillis)
+        assertEquals(ScanSettings.SCAN_MODE_LOW_LATENCY, restarted.scanMode)
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+    }
+
+    @Test fun screenPauseDiscardsPresenceAndRejectsOldCallbacksEvenForAnIdenticalWakeProfile() {
+        enableScreenPause(0, 0)
+        manager.start()
+        val original = scanner.scanCallbacks.single()
+        original.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        screen(false)
+        assertTrue(scanner.activeScans.isEmpty())
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertNull(device.state.value.lidReport)
+        original.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertTrue(manager.getCandidateDevicesForProxConnect().isEmpty())
+        screen(true)
+        val current = scanner.scanCallbacks.single()
+        assertNotSame(original, current)
+        original.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        original.onBatchScanResults(listOf(result(buds())))
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertSame(current, scanner.scanCallbacks.single())
+        current.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+    }
+
+    @Test fun screenPauseNeverResetsTheRegistrationAllowance() {
+        enableScreenPause()
+        manager.start()
+        repeat(4) {
+            screen(false)
+            assertTrue(scanner.activeScans.isEmpty())
+            screen(true)
+            assertEquals(1, scanner.activeScans.size)
+        }
+        repeat(40) {
+            screen(false)
+            screen(true)
+            assertTrue(scanner.activeScans.isEmpty())
+        }
+        assertEquals(BLEManager.ScanStatus.RETRYING, manager.scanStatus())
+        screen(false)
+        elapse(30_001)
+        assertTrue(scanner.activeScans.isEmpty())
+        assertEquals(BLEManager.ScanStatus.PAUSED, manager.scanStatus())
+        screen(true)
+        assertEquals(1, scanner.activeScans.size)
+    }
+
+    @Test fun aNewRegistrationCannotReplayFramesFromBeforeTheScreenPause() {
+        enableScreenPause()
+        manager.start()
+        val old = result(buds())
+        screen(false)
+        elapse(500)
+        val asleep = result(buds())
+        elapse(500)
+        screen(true)
+        val current = scanner.scanCallbacks.single()
+        current.onBatchScanResults(listOf(asleep, old))
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        assertNull(device.state.value.lidReport)
+        current.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+    }
+
+    @Test fun screenPauseSurvivesRepeatedSettingsWakeAndSleepCyclesWithinTheScanBudget() {
+        val random = kotlin.random.Random(990)
+        val starts = ArrayDeque<Long>()
+        var previous: ScanCallback? = null
+        var awake = true
+        enableScreenPause()
+        manager.start()
+        repeat(1_200) { index ->
+            val now = SystemClock.elapsedRealtime()
+            while (starts.isNotEmpty() && now - starts.first() >= 30_001L) starts.removeFirst()
+            val callbacks = scanner.scanCallbacks
+            assertTrue("overlap at $index", callbacks.size <= 1)
+            if (!awake) {
+                assertTrue("sleep at $index", callbacks.isEmpty())
+                assertEquals(BLEManager.ScanStatus.PAUSED, manager.scanStatus())
+            }
+            val current = callbacks.singleOrNull()
+            if (current != null && current !== previous) {
+                starts.addLast(now)
+                assertTrue("quota at $index $starts", starts.size <= 5)
+            }
+            previous = current
+            when (random.nextInt(8)) {
+                0 -> manager.start()
+                1 -> enableScreenPause(random.nextInt(3), if (random.nextBoolean()) 0 else 250L)
+                2 -> current?.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+                3, 4, 5 -> {
+                    awake = !awake
+                    screen(awake)
+                }
+                else -> elapse(500)
+            }
+        }
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(1))
+        screen(true)
+        assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
+        assertEquals(1, scanner.activeScans.size)
+    }
+
+    @Test fun enablingPauseWhileWaitingForStandbyStopsImmediatelyAndSurvivesDisabling() {
+        manager.start()
+        screen(false)
+        elapse(500)
+        enableScreenPause()
+        assertTrue(scanner.activeScans.isEmpty())
+        assertEquals(BLEManager.ScanStatus.PAUSED, manager.scanStatus())
+        manager.configure(BLEManager.Options(2, 1_000))
+        elapse(16_000)
+        assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        screen(true)
+        assertEquals(1_000L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+    }
+
+    @Test fun aPendingSettingsRestartCannotRestartTheScannerInTheDark() {
+        manager.start()
+        enableScreenPause(2, 750)
+        screen(false)
+        elapse(1_000)
+        assertTrue(scanner.activeScans.isEmpty())
+        screen(true)
+        assertEquals(750L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        screen(false)
+        manager.forget(device.macAddress)
+        assertEquals(BLEManager.ScanStatus.STOPPED, manager.scanStatus())
+        screen(true)
+        assertTrue(scanner.activeScans.isEmpty())
+    }
+
+    @Test fun platformBackoffOutlivesScreenPauseAndUserPreferenceChanges() {
+        enableScreenPause()
+        manager.start()
+        scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+        screen(false)
+        enableScreenPause(2, 500)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(20))
+        screen(true)
+        elapse(10_999)
+        assertTrue(scanner.activeScans.isEmpty())
+        elapse(1)
+        assertEquals(500L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+    }
+
+    @Test fun pausingProximityLeavesLiveAudioAndInEarStateAlone() {
+        enableScreenPause()
+        checkConnectedState {
+            screen(false)
+            assertTrue(scanner.activeScans.isEmpty())
+        }
+        manager.stop()
+        screen(true)
+        assertTrue(scanner.activeScans.isEmpty())
+    }
+
     @Test fun darkScreenKeepsFilteredLowPowerDetectionWithoutIdleJobs() {
         power.setIsInteractive(false)
         manager.start()
@@ -227,7 +410,7 @@ class BleScanLifecycleTest {
         assertEquals(0L, sleep.scanSettings()!!.reportDelayMillis)
         assertEquals(2, sleep.scanFilters().size)
         assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
-        manager.configure(2, 750)
+        manager.configure(BLEManager.Options(2, 750))
         val callback = scanner.scanCallbacks.single()
         callback.onScanResult(0, result(buds()))
         assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
@@ -348,14 +531,14 @@ class BleScanLifecycleTest {
         elapse(16_000)
         screen(false)
         screen(true)
-        manager.configure(2, 0)
+        manager.configure(BLEManager.Options(2, 0))
         elapse(500)
-        manager.configure(1, 0)
+        manager.configure(BLEManager.Options(1, 0))
         elapse(500)
         val fifth = scanner.scanCallbacks.single()
-        manager.configure(2, 0)
+        manager.configure(BLEManager.Options(2, 0))
         elapse(500)
-        manager.configure(2, 750)
+        manager.configure(BLEManager.Options(2, 750))
         elapse(12_500)
         assertSame(fifth, scanner.scanCallbacks.single())
         assertEquals(BLEManager.ScanStatus.LISTENING, manager.scanStatus())
@@ -369,7 +552,7 @@ class BleScanLifecycleTest {
     @Test fun changingSettingsAndPowerDoesNotShortenAPlatformRateLimit() {
         manager.start()
         scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
-        manager.configure(2, 600)
+        manager.configure(BLEManager.Options(2, 600))
         screen(false)
         elapse(16_000)
         assertTrue(scanner.activeScans.isEmpty())
@@ -433,7 +616,7 @@ class BleScanLifecycleTest {
     }
 
     @Test fun expiredBackoffRestoresTheSelectedLowPowerModeOnlyOnce() {
-        manager.configure(ScanSettings.SCAN_MODE_LOW_POWER, 0)
+        manager.configure(BLEManager.Options(ScanSettings.SCAN_MODE_LOW_POWER, 0))
         manager.start()
         scanner.scanCallbacks.single().onScanFailed(ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
         screen(false)
@@ -448,7 +631,7 @@ class BleScanLifecycleTest {
 
     @Test fun wakingAfterDeepSleepExpiresStaleReportsEvenWithoutAProfileChange() {
         power.setIsInteractive(false)
-        manager.configure(0, 0)
+        manager.configure(BLEManager.Options(0, 0))
         manager.start()
         val callback = scanner.scanCallbacks.single()
         callback.onScanResult(0, result(buds()))
@@ -476,6 +659,10 @@ class BleScanLifecycleTest {
     }
 
     @Test fun lateAdvertisementsAndExpiryCannotClearConnectedControlChannelState() {
+        checkConnectedState { elapse(4_000) }
+    }
+
+    private fun checkConnectedState(expireProximity: () -> Unit) {
         val connected = AppleDevice(app, adapter, device.bluetoothDevice, ConnectionState.CONNECTED)
         try {
             ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
@@ -491,9 +678,10 @@ class BleScanLifecycleTest {
             assertNotNull(connected.state.value.lidReport)
             assertTrue(connected.state.value.battery.contains(live))
             assertEquals(ears, connected.state.value.componentState)
-            elapse(4_000)
+            expireProximity()
             assertEquals(ConnectionState.CONNECTED, connected.connectionState.value)
             assertNull(connected.state.value.lidReport)
+            assertTrue(connected.state.value.battery.contains(live))
             assertEquals(ears, connected.state.value.componentState)
         } finally {
             connected.aacp.stopMonitoring()
@@ -507,7 +695,7 @@ class BleScanLifecycleTest {
         // Use the service's SupervisorJob lifecycle on the same virtual dispatcher.
         val job = SupervisorJob(scope.coroutineContext[Job])
         val owner = CoroutineScope(scope.coroutineContext + job)
-        val session = BLEManager(app, owner, 1, 250, { devices }, emptyMap(), keys)
+        val session = BLEManager(app, owner, BLEManager.Options(1, 250), { devices }, emptyMap(), keys)
         session.start()
         val callback = scanner.scanCallbacks.single()
         callback.onScanResult(0, result(buds()))

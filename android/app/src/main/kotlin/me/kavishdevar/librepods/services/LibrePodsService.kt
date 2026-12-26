@@ -285,8 +285,7 @@ class LibrePodsService: Service() {
             context = this,
             scope = serviceCoroutineScope,
 
-            scanMode = appDataRepository.settings.value.bleScanMode,
-            reportDelay = appDataRepository.settings.value.bleReportDelay,
+            options = appDataRepository.settings.value.bleOptions(),
 
             getDevices = { devices.value },
 
@@ -958,9 +957,9 @@ class LibrePodsService: Service() {
     private fun observeAppSettings() {
         serviceCoroutineScope.launch { BillingManager.provider.isPremium.collect { updateWidgets() } }
         serviceCoroutineScope.launch {
-            appDataRepository.settings.map { it.bleScanMode to it.bleReportDelay }
+            appDataRepository.settings.map { it.bleOptions() }
                 .distinctUntilChanged()
-                .collect { (mode, delay) -> bleManager.configure(mode, delay) }
+                .collect(bleManager::configure)
         }
     }
 

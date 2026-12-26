@@ -7,6 +7,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import com.materialkolor.PaletteStyle
+import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.data.app.AccessibilitySettings
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -71,6 +72,9 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "250")
     val bleReportDelay: Long = 250L,
 
+    @ColumnInfo(defaultValue = "0")
+    val blePauseWhenScreenOff: Boolean = false,
+
     @ColumnInfo(defaultValue = "1")
     val swipeAnywhereForBack: Boolean = true,
 
@@ -82,4 +86,6 @@ data class AppSettingsEntity(
 
     @ColumnInfo(defaultValue = "X'BFFF'")
     val proximityCardSettings: ProximityCardSettings = ProximityCardSettings()
-)
+) {
+    fun bleOptions() = BLEManager.Options(bleScanMode, bleReportDelay, blePauseWhenScreenOff)
+}

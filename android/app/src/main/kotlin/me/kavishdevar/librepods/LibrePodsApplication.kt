@@ -6,7 +6,6 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import androidx.room3.Room
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import kotlinx.coroutines.CoroutineScope
@@ -67,11 +66,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         super<Application>.onCreate()
         System.loadLibrary("hiddenapi")
 
-        database = Room.databaseBuilder(
-            applicationContext,
-            LibrePodsDatabase::class.java,
-            "librepods.db"
-        ).build()
+        database = LibrePodsDatabase.open(this)
 
         XposedServiceHelper.registerListener(this)
 
