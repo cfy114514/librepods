@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Оновити стан</string>
     <string name="connection_health_refreshing">Перевірка…</string>
     <string name="connection_health_action_failed">Не вдалося відкрити цей екран. Відкрийте відповідні налаштування Android вручну.</string>
+    <string name="support_title">Діагностика підключення</string>
+    <string name="support_description">Перевіряйте Bluetooth і службу аксесуарів, навіть коли AirPods не підключено.</string>
+    <string name="support_permission">У налаштуваннях застосунку дозвольте доступ до пристроїв поблизу й оновіть дані.</string>
+    <string name="support_bluetooth">Перед оновленням увімкніть Bluetooth і підключіть AirPods.</string>
+    <string name="support_storage">Не вдалося завантажити або зберегти налаштування. Поверніться до списку пристроїв і повторіть спробу.</string>
+    <string name="support_service">Службу аксесуарів зупинено. Запустіть її та оновіть дані після підключення.</string>
+    <string name="support_service_start">Запустити службу аксесуарів</string>
+    <string name="support_scan_retry">Android призупинив сканування Bluetooth. LibrePods автоматично повторить спробу протягом хвилини.</string>
+    <string name="support_scan_unavailable">Сканування Bluetooth недоступне. Перевірте дозвіл на доступ до пристроїв поблизу та налаштування Bluetooth.</string>
+    <string name="support_reconnect">Немає активного з’єднання для керування. Підключіть AirPods для мультимедіа в Android і оновіть дані.</string>
+    <string name="support_waiting">Канал керування відкрито. Зачекайте на відповідь AirPods і оновіть дані. Якщо проблема не зникне, підключіться заново в налаштуваннях Bluetooth.</string>
+    <string name="support_receiving">Отримано дані керування. Нижче перевірте окремі з’єднання для мультимедіа та викликів.</string>
+    <string name="support_unknown">Стан деяких з’єднань невідомий. Після повторного підключення оновіть дані.</string>
+    <string name="support_device">Пристрій %1$d</string>
+    <string name="support_preview">Перегляд звіту</string>
+    <string name="support_privacy">Файл містить лише наведений нижче текст. Назви пристроїв, адреси, серійні номери, аудіо, показники здоров’я та вміст пакетів не включено.</string>
+    <string name="support_save">Зберегти звіт</string>
+    <string name="support_saved">Звіт збережено</string>
+    <string name="support_failed">Не вдалося виконати дію. Повторіть спробу.</string>
 </resources>

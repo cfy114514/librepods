@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Actualiser l’état</string>
     <string name="connection_health_refreshing">Vérification…</string>
     <string name="connection_health_action_failed">Impossible d’ouvrir cet écran. Ouvrez manuellement les paramètres Android correspondants.</string>
+    <string name="support_title">Diagnostic de connexion</string>
+    <string name="support_description">Vérifiez le Bluetooth et le service des accessoires même si les AirPods sont déconnectés.</string>
+    <string name="support_permission">Autorisez l’accès aux appareils à proximité dans les paramètres de l’application, puis actualisez.</string>
+    <string name="support_bluetooth">Activez le Bluetooth et connectez vos AirPods avant d’actualiser.</string>
+    <string name="support_storage">Impossible de charger ou d’enregistrer les réglages. Revenez à la liste des appareils et réessayez.</string>
+    <string name="support_service">Le service des accessoires est arrêté. Démarrez-le et actualisez après la connexion.</string>
+    <string name="support_service_start">Démarrer le service des accessoires</string>
+    <string name="support_scan_retry">Android a suspendu la recherche Bluetooth. LibrePods réessaiera automatiquement dans la minute.</string>
+    <string name="support_scan_unavailable">Recherche Bluetooth indisponible. Vérifiez l’accès aux appareils à proximité et les paramètres Bluetooth.</string>
+    <string name="support_reconnect">Aucune connexion de contrôle active. Dans Android, connectez les AirPods pour le son multimédia, puis actualisez.</string>
+    <string name="support_waiting">Le canal de contrôle est ouvert. Attendez une réponse des AirPods et actualisez. Si le problème persiste, reconnectez-les dans les paramètres Bluetooth.</string>
+    <string name="support_receiving">Données de contrôle reçues. Vérifiez ci-dessous les connexions distinctes pour les médias et les appels.</string>
+    <string name="support_unknown">Certains états de connexion sont inconnus. Actualisez après la reconnexion pour obtenir les dernières données.</string>
+    <string name="support_device">Appareil %1$d</string>
+    <string name="support_preview">Aperçu du rapport</string>
+    <string name="support_privacy">Le fichier contient uniquement le texte ci-dessous. Les noms d’appareils, adresses, numéros de série, données audio, mesures de santé et contenus des paquets en sont exclus.</string>
+    <string name="support_save">Enregistrer le rapport</string>
+    <string name="support_saved">Rapport enregistré</string>
+    <string name="support_failed">Impossible de terminer l’action. Réessayez.</string>
 </resources>

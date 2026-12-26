@@ -284,8 +284,8 @@
     <string name="reset_island_settings">Сбросить настройки островка</string>
     <string name="mute_unmute_notice">Некоторые приложения для звонков в Android могут игнорировать команду отключения микрофона с AirPods. Проверьте его состояние в приложении для звонков.</string>
     <string name="compatibility_check_bypassed">Проверка совместимости пропущена. Ваше устройство точно совместимо?</string>
-    <string name="not_compatible_update">Сейчас устройство несовместимо. Обновите его, чтобы продолжить.</string>
-    <string name="not_compatible_description">Из-за ограничения Android для работы LibrePods требуется более новая версия системы.\n\n• Для Google Pixel нужен Android 16 с мартовским обновлением или новее и последним системным обновлением Google Play.\n\n• Для OnePlus и Oppo нужен Android 16.\n\n• Для остальных устройств нужен Android 17 (One UI 9, MagicOS 11, Nothing OS 5.0 и другие).</string>
+    <string name="not_compatible_update">Устройство пока не соответствует требованиям. Проверьте обновления системы.</string>
+    <string name="not_compatible_description">Для прямого управления по Bluetooth LibrePods проверяет версию системы.\n• Android 17 или новее на всех устройствах\n• Android 16 на OnePlus, OPPO и realme\n• На Google Pixel с Android 16 распознаются сборки, идентификатор которых начинается с CP1A. Также установите последнее системное обновление Google Play.</string>
     <string name="eq_low">Низкие</string>
     <string name="eq_mid">Средние</string>
     <string name="eq_high">Высокие</string>

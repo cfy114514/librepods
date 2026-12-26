@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">Política del proyecto original actualizada el 20 de junio de 2026</string>
+    <string name="privacy_overview">Resumen</string>
+    <string name="privacy_practices">LibrePods no recopila, almacena, vende ni comparte información personal con fines publicitarios, de análisis, seguimiento o elaboración de perfiles. La aplicación no incluye análisis, informes de fallos, telemetría, SDK publicitarios ni servicios de seguimiento.</string>
+    <string name="privacy_choices">Tus datos se quedan en tu dispositivo de forma predeterminada. Si me contactas, envías una incidencia a GitHub, haces una compra o un patrocinio en una plataforma de terceros, ese servicio recibe la información que envías.</string>
+    <string name="privacy_third_party">Servicios de terceros</string>
+    <string name="privacy_channels">LibrePods permite contactarme por varios medios, como correo electrónico, Discord y GitHub Issues.</string>
+    <string name="privacy_email_form">Si me contactas por correo, recibo tu dirección y cualquier información que decidas incluir en el mensaje. Al usar el formulario de contacto de LibrePods se abre tu aplicación de correo con la dirección del destinatario ya escrita y el asunto y el texto que introduzcas. El mensaje también incluye datos de la versión de LibrePods y del dispositivo para ayudar a resolver problemas.</string>
+    <string name="privacy_email_edit">Puedes editar o quitar cualquiera de estos datos antes de enviar el correo.</string>
+    <string name="privacy_discord_link">La aplicación incluye un enlace al servidor de Discord de LibrePods. Si te unes, se aplicará la política de privacidad de Discord.</string>
+    <string name="privacy_discord_data">Solo recibo de Discord lo que es visible públicamente en el servidor, como tu nombre de usuario, fecha de incorporación, servidores en común y los mensajes o contenidos que publiques, además de lo que decidas compartir conmigo allí.</string>
+    <string name="privacy_issue_form">Puedes abrir un formulario de GitHub en blanco o incluir estos datos.</string>
+    <string name="privacy_issue_version">• Nombre y código de versión de LibrePods</string>
+    <string name="privacy_issue_device">• Fabricante y modelo del dispositivo</string>
+    <string name="privacy_issue_android">• Datos de compilación de Android</string>
+    <string name="privacy_issue_source">• Origen de la aplicación (Google Play, GitHub o compilada desde el código fuente)</string>
+    <string name="privacy_payments">Pagos</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Si usas la versión disponible en Google Play, Google Play procesa las compras.</string>
+    <string name="privacy_play_details">LibrePods verifica la compra con Google Play en el dispositivo, sin usar un servidor remoto bajo mi control. Google Play no me facilita información sobre ti ni sobre tu compra. Google Play gestiona todo el pago y no tengo acceso a tus datos de pago.</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">En la versión FOSS de GitHub, el botón de mejora enlaza con GitHub Sponsors. Si decides patrocinar LibrePods, GitHub procesa el patrocinio.</string>
+    <string name="privacy_sponsor_details">Al patrocinar LibrePods se comparte conmigo tu nombre de usuario y país o región. Según tus ajustes de privacidad en GitHub Sponsors, también podría recibir tu dirección de correo.</string>
+    <string name="privacy_contact_details">Si tienes dudas sobre esta política de privacidad, escríbeme a privacy@kavish.xyz.</string>
+    <string name="privacy_local_title">Salud, informes y transferencias entre dispositivos</string>
+    <string name="privacy_local_content">El historial cardíaco local es opcional y guarda hasta 120 lecturas nuevas por par de auriculares. Health Connect tiene permisos y registros independientes. Puedes revisar un informe de diagnóstico y elegir dónde guardarlo. Al cambiar de dispositivo, Android puede copiar los datos de la aplicación, incluidos los ajustes, las grabaciones y el historial de salud local, al nuevo dispositivo.</string>
+    <string name="privacy_issue_send">Si incluyes datos, GitHub los recibe en el enlace al abrirse el formulario. Tú decides si envías la incidencia.</string>
+    <string name="issue_open_blank">Abrir formulario en blanco</string>
+    <string name="issue_include_details">Incluir estos datos</string>
+    <string name="contact_email_unavailable">No se pudo abrir una aplicación de correo. Tu borrador sigue aquí.</string>
+    <string name="contact_close">Cerrar</string>
+    <string name="contact_open_draft">Abrir borrador en la aplicación de correo</string>
+</resources>

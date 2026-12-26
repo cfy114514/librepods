@@ -30,18 +30,19 @@ internal fun androidSdkLabel(): String {
     return "${Build.VERSION.SDK_INT}.${Build.getMinorSdkVersion(Build.VERSION.SDK_INT_FULL)}"
 }
 
-internal fun isCompatibleDevice(): Boolean {
-    if (XposedState.bluetoothScopeEnabled || Build.VERSION.SDK_INT >= 37) return true
+internal fun isCompatibleDevice(): Boolean =
+    XposedState.bluetoothScopeEnabled || supportsDirectBluetooth(Build.VERSION.SDK_INT, Build.MANUFACTURER, Build.ID)
 
-    val isPixel = Build.MANUFACTURER.lowercase() == "google"
-    val isOppoFamily = Build.MANUFACTURER.lowercase() in listOf("oneplus", "oppo", "realme")
-
-    if (isPixel && Build.VERSION.SDK_INT == 36) {
-        return Build.ID.startsWith("CP1A")
-    } else if (isOppoFamily) {
-        return Build.VERSION.SDK_INT >= 36
+// Keep the Android 16 allowlist in sync with the compatibility page. Device
+// support is a platform check, independent of any saved FOSS override.
+internal fun supportsDirectBluetooth(sdk: Int, manufacturer: String, buildId: String): Boolean {
+    if (sdk >= 37) return true
+    if (sdk != 36) return false
+    return when (manufacturer.lowercase()) {
+        "google" -> buildId.startsWith("CP1A")
+        "oneplus", "oppo", "realme" -> true
+        else -> false
     }
-    return false
 }
 
 // A saved FOSS choice must never change the result of the platform check or enable a Play override.

@@ -284,8 +284,8 @@
     <string name="reset_island_settings">Reimposta le impostazioni dell’isola</string>
     <string name="mute_unmute_notice">Alcune app per chiamate Android potrebbero ignorare il comando di disattivazione del microfono degli AirPods. Verifica lo stato del microfono nell’app per chiamate.</string>
     <string name="compatibility_check_bypassed">Controllo di compatibilità saltato. Hai la certezza che il dispositivo sia compatibile?</string>
-    <string name="not_compatible_update">Questo dispositivo al momento non è compatibile. Aggiornalo per continuare.</string>
-    <string name="not_compatible_description">A causa di una limitazione di Android, LibrePods richiede una versione più recente del sistema.\n\n• Google Pixel richiede Android 16 con l’aggiornamento di marzo o successivo e l’ultimo aggiornamento di sistema Google Play.\n\n• OnePlus e Oppo richiedono Android 16.\n\n• Tutti gli altri dispositivi richiedono Android 17 (One UI 9, MagicOS 11, Nothing OS 5.0 e simili).</string>
+    <string name="not_compatible_update">Il dispositivo non soddisfa i requisiti attuali. Verifica gli aggiornamenti di sistema.</string>
+    <string name="not_compatible_description">LibrePods verifica la versione del sistema per il controllo diretto via Bluetooth.\n• Android 17 o successivo su qualsiasi dispositivo\n• Android 16 su OnePlus, OPPO e realme\n• Su Google Pixel con Android 16 vengono riconosciuti gli ID build che iniziano con CP1A. Installa anche l’ultimo aggiornamento di sistema Google Play.</string>
     <string name="eq_low">Bassi</string>
     <string name="eq_mid">Medi</string>
     <string name="eq_high">Alti</string>

@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="app_name" translatable="false">LibrePods</string>
     <string name="app_description">Liberate your AirPods from Apple\'s ecosystem.</string>
     <string name="app_widget_description">See your AirPods battery status right from your home screen!</string>
@@ -171,7 +171,7 @@
     <string name="subject">Subject</string>
     <string name="describe_your_issue">Describe your issue</string>
     <string name="optimized_charging">Optimized Charge Limit</string>
-    <string name="optimized_charging_description">AirPods can learn from your daily usage and determine when to charge to an optmized limit and when to allow or full charge. This limit adapts to your daily usage and preserves your battery lifespan over time.\nThis setting may not affect unsupported AirPods, or AirPods on an older firmware version.</string>
+    <string name="optimized_charging_description">AirPods learn from daily use to decide when to limit charging and when to allow a full charge. The limit adapts to your routine to help preserve battery life.\nThis setting may have no effect on unsupported models or older firmware.</string>
     <string name="play_foss_premium_banner">Your app was updated to the Google Play version. Days remaining before advanced features are disabled: %1$d. Update from your original source to stay on the FOSS version, wait for this period to end to purchase the upgrade directly, or tap here to request a promo code if you are already a supporter.</string>
     <string name="custom">Custom</string>
     <string name="recommended">Recommended</string>
@@ -286,12 +286,8 @@
     <string name="reset_island_settings">Reset Island settings</string>
     <string name="mute_unmute_notice">Some Android calling apps may ignore the mute control on AirPods. Check your microphone status in the calling app.</string>
     <string name="compatibility_check_bypassed">Compatibility check bypassed. Are you sure your device is compatible?</string>
-    <string name="not_compatible_update">Your device is not currently compatible. Please update your device to continue.</string>
-    <string name="not_compatible_description">Due to a limitation in Android, a newer version of Android is required to use LibrePods.
-        \n• Google Pixel devices need Android 16 March update or later with the latest Google Play system update
-        \n• OnePlus and Oppo devices need Android 16
-        \n• All other devices need Android 17 (OneUI 9, MagicOS 11, Nothing OS 5.0, etc.)
-    </string>
+    <string name="not_compatible_update">This device doesn’t meet the current requirements. Check for system updates.</string>
+    <string name="not_compatible_description">LibrePods checks the system version for direct Bluetooth control.\n• Android 17 or later on any device\n• Android 16 on OnePlus, OPPO and realme\n• On Google Pixel with Android 16, LibrePods recognizes build IDs starting with CP1A. Also install the latest Google Play system update.</string>
     <string name="eq_low">Low</string>
     <string name="eq_mid">Mid</string>
     <string name="eq_high">High</string>

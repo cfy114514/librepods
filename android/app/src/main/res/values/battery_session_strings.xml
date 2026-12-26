@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="battery_session_title">Battery session</string>
     <string name="battery_session_description">Live reports from this connection. Remaining runtime is a rough estimate; use and settings can change it.</string>
     <string name="battery_session_disconnected">Connect to collect a battery trend</string>

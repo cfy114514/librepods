@@ -30,7 +30,7 @@ The first-parent history shows two early commits and two PR merges. The first tw
 
 | Surface | Behavior |
 | --- | --- |
-| Setup | Choose a language at first run or in app settings. The 15 entries come from the packaged Android locale configuration. When the Bluetooth prompt is denied, the setup page links to Android app permissions. Grant all stops before the optional prompts. The device information and support views work on API 33–35 without reading API 36 fields. |
+| Setup | Choose a language at first run or in app settings. The 15 entries come from the packaged Android locale configuration. Direct Bluetooth control passes the app’s version check on Android 17 and later, and on Android 16 for OnePlus, OPPO, realme and Google devices with a `CP1A` build ID. When the Bluetooth prompt is denied, the setup page links to Android app permissions. Grant all stops before the optional prompts. The device information and support views work on API 33–35 without reading API 36 fields. |
 | Device list | A wide screen can show the list beside the selected device. A separating hinge splits the panes when both fit. Swipe back or use system Back to leave the detail pane. A manual return to the list takes priority over single-device navigation. |
 | Device page | Five manual scenes display per-setting results. Eligibility depends on the device and entitlement. A timeout can leave a partial result. Only incoming reports count as device observations. |
 | Reconnection | A connected A2DP or headset profile can start automatic attachment. A bare ACL event cannot. Service discovery considers the broadcast even if the cache is still empty. Losing both profiles starts a grace period, except when ear detection deliberately dropped the audio route. |
@@ -55,7 +55,7 @@ A successful socket write means that the transport accepted the bytes. Device re
 
 ## Verification
 
-Use [build and capture commands](../android/README.md) for the 2.x app. The [中文验收清单](android-verification-zh.md) covers real hardware checks. The upstream rewrite and legacy implementation still differ in the Bluetooth stack, the full Rust protocol pipeline and some automatic audio policies. Firmware behavior, vendor hooks, microphone routing, launcher rendering and background limits require testing on the target system. Tests compare translatable keys and formatting arguments for both Chinese variants, Hindi, Italian and Russian, including each plural form. Missing translations in other locales fall back to English. Some screens still contain English text outside Android string resources.
+Use [build and capture commands](../android/README.md) for the 2.x app. The [中文验收清单](android-verification-zh.md) covers real hardware checks. The upstream rewrite and legacy implementation still differ in the Bluetooth stack, the full Rust protocol pipeline and some automatic audio policies. Firmware behavior, vendor hooks, microphone routing, launcher rendering and background limits require testing on the target system. Tests check all 15 packaged languages for matching application and shared resource keys, formatting arguments, escaped percentages and locale-specific plural forms. These checks cannot verify the quality of the translations. Some screens still contain English text outside Android string resources.
 
 Run the legacy checks from the repository root with the same SDK and JDK used for the build.
 

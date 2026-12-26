@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">Політику основного проєкту оновлено 20 червня 2026 року</string>
+    <string name="privacy_overview">Огляд</string>
+    <string name="privacy_practices">LibrePods не збирає, не зберігає, не продає й не передає персональні дані для реклами, аналітики, відстеження чи профілювання. Застосунок не містить засобів аналітики, звітів про збої, телеметрії, рекламних SDK або служб відстеження.</string>
+    <string name="privacy_choices">Типово дані залишаються на пристрої. Якщо ви зв’яжетеся зі мною, створите звернення на GitHub, здійсните покупку чи надасте спонсорську підтримку через сторонню платформу, служба отримає надіслану вами інформацію.</string>
+    <string name="privacy_third_party">Сторонні служби</string>
+    <string name="privacy_channels">У LibrePods можна зв’язатися зі мною кількома способами, зокрема електронною поштою, через Discord і GitHub Issues.</string>
+    <string name="privacy_email_form">Якщо ви напишете мені електронною поштою, я отримаю вашу адресу та все, що ви вирішите додати до листа. Форма зв’язку LibrePods відкриє поштовий застосунок із заповненою адресою отримувача та введеними вами темою і текстом. Для полегшення діагностики до тексту також буде додано відомості про версію LibrePods і пристрій.</string>
+    <string name="privacy_email_edit">Перед надсиланням листа можна змінити або видалити будь-яку з цих відомостей.</string>
+    <string name="privacy_discord_link">Застосунок містить посилання на Discord-сервер LibrePods. Якщо ви приєднаєтеся, діятиме політика конфіденційності Discord.</string>
+    <string name="privacy_discord_data">Від Discord я отримую лише загальнодоступну на сервері інформацію, як-от ім’я користувача, дату приєднання, спільні сервери, опубліковані вами повідомлення й матеріали, а також те, чим ви вирішите поділитися зі мною на сервері.</string>
+    <string name="privacy_issue_form">Можна відкрити порожню форму GitHub або додати такі відомості.</string>
+    <string name="privacy_issue_version">• Назва й код версії LibrePods</string>
+    <string name="privacy_issue_device">• Виробник і модель пристрою</string>
+    <string name="privacy_issue_android">• Інформація про збірку Android</string>
+    <string name="privacy_issue_source">• Джерело застосунку (Google Play, GitHub або збірка з вихідного коду)</string>
+    <string name="privacy_payments">Платежі</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">У версії з Google Play покупки обробляє Google Play.</string>
+    <string name="privacy_play_details">LibrePods перевіряє покупку через Google Play на пристрої без участі віддаленого сервера під моїм керуванням. Я не отримую від Google Play інформації про вас чи вашу покупку. Google Play повністю обробляє платежі, а я не маю доступу до платіжних даних.</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">У версії FOSS із GitHub кнопка оновлення веде на GitHub Sponsors. Якщо ви вирішите підтримати LibrePods, ваш внесок обробить GitHub.</string>
+    <string name="privacy_sponsor_details">Коли ви підтримуєте LibrePods, я отримую ваше ім’я користувача та країну чи регіон. Залежно від налаштувань конфіденційності GitHub Sponsors я також можу отримати вашу адресу електронної пошти.</string>
+    <string name="privacy_contact_details">Якщо маєте запитання про цю політику конфіденційності, напишіть мені на privacy@kavish.xyz.</string>
+    <string name="privacy_local_title">Здоров’я, звіти й перенесення даних</string>
+    <string name="privacy_local_content">Локальна історія пульсу необов’язкова й містить до 120 нових вимірів для кожної пари навушників. У Health Connect окремі дозволи й записи. Звіт діагностики можна переглянути та вибрати місце для збереження. Під час переходу на новий пристрій Android може скопіювати на нього дані застосунку, зокрема налаштування, аудіозаписи й локальну історію здоров’я.</string>
+    <string name="privacy_issue_send">Якщо додати відомості, GitHub отримає їх у посиланні щойно відкриється форма. Ви вирішуєте, чи надсилати звернення.</string>
+    <string name="issue_open_blank">Відкрити порожню форму</string>
+    <string name="issue_include_details">Додати ці відомості</string>
+    <string name="contact_email_unavailable">Не вдалося відкрити поштовий застосунок. Чернетка залишилася тут.</string>
+    <string name="contact_close">Закрити</string>
+    <string name="contact_open_draft">Відкрити чернетку в поштовому застосунку</string>
+</resources>

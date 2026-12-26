@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Durumu yenile</string>
     <string name="connection_health_refreshing">Denetleniyor…</string>
     <string name="connection_health_action_failed">Bu ekran açılamadı. İlgili Android ayarlarını elle açın.</string>
+    <string name="support_title">Bağlantı tanılama</string>
+    <string name="support_description">AirPods bağlı değilken de Bluetooth’u ve aksesuar hizmetini kontrol et.</string>
+    <string name="support_permission">Uygulama ayarlarında yakındaki cihazlara erişime izin ver ve yenile.</string>
+    <string name="support_bluetooth">Yenilemeden önce Bluetooth’u açıp AirPods’u bağla.</string>
+    <string name="support_storage">Ayarlar yüklenirken veya kaydedilirken sorun oluştu. Cihaz listesine dönüp yeniden dene.</string>
+    <string name="support_service">Aksesuar hizmeti durdu. Hizmeti başlat ve bağlandıktan sonra yenile.</string>
+    <string name="support_service_start">Aksesuar hizmetini başlat</string>
+    <string name="support_scan_retry">Android Bluetooth taramasını duraklattı. LibrePods bir dakika içinde otomatik olarak yeniden deneyecek.</string>
+    <string name="support_scan_unavailable">Bluetooth taraması kullanılamıyor. Yakındaki cihazlara erişimi ve Bluetooth ayarlarını kontrol et.</string>
+    <string name="support_reconnect">Etkin kontrol bağlantısı yok. Android’de AirPods’u medya sesi için bağla ve yenile.</string>
+    <string name="support_waiting">Kontrol kanalı açık. AirPods’un yanıtını bekle ve yenile. Sorun sürerse Bluetooth ayarlarından yeniden bağlan.</string>
+    <string name="support_receiving">Kontrol verileri alındı. Aşağıdaki medya ve arama bağlantılarını ayrı ayrı kontrol et.</string>
+    <string name="support_unknown">Bazı bağlantı durumları bildirilmedi. Güncel verileri görmek için yeniden bağlandıktan sonra yenile.</string>
+    <string name="support_device">Cihaz %1$d</string>
+    <string name="support_preview">Rapor önizlemesi</string>
+    <string name="support_privacy">Dosya yalnızca aşağıdaki metni içerir. Cihaz adları, adresler, seri numaraları, ses, sağlık ölçümleri ve paket içerikleri dahil edilmez.</string>
+    <string name="support_save">Raporu kaydet</string>
+    <string name="support_saved">Rapor kaydedildi</string>
+    <string name="support_failed">İşlem tamamlanamadı. Yeniden dene.</string>
 </resources>

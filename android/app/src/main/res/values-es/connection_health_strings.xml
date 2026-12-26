@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Actualizar estado</string>
     <string name="connection_health_refreshing">Comprobando…</string>
     <string name="connection_health_action_failed">No se pudo abrir esa pantalla. Abre manualmente los ajustes de Android correspondientes.</string>
+    <string name="support_title">Diagnóstico de conexión</string>
+    <string name="support_description">Comprueba el Bluetooth y el servicio de accesorios aunque no haya AirPods conectados.</string>
+    <string name="support_permission">Permite el acceso a los dispositivos cercanos en los ajustes de la app y actualiza.</string>
+    <string name="support_bluetooth">Activa el Bluetooth y conecta los AirPods antes de actualizar.</string>
+    <string name="support_storage">Hubo un problema al cargar o guardar los ajustes. Vuelve a la lista de dispositivos e inténtalo de nuevo.</string>
+    <string name="support_service">El servicio de accesorios está detenido. Inícialo y actualiza tras conectar los AirPods.</string>
+    <string name="support_service_start">Iniciar servicio de accesorios</string>
+    <string name="support_scan_retry">Android ha pausado la búsqueda Bluetooth. LibrePods volverá a intentarlo automáticamente en menos de un minuto.</string>
+    <string name="support_scan_unavailable">La búsqueda Bluetooth no está disponible. Comprueba el permiso de dispositivos cercanos y los ajustes de Bluetooth.</string>
+    <string name="support_reconnect">No hay conexión de control activa. Conecta los AirPods para audio multimedia en Android y actualiza.</string>
+    <string name="support_waiting">El canal de control está abierto. Espera a que respondan los AirPods y actualiza. Si el problema persiste, vuelve a conectarlos en los ajustes de Bluetooth.</string>
+    <string name="support_receiving">Se han recibido datos de control. Comprueba por separado las conexiones multimedia y de llamadas que aparecen debajo.</string>
+    <string name="support_unknown">Faltan datos de algunas conexiones. Vuelve a conectar los AirPods y actualiza para ver los datos más recientes.</string>
+    <string name="support_device">Dispositivo %1$d</string>
+    <string name="support_preview">Vista previa del informe</string>
+    <string name="support_privacy">El archivo contiene solo el texto que se muestra debajo. Se excluyen nombres de dispositivos, direcciones, números de serie, audio, datos de salud y contenido de los paquetes.</string>
+    <string name="support_save">Guardar informe</string>
+    <string name="support_saved">Informe guardado</string>
+    <string name="support_failed">No se pudo completar la acción. Inténtalo de nuevo.</string>
 </resources>

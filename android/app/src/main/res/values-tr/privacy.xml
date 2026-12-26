@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">Ana projenin politikası 20 Haziran 2026’da güncellendi</string>
+    <string name="privacy_overview">Genel bakış</string>
+    <string name="privacy_practices">LibrePods reklam, analiz, izleme veya profil oluşturma amacıyla kişisel bilgi toplamaz, saklamaz, satmaz ya da paylaşmaz. Uygulamada analiz, kilitlenme raporları, telemetri, reklam SDK’ları veya izleme hizmetleri bulunmaz.</string>
+    <string name="privacy_choices">Varsayılan olarak verileriniz cihazınızda kalır. Benimle iletişim kurduğunuzda, GitHub’da sorun bildirdiğinizde ya da üçüncü taraf bir platform üzerinden satın alma veya sponsorluk işlemi yaptığınızda ilgili hizmet gönderdiğiniz bilgileri alır.</string>
+    <string name="privacy_third_party">Üçüncü taraf hizmetleri</string>
+    <string name="privacy_channels">LibrePods, benimle iletişim kurmanız için e-posta, Discord ve GitHub Issues gibi çeşitli yollar sunar.</string>
+    <string name="privacy_email_form">E-posta ile iletişime geçerseniz e-posta adresinizi ve iletinize eklemeyi seçtiğiniz bilgileri alırım. LibrePods’taki iletişim formunu kullandığınızda e-posta uygulamanız, önceden doldurulmuş alıcı adresi ve girdiğiniz konu ile ileti metniyle açılır. Sorun gidermeyi kolaylaştırmak için metne LibrePods sürümü ve cihaz bilgileri de eklenir.</string>
+    <string name="privacy_email_edit">E-postayı göndermeden önce bu bilgileri düzenleyebilir veya kaldırabilirsiniz.</string>
+    <string name="privacy_discord_link">Uygulamada LibrePods Discord sunucusunun bağlantısı bulunur. Sunucuya katılırsanız Discord’un gizlilik politikası geçerli olur.</string>
+    <string name="privacy_discord_data">Discord’dan yalnızca kullanıcı adınız, katılma tarihiniz, ortak sunucular ve paylaştığınız iletiler veya içerikler gibi sunucuda herkese açık olan bilgileri ve sunucuda benimle paylaşmayı seçtiğiniz bilgileri alırım.</string>
+    <string name="privacy_issue_form">Boş bir GitHub formu açabilir veya aşağıdaki bilgileri ekleyebilirsiniz.</string>
+    <string name="privacy_issue_version">• LibrePods sürüm adı ve kodu</string>
+    <string name="privacy_issue_device">• Cihaz üreticisi ve modeli</string>
+    <string name="privacy_issue_android">• Android derleme bilgileri</string>
+    <string name="privacy_issue_source">• Uygulama kaynağı (Google Play, GitHub ya da kaynak koddan derleme)</string>
+    <string name="privacy_payments">Ödemeler</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Google Play sürümünde satın alma işlemlerini Google Play yürütür.</string>
+    <string name="privacy_play_details">LibrePods satın almayı benim yönettiğim uzak bir sunucu kullanmadan cihazda Google Play ile doğrular. Google Play’den sizinle veya satın alma işleminizle ilgili bilgi almam. Ödemeyi tamamen Google Play işler ve ödeme bilgilerinize erişimim yoktur.</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">GitHub’daki FOSS sürümünde yükseltme düğmesi GitHub Sponsors’a yönlendirir. LibrePods’a sponsor olursanız işlemi GitHub yürütür.</string>
+    <string name="privacy_sponsor_details">LibrePods’a sponsor olduğunuzda kullanıcı adınız ve ülkeniz veya bölgeniz benimle paylaşılır. GitHub Sponsors gizlilik ayarlarınıza bağlı olarak e-posta adresinizi de alabilirim.</string>
+    <string name="privacy_contact_details">Bu gizlilik politikasıyla ilgili sorularınızı privacy@kavish.xyz adresine gönderebilirsiniz.</string>
+    <string name="privacy_local_title">Sağlık, raporlar ve cihaz aktarımı</string>
+    <string name="privacy_local_content">Yerel nabız geçmişi isteğe bağlıdır ve her kulaklık çifti için en fazla 120 yeni ölçüm tutar. Health Connect’in izinleri ve kayıtları ayrıdır. Tanılama raporunu önizleyip kaydedileceği yeri seçebilirsiniz. Cihaz aktarımı sırasında Android, ayarlar, ses kayıtları ve yerel sağlık geçmişi dahil uygulama verilerini yeni cihazınıza kopyalayabilir.</string>
+    <string name="privacy_issue_send">Bilgileri eklerseniz form açılır açılmaz bağlantı üzerinden GitHub’a iletilir. Sorunu gönderip göndermeyeceğinize siz karar verirsiniz.</string>
+    <string name="issue_open_blank">Boş form aç</string>
+    <string name="issue_include_details">Bu bilgileri ekle</string>
+    <string name="contact_email_unavailable">E-posta uygulaması açılamadı. Taslağınız hâlâ burada.</string>
+    <string name="contact_close">Kapat</string>
+    <string name="contact_open_draft">Taslağı e-posta uygulamasında aç</string>
+</resources>

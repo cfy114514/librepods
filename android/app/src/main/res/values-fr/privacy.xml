@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">Politique du projet d’origine mise à jour le 20 juin 2026</string>
+    <string name="privacy_overview">Présentation</string>
+    <string name="privacy_practices">LibrePods ne collecte, ne conserve, ne vend ni ne partage de données personnelles à des fins de publicité, d’analyse, de suivi ou de profilage. L’application n’intègre ni outils d’analyse, ni rapports de plantage, ni télémétrie, ni SDK publicitaires, ni services de suivi.</string>
+    <string name="privacy_choices">Par défaut, vos données restent sur votre appareil. Si vous me contactez, ouvrez un ticket GitHub, effectuez un achat ou un parrainage sur une plateforme tierce, le service reçoit les informations que vous envoyez.</string>
+    <string name="privacy_third_party">Services tiers</string>
+    <string name="privacy_channels">LibrePods permet de me contacter par différents moyens, dont l’e-mail, Discord et GitHub Issues.</string>
+    <string name="privacy_email_form">Si vous me contactez par e-mail, je reçois votre adresse e-mail et toute information que vous choisissez d’inclure dans votre message. Le formulaire de contact de LibrePods ouvre votre messagerie avec une adresse prédéfinie, l’objet et le texte que vous avez saisis. Le message comprend aussi des informations sur la version de LibrePods et votre appareil pour faciliter le dépannage.</string>
+    <string name="privacy_email_edit">Vous pouvez modifier ou supprimer toutes ces informations avant l’envoi de l’e-mail.</string>
+    <string name="privacy_discord_link">L’application propose un lien vers le serveur Discord de LibrePods. Si vous le rejoignez, la politique de confidentialité de Discord s’applique.</string>
+    <string name="privacy_discord_data">Je reçois de Discord uniquement les informations publiques du serveur, comme votre nom d’utilisateur, votre date d’arrivée, les serveurs en commun et les messages ou contenus que vous y publiez, ainsi que les informations que vous choisissez de partager avec moi sur le serveur.</string>
+    <string name="privacy_issue_form">Vous pouvez ouvrir un formulaire GitHub vierge ou y inclure les informations suivantes.</string>
+    <string name="privacy_issue_version">• Nom et code de version de LibrePods</string>
+    <string name="privacy_issue_device">• Fabricant et modèle de l’appareil</string>
+    <string name="privacy_issue_android">• Informations de compilation d’Android</string>
+    <string name="privacy_issue_source">• Origine de l’application (Google Play, GitHub ou compilation du code source)</string>
+    <string name="privacy_payments">Paiements</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Dans la version disponible sur Google Play, les achats sont traités par Google Play.</string>
+    <string name="privacy_play_details">LibrePods vérifie l’achat avec Google Play sur l’appareil, sans passer par un serveur distant que je contrôle. Google Play ne me fournit aucune information sur vous ou votre achat. Google Play traite entièrement le paiement et je n’ai accès à aucune donnée de paiement.</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">Dans la version FOSS disponible sur GitHub, le bouton de mise à niveau renvoie vers GitHub Sponsors. Si vous choisissez de parrainer LibrePods, GitHub traite votre parrainage.</string>
+    <string name="privacy_sponsor_details">Lorsque vous parrainez LibrePods, je reçois votre nom d’utilisateur et votre pays ou région. Selon vos réglages de confidentialité sur GitHub Sponsors, je peux aussi recevoir votre adresse e-mail.</string>
+    <string name="privacy_contact_details">Pour toute question sur cette politique de confidentialité, écrivez-moi à privacy@kavish.xyz.</string>
+    <string name="privacy_local_title">Santé, rapports et transfert de données</string>
+    <string name="privacy_local_content">L’historique cardiaque local est facultatif et conserve jusqu’à 120 nouvelles mesures par paire d’écouteurs. Health Connect a ses propres autorisations et données. Vous pouvez prévisualiser un rapport de diagnostic et choisir où l’enregistrer. Lors d’un transfert, Android peut copier les données de l’application, dont les réglages, les enregistrements et l’historique de santé local, sur le nouvel appareil.</string>
+    <string name="privacy_issue_send">Si vous incluez les détails, GitHub les reçoit dans le lien dès l’ouverture du formulaire. Vous décidez ensuite d’envoyer le ticket ou non.</string>
+    <string name="issue_open_blank">Ouvrir un formulaire vierge</string>
+    <string name="issue_include_details">Inclure ces informations</string>
+    <string name="contact_email_unavailable">Impossible d’ouvrir une messagerie. Votre brouillon est toujours là.</string>
+    <string name="contact_close">Fermer</string>
+    <string name="contact_open_draft">Ouvrir le brouillon dans la messagerie</string>
+</resources>

@@ -18,6 +18,7 @@ ABIS = {
     "x86_64": (2, 62, 16384),
 }
 LIBRARIES = ("liblibrepods_core.so", "libhiddenapi.so", "libfluoride_hooks.so")
+SUPPORTED_LOCALES = {"en", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "uk", "vi", "zh-CN", "zh-TW"}
 
 
 def require(condition, message):
@@ -135,11 +136,11 @@ def check_app_resources(manifest, resources, read_xml):
                 require(len(nodes) == 1, f"Missing {key} {layer}")
                 compiled_xml(resources, nodes[0].get("drawable"), "drawable")
 
-    supported = {"en", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "uk", "vi", "zh-CN", "zh-TW"}
     for path in compiled_xml(resources, app.get("localeConfig"), "xml"):
         config = read_xml(path)
         tags = [node.get("name") for node in xml_nodes(config, "locale")]
-        require(len(tags) == len(set(tags)) and set(tags) == supported, f"Unexpected app languages in {path}: {tags}")
+        require(len(tags) == len(set(tags)) and set(tags) == SUPPORTED_LOCALES,
+                f"Unexpected app languages in {path}: {tags}")
 
 
 def check_listening_shortcut(manifest, resources, read_xml, kind):

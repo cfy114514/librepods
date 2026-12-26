@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Làm mới trạng thái</string>
     <string name="connection_health_refreshing">Đang kiểm tra…</string>
     <string name="connection_health_action_failed">Không thể mở màn hình đó. Hãy mở thủ công mục cài đặt Android tương ứng.</string>
+    <string name="support_title">Chẩn đoán kết nối</string>
+    <string name="support_description">Kiểm tra Bluetooth và dịch vụ phụ kiện ngay cả khi chưa kết nối AirPods.</string>
+    <string name="support_permission">Cho phép truy cập thiết bị ở gần trong cài đặt ứng dụng rồi làm mới.</string>
+    <string name="support_bluetooth">Bật Bluetooth và kết nối AirPods trước khi làm mới.</string>
+    <string name="support_storage">Đã xảy ra lỗi khi tải hoặc lưu cài đặt. Hãy quay lại danh sách thiết bị và thử lại.</string>
+    <string name="support_service">Dịch vụ phụ kiện đã dừng. Hãy khởi động dịch vụ rồi làm mới sau khi kết nối.</string>
+    <string name="support_service_start">Khởi động dịch vụ phụ kiện</string>
+    <string name="support_scan_retry">Android đã tạm dừng quét Bluetooth. LibrePods sẽ tự động thử lại trong vòng một phút.</string>
+    <string name="support_scan_unavailable">Không thể quét Bluetooth. Hãy kiểm tra quyền truy cập thiết bị ở gần và cài đặt Bluetooth.</string>
+    <string name="support_reconnect">Không có kết nối điều khiển nào đang hoạt động. Hãy kết nối AirPods để phát nội dung đa phương tiện trong Android rồi làm mới.</string>
+    <string name="support_waiting">Kênh điều khiển đã mở. Hãy đợi AirPods phản hồi rồi làm mới. Nếu vẫn gặp lỗi, hãy kết nối lại trong cài đặt Bluetooth.</string>
+    <string name="support_receiving">Đã nhận dữ liệu điều khiển. Hãy kiểm tra riêng kết nối đa phương tiện và cuộc gọi bên dưới.</string>
+    <string name="support_unknown">Chưa có thông tin về một số trạng thái kết nối. Hãy làm mới sau khi kết nối lại để xem dữ liệu mới nhất.</string>
+    <string name="support_device">Thiết bị %1$d</string>
+    <string name="support_preview">Xem trước báo cáo</string>
+    <string name="support_privacy">Tệp chỉ chứa văn bản bên dưới. Không bao gồm tên thiết bị, địa chỉ, số sê-ri, âm thanh, chỉ số sức khỏe hoặc nội dung gói tin.</string>
+    <string name="support_save">Lưu báo cáo</string>
+    <string name="support_saved">Đã lưu báo cáo</string>
+    <string name="support_failed">Không thể hoàn tất thao tác. Hãy thử lại.</string>
 </resources>

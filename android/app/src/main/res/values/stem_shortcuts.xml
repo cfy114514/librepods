@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="stem_shortcuts_title">Stem shortcuts</string>
     <string name="stem_shortcut_custom">App or shortcut</string>
     <string name="stem_shortcut_choose">Choose an app or shortcut</string>

@@ -284,8 +284,8 @@
     <string name="reset_island_settings">आइलैंड सेटिंग रीसेट करें</string>
     <string name="mute_unmute_notice">Android के कुछ कॉलिंग ऐप AirPods के म्यूट नियंत्रण को अनदेखा कर सकते हैं। कॉलिंग ऐप में माइक्रोफ़ोन की स्थिति जाँचें।</string>
     <string name="compatibility_check_bypassed">संगतता की जाँच छोड़ दी गई। क्या आपको यकीन है कि डिवाइस संगत है?</string>
-    <string name="not_compatible_update">आपका डिवाइस अभी संगत नहीं है। आगे बढ़ने के लिए डिवाइस अपडेट करें।</string>
-    <string name="not_compatible_description">Android की एक सीमा के कारण LibrePods के लिए Android का नया वर्शन चाहिए।\n\n• Google Pixel के लिए Android 16 का मार्च अपडेट या इसके बाद का वर्शन और सबसे नया Google Play सिस्टम अपडेट चाहिए।\n\n• OnePlus और Oppo के लिए Android 16 चाहिए।\n\n• बाकी डिवाइस के लिए Android 17 चाहिए (One UI 9, MagicOS 11, Nothing OS 5.0 वगैरह)।</string>
+    <string name="not_compatible_update">यह डिवाइस अभी ज़रूरी शर्तें पूरी नहीं करता है। सिस्टम अपडेट देखें।</string>
+    <string name="not_compatible_description">सीधे ब्लूटूथ नियंत्रण के लिए LibrePods सिस्टम का वर्शन जाँचता है।\n• सभी डिवाइस पर Android 17 या इसके बाद का वर्शन\n• OnePlus, OPPO और realme पर Android 16 भी\n• Android 16 वाले Google Pixel पर LibrePods, CP1A से शुरू होने वाले बिल्ड आईडी पहचानता है। सबसे नया Google Play सिस्टम अपडेट भी इंस्टॉल करें।</string>
     <string name="eq_low">निम्न</string>
     <string name="eq_mid">मध्यम</string>
     <string name="eq_high">उच्च</string>

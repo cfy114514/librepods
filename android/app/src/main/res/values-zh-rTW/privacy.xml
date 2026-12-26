@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="privacy_updated">上游隱私權政策更新於 2026 年 6 月 20 日</string>
     <string name="privacy_overview">概述</string>
     <string name="privacy_practices">LibrePods 不會為了廣告、分析、追蹤或建立使用者輪廓而蒐集、儲存、出售或分享個人資訊。應用程式不含資料分析、當機回報、遙測、廣告 SDK 或追蹤服務。</string>

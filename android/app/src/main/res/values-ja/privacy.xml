@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">上流プロジェクトのポリシー更新日 2026 年 6 月 20 日</string>
+    <string name="privacy_overview">概要</string>
+    <string name="privacy_practices">LibrePods は広告、分析、追跡、プロファイリングを目的として個人情報を収集、保存、販売、共有しません。アプリに分析、クラッシュレポート、テレメトリ、広告 SDK、追跡サービスは含まれていません。</string>
+    <string name="privacy_choices">既定ではデータは端末内に保存されます。私への連絡、GitHub での Issue の送信、外部プラットフォームでの購入や支援を行う場合、入力した情報は該当サービスに送信されます。</string>
+    <string name="privacy_third_party">サードパーティのサービス</string>
+    <string name="privacy_channels">LibrePods ではメール、Discord、GitHub Issues などから私に連絡できます。</string>
+    <string name="privacy_email_form">メールで連絡すると、私にメールアドレスとメッセージに記載した情報が届きます。LibrePods のお問い合わせフォームを使うと、宛先が設定され、入力した件名と本文が反映されたメールアプリが開きます。問題の調査のために LibrePods のバージョンと端末情報も本文に追加されます。</string>
+    <string name="privacy_email_edit">これらの情報はメールを送信する前にすべて編集または削除できます。</string>
+    <string name="privacy_discord_link">アプリには LibrePods の Discord サーバーへのリンクがあります。参加すると Discord のプライバシーポリシーが適用されます。</string>
+    <string name="privacy_discord_data">Discord から私に届く情報は、ユーザー名、参加日、共通のサーバー、投稿したメッセージやコンテンツなどサーバー上で公開されるものと、サーバー上で私に共有することを選んだものに限られます。</string>
+    <string name="privacy_issue_form">空の GitHub フォームを開くか、次の情報を含めるかを選択できます。</string>
+    <string name="privacy_issue_version">• LibrePods のバージョン名とバージョンコード</string>
+    <string name="privacy_issue_device">• 端末のメーカーとモデル</string>
+    <string name="privacy_issue_android">• Android のビルド情報</string>
+    <string name="privacy_issue_source">• アプリの入手元（Google Play、GitHub、ソースからビルド）</string>
+    <string name="privacy_payments">支払い</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Google Play 版では、購入処理は Google Play が行います。</string>
+    <string name="privacy_play_details">LibrePods は私が管理するリモートサーバーを使わず、端末上で Google Play と購入を確認します。Google Play から私に利用者や購入に関する情報は届きません。支払いはすべて Google Play が処理し、私は支払い情報にアクセスできません。</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">GitHub の FOSS 版ではアップグレードボタンから GitHub Sponsors が開きます。LibrePods への支援を選ぶと、GitHub が手続きを行います。</string>
+    <string name="privacy_sponsor_details">LibrePods を支援すると、ユーザー名と国または地域が私に共有されます。GitHub Sponsors のプライバシー設定によってはメールアドレスも届く場合があります。</string>
+    <string name="privacy_contact_details">このプライバシーポリシーに関するご質問は privacy@kavish.xyz までメールでお送りください。</string>
+    <string name="privacy_local_title">ヘルスケア、レポート、端末間の転送</string>
+    <string name="privacy_local_content">心拍数の端末への保存は任意で、ヘッドフォン 1 組あたり新しい測定値を最大 120 件保持します。Health Connect の権限と記録は別に管理されます。診断レポートは保存前に確認でき、保存先を選べます。端末の移行時には、設定、録音、端末内の健康履歴などのアプリデータが Android によって新しい端末にコピーされる場合があります。</string>
+    <string name="privacy_issue_send">詳細を含めると、フォームを開いた時点でリンクを通じて GitHub に情報が届きます。Issue を投稿するかどうかは自分で決められます。</string>
+    <string name="issue_open_blank">空のフォームを開く</string>
+    <string name="issue_include_details">この情報を含める</string>
+    <string name="contact_email_unavailable">メールアプリを開けませんでした。下書きはここに残っています。</string>
+    <string name="contact_close">閉じる</string>
+    <string name="contact_open_draft">メールアプリで下書きを開く</string>
+</resources>

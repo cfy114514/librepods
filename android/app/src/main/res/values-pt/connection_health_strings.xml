@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Atualizar estado</string>
     <string name="connection_health_refreshing">A verificar…</string>
     <string name="connection_health_action_failed">Não foi possível abrir esse ecrã. Abra manualmente as definições correspondentes do Android.</string>
+    <string name="support_title">Diagnóstico da conexão</string>
+    <string name="support_description">Verifique o Bluetooth e o serviço de acessórios mesmo sem AirPods conectados.</string>
+    <string name="support_permission">Permita o acesso a dispositivos próximos nas configurações do app e atualize.</string>
+    <string name="support_bluetooth">Ative o Bluetooth e conecte os AirPods antes de atualizar.</string>
+    <string name="support_storage">Erro ao carregar ou salvar as configurações. Volte à lista de dispositivos e tente novamente.</string>
+    <string name="support_service">O serviço de acessórios está parado. Inicie-o e atualize após conectar.</string>
+    <string name="support_service_start">Iniciar serviço de acessórios</string>
+    <string name="support_scan_retry">O Android pausou a busca Bluetooth. O LibrePods tentará novamente em até um minuto.</string>
+    <string name="support_scan_unavailable">Busca Bluetooth indisponível. Verifique a permissão de dispositivos próximos e as configurações do Bluetooth.</string>
+    <string name="support_reconnect">Nenhuma conexão de controle ativa. Conecte os AirPods para áudio de mídia no Android e atualize.</string>
+    <string name="support_waiting">O canal de controle está aberto. Aguarde uma resposta dos AirPods e atualize. Se o problema continuar, reconecte-os nas configurações do Bluetooth.</string>
+    <string name="support_receiving">Dados de controle recebidos. Confira abaixo as conexões separadas de mídia e chamadas.</string>
+    <string name="support_unknown">Alguns estados de conexão não foram informados. Atualize após reconectar para ver os dados mais recentes.</string>
+    <string name="support_device">Dispositivo %1$d</string>
+    <string name="support_preview">Prévia do relatório</string>
+    <string name="support_privacy">O arquivo contém apenas o texto abaixo. Nomes de dispositivos, endereços, números de série, áudio, dados de saúde e conteúdo de pacotes ficam de fora.</string>
+    <string name="support_save">Salvar relatório</string>
+    <string name="support_saved">Relatório salvo</string>
+    <string name="support_failed">Não foi possível concluir a ação. Tente novamente.</string>
 </resources>

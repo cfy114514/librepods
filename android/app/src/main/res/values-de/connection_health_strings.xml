@@ -48,4 +48,23 @@
     <string name="connection_health_refresh">Status aktualisieren</string>
     <string name="connection_health_refreshing">Wird geprüft…</string>
     <string name="connection_health_action_failed">Diese Seite konnte nicht geöffnet werden. Öffne die passenden Android-Einstellungen manuell.</string>
+    <string name="support_title">Verbindungsdiagnose</string>
+    <string name="support_description">Prüfe Bluetooth und den Zubehördienst auch ohne verbundene AirPods.</string>
+    <string name="support_permission">Erlaube in den App-Einstellungen den Zugriff auf Geräte in der Nähe und aktualisiere die Anzeige.</string>
+    <string name="support_bluetooth">Schalte Bluetooth ein und verbinde deine AirPods, bevor du aktualisierst.</string>
+    <string name="support_storage">Die Einstellungen konnten nicht geladen oder gespeichert werden. Kehre zur Geräteliste zurück und versuche es erneut.</string>
+    <string name="support_service">Der Zubehördienst ist beendet. Starte ihn und aktualisiere die Anzeige nach dem Verbinden.</string>
+    <string name="support_service_start">Zubehördienst starten</string>
+    <string name="support_scan_retry">Android hat die Bluetooth-Suche pausiert. LibrePods versucht es innerhalb einer Minute erneut.</string>
+    <string name="support_scan_unavailable">Bluetooth-Suche nicht verfügbar. Prüfe den Zugriff auf Geräte in der Nähe und die Bluetooth-Einstellungen.</string>
+    <string name="support_reconnect">Keine aktive Steuerverbindung. Verbinde die AirPods in Android für Medienaudio und aktualisiere die Anzeige.</string>
+    <string name="support_waiting">Der Steuerkanal ist offen. Warte auf eine Antwort der AirPods und aktualisiere die Anzeige. Bleibt sie aus, verbinde die AirPods in den Bluetooth-Einstellungen erneut.</string>
+    <string name="support_receiving">Steuerdaten empfangen. Prüfe unten die getrennten Verbindungen für Medien und Anrufe.</string>
+    <string name="support_unknown">Für einige Verbindungen fehlt der Status. Verbinde die AirPods erneut und aktualisiere die Anzeige.</string>
+    <string name="support_device">Gerät %1$d</string>
+    <string name="support_preview">Berichtsvorschau</string>
+    <string name="support_privacy">Die Datei enthält nur den unten gezeigten Text. Gerätenamen, Adressen, Seriennummern, Ton, Gesundheitsdaten und Paketinhalte sind ausgeschlossen.</string>
+    <string name="support_save">Bericht speichern</string>
+    <string name="support_saved">Bericht gespeichert</string>
+    <string name="support_failed">Aktion fehlgeschlagen. Versuche es erneut.</string>
 </resources>

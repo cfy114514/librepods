@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="connection_health_title">Connection health</string>
     <string name="connection_health_scope">For the selected AirPods. Profile connections do not confirm the current media or call route.</string>
     <string name="connection_health_media">Media audio (A2DP)</string>

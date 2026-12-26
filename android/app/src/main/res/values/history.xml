@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="battery_history">Last reported battery</string>
     <string name="show_battery_history">Show last reported battery</string>
     <string name="battery_history_reading">%1$d%% · reported %2$s</string>

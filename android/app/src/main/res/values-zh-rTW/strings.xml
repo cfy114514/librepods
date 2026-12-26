@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+<resources>
     <string name="app_description">讓你的 AirPods 擺脫 Apple 生態系統的束縛。</string>
     <string name="app_widget_description">直接從主畫面查看 AirPods 電池狀態！</string>
     <string name="accessibility">輔助使用</string>
@@ -286,8 +286,8 @@
     <string name="reset_island_settings">重置動態島設定</string>
     <string name="mute_unmute_notice">部分 Android 通話 App 可能不支援透過 AirPods 靜音。請在通話 App 裡確認麥克風狀態。</string>
     <string name="compatibility_check_bypassed">已略過相容性檢查。確定你的裝置相容嗎？</string>
-    <string name="not_compatible_update">目前的裝置不相容。請更新系統後再繼續。</string>
-    <string name="not_compatible_description">受 Android 系統限制，需要更新系統才能使用 LibrePods。\n• Google Pixel 需安裝 Android 16 三月更新或更新版本，以及最新的 Google Play 系統更新\n• OnePlus 和 OPPO 裝置需執行 Android 16 或更新版本\n• 其他裝置需執行 Android 17 或更新版本（如 One UI 9、MagicOS 11、Nothing OS 5.0）</string>
+    <string name="not_compatible_update">目前的裝置未通過相容性檢查，請查看系統更新。</string>
+    <string name="not_compatible_description">LibrePods 會檢查系統版本，判斷能否透過藍牙直接控制耳機。\n• 所有裝置均可通過 Android 17 或更新版本的檢查\n• OnePlus、OPPO 和 realme 也支援 Android 16\n• 執行 Android 16 的 Google Pixel 需使用以 CP1A 開頭的系統版本號碼，並安裝最新的 Google Play 系統更新。</string>
     <string name="eq_low">低頻</string>
     <string name="eq_mid">中頻</string>
     <string name="eq_high">高頻</string>
