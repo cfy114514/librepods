@@ -272,4 +272,7 @@
     <string name="permissions">권한</string>
     <string name="privacy_policy">개인정보 처리방침</string>
     <string name="i_agree">동의합니다</string>
+    <string name="eq_low">저음</string>
+    <string name="eq_mid">중음</string>
+    <string name="eq_high">고음</string>
 </resources>

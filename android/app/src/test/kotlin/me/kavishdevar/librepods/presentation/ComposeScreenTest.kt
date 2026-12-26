@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation
 
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import java.io.File
+import java.util.concurrent.TimeUnit
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -24,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 
 /** A real themed tree with an optional font override and opt-in image capture. */
@@ -43,6 +46,20 @@ abstract class ComposeScreenTest {
             val density = LocalDensity.current
             val override = fontScale?.let { Density(density.density, it) } ?: density
             CompositionLocalProvider(LocalDensity provides override, content = content)
+        }
+        compose.waitForIdle()
+    }
+
+    // This empty Compose rule hosts an Activity built by Robolectric. LaunchedEffect's
+    // delay runs on the Android main looper, independently of the test frame clock.
+    protected fun advanceUiBy(millis: Long) {
+        var remaining = millis
+        while (remaining > 0) {
+            val step = minOf(remaining, 16L)
+            compose.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idleFor(step, TimeUnit.MILLISECONDS)
+            compose.mainClock.advanceTimeBy(step, ignoreFrameDuration = true)
+            remaining -= step
         }
         compose.waitForIdle()
     }

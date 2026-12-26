@@ -205,8 +205,8 @@ class AppleViewModel(
 
     fun setHeadGesturesEnabled(enabled: Boolean) = device.setHeadGesturesEnabled(enabled)
 
-    fun setCustomEqEnabled(enabled: Boolean) = device.setCustomEqEnabled(enabled)
-    fun setCustomEq(low: Int, mid: Int, high: Int) = device.setCustomEq(low, mid, high)
+    fun setCustomEqEnabled(enabled: Boolean, session: Long) = device.setCustomEqEnabled(enabled, session)
+    fun setCustomEq(low: Int, mid: Int, high: Int, session: Long) = device.setCustomEq(low, mid, high, session)
 
     fun stopGesturePreview() = device.stopGesturePreview()
     fun detectHeadGestures(callback: (Boolean) -> Unit) = device.detectHeadGestures(callback)

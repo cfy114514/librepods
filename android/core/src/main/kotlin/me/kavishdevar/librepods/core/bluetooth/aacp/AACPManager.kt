@@ -883,9 +883,13 @@ class AACPManager(private val device: AppleDevice) {
         true
     }
 
-    internal fun updateCustomEq(slider: Boolean, transform: (CustomEq) -> CustomEq) {
-        enqueue(sessionId, if (slider) CustomEq::class else null) { owner ->
-            sendCustomEq(transform(device.state.value.customEq), owner)
+    internal fun updateCustomEq(expected: Long, slider: Boolean, transform: (CustomEq) -> CustomEq) {
+        enqueue(expected, if (slider) CustomEq::class else null) { owner ->
+            if ((device.metadata.value.firmwareMajor ?: 0) < 9) return@enqueue
+            val current = device.state.value.customEq
+            if (slider && !current.isEnabled()) return@enqueue
+            val next = transform(current)
+            if (next != current) sendCustomEq(next, owner)
         }
     }
 

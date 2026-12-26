@@ -24,23 +24,31 @@ internal fun AppleViewModel.currentControlSession(): Long? {
     }
 }
 
+internal interface AccessoryEdit<T> {
+    val pending: T?
+    val submitted: T?
+    fun report(level: T)
+    fun unconfirmed(level: T) = report(level)
+    fun flush()
+}
+
 /** Only an explicit gesture can stage a write. An incoming report can race the debounce. */
 internal class AccessoryLevelEdit private constructor(
     initial: Int?,
     private val minimum: Int,
     private val fallback: Int,
     private val submit: (Int) -> Unit
-) {
+) : AccessoryEdit<Int?> {
     private fun readable(level: Int?) = level?.takeIf { it in 0..100 }?.coerceAtLeast(minimum)
     private var baseline = readable(initial)
-    var pending by mutableStateOf<Int?>(null)
+    override var pending by mutableStateOf<Int?>(null)
         private set
-    var submitted by mutableStateOf<Int?>(null)
+    override var submitted by mutableStateOf<Int?>(null)
         private set
     var value by mutableFloatStateOf((baseline ?: fallback).toFloat())
         private set
 
-    fun report(level: Int?) {
+    override fun report(level: Int?) {
         baseline = readable(level)
         submitted = null
         if (baseline == pending) pending = null
@@ -53,7 +61,7 @@ internal class AccessoryLevelEdit private constructor(
         pending = value.toInt().takeUnless { it == baseline }
     }
 
-    fun flush() {
+    override fun flush() {
         val requested = pending ?: return
         pending = null
         if (requested == baseline) return
@@ -73,11 +81,11 @@ internal class AccessoryLevelEdit private constructor(
 /** Changing owner (including loss of permission) discards the draft. Leaving the screen
  * flushes it to the original queue, which rechecks connection and permission at delivery. */
 @Composable
-internal fun rememberLevelEdit(
+internal fun <T, E : AccessoryEdit<T>> rememberLevelEdit(
     owner: Long?,
-    reported: Int?,
-    create: () -> AccessoryLevelEdit
-): AccessoryLevelEdit {
+    reported: T,
+    create: () -> E
+): E {
     val currentOwner by rememberUpdatedState(owner)
     val edit = remember(owner) { create() }
     val latestReport by rememberUpdatedState(reported)
@@ -91,7 +99,7 @@ internal fun rememberLevelEdit(
         if (edit.submitted == null) return@LaunchedEffect
         // The write may have been rejected. Never leave an unconfirmed value on screen.
         delay(750)
-        edit.report(latestReport)
+        edit.unconfirmed(latestReport)
     }
     DisposableEffect(edit) {
         onDispose { if (owner != null && currentOwner == owner) edit.flush() }

@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
 import android.app.Application
-import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import java.util.concurrent.TimeUnit
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
@@ -23,7 +21,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -64,20 +61,6 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
     private fun change(to: Float) {
         slider.performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(to)) }
         compose.mainClock.advanceTimeByFrame()
-    }
-
-    // This empty Compose rule hosts an Activity built by Robolectric. LaunchedEffect's
-    // delay runs on the Android main looper, independently of the test frame clock.
-    private fun advance(millis: Long) {
-        var remaining = millis
-        while (remaining > 0) {
-            val step = minOf(remaining, 16L)
-            compose.waitForIdle()
-            shadowOf(Looper.getMainLooper()).idleFor(step, TimeUnit.MILLISECONDS)
-            compose.mainClock.advanceTimeBy(step, ignoreFrameDuration = true)
-            remaining -= step
-        }
-        compose.waitForIdle()
     }
 
     private fun value() = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
@@ -122,10 +105,10 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
         show()
         compose.mainClock.autoAdvance = false
         change(77f)
-        advance(200)
+        advanceUiBy(200)
         assertEquals(listOf(23), writes)
         assertEquals(77f, value(), 0f)
-        advance(800)
+        advanceUiBy(800)
         assertEquals(40f, value(), 0f)
         compose.runOnIdle { visible = false }
         compose.mainClock.autoAdvance = true
@@ -138,7 +121,7 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
         compose.mainClock.autoAdvance = false
         change(24f)
         compose.runOnIdle { session = 102L; reported = 85 }
-        advance(180)
+        advanceUiBy(180)
         assertTrue(writes.isEmpty())
         assertEquals(15f, value(), 0f)
         change(100f)
@@ -153,7 +136,7 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
         compose.mainClock.autoAdvance = false
         change(68f)
         compose.runOnIdle { session = null }
-        advance(200)
+        advanceUiBy(200)
         slider.assertIsNotEnabled()
         compose.runOnIdle { session = 102L }
         compose.mainClock.autoAdvance = true
@@ -166,12 +149,12 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
         show()
         compose.mainClock.autoAdvance = false
         change(77f)
-        advance(180)
+        advanceUiBy(180)
         change(16f)
         compose.runOnIdle { reported = 23 }
-        advance(48)
+        advanceUiBy(48)
         assertEquals(16f, value(), 0f)
-        advance(150)
+        advanceUiBy(150)
         compose.runOnIdle { reported = 84 }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()

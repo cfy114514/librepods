@@ -832,7 +832,7 @@ class ControlsUiTest {
         val writes = mutableListOf<Triple<Int, Int, Int>>()
         val state = AppleUiState(state = AppleState(customEq = CustomEq(2, 10, 67, 90)))
         render {
-            EqualizerScreen(state, null, {}, { low, mid, high -> writes += Triple(low, mid, high) })
+            EqualizerScreen(state, null, {}, { low, mid, high -> writes += Triple(low, mid, high) }, 1L)
         }
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle { assertTrue("Opening the equalizer wrote $writes", writes.isEmpty()) }

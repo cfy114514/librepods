@@ -232,15 +232,15 @@ class AppleDevice(
         }
     }
 
-    fun setCustomEqEnabled(enabled: Boolean) {
-        aacp.updateCustomEq(slider = false) { it.copy(state = if (enabled) 2 else 1) }
+    fun setCustomEqEnabled(enabled: Boolean, session: Long) {
+        aacp.updateCustomEq(session, slider = false) { it.copy(state = if (enabled) 2 else 1) }
     }
 
-    fun setCustomEq(low: Int, mid: Int, high: Int) {
+    fun setCustomEq(low: Int, mid: Int, high: Int, session: Long) {
         require(low in 0..100)
         require(mid in 0..100)
         require(high in 0..100)
-        aacp.updateCustomEq(slider = true) { it.copy(low = low, mid = mid, high = high) }
+        aacp.updateCustomEq(session, slider = true) { it.copy(low = low, mid = mid, high = high) }
     }
 
 }
