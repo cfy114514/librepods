@@ -12,6 +12,7 @@
     <string name="battery">Batterie</string>
     <plurals name="debug_hidden">
         <item quantity="one">Données masquées · %1$d octet</item>
+        <item quantity="many">Données masquées · %1$d octets</item>
         <item quantity="other">Données masquées · %1$d octets</item>
     </plurals>
 </resources>

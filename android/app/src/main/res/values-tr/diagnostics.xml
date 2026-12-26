@@ -11,6 +11,7 @@
     <string name="debug_failed">Paket gönderilemedi</string>
     <string name="battery">Pil</string>
     <plurals name="debug_hidden">
+        <item quantity="one">İçerik gizli · %1$d bayt</item>
         <item quantity="other">İçerik gizli · %1$d bayt</item>
     </plurals>
 </resources>

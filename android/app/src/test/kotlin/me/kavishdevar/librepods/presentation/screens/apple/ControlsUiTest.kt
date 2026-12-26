@@ -66,7 +66,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifi
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.presentation.components.apple.BatterySummary
-import me.kavishdevar.librepods.presentation.testAppleSettings
+import me.kavishdevar.librepods.presentation.TestAppleSettings
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.Battery
@@ -181,7 +181,7 @@ class ControlsUiTest {
         var writes = 0
         try {
             render(system) {
-                testAppleSettings(state, device, onWrite = { writes++ })
+                TestAppleSettings(state, device, onWrite = { writes++ })
             }
             val activity = controller.get()
             compose.onNodeWithText(activity.getString(R.string.battery_history_title)).assertIsDisplayed()

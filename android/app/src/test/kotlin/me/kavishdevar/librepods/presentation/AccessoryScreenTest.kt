@@ -50,7 +50,7 @@ abstract class AccessoryScreenTest : ComposeScreenTest() {
 }
 
 @Composable
-internal fun testAppleSettings(
+internal fun TestAppleSettings(
     state: AppleUiState,
     device: AppleDevice,
     navigateBack: (() -> Unit)? = null,

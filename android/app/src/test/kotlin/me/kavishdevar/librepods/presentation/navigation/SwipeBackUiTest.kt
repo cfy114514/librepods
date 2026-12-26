@@ -44,13 +44,13 @@ class SwipeBackUiTest : ComposeScreenTest() {
     private fun show(swipeEnabled: Boolean = true) {
         renderRaw {
             Box(Modifier.width(paneWidth.value).fillMaxHeight().testTag("pane")) {
-                ScreenNavDisplay(stack, swipeEnabled) { screen, back -> page(screen, back) }
+                ScreenNavDisplay(stack, swipeEnabled) { screen, back -> Page(screen, back) }
             }
         }
     }
 
     @Composable
-    private fun page(screen: Screen, navigateBack: (() -> Unit)?) {
+    private fun Page(screen: Screen, navigateBack: (() -> Unit)?) {
         if (LocalIsCurrentEntry.current) requestBack = navigateBack
         DisposableEffect(screen) {
             active.add(screen)

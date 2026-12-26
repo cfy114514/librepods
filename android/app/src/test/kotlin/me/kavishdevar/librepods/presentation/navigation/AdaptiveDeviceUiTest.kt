@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -36,7 +37,7 @@ import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.DeviceListContent
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import me.kavishdevar.librepods.presentation.screens.apple.RenameEditor
-import me.kavishdevar.librepods.presentation.testAppleSettings
+import me.kavishdevar.librepods.presentation.TestAppleSettings
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,8 +87,11 @@ class AdaptiveDeviceUiTest : AccessoryScreenTest() {
                             )
                             is Screen.AppleScreen -> {
                                 val device = devices.value[screen.macAddress] as AppleDevice
-                                testAppleSettings(
-                                    AppleUiState(state = device.state.value, metadata = device.metadata.value),
+                                TestAppleSettings(
+                                    AppleUiState(
+                                        state = device.state.collectAsState().value,
+                                        metadata = device.metadata.collectAsState().value
+                                    ),
                                     device, back, { stack.add(Screen.Rename(screen.macAddress)) }
                                 ) { writes++ }
                             }

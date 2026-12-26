@@ -147,7 +147,7 @@ fun PermissionsPage(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StyledList(title = stringResource(R.string.required_permissions), surfaceColor = background) {
-                permissionRow(
+                PermissionRow(
                     bluetoothGranted, MaterialIcons.Bluetooth, R.string.bluetooth,
                     R.string.permission_description_bluetooth
                 ) {
@@ -176,21 +176,21 @@ fun PermissionsPage(
             }
 
             StyledList(title = stringResource(R.string.optional_permissions), surfaceColor = background) {
-                permissionRow(
+                PermissionRow(
                     notificationsGranted, MaterialIcons.Notifications, R.string.notifications,
                     R.string.permission_description_notification
                 ) {
                     grantingAll = false
                     notificationPermissionState.launchPermissionRequest()
                 }
-                permissionRow(
+                PermissionRow(
                     phoneGranted, MaterialIcons.Call, R.string.phone, R.string.permission_description_phone
                 ) {
                     grantingAll = false
                     phonePermissionState.launchMultiplePermissionRequest()
                 }
                 if (healthPermissions.available) {
-                    permissionRow(
+                    PermissionRow(
                         healthPermissions.granted, MaterialIcons.VitalSigns, R.string.permission_healthconnect,
                         R.string.permission_description_healthconnect
                     ) {
@@ -198,7 +198,7 @@ fun PermissionsPage(
                         healthPermissions.request()
                     }
                 }
-                permissionRow(
+                PermissionRow(
                     canDrawOverlays.value, MaterialIcons.Overlay, R.string.permission_overlay,
                     R.string.permission_description_overlay, ::requestOverlay
                 )
@@ -257,7 +257,7 @@ fun PermissionsPage(
 
 @Composable
 @NonRestartableComposable
-private fun StyledListScope.permissionRow(
+private fun StyledListScope.PermissionRow(
     granted: Boolean,
     icon: ImageVector,
     title: Int,

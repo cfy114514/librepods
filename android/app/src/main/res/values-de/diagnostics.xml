@@ -10,6 +10,7 @@
     <string name="debug_sent">Gesendet</string>
     <string name="debug_failed">Paket konnte nicht gesendet werden</string>
     <plurals name="debug_hidden">
+        <item quantity="one">Nutzdaten ausgeblendet · %1$d Byte</item>
         <item quantity="other">Nutzdaten ausgeblendet · %1$d Byte</item>
     </plurals>
 </resources>

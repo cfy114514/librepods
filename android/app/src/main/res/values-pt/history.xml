@@ -18,10 +18,12 @@
     <string name="not_connected">Desconectado</string>
     <plurals name="battery_history_days">
         <item quantity="one">%1$d dia</item>
+        <item quantity="many">%1$d dias</item>
         <item quantity="other">%1$d dias</item>
     </plurals>
     <plurals name="battery_history_range">
         <item quantity="one">Mostrar registros de %1$d dia</item>
+        <item quantity="many">Mostrar registros dos últimos %1$d dias</item>
         <item quantity="other">Mostrar registros dos últimos %1$d dias</item>
     </plurals>
     <string name="hide_prox_card">Ocultar cartão</string>

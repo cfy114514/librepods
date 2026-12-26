@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
-import me.kavishdevar.librepods.presentation.testAppleSettings
+import me.kavishdevar.librepods.presentation.TestAppleSettings
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,15 +39,16 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
 
     private fun show() {
         val peer = device("AirPods Pro 3")
+        val metadata = peer.metadata.value
         render {
             if (visible) {
                 val controls = buildMap {
                     put(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(4))
                     reported?.let { put(id, byteArrayOf(it.toByte())) }
                 }
-                testAppleSettings(
+                TestAppleSettings(
                     AppleUiState(state = AppleState(controlStates = controls),
-                        metadata = peer.metadata.value, isPremium = premium),
+                        metadata = metadata, isPremium = premium),
                     peer,
                     session = session,
                     writeInt = { command, value -> assertEquals(id, command); writes.add(value) }

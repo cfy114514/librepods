@@ -85,7 +85,7 @@ internal fun DeviceConnectionIcon(
             onDrawBehind { drawOutline(outline, background.value) }
         }
     } else {
-        materialConnectionShape(state, pressed) { background.value }
+        Modifier.materialConnectionShape(state, pressed) { background.value }
     }
 
     Box(Modifier.size(72.dp).then(toggle).then(shape), contentAlignment = Alignment.Center) {
@@ -99,7 +99,7 @@ internal fun DeviceConnectionIcon(
 }
 
 @Composable
-private fun materialConnectionShape(
+private fun Modifier.materialConnectionShape(
     state: ConnectionState,
     pressed: Boolean,
     color: () -> Color
@@ -134,7 +134,7 @@ private fun materialConnectionShape(
         animateFloatAsState(if (pressed) 1f else 0f, label = "Accessory press")
     }
 
-    return Modifier.drawWithCache {
+    return drawWithCache {
         val step = progress.value.coerceIn(0f, shapes.size.toFloat())
         val index = step.toInt().coerceAtMost(shapes.lastIndex)
         val path = shapes[index].toPath(progress = step - index)

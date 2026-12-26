@@ -12,6 +12,7 @@
     <string name="battery">Batería</string>
     <plurals name="debug_hidden">
         <item quantity="one">Contenido oculto · %1$d byte</item>
+        <item quantity="many">Contenido oculto · %1$d bytes</item>
         <item quantity="other">Contenido oculto · %1$d bytes</item>
     </plurals>
 </resources>
