@@ -4,4 +4,6 @@
     <string name="clear_text">텍스트 지우기</string>
     <string name="scene_close">닫기</string>
     <string name="scene_off">끔</string>
+    <string name="delay_milliseconds">%1$d밀리초</string>
+    <string name="threshold_bpm">분당 %1$d회</string>
 </resources>

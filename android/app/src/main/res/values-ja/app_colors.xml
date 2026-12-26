@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">柔らかな色調</string>
+    <string name="palette_neutral">ニュートラル</string>
+    <string name="palette_vibrant">鮮やか</string>
+    <string name="palette_expressive">エクスプレッシブ</string>
+    <string name="palette_rainbow">レインボー</string>
+    <string name="palette_fruit">フルーツサラダ</string>
+    <string name="palette_mono">モノクロ</string>
+    <string name="palette_fidelity">原色に忠実</string>
+    <string name="palette_content">コンテンツ</string>
+    <string name="seed_hex">ベースカラー</string>
+    <string name="seed_hex_hint">#007AFF のような6桁のカラーコードを入力してください。</string>
+    <string name="app_color">アプリの色</string>
+    <string name="wallpaper">壁紙</string>
+    <string name="black_background">黒い背景</string>
+    <string name="palette_style">パレットのスタイル</string>
+    <string name="hue">色相</string>
+    <string name="saturation">彩度</string>
+    <string name="lightness">明度</string>
+    <string name="contrast">コントラスト</string>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">М’які тони</string>
+    <string name="palette_neutral">Нейтральна</string>
+    <string name="palette_vibrant">Яскрава</string>
+    <string name="palette_expressive">Виразна</string>
+    <string name="palette_rainbow">Веселкова</string>
+    <string name="palette_fruit">Фруктова</string>
+    <string name="palette_mono">Монохромна</string>
+    <string name="palette_fidelity">Точний колір</string>
+    <string name="palette_content">Вміст</string>
+    <string name="seed_hex">Основний колір</string>
+    <string name="seed_hex_hint">Введіть шестизначний код кольору, наприклад #007AFF.</string>
+    <string name="app_color">Колір застосунку</string>
+    <string name="wallpaper">Шпалери</string>
+    <string name="black_background">Чорне тло</string>
+    <string name="palette_style">Стиль палітри</string>
+    <string name="hue">Відтінок</string>
+    <string name="saturation">Насиченість</string>
+    <string name="lightness">Світлота</string>
+    <string name="contrast">Контраст</string>
+</resources>

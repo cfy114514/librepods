@@ -153,4 +153,6 @@
     <string name="prox_call_warning">這可能會中斷其他裝置上的通話或響鈴。</string>
     <string name="conversation_only_both">僅在雙耳佩戴時生效</string>
     <string name="conversation_only_both_description">只戴一隻耳機時，說話不會讓 LibrePods 暫停音樂或調低音量。</string>
+    <string name="delay_milliseconds">%1$d 毫秒</string>
+    <string name="threshold_bpm">每分鐘 %1$d 次</string>
 </resources>

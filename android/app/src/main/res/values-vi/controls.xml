@@ -2,4 +2,6 @@
     <string name="conversation_only_both">Chỉ khi đeo cả hai tai nghe</string>
     <string name="conversation_only_both_description">Khi bạn đeo một bên tai nghe, LibrePods sẽ không tạm dừng nhạc hoặc giảm âm lượng khi bạn nói.</string>
     <string name="clear_text">Xóa văn bản</string>
+    <string name="delay_milliseconds">%1$d ms</string>
+    <string name="threshold_bpm">%1$d nhịp/phút</string>
 </resources>

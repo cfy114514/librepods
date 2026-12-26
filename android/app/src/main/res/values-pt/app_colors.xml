@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">Tons suaves</string>
+    <string name="palette_neutral">Neutra</string>
+    <string name="palette_vibrant">Vibrante</string>
+    <string name="palette_expressive">Expressiva</string>
+    <string name="palette_rainbow">Arco-íris</string>
+    <string name="palette_fruit">Frutas</string>
+    <string name="palette_mono">Monocromática</string>
+    <string name="palette_fidelity">Fiel à origem</string>
+    <string name="palette_content">Conteúdo</string>
+    <string name="seed_hex">Cor base</string>
+    <string name="seed_hex_hint">Digite um código de cor com seis dígitos, como #007AFF.</string>
+    <string name="app_color">Cor do aplicativo</string>
+    <string name="wallpaper">Papel de parede</string>
+    <string name="black_background">Fundo preto</string>
+    <string name="palette_style">Estilo de paleta</string>
+    <string name="hue">Matiz</string>
+    <string name="saturation">Saturação</string>
+    <string name="lightness">Luminosidade</string>
+    <string name="contrast">Contraste</string>
+</resources>

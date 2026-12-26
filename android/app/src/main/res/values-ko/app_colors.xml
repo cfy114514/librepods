@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">부드러운 색조</string>
+    <string name="palette_neutral">중성</string>
+    <string name="palette_vibrant">선명하게</string>
+    <string name="palette_expressive">풍부하게</string>
+    <string name="palette_rainbow">무지개</string>
+    <string name="palette_fruit">과일 샐러드</string>
+    <string name="palette_mono">단색</string>
+    <string name="palette_fidelity">원본에 가깝게</string>
+    <string name="palette_content">콘텐츠</string>
+    <string name="seed_hex">기본 색상</string>
+    <string name="seed_hex_hint">#007AFF와 같은 6자리 색상 코드를 입력하세요.</string>
+    <string name="app_color">앱 색상</string>
+    <string name="wallpaper">배경화면</string>
+    <string name="black_background">검은색 배경</string>
+    <string name="palette_style">팔레트 스타일</string>
+    <string name="hue">색조</string>
+    <string name="saturation">채도</string>
+    <string name="lightness">명도</string>
+    <string name="contrast">대비</string>
+</resources>

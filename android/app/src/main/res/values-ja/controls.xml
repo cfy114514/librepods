@@ -4,4 +4,6 @@
     <string name="clear_text">テキストを消去</string>
     <string name="scene_close">閉じる</string>
     <string name="scene_off">オフ</string>
+    <string name="delay_milliseconds">%1$d ミリ秒</string>
+    <string name="threshold_bpm">毎分 %1$d 拍</string>
 </resources>

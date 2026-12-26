@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">Yumuşak tonlar</string>
+    <string name="palette_neutral">Nötr</string>
+    <string name="palette_vibrant">Canlı</string>
+    <string name="palette_expressive">Etkileyici</string>
+    <string name="palette_rainbow">Gökkuşağı</string>
+    <string name="palette_fruit">Meyve salatası</string>
+    <string name="palette_mono">Tek renk</string>
+    <string name="palette_fidelity">Aslına sadık</string>
+    <string name="palette_content">İçerik</string>
+    <string name="seed_hex">Temel renk</string>
+    <string name="seed_hex_hint">#007AFF gibi altı basamaklı bir renk kodu girin.</string>
+    <string name="app_color">Uygulama rengi</string>
+    <string name="wallpaper">Duvar kâğıdı</string>
+    <string name="black_background">Siyah arka plan</string>
+    <string name="palette_style">Palet stili</string>
+    <string name="hue">Renk tonu</string>
+    <string name="saturation">Doygunluk</string>
+    <string name="lightness">Açıklık</string>
+    <string name="contrast">Kontrast</string>
+</resources>

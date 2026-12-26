@@ -1,7 +1,5 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
-import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -31,12 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
@@ -44,27 +38,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.components.primitives.rememberPreferenceEdit
 import me.kavishdevar.librepods.presentation.design.LocalDesign
+import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HeartRateRoute(
@@ -81,7 +75,8 @@ fun HeartRateRoute(
         stopHr = viewModel::stopHr,
         history = history,
         clearHistory = viewModel::clearHeartRateHistory,
-        updateSettings = viewModel::updateSettings
+        updateSettings = viewModel::updateSettings,
+        editOwner = viewModel
     )
 }
 
@@ -94,6 +89,7 @@ fun HeartRateScreen(
     history: List<HeartRateSample>?,
     clearHistory: suspend () -> Unit,
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
+    editOwner: Any = Unit,
 ) {
     val design = LocalDesign.current
 
@@ -328,25 +324,17 @@ fun HeartRateScreen(
                 )
             }
 
-            val sliderValue = remember { mutableFloatStateOf(settings.hrmAlertThreshold.coerceIn(120, 200).toFloat()) }
-
-            LaunchedEffect(sliderValue) {
-                snapshotFlow { sliderValue.floatValue }
-                    .drop(1)
-                    .debounce(250.milliseconds)
-                    .collect { value ->
-                        updateSettings {
-                            it.copy(hrmAlertThreshold = value.toInt())
-                        }
-                    }
+            val threshold = rememberPreferenceEdit(
+                settings.hrmAlertThreshold.coerceIn(120, 200), delayMs = 250, owner = editOwner
+            ) { bpm ->
+                updateSettings { it.copy(hrmAlertThreshold = bpm) }
             }
-
             StyledSlider(
                 label = stringResource(R.string.heart_rate_alert_threshold),
-                value = sliderValue.floatValue,
-                onValueChange = { sliderValue.floatValue = it },
+                value = threshold.value.toFloat(),
+                onValueChange = { if (it.isFinite()) threshold.change(it.roundToInt().coerceIn(120, 200)) },
                 valueRange = 120f..200f,
-                description = "${sliderValue.floatValue.roundToInt()} bpm",
+                description = stringResource(R.string.threshold_bpm, threshold.value),
                 independent = true
             )
 

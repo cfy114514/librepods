@@ -1,0 +1,21 @@
+<resources>
+    <string name="palette_tonal">Tông dịu</string>
+    <string name="palette_neutral">Trung tính</string>
+    <string name="palette_vibrant">Rực rỡ</string>
+    <string name="palette_expressive">Biểu cảm</string>
+    <string name="palette_rainbow">Cầu vồng</string>
+    <string name="palette_fruit">Trái cây</string>
+    <string name="palette_mono">Đơn sắc</string>
+    <string name="palette_fidelity">Trung thực</string>
+    <string name="palette_content">Nội dung</string>
+    <string name="seed_hex">Màu cơ sở</string>
+    <string name="seed_hex_hint">Nhập mã màu gồm sáu ký tự, ví dụ #007AFF.</string>
+    <string name="app_color">Màu ứng dụng</string>
+    <string name="wallpaper">Hình nền</string>
+    <string name="black_background">Nền đen</string>
+    <string name="palette_style">Kiểu bảng màu</string>
+    <string name="hue">Sắc độ</string>
+    <string name="saturation">Độ bão hòa</string>
+    <string name="lightness">Độ sáng</string>
+    <string name="contrast">Độ tương phản</string>
+</resources>

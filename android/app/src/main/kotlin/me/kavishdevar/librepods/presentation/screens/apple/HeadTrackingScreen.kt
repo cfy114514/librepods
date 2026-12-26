@@ -18,14 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import me.kavishdevar.librepods.core.devices.ConnectionState
-import me.kavishdevar.librepods.core.utils.PostureHint
-import me.kavishdevar.librepods.core.utils.PostureTracker
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -54,23 +46,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.utils.PostureHint
+import me.kavishdevar.librepods.core.utils.PostureTracker
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
@@ -78,11 +74,13 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledIconBut
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
+import me.kavishdevar.librepods.presentation.components.primitives.rememberPreferenceEdit
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.icons.MaterialIcons
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -315,23 +313,14 @@ fun HeadTrackingScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                val sliderValue = remember {
-                    mutableFloatStateOf(settings.headTrackingInterval.inWholeMilliseconds.toFloat())
-                }
-
-                LaunchedEffect(sliderValue) {
-                    snapshotFlow { sliderValue.floatValue }
-                        .drop(1)
-                        .debounce(100.milliseconds)
-                        .collect { value ->
-                            viewModel.setHeadTrackingInterval(value.toInt().milliseconds)
-                        }
-                }
-
+                val interval = rememberPreferenceEdit(
+                    settings.headTrackingInterval.inWholeMilliseconds.coerceIn(10L, 200L).toInt(),
+                    delayMs = 100, owner = viewModel.takeIf { uiState.isPremium }
+                ) { viewModel.setHeadTrackingInterval(it.milliseconds) }
                 StyledSlider(
-                    label = stringResource(R.string.motion_interval, sliderValue.floatValue.toInt()),
-                    value = sliderValue.floatValue,
-                    onValueChange = { sliderValue.floatValue = it },
+                    label = stringResource(R.string.motion_interval, interval.value),
+                    value = interval.value.toFloat(),
+                    onValueChange = { if (it.isFinite()) interval.change(it.roundToInt().coerceIn(10, 200)) },
                     valueRange = 10f..200f,
                     snapPoints = listOf(40f),
                     independent = true,

@@ -2,4 +2,6 @@
     <string name="conversation_only_both">Лише з обома навушниками</string>
     <string name="conversation_only_both_description">Якщо ви носите один навушник, LibrePods не призупиняє музику й не зменшує гучність, коли ви говорите.</string>
     <string name="clear_text">Очистити текст</string>
+    <string name="delay_milliseconds">%1$d мс</string>
+    <string name="threshold_bpm">%1$d уд/хв</string>
 </resources>

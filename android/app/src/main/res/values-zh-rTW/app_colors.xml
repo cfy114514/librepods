@@ -1,0 +1,13 @@
+<resources>
+    <string name="palette_tonal">柔和色調</string>
+    <string name="palette_neutral">中性</string>
+    <string name="palette_vibrant">鮮豔</string>
+    <string name="palette_expressive">活潑</string>
+    <string name="palette_rainbow">彩虹</string>
+    <string name="palette_fruit">繽紛果色</string>
+    <string name="palette_mono">單色</string>
+    <string name="palette_fidelity">忠實原色</string>
+    <string name="palette_content">內容取色</string>
+    <string name="seed_hex">基礎色</string>
+    <string name="seed_hex_hint">請輸入六位色碼，例如 #007AFF。</string>
+</resources>

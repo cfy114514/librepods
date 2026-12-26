@@ -1,0 +1,13 @@
+<resources>
+    <string name="palette_tonal">Tonal spot</string>
+    <string name="palette_neutral">Neutral</string>
+    <string name="palette_vibrant">Vibrant</string>
+    <string name="palette_expressive">Expressive</string>
+    <string name="palette_rainbow">Rainbow</string>
+    <string name="palette_fruit">Fruit salad</string>
+    <string name="palette_mono">Monochrome</string>
+    <string name="palette_fidelity">Fidelity</string>
+    <string name="palette_content">Content</string>
+    <string name="seed_hex">Base color</string>
+    <string name="seed_hex_hint">Enter a six-digit color such as #007AFF.</string>
+</resources>
