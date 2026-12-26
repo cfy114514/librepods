@@ -1,20 +1,13 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,12 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,10 +46,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.Battery
@@ -64,9 +56,8 @@ import me.kavishdevar.librepods.data.app.resolve
 import me.kavishdevar.librepods.presentation.components.apple.BatteryView
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
-import kotlin.math.roundToInt
+import me.kavishdevar.librepods.presentation.icons.LocalIcons
 
 @Composable
 fun ProximityCardContent(
@@ -80,22 +71,16 @@ fun ProximityCardContent(
     modifier: Modifier = Modifier,
     airPodsConnected: Boolean = false
 ) {
-    val visibilityState = remember {
-        MutableTransitionState(false)
+    val drag = key(name, spec) { rememberCardDrag() }
+    val scroll = key(name, spec) { rememberScrollState() }
+    val visible = cardState == ProximityCardState.VISIBLE && !drag.dismissed
+    val visibilityState = remember { MutableTransitionState(false) }
+    LaunchedEffect(visible) { visibilityState.targetState = visible }
+    // All exit paths share one transition. Replacing a pair cancels an in-flight close.
+    LaunchedEffect(visible, visibilityState.isIdle, visibilityState.currentState) {
+        if (!visible && visibilityState.isIdle && !visibilityState.currentState) onClosed()
     }
-
-    LaunchedEffect(cardState) {
-        visibilityState.targetState = cardState == ProximityCardState.VISIBLE
-    }
-
-    LaunchedEffect(cardState, visibilityState.isIdle, visibilityState.currentState) {
-        if (cardState == ProximityCardState.CLOSED && visibilityState.isIdle && !visibilityState.currentState) {
-            onClosed()
-        }
-    }
-
-    val coroutineScope = rememberCoroutineScope()
-    val offsetY = remember { Animatable(0f) }
+    val connect = { if (visible && !drag.dismissed) onConnect() }
 
     val material = settings.useMaterialStyle
     val accessibility = LocalAccessibilitySettings.current
@@ -105,13 +90,6 @@ fun ProximityCardContent(
     val darkTheme = baseColor.luminance() < 0.5f
     // Pick the higher-contrast foreground for custom colors as well as themed cards.
     val textColor = if (baseColor.luminance() < 0.179f) Color.White else Color.Black
-
-    val draggableState = rememberDraggableState { delta ->
-        coroutineScope.launch {
-            val newOffset = (offsetY.value + delta).coerceAtLeast(0f)
-            offsetY.snapTo(newOffset)
-        }
-    }
 
     val density = LocalDensity.current
 
@@ -144,27 +122,7 @@ fun ProximityCardContent(
                     .width(widthDp)
                     // In Material mode the configured height is a minimum. Let large text grow.
                     .then(if (material) Modifier.heightIn(min = materialHeight) else Modifier.height(heightDp))
-                    .offset { IntOffset(0, offsetY.value.roundToInt()) }
-                    .draggable(
-                        orientation = Orientation.Vertical,
-                        state = draggableState,
-                        onDragStopped = { velocity ->
-                            coroutineScope.launch {
-                                if (offsetY.value > 120f || velocity > 1000f) {
-                                    offsetY.animateTo(600f, tween(150))
-                                    onClosed()
-                                } else {
-                                    offsetY.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    )
+                    .pullToDismiss(drag, scroll)
                     .clip(shape)
                     .background(backgroundColor)
                     .then(
@@ -183,20 +141,15 @@ fun ProximityCardContent(
                 if (material) {
                     MaterialProximitySummary(
                         name, spec, batteries, airPodsConnected,
-                        showClose = settings.showCloseButton, onClose = onClosed,
-                        showConnect = showConnect, onConnect = onConnect
+                        showClose = settings.showCloseButton, onClose = drag::dismiss,
+                        showConnect = showConnect, onConnect = connect, scroll = scroll
                     )
                     return@Surface
                 }
                 AppleProximitySummary(
-                    name, spec, batteries, textColor, darkTheme, showConnect, onConnect,
+                    name, spec, batteries, textColor, darkTheme, showConnect, connect,
                     showVideo = settings.useVideo, showClose = settings.showCloseButton,
-                    onClose = {
-                        coroutineScope.launch {
-                            offsetY.animateTo(settings.height, tween(150))
-                            onClosed()
-                        }
-                    }
+                    onClose = drag::dismiss, scroll = scroll
                 )
             }
         }
@@ -214,9 +167,9 @@ private fun AppleProximitySummary(
     onConnect: () -> Unit,
     showVideo: Boolean,
     showClose: Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    scroll: ScrollState
 ) {
-    val scroll = rememberScrollState()
     val videoResId = spec.videoResId
     var videoUnavailable by remember(name, videoResId, darkTheme, showVideo) { mutableStateOf(false) }
     val density = LocalDensity.current

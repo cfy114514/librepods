@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.overlays
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -112,12 +112,11 @@ internal fun RowScope.MaterialIslandSummary(
 @Composable
 internal fun MaterialProximitySummary(
     name: String, spec: AirPodsSpec, batteries: Set<Battery>, connected: Boolean,
-    showClose: Boolean, onClose: () -> Unit, showConnect: Boolean, onConnect: () -> Unit
+    showClose: Boolean, onClose: () -> Unit, showConnect: Boolean, onConnect: () -> Unit,
+    scroll: ScrollState
 ) {
     val readings = BatteryDisplay(batteries, groupBuds = false, spec)
     val iconName = spec.genericIconName.takeIf { spec.components.isNotEmpty() || readings.isHeadset }
-    val scroll = rememberScrollState()
-    // Leave drag-to-dismiss in charge when the whole card is visible.
     Column(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
