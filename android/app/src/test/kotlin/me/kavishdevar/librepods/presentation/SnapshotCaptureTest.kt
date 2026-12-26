@@ -50,4 +50,13 @@ class SnapshotCaptureTest {
         assertEquals(2, attempts.size)
         assertTrue(attempts.all { it.isRecycled })
     }
+
+    @Test fun anIndependentRedrawMustAlsoContainVisibleDetail() {
+        val retry = frame()
+        val error = assertThrows(IllegalStateException::class.java) {
+            renderedSnapshot("missing", redraw = { retry }) { frame() }
+        }
+        assertTrue(error.message.orEmpty().contains("missing"))
+        assertTrue(retry.isRecycled)
+    }
 }

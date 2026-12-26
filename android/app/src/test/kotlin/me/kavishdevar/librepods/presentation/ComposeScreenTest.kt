@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -11,6 +12,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -75,7 +78,10 @@ abstract class ComposeScreenTest {
 
 internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
     val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
-    val bitmap = renderedSnapshot(name) { captureToImage().asAndroidBitmap() }
+    val bitmap = renderedSnapshot(name, redraw = {
+        println("Drawing the window directly after two empty captures of $name on SDK ${Build.VERSION.SDK_INT}")
+        drawWindowRegion()
+    }) { captureToImage().asAndroidBitmap() }
     try {
         val file = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
         file.parentFile?.mkdirs()
@@ -85,11 +91,35 @@ internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
     }
 }
 
-/** PixelCopy can see the empty window just before the first draw, even after semantics settle. */
-internal fun renderedSnapshot(name: String, capture: () -> Bitmap): Bitmap {
-    repeat(2) { attempt ->
+/** Draw the same cropped region of this window, including a dialog's own decor if present.
+ * Robolectric's API 37 hardware renderer can return an empty PixelCopy twice in a row.
+ * Do not switch the global PixelCopy mode or advance the screen's animations to work around it. */
+internal fun SemanticsNodeInteraction.drawWindowRegion(): Bitmap {
+    val node = fetchSemanticsNode()
+    val decor = (node.root as ViewRootForTest).view.rootView
+    val bounds = node.boundsInWindow
+    val origin = IntArray(2).also { decor.getLocationInWindow(it) }
+    val frame = Bitmap.createBitmap(
+        bounds.width.roundToInt(), bounds.height.roundToInt(), Bitmap.Config.ARGB_8888
+    )
+    val canvas = Canvas(frame)
+    try {
+        canvas.translate(origin[0] - bounds.left, origin[1] - bounds.top)
+        decor.draw(canvas)
+        return frame
+    } catch (failure: Throwable) {
+        frame.recycle()
+        throw failure
+    } finally {
+        canvas.setBitmap(null)
+    }
+}
+
+/** Never publish an all-one-color screenshot, even if the semantics checks passed. */
+internal fun renderedSnapshot(name: String, redraw: (() -> Bitmap)? = null, capture: () -> Bitmap): Bitmap {
+    repeat(if (redraw == null) 2 else 3) { attempt ->
         if (attempt > 0) shadowOf(Looper.getMainLooper()).idleFor(32, TimeUnit.MILLISECONDS)
-        val frame = capture()
+        val frame = if (attempt == 2) checkNotNull(redraw)() else capture()
         // Read a row at a time. Most screens have detail near the top.
         val row = IntArray(frame.width)
         val background = frame.getPixel(0, 0)
