@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation
 
 import android.bluetooth.BluetoothManager
 import androidx.compose.runtime.Composable
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -54,13 +55,16 @@ internal fun testAppleSettings(
     device: AppleDevice,
     navigateBack: (() -> Unit)? = null,
     rename: () -> Unit = {},
+    session: Long? = device.aacp.sessionId,
+    writeInt: ((ControlCommandIdentifier, Int) -> Unit)? = null,
     onWrite: () -> Unit
 ) {
     AppleSettingsScreen(
         uiState = state,
         controls = device.aacp,
+        controlSession = session,
         applyScene = { onWrite() },
-        setControlCommandInt = { _, _ -> onWrite() },
+        setControlCommandInt = writeInt ?: { _, _ -> onWrite() },
         setControlCommandBoolean = { _, _ -> onWrite() },
         updateSettings = { onWrite() },
         disconnect = { onWrite() },

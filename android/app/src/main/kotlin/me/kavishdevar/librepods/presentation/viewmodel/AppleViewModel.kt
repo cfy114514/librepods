@@ -69,6 +69,7 @@ class AppleViewModel(
     val events = device.events
 
     val connection get() = device.connectionState
+    val connectionNumber get() = device.connectionNumber
     private fun vendorEnabled() = runCatching {
         XposedRemotePrefProvider.create().getBoolean("vendor_id_hook", false)
     }.getOrDefault(false)

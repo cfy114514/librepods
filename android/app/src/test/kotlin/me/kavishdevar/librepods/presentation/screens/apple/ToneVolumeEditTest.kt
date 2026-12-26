@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ToneVolumeEditTest {
     private val writes = mutableListOf<ByteArray>()
-    private fun editor(initial: Int?) = ToneVolumeEdit(initial) { writes.add(it) }
+    private fun editor(initial: Int?) = AccessoryLevelEdit.tone(initial) { writes.add(it) }
 
     @Test fun openingWithFallbackThenReceivingReportsIsReadOnly() {
         val tone = editor(null)
@@ -62,5 +62,16 @@ class ToneVolumeEditTest {
         tone.change(120f)
         tone.flush()
         assertEquals(listOf(15, 100), writes.map { it.first().toInt() })
+    }
+
+    @Test fun aLowReportIsDisplayedAtTheMinimumWithoutOverwritingIt() {
+        for (level in 0..15) {
+            val tone = editor(level)
+            assertEquals(15f, tone.value, 0f)
+            tone.report(0)
+            assertEquals(15f, tone.value, 0f)
+            tone.flush()
+        }
+        assertTrue(writes.isEmpty())
     }
 }

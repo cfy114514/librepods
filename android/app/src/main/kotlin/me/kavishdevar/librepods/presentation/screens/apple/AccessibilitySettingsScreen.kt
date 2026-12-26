@@ -30,26 +30,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.BaseCapability
-import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
@@ -59,34 +51,6 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
-
-/** Only a slider gesture can stage a write. An incoming report can race the debounce. */
-internal class ToneVolumeEdit(initial: Int?, private val submit: (ByteArray) -> Unit) {
-    private var baseline = initial?.coerceIn(15, 100)
-    var pending by mutableStateOf<Int?>(null)
-        private set
-    var value by mutableFloatStateOf((baseline ?: 75).toFloat())
-        private set
-
-    fun report(level: Int?) {
-        baseline = level?.coerceIn(15, 100)
-        if (pending == null) value = (baseline ?: 75).toFloat()
-    }
-
-    fun change(level: Float) {
-        if (!level.isFinite()) return
-        value = level.coerceIn(15f, 100f)
-        pending = value.toInt().takeUnless { it == baseline }
-    }
-
-    fun flush() {
-        val requested = pending ?: return
-        pending = null
-        if (requested == baseline) return
-        baseline = requested
-        submit(byteArrayOf(requested.toByte(), 0x50))
-    }
-}
 
 @Composable
 fun AccessibilitySettingsScreen(
@@ -281,42 +245,28 @@ fun AccessibilitySettingsScreen(
                 )
             }
 
-            val connection by viewModel.connection.collectAsState()
-            val canEditTone = uiState.isPremium && connection == ConnectionState.CONNECTED
-            val controls = viewModel.controls
-            val session = controls.sessionId
+            val owner = viewModel.currentControlSession()?.takeIf { uiState.isPremium }
             val toneId = ControlCommandIdentifier.CHIME_VOLUME
             val reportedTone = state.controlStates[toneId]?.firstOrNull()?.toInt()
-            val tone = remember(controls, session, canEditTone) {
-                ToneVolumeEdit(reportedTone) { bytes ->
-                    controls.queueControl(toneId, bytes, session) {
+            val tone = rememberLevelEdit(owner, reportedTone) {
+                AccessoryLevelEdit.tone(reportedTone) { bytes ->
+                    if (owner != null) viewModel.controls.queueControl(toneId, bytes, owner) {
                         viewModel.billingManager.provider.isPremium.value
                     }
                 }
-            }
-            LaunchedEffect(tone, reportedTone) { tone.report(reportedTone) }
-            LaunchedEffect(tone, tone.pending) {
-                if (tone.pending == null) return@LaunchedEffect
-                delay(100)
-                tone.flush()
-            }
-            DisposableEffect(tone) {
-                // Leaving quickly must not cancel the final gesture. The queue verifies the
-                // original connection and entitlement before writing to the accessory.
-                onDispose { tone.flush() }
             }
 
             StyledSlider(
                 label = stringResource(R.string.tone_volume),
                 description = if (tone.value > 80f) stringResource(R.string.tone_volume_above_recommended_description) else stringResource(R.string.tone_volume_description),
                 value = tone.value,
-                onValueChange = { if (canEditTone) tone.change(it) },
+                onValueChange = { if (owner != null) tone.change(it) },
                 valueRange = 15f..100f,
                 snapPoints = listOf(80f),
                 startImageVector = LocalIcons.current.SpeakerMin,
                 endImageVector = LocalIcons.current.SpeakerMax,
                 independent = true,
-                enabled = canEditTone
+                enabled = owner != null
             )
 
             if (AirPodsSpecs.getSpec(metadata.model).baseCapabilities.contains(BaseCapability.SWIPE_FOR_VOLUME)) {

@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
@@ -128,13 +125,22 @@ fun AppleSettingsRoute(
     navigateToProxConnectSettings: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val session = viewModel.currentControlSession()
 
     AppleSettingsScreen(
         uiState = uiState,
         controls = viewModel.controls,
         applyScene = { id -> viewModel.controls.applyScene(id) { viewModel.billingManager.provider.isPremium.value } },
 
-        setControlCommandInt = { id, value -> viewModel.setControlCommand(id, value) },
+        controlSession = session,
+        setControlCommandInt = { id, value ->
+            if (session != null) viewModel.controls.queueControl(id, byteArrayOf(value.toByte()), session)
+        },
+        setAdaptiveLevel = { owner, level ->
+            viewModel.controls.queueControl(ControlCommandIdentifier.AUTO_ANC_STRENGTH, byteArrayOf(level.toByte()), owner) {
+                viewModel.billingManager.provider.isPremium.value
+            }
+        },
         setControlCommandBoolean = { id, value -> viewModel.setControlCommand(id, value) },
 //            setControlCommandByte = { id, value -> viewModel.setControlCommand(id, value) },
 //            setControlCommandValue = { id, value -> viewModel.setControlCommand(id, value) },
@@ -181,6 +187,10 @@ fun AppleSettingsScreen(
     applyScene: (me.kavishdevar.librepods.data.ScenePresetId) -> Unit = {},
 
     setControlCommandInt: (ControlCommandIdentifier, Int) -> Unit,
+    controlSession: Long? = controls?.sessionId,
+    setAdaptiveLevel: (Long, Int) -> Unit = { _, level ->
+        setControlCommandInt(ControlCommandIdentifier.AUTO_ANC_STRENGTH, level)
+    },
     setControlCommandBoolean: (ControlCommandIdentifier, Boolean) -> Unit,
 //        setControlCommandByte: (ControlCommandIdentifier, Byte) -> Unit,
 //        setControlCommandValue: (ControlCommandIdentifier, ByteArray) -> Unit,
@@ -360,8 +370,10 @@ fun AppleSettingsScreen(
 
                 if (baseCapabilities.contains(BaseCapability.ADAPTIVE_AUDIO)) {
                     item(key = "adaptive_strength") {
+                        val active = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]
+                            ?.firstOrNull()?.toInt() == 4 && design.system == DesignSystem.Material
                         AnimatedVisibility(
-                            visible = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() == 4 && design.system == DesignSystem.Material,
+                            visible = active,
                             enter = remember {
                                 fadeIn() + slideInVertically()
                             },
@@ -370,28 +382,24 @@ fun AppleSettingsScreen(
                             }
                         ) {
                             val reported = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]
-                                ?.firstOrNull()?.toInt()?.coerceIn(0, 100) ?: 50
-                            var edited by remember(controls) { mutableStateOf<Int?>(null) }
-                            LaunchedEffect(edited, uiState.isPremium) {
-                                val desired = edited ?: return@LaunchedEffect
-                                if (uiState.isPremium && desired != reported) {
-                                    delay(100.milliseconds)
-                                    setControlCommandInt(ControlCommandIdentifier.AUTO_ANC_STRENGTH, desired)
-                                    delay(750.milliseconds)
+                                ?.firstOrNull()?.toInt()
+                            val owner = controlSession?.takeIf { uiState.isPremium && active }
+                            val strength = rememberLevelEdit(owner, reported) {
+                                AccessoryLevelEdit.adaptive(reported) { level ->
+                                    if (owner != null) setAdaptiveLevel(owner, level)
                                 }
-                                edited = null
                             }
 
                             StyledSlider(
-                                value = (100 - (edited ?: reported)).toFloat(),
-                                onValueChange = { edited = (100 - it.toInt()).coerceIn(0, 100) },
+                                value = 100f - strength.value,
+                                onValueChange = { if (owner != null) strength.change(100f - it) },
                                 valueRange = 0f..100f,
                                 snapPoints = listOf(0f, 50f, 100f),
                                 startImageVector = LocalIcons.current.SpeakerMin,
                                 endImageVector = LocalIcons.current.SpeakerMax,
                                 independent = true,
                                 description = stringResource(R.string.adaptive_audio_description),
-                                enabled = uiState.isPremium
+                                enabled = owner != null
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
