@@ -1,0 +1,23 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout
+        android:id="@+id/case_battery_widget_container"
+        style="@style/WidgetCell">
+        <ImageView
+            android:id="@+id/case_widget_ring"
+            style="@style/WidgetMaterialGauge" />
+        <TextView
+            android:id="@+id/case_battery_widget"
+            style="@style/WidgetLabel.Material" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/phone_battery_widget_container"
+        style="@style/WidgetCell"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/phone_widget_ring"
+            style="@style/WidgetMaterialGauge" />
+        <TextView
+            android:id="@+id/phone_battery_widget"
+            style="@style/WidgetLabel.Material" />
+    </LinearLayout>
+</merge>

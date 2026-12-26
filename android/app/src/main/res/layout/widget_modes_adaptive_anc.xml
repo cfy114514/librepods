@@ -1,0 +1,26 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout
+        android:id="@+id/widget_adaptive_button"
+        style="@style/WidgetCell.Mode">
+        <ImageView
+            android:id="@+id/widget_adaptive_icon"
+            style="@style/WidgetModeIcon"
+            android:src="@drawable/ic_adaptive" />
+        <TextView
+            android:id="@+id/widget_adaptive_label"
+            style="@style/WidgetLabel.Mode"
+            android:text="@string/adaptive" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_anc_button"
+        style="@style/WidgetCell.Mode">
+        <ImageView
+            android:id="@+id/widget_anc_icon"
+            style="@style/WidgetModeIcon"
+            android:src="@drawable/ic_noise_cancellation" />
+        <TextView
+            android:id="@+id/widget_anc_label"
+            style="@style/WidgetLabel.Mode"
+            android:text="@string/widget_anc" />
+    </LinearLayout>
+</merge>

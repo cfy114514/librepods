@@ -1,0 +1,26 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout
+        android:id="@+id/widget_off_button"
+        style="@style/WidgetCell.Mode">
+        <ImageView
+            android:id="@+id/widget_off_icon"
+            style="@style/WidgetModeIcon"
+            android:src="@drawable/ic_listening_off" />
+        <TextView
+            android:id="@+id/widget_off_label"
+            style="@style/WidgetLabel.Mode"
+            android:text="@string/off" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_transparency_button"
+        style="@style/WidgetCell.Mode">
+        <ImageView
+            android:id="@+id/widget_transparency_icon"
+            style="@style/WidgetModeIcon"
+            android:src="@drawable/ic_transparency" />
+        <TextView
+            android:id="@+id/widget_transparency_label"
+            style="@style/WidgetLabel.Mode"
+            android:text="@string/transparency" />
+    </LinearLayout>
+</merge>

@@ -118,7 +118,7 @@ class MaterialWidgetTest {
         val bitmap = Bitmap.createBitmap(width, height * 2 + gap, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         for (widget in widgets) {
-            val root = render(widget)
+            val root = render(widget.forHost(context, 304, 82))
             root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             root.layout(0, 0, width, height)

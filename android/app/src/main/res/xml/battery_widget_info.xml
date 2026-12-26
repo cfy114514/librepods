@@ -8,6 +8,8 @@
     android:initialLayout="@layout/battery_widget"
     android:minWidth="180dp"
     android:minHeight="64dp"
+    android:minResizeWidth="112dp"
+    android:minResizeHeight="44dp"
     android:previewImage="@drawable/example_appwidget_preview"
     android:previewLayout="@layout/battery_widget"
     android:resizeMode="horizontal|vertical"

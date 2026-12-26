@@ -1,0 +1,35 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget"
+    android:padding="2dp"
+    android:theme="@style/Theme.LibrePods.AppWidgetContainer">
+
+    <LinearLayout
+        android:id="@+id/listening_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:orientation="vertical">
+        <LinearLayout style="@style/WidgetRow">
+            <include layout="@layout/widget_modes_off_transparency" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetRow">
+            <include layout="@layout/widget_modes_adaptive_anc" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/listening_offline"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9dp"
+        android:autoSizeMaxTextSize="15sp"
+        android:gravity="center"
+        android:maxLines="2"
+        android:padding="4dp"
+        android:textColor="@color/white"
+        android:visibility="gone" />
+</FrameLayout>

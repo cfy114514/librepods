@@ -1,12 +1,10 @@
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    style="@style/Widget.LibrePods.AppWidget.Container"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
-    android:background="@drawable/bg_widget"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:theme="@style/Theme.LibrePods.AppWidgetContainer"
-    tools:ignore="ContentDescription,NestedWeights">
+    android:background="@drawable/bg_widget"
+    android:padding="2dp"
+    android:theme="@style/Theme.LibrePods.AppWidgetContainer">
 
     <LinearLayout
         android:id="@+id/listening_buttons"
@@ -14,158 +12,20 @@
         android:layout_height="match_parent"
         android:baselineAligned="false"
         android:orientation="horizontal">
-
-        <LinearLayout
-            android:id="@+id/widget_off_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="4dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/shape_widget_button_start"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="2dp">
-
-            <ImageView
-                android:id="@+id/widget_off_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_listening_off"
-                android:tint="@color/white" />
-
-            <TextView
-                android:id="@+id/widget_off_label"
-                android:layout_width="match_parent"
-                android:layout_height="18dp"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:text="@string/off"
-                android:textColor="@color/white"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp"
-                android:autoSizeMaxTextSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_transparency_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="4dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/shape_widget_button_middle"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="2dp">
-
-            <ImageView
-                android:id="@+id/widget_transparency_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_transparency"
-                android:tint="@color/white" />
-
-            <TextView
-                android:id="@+id/widget_transparency_label"
-                android:layout_width="match_parent"
-                android:layout_height="18dp"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:text="@string/transparency"
-                android:textColor="@color/white"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp"
-                android:autoSizeMaxTextSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_adaptive_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="4dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/shape_widget_button_middle"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="2dp">
-
-            <ImageView
-                android:id="@+id/widget_adaptive_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_adaptive"
-                android:textSize="12sp"
-                android:tint="@color/white" />
-
-            <TextView
-                android:id="@+id/widget_adaptive_label"
-                android:layout_width="match_parent"
-                android:layout_height="18dp"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:text="@string/adaptive"
-                android:textColor="@color/white"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp"
-                android:autoSizeMaxTextSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_anc_button"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginVertical="4dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/shape_widget_button_end"
-            android:clickable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="2dp">
-
-            <ImageView
-                android:id="@+id/widget_anc_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_noise_cancellation"
-                android:tint="@color/white" />
-
-            <TextView
-                android:id="@+id/widget_anc_label"
-                android:layout_width="match_parent"
-                android:layout_height="18dp"
-                android:includeFontPadding="false"
-                android:gravity="center"
-                android:text="@string/widget_anc"
-                android:textColor="@color/white"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:autoSizeTextType="uniform"
-                android:autoSizeMinTextSize="9sp"
-                android:autoSizeMaxTextSize="12sp" />
-        </LinearLayout>
+        <include layout="@layout/widget_modes_off_transparency" />
+        <include layout="@layout/widget_modes_adaptive_anc" />
     </LinearLayout>
+
     <TextView
         android:id="@+id/listening_offline"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9dp"
+        android:autoSizeMaxTextSize="15sp"
         android:gravity="center"
-        android:padding="8dp"
+        android:maxLines="2"
+        android:padding="4dp"
         android:textColor="@color/white"
-        android:textSize="14sp"
         android:visibility="gone" />
-</RelativeLayout>
+</FrameLayout>

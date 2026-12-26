@@ -4,7 +4,7 @@
         <shape
             android:shape="ring"
             android:innerRadiusRatio="3.0"
-            android:thickness="6dp">
+            android:thicknessRatio="7.33">
             <solid android:color="#49474E" />
         </shape>
     </item>

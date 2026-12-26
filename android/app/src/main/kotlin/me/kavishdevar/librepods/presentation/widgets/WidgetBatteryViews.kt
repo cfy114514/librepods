@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.BatteryManager
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -21,17 +22,26 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private data class Slot(
-    val label: Int, val text: Int, val progress: Int, val charging: Int, val ring: Int, val icon: Int
+    val label: Int, val text: Int, val icon: Int, val ring: Int,
+    val gauge: Int, val glyph: Int, val progress: Int, val charging: Int
 )
 
-private val phoneSlot = Slot(R.string.phone, R.id.phone_battery_widget, R.id.phone_battery_progress,
-    R.id.phone_charging_icon, R.id.phone_widget_ring, R.drawable.ic_smartphone)
-private val leftSlot = Slot(R.string.left, R.id.left_battery_widget, R.id.left_battery_progress,
-    R.id.left_charging_icon, R.id.left_widget_ring, R.drawable.airpods_pro_left_notification)
-private val rightSlot = Slot(R.string.right, R.id.right_battery_widget, R.id.right_battery_progress,
-    R.id.right_charging_icon, R.id.right_widget_ring, R.drawable.airpods_pro_right_notification)
-private val caseSlot = Slot(R.string.case_alt, R.id.case_battery_widget, R.id.case_battery_progress,
-    R.id.case_charging_icon, R.id.case_widget_ring, R.drawable.airpods_pro_case_notification)
+private val phoneSlot = Slot(
+    R.string.phone, R.id.phone_battery_widget, R.drawable.ic_smartphone, R.id.phone_widget_ring,
+    R.id.phone_widget_gauge, R.id.phone_widget_icon, R.id.phone_battery_progress, R.id.phone_charging_icon
+)
+private val leftSlot = Slot(
+    R.string.left, R.id.left_battery_widget, R.drawable.airpods_pro_left_notification, R.id.left_widget_ring,
+    R.id.left_widget_gauge, R.id.left_widget_icon, R.id.left_battery_progress, R.id.left_charging_icon
+)
+private val rightSlot = Slot(
+    R.string.right, R.id.right_battery_widget, R.drawable.airpods_pro_right_notification, R.id.right_widget_ring,
+    R.id.right_widget_gauge, R.id.right_widget_icon, R.id.right_battery_progress, R.id.right_charging_icon
+)
+private val caseSlot = Slot(
+    R.string.case_alt, R.id.case_battery_widget, R.drawable.airpods_pro_case_notification, R.id.case_widget_ring,
+    R.id.case_widget_gauge, R.id.case_widget_icon, R.id.case_battery_progress, R.id.case_charging_icon
+)
 private val headsetSlot = leftSlot.copy(label = R.string.headphones, icon = R.drawable.ic_widget_headphones)
 
 internal fun phoneReading(context: Context): DisplayBattery {
@@ -41,24 +51,24 @@ internal fun phoneReading(context: Context): DisplayBattery {
     return DisplayBattery(0, level, charging)
 }
 
-/** Shared data binding keeps the two layouts consistent, including accessibility and history. */
-internal fun batteryViews(
+/** Prepare the text, time and shared bitmap once per reading, regardless of launcher size. */
+private class Reading(
     context: Context,
-    readings: List<DisplayBattery>,
-    phone: DisplayBattery?,
-    material: Boolean = BatteryWidget.materialEnabled(context)
-): RemoteViews {
-    val layout = if (material) R.layout.battery_widget_material else R.layout.battery_widget
-    val views = RemoteViews(context.packageName, layout)
-    views.setOnClickPendingIntent(R.id.battery_widget, BatteryWidget.openApp(context))
+    private val slot: Slot,
+    reading: DisplayBattery?,
+    material: Boolean
+) {
+    private val level = reading?.level?.takeIf { it in 0..100 }
+    private val historical = level != null && reading?.historical == true
+    private val charging = level != null && !historical && reading?.charging == true
+    private val value = level?.let { "$it%" } ?: "—"
+    private val text = if (historical) "$value*" else value
+    private val ring = if (material) batteryRing(context, slot.icon, level, charging, historical).asShared() else null
+    private val description: String
 
-    fun bind(slot: Slot, reading: DisplayBattery?) {
-        val level = reading?.level?.takeIf { it in 0..100 }
-        val historical = level != null && reading.historical
-        val charging = level != null && !historical && reading.charging
-        val value = level?.let { "$it%" } ?: "—"
+    init {
         val observedAt = reading?.observedAt
-        val description = when {
+        val status = when {
             level == null -> context.getString(R.string.widget_unknown)
             historical && observedAt != null -> context.getString(R.string.battery_history_reading, level,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(observedAt)))
@@ -66,30 +76,62 @@ internal fun batteryViews(
             charging -> "$value, ${context.getString(R.string.widget_charging)}"
             else -> value
         }
-        views.setContentDescription(slot.text, "${context.getString(slot.label)}, $description")
-        views.setTextViewText(slot.text, if (historical) "$value*" else value)
-        if (material) {
-            views.setImageViewBitmap(slot.ring, batteryRing(context, slot.icon, level, charging, historical))
-        } else {
-            views.setProgressBar(slot.progress, 100, level ?: 0, false)
-            views.setViewVisibility(slot.charging, if (charging) View.VISIBLE else View.GONE)
-        }
+        description = "${context.getString(slot.label)}, $status"
     }
 
+    fun bind(views: RemoteViews, diameter: Int) = with(views) {
+        setContentDescription(slot.text, description)
+        setTextViewText(slot.text, text)
+        setViewLayoutHeight(slot.text, if (diameter <= 22) 13f else 18f, TypedValue.COMPLEX_UNIT_DIP)
+        if (ring != null) {
+            square(slot.ring, diameter)
+            setImageViewBitmap(slot.ring, ring)
+        } else {
+            square(slot.gauge, diameter)
+            square(slot.glyph, diameter / 2)
+            square(slot.charging, diameter / 3)
+            setImageViewResource(slot.glyph, slot.icon)
+            setProgressBar(slot.progress, 100, level ?: 0, false)
+            setViewVisibility(slot.charging, if (charging) View.VISIBLE else View.GONE)
+        }
+    }
+}
+
+internal fun batteryViews(
+    context: Context,
+    readings: List<DisplayBattery>,
+    phone: DisplayBattery?,
+    material: Boolean = BatteryWidget.materialEnabled(context)
+): RemoteViews {
     val headset = readings.singleOrNull()?.component == DisplayBattery.HEADSET
-    val first = if (headset) headsetSlot else leftSlot
-    if (!material) views.setImageViewResource(R.id.left_widget_icon, first.icon)
-    bind(first, readings.firstOrNull())
-    for (container in listOf(R.id.right_battery_widget_container, R.id.case_battery_widget_container)) {
-        views.setViewVisibility(container, if (headset) View.GONE else View.VISIBLE)
+    val openApp = BatteryWidget.openApp(context)
+    val cells = buildList {
+        add(Reading(context, if (headset) headsetSlot else leftSlot, readings.firstOrNull(), material))
+        if (!headset) {
+            add(Reading(context, rightSlot, readings.getOrNull(1), material))
+            add(Reading(context, caseSlot, readings.getOrNull(2), material))
+        }
+        if (phone != null) add(Reading(context, phoneSlot, phone, material))
     }
-    if (!headset) {
-        bind(rightSlot, readings.getOrNull(1))
-        bind(caseSlot, readings.getOrNull(2))
+    return widgetLayouts { size ->
+        // Headphones have one battery. Never reserve a blank row for the absent case.
+        val grid = size.twoRows && !headset
+        val layout = when {
+            material && grid -> R.layout.battery_widget_material_grid
+            material -> R.layout.battery_widget_material
+            grid -> R.layout.battery_widget_grid
+            else -> R.layout.battery_widget
+        }
+        val diameter = if (headset && size.twoRows) 52 else size.gauge
+        RemoteViews(context.packageName, layout).apply {
+            setOnClickPendingIntent(R.id.battery_widget, openApp)
+            val visible = if (headset) View.GONE else View.VISIBLE
+            setViewVisibility(R.id.right_battery_widget_container, visible)
+            setViewVisibility(R.id.case_battery_widget_container, visible)
+            setViewVisibility(R.id.phone_battery_widget_container, if (phone == null) View.GONE else View.VISIBLE)
+            for (cell in cells) cell.bind(this, diameter)
+        }
     }
-    views.setViewVisibility(R.id.phone_battery_widget_container, if (phone == null) View.GONE else View.VISIBLE)
-    if (phone != null) bind(phoneSlot, phone)
-    return views
 }
 
 /** A static wave denotes charging without timers or animations in the launcher process. */

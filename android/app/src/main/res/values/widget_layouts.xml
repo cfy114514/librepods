@@ -1,0 +1,100 @@
+<resources>
+    <style name="WidgetRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:baselineAligned">false</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="WidgetCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="WidgetCell.Mode">
+        <item name="android:layout_margin">1dp</item>
+        <item name="android:background">@drawable/widget_classic_button</item>
+        <item name="android:clickable">true</item>
+        <item name="android:padding">1dp</item>
+    </style>
+
+    <style name="WidgetModeIcon">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:tint">@color/white</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="WidgetLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">18dp</item>
+        <item name="android:paddingHorizontal">1dp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">8dp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <style name="WidgetLabel.Mode">
+        <item name="android:autoSizeMaxTextSize">12sp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="WidgetLabel.Classic">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:text">—</item>
+    </style>
+
+    <style name="WidgetLabel.Material">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/widget_on_surface</item>
+    </style>
+
+    <style name="WidgetMaterialGauge">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="WidgetClassicGauge">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:importantForAccessibility">noHideDescendants</item>
+    </style>
+
+    <style name="WidgetClassicTrack" parent="Widget.AppCompat.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:indeterminate">false</item>
+        <item name="android:max">100</item>
+        <item name="android:progress">100</item>
+        <item name="android:progressDrawable">@drawable/progress_bar_background</item>
+    </style>
+
+    <style name="WidgetClassicTrack.Level">
+        <item name="android:progress">0</item>
+        <item name="android:progressDrawable">@drawable/circular_progress_bar</item>
+    </style>
+
+    <style name="WidgetClassicGlyph" parent="WidgetModeIcon">
+        <item name="android:layout_gravity">center</item>
+    </style>
+
+    <style name="WidgetClassicBolt" parent="WidgetModeIcon">
+        <item name="android:layout_width">14dp</item>
+        <item name="android:layout_height">14dp</item>
+        <item name="android:layout_gravity">top|center_horizontal</item>
+        <item name="android:src">@drawable/ic_power</item>
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>
