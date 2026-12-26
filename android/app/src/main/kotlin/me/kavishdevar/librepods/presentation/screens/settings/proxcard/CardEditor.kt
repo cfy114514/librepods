@@ -25,7 +25,7 @@ internal fun ProximityCardSettings.applyPage(source: ProximityCardSettings, geom
 @Composable
 internal fun CardEditorRoute(viewModel: AppSettingsViewModel, navigateBack: (() -> Unit)?, geometry: Boolean) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CardEditor(state.settings.proximityCardSettings, geometry, rememberProximityCardPreview(), navigateBack) { next ->
+    CardEditor(state.settings.proximityCardSettings, geometry, rememberProximityCardPreview(state.settings), navigateBack) { next ->
         viewModel.updateSettings { it.copy(proximityCardSettings = it.proximityCardSettings.applyPage(next, geometry)) }
     }
 }

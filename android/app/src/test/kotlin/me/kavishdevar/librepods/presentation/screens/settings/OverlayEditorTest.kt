@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation.screens.settings
 
 import android.app.Application
 import android.view.inspector.WindowInspector
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,9 +22,12 @@ import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import me.kavishdevar.librepods.presentation.assertReadableText
+import me.kavishdevar.librepods.presentation.navigation.LocalIsCurrentEntry
+import me.kavishdevar.librepods.presentation.overlays.ProximityCardState
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.CardEditor
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardPreview
+import me.kavishdevar.librepods.presentation.screens.settings.proxcard.rememberProximityCardPreview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -103,6 +107,31 @@ class OverlayEditorTest : ComposeScreenTest() {
         row(R.string.reset).performClick()
         advanceUiBy(320)
         assertEquals(listOf(ProximityCardSettings(height = 1000f)), writes)
+    }
+
+    @Test fun fullSizeCardPreviewLeavesAnExistingRealLidSessionIntact() {
+        ShadowSettings.setCanDrawOverlays(true)
+        render {
+            CompositionLocalProvider(LocalIsCurrentEntry provides true) {
+                if (editing) CardEditor(stored, true, rememberProximityCardPreview(AppSettingsEntity()), null) {}
+            }
+        }
+        var connects = 0
+        val session = window.show("Existing pair", emptySet(), ProximityCardPreview.spec, onConnect = { connects++ })
+        compose.mainClock.autoAdvance = false
+        advanceUiBy(500)
+        row(R.string.show_prox_card).performClick()
+        advanceUiBy(500)
+        assertEquals(2, WindowInspector.getGlobalWindowViews().count { it is ComposeView })
+        compose.runOnIdle { editing = false }
+        advanceUiBy(480)
+        assertEquals(1, WindowInspector.getGlobalWindowViews().count { it is ComposeView })
+        assertEquals(ProximityCardState.VISIBLE, session.state)
+        row(R.string.connect).performClick()
+        assertEquals(1, connects)
+        session.close()
+        advanceUiBy(480)
+        assertEquals(0, WindowInspector.getGlobalWindowViews().count { it is ComposeView })
     }
 
     @Test fun fullSizeSampleIsExplicitAndCanBeDismissedFromThePage() {

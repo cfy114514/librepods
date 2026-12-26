@@ -147,6 +147,7 @@ internal fun OverlayEditor(
     preview: @Composable () -> Unit,
     action: @Composable () -> Unit,
     reset: () -> Unit,
+    @StringRes resetLabel: Int = R.string.reset,
     controls: @Composable () -> Unit
 ) {
     val scroll = rememberScrollState()
@@ -168,7 +169,7 @@ internal fun OverlayEditor(
                         onClick = reset,
                         materialButtonStyle = MaterialButtonStyle.Outlined
                     ) {
-                        Text(stringResource(R.string.reset), textAlign = TextAlign.Center)
+                        Text(stringResource(resetLabel), textAlign = TextAlign.Center)
                     }
                 }
             }

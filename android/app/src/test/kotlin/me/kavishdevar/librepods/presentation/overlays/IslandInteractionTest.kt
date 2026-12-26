@@ -51,12 +51,12 @@ class IslandInteractionTest : ComposeScreenTest() {
     private val changes = mutableListOf<IslandState>()
     private val title get() = compose.onNodeWithText("Studio")
 
-    private fun show(state: IslandState = IslandState.EXPANDED) {
-        renderRaw {
+    private fun show(state: IslandState = IslandState.EXPANDED, name: String = "Studio", scale: Float = 1f) {
+        renderRaw(scale) {
             LibrePodsTheme(accessibilitySettings = AccessibilitySettings(reduceTransparency = opaque)) {
                 Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                     IslandContent(
-                        name = "Studio", model = AirPodsModel.AIRPODS_PRO_3, type = IslandType.CONNECTED,
+                        name = name, model = AirPodsModel.AIRPODS_PRO_3, type = IslandType.CONNECTED,
                         batteryLevel = 82, reversed = false, otherDeviceName = null,
                         islandSettings = settings, islandState = state,
                         openApp = { opened++ }, changeState = { next -> changes.add(next) },
@@ -66,6 +66,31 @@ class IslandInteractionTest : ComposeScreenTest() {
                 }
             }
         }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h800dp-xxxhdpi")
+    fun compactRingRemainsLegibleAtFourPixelsPerDp() {
+        settings = OverlayViewport(1560, 3200, 4f).island(IslandSettings(), false)
+        show(IslandState.COMPACT)
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        val center = image.height / 2
+        val rows = (center - 100..center + 100).count { y ->
+            (image.width / 2..image.width / 2 + 170).any { x ->
+                val color = image[x, y]
+                color.green > color.red + 0.3f && color.green > color.blue + 0.3f
+            }
+        }
+        assertTrue("green ring height was $rows px", rows >= 14 * 4)
+        snapshot("island-compact-xxxhdpi")
+    }
+
+    @Test fun commonModelNameFitsTheDefaultLegacyWindow() {
+        settings = IslandSettings()
+        show(name = "AirPods Pro")
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("AirPods Pro").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().isLineEllipsized(0))
+        snapshot("island-common-title")
     }
 
     @Test fun oneSwipeYieldsOneStateChangeAfterRelease() {

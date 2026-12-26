@@ -34,7 +34,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -156,7 +158,9 @@ class IslandWindow(
         if (before.keepCompactVisible != after.keepCompactVisible) scheduleTimeout()
         if (before.expandedWidth != after.expandedWidth || before.expandedHeight != after.expandedHeight ||
             before.compactWidth != after.compactWidth || before.compactHeight != after.compactHeight ||
-            before.offsetX != after.offsetX || before.offsetY != after.offsetY
+            before.offsetX != after.offsetX || before.offsetY != after.offsetY || before.fontSize != after.fontSize ||
+            before.useMaterialStyle != after.useMaterialStyle || before.compactBatteryStyle != after.compactBatteryStyle ||
+            before.showListeningModeControl != after.showListeningModeControl
         ) updateWindowParams(islandState)
     }
 
@@ -164,9 +168,11 @@ class IslandWindow(
         if (sourceSession != session) return
         name = metadata.name
         model = metadata.model
+        val resize = supportsListening != modes.isNotEmpty()
         supportsListening = modes.isNotEmpty()
         supportsAdaptive = 4 in modes
         showOffListeningMode = 1 in modes
+        if (resize && islandState == IslandState.EXPANDED) updateWindowParams(islandState)
     }
 
     fun updateBattery(batteryPercentage: Int) {
@@ -294,7 +300,8 @@ class IslandWindow(
 
     private fun createLayoutParams(state: IslandState = islandState): WindowManager.LayoutParams {
         viewport = context.overlayViewport()
-        val fitted = viewport.island(appSettings.islandSettings, state == IslandState.EXPANDED)
+        val minimum = Density(context).islandMinimum(appSettings.islandSettings, supportsListening)
+        val fitted = viewport.island(appSettings.islandSettings, state == IslandState.EXPANDED, minimum)
         val windowType = if (context is android.accessibilityservice.AccessibilityService) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         } else {
@@ -364,7 +371,11 @@ class IslandWindow(
                             reversed = reversed,
                             otherDeviceName = otherDeviceName,
 
-                            islandSettings = viewport.island(currentAppSettings.islandSettings, islandState == IslandState.EXPANDED),
+                            islandSettings = viewport.island(
+                                currentAppSettings.islandSettings, islandState == IslandState.EXPANDED,
+                                LocalDensity.current.islandMinimum(currentAppSettings.islandSettings, supportsListening)
+                            ),
+                            maxHeightPx = viewport.height,
                             islandState = islandState,
 
                             openApp = { if (current() && islandState != IslandState.CLOSE) openApp() },

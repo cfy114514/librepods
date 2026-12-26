@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +85,7 @@ fun IslandContent(
     onClosed: () -> Unit = {},
     onTouch: (Boolean) -> Unit = {},
     sample: Boolean = false,
+    maxHeightPx: Int = Int.MAX_VALUE,
 
     supportsListening: Boolean = true,
     supportsAdaptive: Boolean = true,
@@ -100,33 +99,25 @@ fun IslandContent(
     val material = islandSettings.useMaterialStyle
     val accessibility = LocalAccessibilitySettings.current
     val outline = material && (accessibility.showBorders || accessibility.increaseContrast)
-    val titleSize = (islandSettings.fontSize * 0.8f).coerceIn(13f, 24f)
+    val titleSize = islandSettings.titleSize
     val showControls = supportsListening && islandSettings.showListeningModeControl
-    // The summary and the optional controls share the height equally. Preserve two text
-    // lines at the device's font scale instead of squeezing them into the controls row.
-    val expandedHeight = if (!material) islandSettings.expandedHeight else with(density) {
-        // Android applies non-linear font scaling to each line separately.
-        val lines = (titleSize * 1.25f).sp.toPx() + (titleSize * 1.1f).sp.toPx()
-        val summary = maxOf((if (showControls) 64.dp else 48.dp).toPx(), lines + 8.dp.toPx())
-        val content = if (showControls) 2 * summary + 16.dp.toPx() else summary
-        maxOf(islandSettings.expandedHeight, content + 28.dp.toPx())
-    }
-    val compactHeight = if (material) maxOf(islandSettings.compactHeight, with(density) { 40.dp.toPx() })
-        else islandSettings.compactHeight
+    val minimum = remember(density, islandSettings, supportsListening) { density.islandMinimum(islandSettings, supportsListening) }
+    val expandedHeight = islandSettings.expandedHeight.coerceAtLeast(minimum.expanded).coerceAtMost(maxHeightPx.toFloat())
+    val compactHeight = islandSettings.compactHeight.coerceAtLeast(minimum.compact).coerceAtMost(maxHeightPx.toFloat())
 
     val frame = islandFrame(islandSettings, islandState, expandedHeight, compactHeight, sample, onClosed)
     val widthDp = with(density) { frame.width.coerceAtLeast(1f).toDp() }
     val heightDp = with(density) { frame.height.coerceAtLeast(1f).toDp() }
     val borderWidthDp = with(density) { frame.border.toDp() }.coerceAtLeast(if (outline) 1.dp else 0.dp)
 
-    val padding = animateFloatAsState(
-        targetValue = when (islandState) {
-            IslandState.EXPANDED -> if (material) 10f else 16f
-            IslandState.COMPACT -> if (material) 3f else 8f
-            else -> 0f
-        },
-        animationSpec = tween(100)
-    )
+    val expanded = islandState == IslandState.EXPANDED
+    val horizontal = if (expanded) 10.dp else (widthDp * 0.09f).coerceIn(3.dp, 10.dp)
+    val vertical = if (expanded) {
+        if (material) 10.dp else 8.dp
+    } else {
+        (heightDp * 0.08f).coerceIn(1.dp, 4.dp)
+    }
+    val symbol = (widthDp * if (expanded) 0.16f else 0.38f).coerceIn(1.dp, 54.dp)
 
     val backgroundColor = if (material) MaterialTheme.colorScheme.surfaceContainerHigh
         else if (islandState == IslandState.EXPANDED) islandSettings.expandedBackgroundColor.resolve()
@@ -170,7 +161,6 @@ fun IslandContent(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale = animateFloatAsState(if (pressed) 0.97f else 1f, label = "Island press")
-    val expanded = islandState == IslandState.EXPANDED
     val tapOpens = if (expanded) islandSettings.expandedOpenAppOnTap else islandSettings.compactOpenAppOnTap
     val openLabel = stringResource(R.string.open_something, stringResource(R.string.app_name))
     val alternate = when {
@@ -189,7 +179,7 @@ fun IslandContent(
     Box(
         modifier = Modifier
             .requiredSize(width = widthDp, height = heightDp)
-            .padding(4.dp),
+            .padding(if (material) 4.dp else if (expanded) 2.dp else 1.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -208,8 +198,8 @@ fun IslandContent(
                     shape = shape
                 )
                 .islandGestures(islandState, islandSettings.keepCompactVisible, onTouch, changeState)
-                .padding(padding.value.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = horizontal, vertical = vertical),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -226,7 +216,8 @@ fun IslandContent(
                         onLongClick = if (tapOpens) switch else openApp
                     ),
                 verticalAlignment = if (!material && bottomAlign && islandState == IslandState.EXPANDED) Alignment.Bottom else Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = if (!expanded && islandSettings.compactBatteryStyle == OverlayBatteryStyle.NONE)
+                    Arrangement.Center else Arrangement.SpaceBetween
             ) {
                 val spec = AirPodsSpecs.getSpec(model)
                 val currentBatteryStyle = if (islandState == IslandState.EXPANDED)
@@ -255,16 +246,16 @@ fun IslandContent(
                                 else icons.fromName(spec.genericIconName) ?: icons.Headphones,
                             contentDescription = null,
                             tint = textColor,
-                            modifier = Modifier.fillMaxHeight(0.8f)
+                            modifier = Modifier.heightIn(max = symbol).fillMaxHeight()
                         )
                     } else {
                         Image(
                             bitmap = ImageBitmap.imageResource(spec.primaryImageRes),
                             contentDescription = null,
                             modifier = Modifier
-                                .heightIn(max = 64.dp)
-                                .aspectRatio(1f)
-                                .fillMaxHeight(0.8f)
+                                .heightIn(max = symbol)
+                                .fillMaxHeight()
+                                .aspectRatio(1f, matchHeightConstraintsFirst = true)
                         )
                     }
                 }
@@ -273,14 +264,17 @@ fun IslandContent(
                     visible = islandState == IslandState.EXPANDED,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 8.dp)
                 ) {
                     Column {
-                        AnimatedVisibility(visible = islandSettings.fontSize > 15) {
+                        AnimatedVisibility(visible = titleSize > 15) {
                             Text(
                                 text = typeText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontSize = islandSettings.fontSize.sp * 0.65f,
+                                fontSize = (titleSize * 0.65f).sp,
+                                lineHeight = (titleSize * 0.85f).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 fontWeight = FontWeight.SemiBold,
                                 color = textColor.copy(if (accessibility.increaseContrast) 1f else 0.75f),
                             )
@@ -289,7 +283,8 @@ fun IslandContent(
                         Text(
                             text = name,
                             style = MaterialTheme.typography.titleLarge,
-                            fontSize = islandSettings.fontSize.sp,
+                            fontSize = titleSize.sp,
+                            lineHeight = (titleSize * 1.25f).sp,
                             color = textColor,
                             maxLines = 1,
                             softWrap = false,
@@ -305,9 +300,9 @@ fun IslandContent(
                 if (showRing || showText) BoxWithConstraints(
                     modifier = Modifier
                         .clearAndSetSemantics { contentDescription = chargeLabel }
-                        .heightIn(max = 64.dp)
-                        .fillMaxHeight(0.8f)
-                        .aspectRatio(1f),
+                        .heightIn(max = symbol)
+                        .fillMaxHeight()
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true),
                     contentAlignment = Alignment.Center
                 ) {
                     val isDarkTheme = backgroundColor.luminance() < 0.5f
@@ -375,8 +370,8 @@ fun IslandContent(
                 enter = fadeIn(animationSpec = tween(180, delayMillis = 80)),
                 exit = fadeOut(animationSpec = tween(100)),
                 modifier = Modifier
-                    .requiredHeightIn(min = 20.dp, max = 64.dp)
-                    .requiredWidth(with(density) { islandSettings.expandedWidth.toDp() - padding.value.dp - 12.dp })
+                    .heightIn(max = 64.dp)
+                    .fillMaxWidth()
                     .weight(1f)
             ) {
                 LibrePodsTheme(

@@ -53,10 +53,7 @@ import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRou
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppAppearanceSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.AppColorSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.appearance.HazeSettingsRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandCompactCustomizeRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandCompactSizeAndPositionRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandExpandedCustomizeRoute
-import me.kavishdevar.librepods.presentation.screens.settings.island.IslandExpandedSizeAndPositionRoute
+import me.kavishdevar.librepods.presentation.screens.settings.island.IslandPage
 import me.kavishdevar.librepods.presentation.screens.settings.island.IslandSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardCustomizeRoute
 import me.kavishdevar.librepods.presentation.screens.settings.proxcard.ProximityCardSizeAndPositionRoute
@@ -197,44 +194,24 @@ internal fun RenderScreenContent(
             )
         }
 
-        Screen.IslandSettings -> {
-            IslandSettingsRoute(
-                viewModel = settingsModel(appDataRepository),
-                navigateBack = navigateBack,
-
-                navigateToExpandedSizeAndPosition = { navigate(Screen.IslandExpandedSizeAndPosition) },
-                navigateToCompactSizeAndPosition = { navigate(Screen.IslandCompactSizeAndPosition) },
-                navigateToExpandedCustomize = { navigate(Screen.IslandExpandedCustomize) },
-                navigateToCompactCustomize = { navigate(Screen.IslandCompactCustomize) }
-            )
-        }
-
-        Screen.IslandCompactCustomize -> {
-            IslandCompactCustomizeRoute(
-                viewModel = settingsModel(appDataRepository),
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandCompactSizeAndPosition -> {
-            IslandCompactSizeAndPositionRoute(
-                viewModel = settingsModel(appDataRepository),
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedSizeAndPosition -> {
-            IslandExpandedSizeAndPositionRoute(
-                viewModel = settingsModel(appDataRepository),
-                navigateBack = navigateBack
-            )
-        }
-
-        Screen.IslandExpandedCustomize -> {
-            IslandExpandedCustomizeRoute(
-                viewModel = settingsModel(appDataRepository),
-                navigateBack = navigateBack
-            )
+        Screen.IslandSettings, Screen.IslandCompactCustomize, Screen.IslandCompactSizeAndPosition,
+        Screen.IslandExpandedCustomize, Screen.IslandExpandedSizeAndPosition -> {
+            val page = when (screen) {
+                Screen.IslandExpandedCustomize -> IslandPage.ExpandedAppearance
+                Screen.IslandCompactCustomize -> IslandPage.CompactAppearance
+                Screen.IslandExpandedSizeAndPosition -> IslandPage.ExpandedGeometry
+                Screen.IslandCompactSizeAndPosition -> IslandPage.CompactGeometry
+                else -> IslandPage.Main
+            }
+            IslandSettingsRoute(settingsModel(appDataRepository), page, navigateBack) { next ->
+                navigate(when (next) {
+                    IslandPage.Main -> Screen.IslandSettings
+                    IslandPage.ExpandedAppearance -> Screen.IslandExpandedCustomize
+                    IslandPage.CompactAppearance -> Screen.IslandCompactCustomize
+                    IslandPage.ExpandedGeometry -> Screen.IslandExpandedSizeAndPosition
+                    IslandPage.CompactGeometry -> Screen.IslandCompactSizeAndPosition
+                })
+            }
         }
 
         Screen.AppColorSettings -> {
