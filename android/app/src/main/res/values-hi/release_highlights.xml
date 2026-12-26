@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">अपडेट की सूचना हटाएँ</string>
+    <string name="release_stem">संगत ईयरबड में हर कान के लिए अलग कार्रवाई चुनें। आवाज़ घटाने के लिए बाएँ और बढ़ाने के लिए दाएँ ईयरबड को दो बार दबाकर देखें।</string>
+    <string name="release_conversation">अब अपने-आप रुकने और आवाज़ बदलने की सुविधा को दोनों ईयरबड पहने होने तक सीमित कर सकते हैं।</string>
+    <string name="release_max">AirPods Max के लिए अब बैटरी का एक ग्राफ़ दिखता है। पर्याप्त चार्ज इस्तेमाल होने के बाद बचे समय का अनुमान दिखेगा।</string>
+    <string name="release_wide_title">साथ-साथ</string>
+    <string name="release_wide">चौड़ी स्क्रीन पर सेटिंग के बगल में डिवाइस बदलें। फ़ोल्डेबल पर पैनल स्क्रीन के मोड़ से दूर रहते हैं।</string>
+</resources>

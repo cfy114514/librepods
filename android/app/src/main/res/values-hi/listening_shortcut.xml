@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">मोड बदलें</string>
+    <string name="listening_shortcut_long">सुनने का मोड बदलें</string>
+    <string name="listening_shortcut_ambiguous">मोड बदलने के लिए एक ही जोड़ी पहनें।</string>
+    <string name="listening_shortcut_unavailable">सुनने का मोड उपलब्ध नहीं है। कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="listening_shortcut_requested">%1$s का अनुरोध भेजा गया</string>
+    <string name="listening_shortcut_title">होम स्क्रीन का शॉर्टकट</string>
+    <string name="listening_shortcut_description">LibrePods के आइकॉन को दबाकर रखें और “मोड बदलें” चुनें। हर जोड़ी के मोड अलग से याद रखे जाते हैं।</string>
+    <string name="listening_shortcut_pin">होम स्क्रीन पर जोड़ें</string>
+    <string name="listening_shortcut_pin_unavailable">लॉन्चर शॉर्टकट नहीं जोड़ सका। LibrePods का आइकॉन दबाकर रखें।</string>
+</resources>

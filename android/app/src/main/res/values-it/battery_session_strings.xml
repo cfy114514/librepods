@@ -1,0 +1,16 @@
+<resources>
+    <string name="battery_session_title">Batteria nella sessione</string>
+    <string name="battery_session_description">Dati in tempo reale di questa connessione. L’autonomia residua è indicativa e può variare in base all’uso e alle impostazioni.</string>
+    <string name="battery_session_disconnected">Connetti gli auricolari per seguire l’andamento della carica</string>
+    <string name="battery_session_waiting">In attesa di nuovi dati sulla batteria</string>
+    <string name="battery_session_charging">In carica · stima sospesa</string>
+    <string name="battery_session_unavailable">Dati sulla batteria non disponibili · rilevamento sospeso</string>
+    <string name="battery_session_stale">Nessun dato recente sulla batteria · rilevamento sospeso</string>
+    <string name="battery_session_clock_changed">Orario cambiato · nuovo rilevamento in corso</string>
+    <string name="battery_session_collecting">Rilevamento in corso · servono almeno 15 min</string>
+    <string name="battery_session_insufficient_drain">Variazione della carica insufficiente per una stima</string>
+    <string name="battery_session_rough_duration">Restano circa %1$s</string>
+    <string name="battery_session_rough_under_five">Restano meno di 5 minuti</string>
+    <string name="battery_session_trend">%1$d%% → %2$d%% in %3$d min</string>
+    <string name="battery_session_level">%1$d%%</string>
+</resources>

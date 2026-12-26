@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">Политика исходного проекта обновлена 20 июня 2026 года</string>
+    <string name="privacy_overview">Общие сведения</string>
+    <string name="privacy_practices">LibrePods не собирает, не хранит, не продаёт и не передаёт персональные данные в целях рекламы, аналитики, отслеживания или профилирования. В приложении нет средств аналитики, отправки отчётов о сбоях, телеметрии, рекламных SDK и служб отслеживания.</string>
+    <string name="privacy_choices">По умолчанию данные остаются на вашем устройстве. Если вы свяжетесь со мной, создадите обращение на GitHub, совершите покупку или оформите спонсорство на сторонней платформе, соответствующая служба получит отправленные вами сведения.</string>
+    <string name="privacy_third_party">Сторонние службы</string>
+    <string name="privacy_channels">В LibrePods со мной можно связаться несколькими способами, в том числе по электронной почте, через Discord и GitHub Issues.</string>
+    <string name="privacy_email_form">При обращении по электронной почте я получаю ваш адрес и сведения, которые вы решили включить в письмо. Форма связи LibrePods открывает почтовое приложение с заполненным адресом получателя, введённой вами темой и текстом. Для диагностики в письмо также добавляются сведения о версии LibrePods и устройстве.</string>
+    <string name="privacy_email_edit">Перед отправкой письма вы можете изменить или удалить любые из этих сведений.</string>
+    <string name="privacy_discord_link">В приложении есть ссылка на сервер LibrePods в Discord. При присоединении к серверу на вас распространяется политика конфиденциальности Discord.</string>
+    <string name="privacy_discord_data">Я получаю из Discord только то, что открыто видно на сервере, например ваше имя пользователя, дату присоединения, общие серверы, опубликованные сообщения и материалы, если вы сами не поделитесь со мной другими сведениями на сервере.</string>
+    <string name="privacy_issue_form">Можно открыть пустую форму GitHub или включить в неё следующие сведения.</string>
+    <string name="privacy_issue_version">• Название и код версии LibrePods</string>
+    <string name="privacy_issue_device">• Производитель и модель устройства</string>
+    <string name="privacy_issue_android">• Сведения о сборке Android</string>
+    <string name="privacy_issue_source">• Источник приложения (Google Play, GitHub или сборка из исходного кода)</string>
+    <string name="privacy_payments">Платежи</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Покупки в версии из Google Play обрабатывает Google Play.</string>
+    <string name="privacy_play_details">LibrePods проверяет покупку через Google Play на устройстве, не обращаясь к удалённому серверу под моим управлением. Я не получаю от Google Play сведений о вас или вашей покупке. Обработкой платежа полностью занимается Google Play. У меня нет доступа к вашим платёжным данным.</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">В версии FOSS с GitHub кнопка перехода на расширенную версию открывает GitHub Sponsors. Если вы решите поддержать LibrePods, спонсорство оформит GitHub.</string>
+    <string name="privacy_sponsor_details">При спонсировании LibrePods мне передаются ваше имя пользователя и страна или регион. В зависимости от настроек конфиденциальности GitHub Sponsors я также могу получить ваш адрес электронной почты.</string>
+    <string name="privacy_contact_details">Вопросы об этой политике конфиденциальности можно отправить на privacy@kavish.xyz.</string>
+    <string name="privacy_local_title">Здоровье, отчёты и перенос данных</string>
+    <string name="privacy_local_content">Локальная история пульса включается по желанию и хранит до 120 новых измерений для каждой пары наушников. У Health Connect отдельные разрешения и записи. Вы можете просмотреть диагностический отчёт и выбрать место сохранения. При переносе на новое устройство Android может скопировать туда данные приложения, включая настройки, аудиозаписи и локальную историю показателей здоровья.</string>
+    <string name="privacy_issue_send">Если вы включите эти сведения, GitHub получит их в ссылке сразу при открытии формы. Отправлять ли обращение, решаете вы.</string>
+    <string name="issue_open_blank">Открыть пустую форму</string>
+    <string name="issue_include_details">Включить эти сведения</string>
+    <string name="contact_email_unavailable">Не удалось открыть почтовое приложение. Черновик остался здесь.</string>
+    <string name="contact_close">Закрыть</string>
+    <string name="contact_open_draft">Открыть черновик в почтовом приложении</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="battery_history">बैटरी का पिछला स्तर</string>
+    <string name="show_battery_history">बैटरी का पिछला स्तर दिखाएँ</string>
+    <string name="battery_history_reading">%1$d%% · %2$s को मिला</string>
+    <string name="battery_history_expiry">पुरानी रीडिंग इतने समय के बाद छिपाएँ</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
+    <string name="widget_done">हो गया</string>
+    <string name="widget_no_devices">यह विजेट सेट अप करने के लिए संगत डिवाइस जोड़ें।</string>
+    <string name="widget_waiting">LibrePods का इंतज़ार है…</string>
+    <string name="widget_historical">* बैटरी का पिछला स्तर</string>
+    <string name="widget_unknown">हाल की कोई रीडिंग नहीं</string>
+    <string name="battery_history_title">बैटरी का इतिहास</string>
+    <plurals name="battery_history_range">
+        <item quantity="one">पिछले %1$d दिन की रीडिंग दिखाएँ</item>
+        <item quantity="other">पिछले %1$d दिनों की रीडिंग दिखाएँ</item>
+    </plurals>
+    <string name="battery_history_today">पिछले 24 घंटे की रीडिंग दिखाएँ</string>
+    <string name="widget_auto">अपने-आप चुनें</string>
+    <string name="widget_auto_detail">पहले कनेक्ट किए गए हेडफ़ोन, फिर आस-पास के डिवाइस और हाल की रीडिंग चुनें।</string>
+    <string name="widget_read_failed">विजेट की सेटिंग नहीं पढ़ी जा सकीं।</string>
+    <string name="widget_write_failed">विजेट की सेटिंग नहीं सहेजी जा सकीं। फिर कोशिश करें।</string>
+</resources>

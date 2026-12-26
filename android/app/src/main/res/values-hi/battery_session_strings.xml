@@ -1,0 +1,16 @@
+<resources>
+    <string name="battery_session_title">इस सत्र में बैटरी</string>
+    <string name="battery_session_description">इस कनेक्शन से मिली ताज़ा जानकारी। बचा हुआ समय एक अनुमान है और इस्तेमाल व सेटिंग के साथ बदल सकता है।</string>
+    <string name="battery_session_disconnected">बैटरी का रुझान देखने के लिए कनेक्ट करें</string>
+    <string name="battery_session_waiting">बैटरी की ताज़ा जानकारी का इंतज़ार है</string>
+    <string name="battery_session_charging">चार्ज हो रहा है · अनुमान रुका है</string>
+    <string name="battery_session_unavailable">बैटरी की जानकारी उपलब्ध नहीं · निगरानी रुकी है</string>
+    <string name="battery_session_stale">बैटरी की नई जानकारी नहीं मिली · निगरानी रुकी है</string>
+    <string name="battery_session_clock_changed">समय बदला है · रुझान दोबारा मापा जा रहा है</string>
+    <string name="battery_session_collecting">रुझान मापा जा रहा है · कम से कम 15 मिनट लगेंगे</string>
+    <string name="battery_session_insufficient_drain">अनुमान के लिए बैटरी स्तर में पर्याप्त बदलाव नहीं हुआ</string>
+    <string name="battery_session_rough_duration">लगभग %1$s बाकी</string>
+    <string name="battery_session_rough_under_five">5 मिनट से कम बाकी</string>
+    <string name="battery_session_trend">%3$d मिनट में %1$d%% → %2$d%%</string>
+    <string name="battery_session_level">%1$d%%</string>
+</resources>

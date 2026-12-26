@@ -1,0 +1,15 @@
+<resources>
+    <string name="gesture_incoming_calls">Входящие звонки</string>
+    <string name="gesture_nod_answer">Кивните, чтобы ответить</string>
+    <string name="gesture_shake_decline">Покачайте головой, чтобы отклонить</string>
+    <string name="gesture_phone_permission">Чтобы управлять входящими звонками жестами, разрешите доступ к телефону в настройках приложения.</string>
+    <string name="head_media_title">Жесты для мультимедиа</string>
+    <string name="head_media_enable">Управлять воспроизведением</string>
+    <string name="head_media_nod">Кивок</string>
+    <string name="head_media_shake">Покачивание головой</string>
+    <string name="head_media_help">Работает, пока эта страница открыта. Делайте небольшие паузы между жестами. При звонке управление воспроизведением прекращается.</string>
+    <string name="head_media_unavailable">Наденьте наушники и выберите их для вывода звука. Повторите попытку после звонка.</string>
+    <string name="head_media_sent">Отправлено · %1$s</string>
+    <string name="head_media_disabled">Выберите хотя бы один жест.</string>
+    <string name="head_media_preview">Сначала запустите просмотр движений и завершите проверку жестов.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="navigation_discard_title">बदलाव हटाएँ?</string>
+    <string name="navigation_discard_detail">इस पेज से जाने पर बिना सहेजे बदलाव हट जाएँगे।</string>
+    <string name="navigation_discard">हटाएँ</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">При выключенном экране приостанавливать поиск</string>
+    <string name="ble_pause_display_off_help">Подключённые наушники продолжат работать. Поиск поблизости и автопереключение для звонков и мультимедиа возобновятся, когда включится экран.</string>
+    <string name="ble_immediate_reports">Получать результаты сразу</string>
+    <string name="ble_immediate_reports_help">При включённом экране результаты поступают по одному. Данные от ближайших устройств могут обновляться чаще.</string>
+    <string name="ble_restore_defaults">Восстановить настройки BLE</string>
+    <string name="ble_pause_summary">Поиск поблизости останавливается при выключенном экране</string>
+    <string name="ble_standby_summary">Экономный поиск при выключенном экране</string>
+</resources>

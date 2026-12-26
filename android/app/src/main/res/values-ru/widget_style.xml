@@ -1,0 +1,6 @@
+<resources>
+    <string name="material_widgets">Виджеты Material 3</string>
+    <string name="material_widgets_description">Системные цвета для индикаторов заряда и управления режимами. Волнистое кольцо означает зарядку.</string>
+    <string name="widget_charging">Зарядка</string>
+    <string name="widget_anc">ANC</string>
+</resources>

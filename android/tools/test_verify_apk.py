@@ -88,7 +88,7 @@ resource 0x3 xml/locale_config
 """
         locales = "".join(
             f'  E: locale (line=2)\n    A: android:name(0x1)="{tag}"\n'
-            for tag in "en de es fr ja ko pt tr uk vi zh-CN zh-TW".split()
+            for tag in "en de es fr hi it ja ko pt ru tr uk vi zh-CN zh-TW".split()
         )
         pages = {"res/a.xml": icon, "res/c.xml": locales, "res/d.xml": locales}
         check_app_resources(app, resources, pages.__getitem__)

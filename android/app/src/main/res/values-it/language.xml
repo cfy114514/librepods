@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_language">Lingua dell’app</string>
+    <string name="app_language_system">Predefinita di sistema</string>
+    <string name="app_language_unavailable">Impossibile aprire le impostazioni della lingua. Prova a cambiare la lingua dell’app nelle impostazioni di Android.</string>
+</resources>

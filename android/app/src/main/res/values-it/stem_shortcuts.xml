@@ -1,0 +1,28 @@
+<resources>
+    <string name="stem_shortcuts_title">Scorciatoie dello stelo</string>
+    <string name="stem_shortcut_custom">App o scorciatoia</string>
+    <string name="stem_shortcut_choose">Scegli un’app o una scorciatoia</string>
+    <string name="stem_shortcut_search">Cerca app e azioni</string>
+    <string name="stem_shortcut_behavior">Se l’elemento non si apre, LibrePods richiede l’assistente digitale predefinito. Con LibrePods in background, tocca la notifica della scorciatoia per continuare. Le notifiche devono essere attive. Prima sblocca il telefono. Android o l’app di destinazione possono comunque impedirne l’apertura. La modalità vocale non è garantita.</string>
+    <string name="stem_shortcut_android_action">Azione Android</string>
+    <string name="stem_shortcut_camera">Apri fotocamera</string>
+    <string name="stem_shortcut_alarms">Mostra sveglie</string>
+    <string name="stem_shortcut_target_unavailable">Non disponibile. Verrà richiesto l’assistente predefinito.</string>
+    <string name="stem_shortcut_loading">Caricamento di app e azioni disponibili…</string>
+    <string name="stem_shortcut_load_failed">Impossibile leggere app e azioni disponibili. Riprova.</string>
+    <string name="stem_shortcut_no_matches">Nessuna app o azione corrispondente.</string>
+    <string name="stem_shortcut_retry">Riprova</string>
+    <string name="stem_shortcut_cancel">Annulla</string>
+    <string name="stem_shortcut_left_notification">Scorciatoia stelo sinistro</string>
+    <string name="stem_shortcut_right_notification">Scorciatoia stelo destro</string>
+    <string name="stem_shortcut_tap_notification">Sblocca il telefono e tocca per continuare.</string>
+    <string name="stem_shortcut_notifications_unavailable">Apri LibrePods per eseguire la scorciatoia o attiva le notifiche Scorciatoie dello stelo nelle impostazioni del telefono.</string>
+    <string name="stem_shortcut_preparing">Richiesta della scorciatoia…</string>
+    <string name="stem_shortcut_expired">Richiesta scaduta o impostazioni cambiate. Premi di nuovo lo stelo.</string>
+    <string name="stem_shortcut_unlock">Sblocca il telefono e riprova la scorciatoia.</string>
+    <string name="stem_shortcut_assistant_unavailable">Impossibile aprire un assistente digitale. Scegline uno in App predefinite nelle impostazioni del telefono e riprova.</string>
+    <string name="stem_shortcut_fallback_requested">Scorciatoia non disponibile. Richiesto l’assistente predefinito, apertura non confermata.</string>
+    <string name="stem_picker_help">Se una scorciatoia non è disponibile, si usa l’assistente</string>
+    <string name="stem_picker_gone">Questa destinazione non è più disponibile. La scelta precedente è rimasta invariata.</string>
+    <string name="stem_picker_checking">Verifica disponibilità…</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="navigation_discard_title">Отменить изменения?</string>
+    <string name="navigation_discard_detail">Если вы покинете страницу, несохранённые изменения будут потеряны.</string>
+    <string name="navigation_discard">Отменить изменения</string>
+</resources>

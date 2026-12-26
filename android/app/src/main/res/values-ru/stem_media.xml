@@ -1,0 +1,18 @@
+<resources>
+    <string name="stem_media_play_pause">Воспроизведение / пауза</string>
+    <string name="stem_media_previous">Предыдущий трек</string>
+    <string name="stem_media_next">Следующий трек</string>
+    <string name="stem_media_scope">Управление воспроизведением работает вне звонков, если наушники подключены к LibrePods и выбраны для вывода мультимедиа на этом устройстве. Проигрыватель Android должен поддерживать действие.</string>
+    <string name="stem_headset_assistant">Ассистент через кнопку гарнитуры</string>
+    <string name="stem_headset_assistant_hint">Попробуйте, если ассистент не запускается обычным способом. Вне звонков на разблокированном телефоне Android обработает долгое нажатие кнопки гарнитуры. На некоторых телефонах оно может управлять воспроизведением.</string>
+    <string name="stem_volume_down">Тише</string>
+    <string name="stem_volume_up">Громче</string>
+    <string name="stem_repeat_title">Двойное и тройное нажатие</string>
+    <string name="stem_repeat_default">Дважды для следующего трека, трижды для предыдущего</string>
+    <string name="stem_repeat_custom">Свои действия</string>
+    <string name="stem_repeat_help">Для своих действий оставьте наушники подключёнными к LibrePods. Во время звонка управление вызовом остаётся за наушниками.</string>
+    <string name="stem_repeat_double">%1$s · Двойное нажатие</string>
+    <string name="stem_repeat_triple">%1$s · Тройное нажатие</string>
+    <string name="stem_repeat_volume">Двойное нажатие для громкости (слева −, справа +)</string>
+    <string name="stem_repeat_save">Сохранить</string>
+</resources>

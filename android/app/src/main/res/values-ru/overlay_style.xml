@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_material_style">Стиль Material 3</string>
+    <string name="overlay_material_island">Цвета темы и плоский значок наушников для обоих размеров.</string>
+    <string name="overlay_material_card">Показывать заряд на карточке со скруглёнными углами и значком модели вместо видео или фотографии.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_material_style">Material 3 शैली</string>
+    <string name="overlay_material_island">दोनों आकारों में थीम के रंग और हेडफ़ोन का सपाट आइकॉन इस्तेमाल करें।</string>
+    <string name="overlay_material_card">बैटरी का स्तर गोल कोनों वाले कार्ड में दिखाएँ। वीडियो या फ़ोटो की जगह मॉडल का आइकॉन होगा।</string>
+</resources>

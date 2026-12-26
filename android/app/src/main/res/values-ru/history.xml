@@ -1,0 +1,29 @@
+<resources>
+    <string name="battery_history">Последний известный заряд</string>
+    <string name="show_battery_history">Показывать последний известный заряд</string>
+    <string name="battery_history_reading">%1$d%% · данные от %2$s</string>
+    <string name="battery_history_expiry">Скрывать старые данные через</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <string name="widget_done">Готово</string>
+    <string name="widget_no_devices">Создайте пару с совместимым устройством, чтобы настроить виджет.</string>
+    <string name="widget_waiting">Ожидание LibrePods…</string>
+    <string name="widget_historical">* Последний известный заряд</string>
+    <string name="widget_unknown">Нет свежих данных</string>
+    <string name="battery_history_title">История заряда</string>
+    <plurals name="battery_history_range">
+        <item quantity="one">Показать данные за последний %1$d день</item>
+        <item quantity="few">Показать данные за последние %1$d дня</item>
+        <item quantity="many">Показать данные за последние %1$d дней</item>
+        <item quantity="other">Показать данные за последние %1$d дня</item>
+    </plurals>
+    <string name="battery_history_today">Показать данные за последние 24 часа</string>
+    <string name="widget_auto">Выбирать автоматически</string>
+    <string name="widget_auto_detail">Сначала подключённые наушники, затем устройства поблизости и недавние данные.</string>
+    <string name="widget_read_failed">Не удалось прочитать настройки виджета.</string>
+    <string name="widget_write_failed">Не удалось сохранить настройки виджета. Повторите попытку.</string>
+</resources>

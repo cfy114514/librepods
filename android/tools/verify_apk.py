@@ -121,7 +121,7 @@ def check_app_resources(manifest, resources, read_xml):
                 require(len(nodes) == 1, f"Missing {key} {layer}")
                 compiled_xml(resources, nodes[0].get("drawable"), "drawable")
 
-    supported = {"en", "de", "es", "fr", "ja", "ko", "pt", "tr", "uk", "vi", "zh-CN", "zh-TW"}
+    supported = {"en", "de", "es", "fr", "hi", "it", "ja", "ko", "pt", "ru", "tr", "uk", "vi", "zh-CN", "zh-TW"}
     for path in compiled_xml(resources, app.get("localeConfig"), "xml"):
         config = read_xml(path)
         tags = [node.get("name") for node in xml_nodes(config, "locale")]

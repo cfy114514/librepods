@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_material_style">Stile Material 3</string>
+    <string name="overlay_material_island">Usa i colori del tema e un’icona piatta delle cuffie in entrambe le dimensioni.</string>
+    <string name="overlay_material_card">Mostra la carica in una scheda arrotondata con l’icona del modello al posto di un video o di una foto.</string>
+</resources>

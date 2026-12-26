@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Chiudi avviso di aggiornamento</string>
+    <string name="release_stem">Sugli auricolari compatibili puoi assegnare azioni diverse a ciascun lato. Prova la doppia pressione a sinistra per abbassare il volume e a destra per alzarlo.</string>
+    <string name="release_conversation">Ora puoi limitare le pause automatiche e le variazioni di volume a quando indossi entrambi gli auricolari.</string>
+    <string name="release_max">Per AirPods Max ora c’è un unico grafico della batteria. Dopo un consumo sufficiente vedrai una stima dell’autonomia residua.</string>
+    <string name="release_wide_title">Affiancati</string>
+    <string name="release_wide">Sugli schermi ampi puoi scegliere il dispositivo accanto alle sue impostazioni. Sugli schermi pieghevoli i pannelli evitano la cerniera.</string>
+</resources>

@@ -47,6 +47,15 @@ class OnboardingUiTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "de-w640dp-h320dp-land-hdpi")
     fun germanPolicyInCompactLandscape() = checkWelcome("de", 1.6f)
 
+    @Test @Config(qualifiers = "it-w320dp-h560dp-xhdpi")
+    fun italianWelcomeFitsCompactScreen() = checkWelcome("it", 1.65f)
+
+    @Test @Config(qualifiers = "ru-w320dp-h560dp-night-xhdpi")
+    fun russianWelcomeKeepsPolicyReadable() = checkWelcome("ru", 1.65f)
+
+    @Test @Config(qualifiers = "hi-w320dp-h560dp-xhdpi")
+    fun hindiWelcomeKeepsVowelMarksInView() = checkWelcome("hi", 1.65f)
+
     private fun checkWelcome(name: String, fontScale: Float) {
         renderRaw(fontScale) {
             OnboardingScreen { fail("Onboarding completed without confirming the policy") }
@@ -70,6 +79,13 @@ class OnboardingUiTest : ComposeScreenTest() {
                 "paragraph=${result.multiParagraph.width}×${result.multiParagraph.height}, " +
                 "first=${result.getLineLeft(0)}..${result.getLineRight(0)}"
             assertFalse(info, result.hasVisualOverflow)
+            if (label == R.string.onboarding_read_privacy && name in listOf("it", "ru", "hi")) {
+                val action = result.layoutInput.text.text
+                for (line in 1 until result.lineCount) {
+                    val start = result.getLineStart(line)
+                    assertTrue("Broken word in $action at $start", action[start - 1].isWhitespace())
+                }
+            }
         }
         val button = compose.onNodeWithContentDescription(activity.getString(R.string.onboarding_read_privacy))
         button.assertIsDisplayed()

@@ -1,0 +1,28 @@
+<resources>
+    <string name="stem_shortcuts_title">ईयरबड की डंडी के शॉर्टकट</string>
+    <string name="stem_shortcut_custom">ऐप या शॉर्टकट</string>
+    <string name="stem_shortcut_choose">ऐप या शॉर्टकट चुनें</string>
+    <string name="stem_shortcut_search">ऐप और कार्रवाइयाँ खोजें</string>
+    <string name="stem_shortcut_behavior">चुना विकल्प न खुले तो LibrePods डिफ़ॉल्ट डिजिटल असिस्टेंट को खोलने का अनुरोध करता है। LibrePods बैकग्राउंड में होने पर आगे बढ़ने के लिए शॉर्टकट की सूचना पर टैप करें। सूचनाएँ चालू होनी चाहिए। पहले फ़ोन अनलॉक करें। Android या चुना गया ऐप फिर भी इसे खुलने से रोक सकता है। वॉइस मोड की गारंटी नहीं है।</string>
+    <string name="stem_shortcut_android_action">Android की कार्रवाई</string>
+    <string name="stem_shortcut_camera">कैमरा खोलें</string>
+    <string name="stem_shortcut_alarms">अलार्म दिखाएँ</string>
+    <string name="stem_shortcut_target_unavailable">उपलब्ध नहीं। डिफ़ॉल्ट असिस्टेंट को खोलने का अनुरोध किया जाएगा।</string>
+    <string name="stem_shortcut_loading">उपलब्ध ऐप और कार्रवाइयाँ लोड हो रही हैं…</string>
+    <string name="stem_shortcut_load_failed">उपलब्ध ऐप और कार्रवाइयाँ नहीं पढ़ी जा सकीं। फिर कोशिश करें।</string>
+    <string name="stem_shortcut_no_matches">मेल खाते ऐप या कार्रवाइयाँ नहीं मिलीं।</string>
+    <string name="stem_shortcut_retry">फिर कोशिश करें</string>
+    <string name="stem_shortcut_cancel">रद्द करें</string>
+    <string name="stem_shortcut_left_notification">बाएँ ईयरबड की डंडी का शॉर्टकट</string>
+    <string name="stem_shortcut_right_notification">दाएँ ईयरबड की डंडी का शॉर्टकट</string>
+    <string name="stem_shortcut_tap_notification">फ़ोन अनलॉक करें और आगे बढ़ने के लिए टैप करें।</string>
+    <string name="stem_shortcut_notifications_unavailable">शॉर्टकट चलाने के लिए LibrePods खोलें या फ़ोन की सेटिंग में ईयरबड की डंडी के शॉर्टकट की सूचनाएँ चालू करें।</string>
+    <string name="stem_shortcut_preparing">शॉर्टकट का अनुरोध भेजा जा रहा है…</string>
+    <string name="stem_shortcut_expired">अनुरोध की अवधि खत्म हो गई या सेटिंग बदल गई हैं। डंडी फिर दबाएँ।</string>
+    <string name="stem_shortcut_unlock">फ़ोन अनलॉक करके शॉर्टकट फिर आज़माएँ।</string>
+    <string name="stem_shortcut_assistant_unavailable">डिजिटल असिस्टेंट नहीं खुला। फ़ोन की डिफ़ॉल्ट ऐप सेटिंग में कोई असिस्टेंट चुनकर फिर कोशिश करें।</string>
+    <string name="stem_shortcut_fallback_requested">शॉर्टकट उपलब्ध नहीं है। डिफ़ॉल्ट असिस्टेंट का अनुरोध किया गया, खुलने की पुष्टि नहीं मिली।</string>
+    <string name="stem_picker_help">शॉर्टकट उपलब्ध न हो तो असिस्टेंट का उपयोग होता है</string>
+    <string name="stem_picker_gone">यह विकल्प अब उपलब्ध नहीं है। पिछला चुनाव बरकरार है।</string>
+    <string name="stem_picker_checking">उपलब्धता की जाँच हो रही है…</string>
+</resources>

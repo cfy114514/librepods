@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_sample">Предпросмотр в реальном времени</string>
+    <string name="overlay_center_on_tablet">По центру на планшетах</string>
+    <string name="overlay_preview_failed">Не удалось показать предпросмотр. Проверьте, разрешено ли LibrePods отображаться поверх других приложений.</string>
+</resources>

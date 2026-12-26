@@ -1,0 +1,15 @@
+<resources>
+    <string name="gesture_incoming_calls">Chiamate in arrivo</string>
+    <string name="gesture_nod_answer">Annuisci per rispondere</string>
+    <string name="gesture_shake_decline">Scuoti la testa per rifiutare</string>
+    <string name="gesture_phone_permission">Per usare i gesti per le chiamate in arrivo, concedi l’autorizzazione Telefono nelle impostazioni dell’app.</string>
+    <string name="head_media_title">Gesti multimediali</string>
+    <string name="head_media_enable">Controlla la riproduzione</string>
+    <string name="head_media_nod">Annuisci</string>
+    <string name="head_media_shake">Scuoti la testa</string>
+    <string name="head_media_help">Solo mentre questa pagina è aperta. Fai una breve pausa tra i gesti. Le chiamate interrompono i comandi di riproduzione.</string>
+    <string name="head_media_unavailable">Indossa le cuffie e selezionale come uscita audio. Riprova al termine della chiamata.</string>
+    <string name="head_media_sent">Inviato · %1$s</string>
+    <string name="head_media_disabled">Scegli almeno un gesto.</string>
+    <string name="head_media_preview">Prima avvia l’anteprima del movimento e termina eventuali test dei gesti.</string>
+</resources>

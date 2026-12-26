@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">स्क्रीन बंद होने पर स्कैन रोकें</string>
+    <string name="ble_pause_display_off_help">कनेक्ट किए गए ईयरबड काम करते रहेंगे। आस-पास के डिवाइस खोजना और कॉल या मीडिया के लिए अपने-आप स्विच करना स्क्रीन चालू होने तक रुकेगा।</string>
+    <string name="ble_immediate_reports">नतीजे तुरंत दें</string>
+    <string name="ble_immediate_reports_help">स्क्रीन चालू होने पर नतीजे इकट्ठे किए बिना भेजें। आस-पास के डिवाइस से ज़्यादा बार अपडेट मिल सकते हैं।</string>
+    <string name="ble_restore_defaults">BLE की डिफ़ॉल्ट सेटिंग बहाल करें</string>
+    <string name="ble_pause_summary">स्क्रीन बंद होने पर आस-पास की खोज रुकती है</string>
+    <string name="ble_standby_summary">स्क्रीन बंद होने पर कम ऊर्जा वाला स्कैन</string>
+</resources>

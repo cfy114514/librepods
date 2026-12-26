@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">Sequenza personalizzata per %1$s</string>
+    <string name="separate_stem_modes_description">Scegli almeno due modalità. LibrePods le alterna mentre è connesso. Disattiva per usare l’elenco condiviso salvato nelle cuffie.</string>
+</resources>

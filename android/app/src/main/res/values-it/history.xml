@@ -1,0 +1,27 @@
+<resources>
+    <string name="battery_history">Ultima carica rilevata</string>
+    <string name="show_battery_history">Mostra l’ultima carica rilevata</string>
+    <string name="battery_history_reading">%1$d%% · rilevato %2$s</string>
+    <string name="battery_history_expiry">Nascondi le misurazioni precedenti dopo</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d giorno</item>
+        <item quantity="many">%1$d giorni</item>
+        <item quantity="other">%1$d giorni</item>
+    </plurals>
+    <string name="widget_done">Fine</string>
+    <string name="widget_no_devices">Associa un dispositivo compatibile per configurare questo widget.</string>
+    <string name="widget_waiting">In attesa di LibrePods…</string>
+    <string name="widget_historical">* Ultima carica rilevata</string>
+    <string name="widget_unknown">Nessun dato recente</string>
+    <string name="battery_history_title">Cronologia batteria</string>
+    <plurals name="battery_history_range">
+        <item quantity="one">Mostra le misurazioni dell’ultimo giorno (%1$d)</item>
+        <item quantity="many">Mostra le misurazioni degli ultimi %1$d giorni</item>
+        <item quantity="other">Mostra le misurazioni degli ultimi %1$d giorni</item>
+    </plurals>
+    <string name="battery_history_today">Mostra le misurazioni delle ultime 24 ore</string>
+    <string name="widget_auto">Scegli automaticamente</string>
+    <string name="widget_auto_detail">Dai priorità alle cuffie connesse, poi ai dispositivi vicini e ai dati recenti.</string>
+    <string name="widget_read_failed">Impossibile leggere le impostazioni del widget.</string>
+    <string name="widget_write_failed">Impossibile salvare le impostazioni del widget. Riprova.</string>
+</resources>

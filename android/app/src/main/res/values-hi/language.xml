@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_language">ऐप की भाषा</string>
+    <string name="app_language_system">सिस्टम की डिफ़ॉल्ट भाषा</string>
+    <string name="app_language_unavailable">भाषा सेटिंग नहीं खुलीं। Android की सेटिंग में ऐप की भाषा बदलकर देखें।</string>
+</resources>

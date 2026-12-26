@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Cambia modalità</string>
+    <string name="listening_shortcut_long">Cambia modalità di ascolto</string>
+    <string name="listening_shortcut_ambiguous">Indossa un solo paio di auricolari per cambiare modalità.</string>
+    <string name="listening_shortcut_unavailable">Modalità di ascolto non disponibile. Verifica la connessione e riprova.</string>
+    <string name="listening_shortcut_requested">Modalità richiesta · %1$s</string>
+    <string name="listening_shortcut_title">Scorciatoia nella schermata Home</string>
+    <string name="listening_shortcut_description">Tieni premuta l’icona di LibrePods e scegli «Cambia modalità». Ogni paio di cuffie memorizza le proprie modalità.</string>
+    <string name="listening_shortcut_pin">Aggiungi alla schermata Home</string>
+    <string name="listening_shortcut_pin_unavailable">Il launcher non è riuscito ad aggiungere la scorciatoia. Prova a tenere premuta l’icona di LibrePods.</string>
+</resources>

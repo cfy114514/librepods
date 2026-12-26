@@ -1,0 +1,33 @@
+<resources>
+    <string name="privacy_updated">मूल प्रोजेक्ट की नीति 20 जून 2026 को अपडेट हुई</string>
+    <string name="privacy_overview">सारांश</string>
+    <string name="privacy_practices">LibrePods विज्ञापन, विश्लेषण, ट्रैकिंग या प्रोफ़ाइल बनाने के लिए निजी जानकारी इकट्ठा, सहेज, बेच या साझा नहीं करता। ऐप में विश्लेषण, क्रैश रिपोर्टिंग, टेलीमेट्री, विज्ञापन SDK या ट्रैकिंग सेवाएँ नहीं हैं।</string>
+    <string name="privacy_choices">डिफ़ॉल्ट रूप से आपका डेटा आपके डिवाइस पर रहता है। अगर आप मुझसे संपर्क करते हैं, GitHub पर समस्या दर्ज करते हैं या किसी बाहरी प्लैटफ़ॉर्म से खरीदारी या प्रायोजन करते हैं, तो आपकी भेजी गई जानकारी उस सेवा को मिलती है।</string>
+    <string name="privacy_third_party">तीसरे पक्ष की सेवाएँ</string>
+    <string name="privacy_channels">LibrePods में मुझसे संपर्क करने के कई तरीके हैं, जैसे ईमेल, Discord और GitHub Issues।</string>
+    <string name="privacy_email_form">ईमेल से संपर्क करने पर मुझे आपका ईमेल पता और वे जानकारियाँ मिलती हैं जो आप संदेश में डालते हैं। LibrePods में संपर्क फ़ॉर्म इस्तेमाल करने पर आपका ईमेल ऐप खुलता है, जिसमें प्राप्तकर्ता का पता और आपके भरे विषय व संदेश पहले से होते हैं। समस्या सुलझाने में मदद के लिए संदेश में LibrePods के वर्शन और डिवाइस की जानकारी भी होती है।</string>
+    <string name="privacy_email_edit">ईमेल भेजने से पहले आप इनमें से कोई भी जानकारी बदल या हटा सकते हैं।</string>
+    <string name="privacy_discord_link">ऐप में LibrePods के Discord सर्वर का लिंक है। सर्वर से जुड़ने पर आप पर Discord की निजता नीति लागू होगी।</string>
+    <string name="privacy_discord_data">Discord से मुझे सिर्फ़ वही जानकारी मिलती है जो सर्वर पर सार्वजनिक है, जैसे आपका उपयोगकर्ता नाम, जुड़ने की तारीख, साझा सर्वर और आपके पोस्ट किए संदेश या सामग्री। इसके अलावा जानकारी तभी मिलती है जब आप खुद सर्वर पर मेरे साथ साझा करें।</string>
+    <string name="privacy_issue_form">आप GitHub पर खाली फ़ॉर्म खोल सकते हैं या ये जानकारियाँ शामिल कर सकते हैं।</string>
+    <string name="privacy_issue_version">• LibrePods वर्शन का नाम और कोड</string>
+    <string name="privacy_issue_device">• डिवाइस निर्माता और मॉडल</string>
+    <string name="privacy_issue_android">• Android बिल्ड की जानकारी</string>
+    <string name="privacy_issue_source">• ऐप का स्रोत (Google Play, GitHub या सोर्स कोड से बनाया गया)</string>
+    <string name="privacy_payments">भुगतान</string>
+    <string name="privacy_play">Google Play</string>
+    <string name="privacy_play_payment">Google Play पर उपलब्ध वर्शन में खरीदारी की प्रक्रिया Google Play संभालता है।</string>
+    <string name="privacy_play_details">LibrePods खरीदारी की पुष्टि डिवाइस पर Google Play से करता है। इसके लिए मेरे नियंत्रण वाले किसी रिमोट सर्वर का इस्तेमाल नहीं होता। मुझे Google Play से आपके या आपकी खरीदारी के बारे में कोई जानकारी नहीं मिलती। भुगतान की पूरी प्रक्रिया Google Play संभालता है और मुझे आपके भुगतान की जानकारी का ऐक्सेस नहीं होता।</string>
+    <string name="privacy_sponsors">GitHub Sponsors</string>
+    <string name="privacy_sponsor_payment">GitHub पर उपलब्ध FOSS वर्शन में अपग्रेड बटन GitHub Sponsors खोलता है। अगर आप LibrePods को प्रायोजित करते हैं, तो इसकी प्रक्रिया GitHub संभालता है।</string>
+    <string name="privacy_sponsor_details">LibrePods को प्रायोजित करने पर आपका उपयोगकर्ता नाम और देश या क्षेत्र मेरे साथ साझा होता है। GitHub Sponsors की निजता सेटिंग के आधार पर मुझे आपका ईमेल पता भी मिल सकता है।</string>
+    <string name="privacy_contact_details">इस निजता नीति के बारे में सवाल हों तो मुझे privacy@kavish.xyz पर ईमेल करें।</string>
+    <string name="privacy_local_title">सेहत, रिपोर्ट और डिवाइस पर डेटा ट्रांसफ़र</string>
+    <string name="privacy_local_content">स्थानीय हृदय गति इतिहास रखना वैकल्पिक है। इसमें हर जोड़ी के लिए 120 तक नई रीडिंग रखी जाती हैं। Health Connect की अनुमतियाँ और रिकॉर्ड अलग हैं। जाँच रिपोर्ट सहेजने से पहले आप उसे देख सकते हैं और जगह चुन सकते हैं। नए डिवाइस पर डेटा ट्रांसफ़र करते समय Android ऐप का डेटा कॉपी कर सकता है, जिसमें सेटिंग, रिकॉर्डिंग और सेहत का स्थानीय इतिहास शामिल हैं।</string>
+    <string name="privacy_issue_send">जानकारी शामिल करने पर फ़ॉर्म खुलते ही लिंक के ज़रिए GitHub को वह जानकारी मिल जाएगी। समस्या दर्ज करने का फ़ैसला आपका है।</string>
+    <string name="issue_open_blank">खाली फ़ॉर्म खोलें</string>
+    <string name="issue_include_details">ये जानकारियाँ शामिल करें</string>
+    <string name="contact_email_unavailable">ईमेल ऐप नहीं खुला। आपका ड्राफ़्ट यहीं है।</string>
+    <string name="contact_close">बंद करें</string>
+    <string name="contact_open_draft">ईमेल ऐप में ड्राफ़्ट खोलें</string>
+</resources>

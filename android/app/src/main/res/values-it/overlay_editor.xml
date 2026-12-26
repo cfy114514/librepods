@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_sample">Anteprima in tempo reale</string>
+    <string name="overlay_center_on_tablet">Centra sui tablet</string>
+    <string name="overlay_preview_failed">Impossibile mostrare l’anteprima. Verifica che LibrePods possa apparire sopra altre app.</string>
+</resources>

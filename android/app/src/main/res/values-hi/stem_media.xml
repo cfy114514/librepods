@@ -1,0 +1,18 @@
+<resources>
+    <string name="stem_media_play_pause">चलाएँ / रोकें</string>
+    <string name="stem_media_previous">पिछला ट्रैक</string>
+    <string name="stem_media_next">अगला ट्रैक</string>
+    <string name="stem_media_scope">मीडिया नियंत्रण कॉल के बाहर तब काम करते हैं जब हेडफ़ोन LibrePods से कनेक्ट हों और इस डिवाइस के मीडिया आउटपुट के लिए चुने गए हों। Android प्लेयर को यह कार्रवाई समर्थित होनी चाहिए।</string>
+    <string name="stem_headset_assistant">हेडसेट बटन से असिस्टेंट</string>
+    <string name="stem_headset_assistant_hint">सामान्य तरीके से असिस्टेंट न खुले तो इसे आज़माएँ। फ़ोन अनलॉक होने और कॉल न चलने पर Android हेडसेट बटन को देर तक दबाने की कार्रवाई संभालेगा। कुछ फ़ोन में इससे प्लेबैक नियंत्रित हो सकता है।</string>
+    <string name="stem_volume_down">आवाज़ घटाएँ</string>
+    <string name="stem_volume_up">आवाज़ बढ़ाएँ</string>
+    <string name="stem_repeat_title">दो और तीन बार दबाना</string>
+    <string name="stem_repeat_default">अगले ट्रैक के लिए दो बार, पिछले के लिए तीन बार दबाएँ</string>
+    <string name="stem_repeat_custom">कस्टम कार्रवाइयाँ</string>
+    <string name="stem_repeat_help">कस्टम कार्रवाइयों के लिए LibrePods का कनेक्शन बना रहना चाहिए। कॉल के दौरान ईयरबड ही कॉल का नियंत्रण संभालते हैं।</string>
+    <string name="stem_repeat_double">%1$s · दो बार दबाएँ</string>
+    <string name="stem_repeat_triple">%1$s · तीन बार दबाएँ</string>
+    <string name="stem_repeat_volume">आवाज़ के लिए दो बार दबाएँ (बायाँ −, दायाँ +)</string>
+    <string name="stem_repeat_save">सहेजें</string>
+</resources>

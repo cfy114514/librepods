@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">Sospendi le scansioni a schermo spento</string>
+    <string name="ble_pause_display_off_help">Gli auricolari connessi continuano a funzionare. Il rilevamento dei dispositivi vicini e il passaggio automatico per chiamate o contenuti multimediali riprendono alla riaccensione dello schermo.</string>
+    <string name="ble_immediate_reports">Mostra subito i risultati</string>
+    <string name="ble_immediate_reports_help">A schermo acceso, invia i risultati senza raggrupparli. I dispositivi vicini potrebbero fornire aggiornamenti più frequenti.</string>
+    <string name="ble_restore_defaults">Ripristina le impostazioni BLE predefinite</string>
+    <string name="ble_pause_summary">Ricerca di dispositivi vicini sospesa a schermo spento</string>
+    <string name="ble_standby_summary">Ricerca a basso consumo a schermo spento</string>
+</resources>

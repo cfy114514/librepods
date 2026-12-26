@@ -1,0 +1,28 @@
+<resources>
+    <string name="stem_shortcuts_title">Быстрые команды на ножке</string>
+    <string name="stem_shortcut_custom">Приложение или ярлык</string>
+    <string name="stem_shortcut_choose">Выберите приложение или ярлык</string>
+    <string name="stem_shortcut_search">Поиск приложений и действий</string>
+    <string name="stem_shortcut_behavior">Если цель не открывается, LibrePods запрашивает запуск ассистента по умолчанию. Когда LibrePods работает в фоне, нажмите на уведомление команды, чтобы продолжить. Уведомления должны быть включены. Сначала разблокируйте телефон. Android или целевое приложение могут запретить запуск. Голосовой режим не гарантирован.</string>
+    <string name="stem_shortcut_android_action">Действие Android</string>
+    <string name="stem_shortcut_camera">Открыть камеру</string>
+    <string name="stem_shortcut_alarms">Показать будильники</string>
+    <string name="stem_shortcut_target_unavailable">Недоступно. Будет запрошен ассистент по умолчанию.</string>
+    <string name="stem_shortcut_loading">Загрузка доступных приложений и действий…</string>
+    <string name="stem_shortcut_load_failed">Не удалось получить список приложений и действий. Повторите попытку.</string>
+    <string name="stem_shortcut_no_matches">Подходящих приложений и действий нет.</string>
+    <string name="stem_shortcut_retry">Повторить</string>
+    <string name="stem_shortcut_cancel">Отмена</string>
+    <string name="stem_shortcut_left_notification">Команда на левой ножке</string>
+    <string name="stem_shortcut_right_notification">Команда на правой ножке</string>
+    <string name="stem_shortcut_tap_notification">Разблокируйте телефон и нажмите, чтобы продолжить.</string>
+    <string name="stem_shortcut_notifications_unavailable">Откройте LibrePods для запуска команды или включите уведомления «Быстрые команды на ножке» в настройках телефона.</string>
+    <string name="stem_shortcut_preparing">Запрос быстрой команды…</string>
+    <string name="stem_shortcut_expired">Срок запроса истёк или настройки изменились. Снова нажмите на ножку.</string>
+    <string name="stem_shortcut_unlock">Разблокируйте телефон и повторите команду.</string>
+    <string name="stem_shortcut_assistant_unavailable">Не удалось открыть цифрового ассистента. Выберите его в разделе приложений по умолчанию в настройках телефона и повторите попытку.</string>
+    <string name="stem_shortcut_fallback_requested">Команда недоступна. Запрошен ассистент по умолчанию. Запуск не подтверждён.</string>
+    <string name="stem_picker_help">Вместо недоступных команд используется ассистент</string>
+    <string name="stem_picker_gone">Эта цель больше недоступна. Прежний выбор сохранён.</string>
+    <string name="stem_picker_checking">Проверка доступности…</string>
+</resources>

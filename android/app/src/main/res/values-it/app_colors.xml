@@ -1,0 +1,13 @@
+<resources>
+    <string name="palette_tonal">Toni tenui</string>
+    <string name="palette_neutral">Neutro</string>
+    <string name="palette_vibrant">Vivace</string>
+    <string name="palette_expressive">Espressivo</string>
+    <string name="palette_rainbow">Arcobaleno</string>
+    <string name="palette_fruit">Macedonia</string>
+    <string name="palette_mono">Monocromatico</string>
+    <string name="palette_fidelity">Fedele</string>
+    <string name="palette_content">Contenuto</string>
+    <string name="seed_hex">Colore di base</string>
+    <string name="seed_hex_hint">Inserisci un colore a sei cifre, ad esempio #007AFF.</string>
+</resources>

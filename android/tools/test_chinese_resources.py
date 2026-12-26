@@ -1,4 +1,4 @@
-"""Check Chinese resources and localized controls shared across all supported locales."""
+"""Check complete translations and localized controls shared across all supported locales."""
 
 from pathlib import Path
 import re
@@ -31,7 +31,7 @@ def arguments(element):
     return sorted(result)
 
 
-class ChineseResources(unittest.TestCase):
+class TranslatedResources(unittest.TestCase):
     def test_first_run_and_permission_actions_in_every_locale(self):
         root = ANDROID / "app/src/main/res"
         keys = {
@@ -58,26 +58,33 @@ class ChineseResources(unittest.TestCase):
             root = ANDROID / module / "src/main/res"
             base = strings(root / "values")
             self.assertTrue(base)
-            for locale in ("zh-rCN", "zh-rTW"):
+            plurals = {
+                "zh-rCN": {"other"}, "zh-rTW": {"other"},
+                "it": {"one", "many", "other"}, "ru": {"one", "few", "many", "other"},
+                "hi": {"one", "other"},
+            }
+            for locale, quantities in plurals.items():
                 translated = strings(root / f"values-{locale}")
                 with self.subTest(module=module, locale=locale):
                     self.assertFalse(base.keys() - translated.keys(), base.keys() - translated.keys())
                 for key in base.keys() & translated.keys():
                     original, localized = base[key], translated[key]
                     with self.subTest(module=module, locale=locale, key=key):
+                        forms = [localized]
                         if key[0] == "plurals":
+                            forms = localized.findall("item")
+                            self.assertCountEqual((form.get("quantity") for form in forms), quantities)
                             original = original.find("item[@quantity='other']")
-                            localized = localized.find("item[@quantity='other']")
-                        self.assertIsNotNone(localized)
-                        self.assertTrue("".join(localized.itertext()).strip())
-                        self.assertEqual(arguments(original), arguments(localized))
+                        for form in forms:
+                            self.assertTrue("".join(form.itertext()).strip())
+                            self.assertEqual(arguments(original), arguments(form))
 
 
 class LocalizedControls(unittest.TestCase):
     def test_stem_widget_and_overlay_controls(self):
         root = ANDROID / "app/src/main/res"
         files = ("overlay_style.xml", "widget_style.xml", "stem_modes.xml", "stem_media.xml", "listening_shortcut.xml",
-                 "stem_shortcuts.xml")
+                 "stem_shortcuts.xml", "device_connection.xml")
         controls = {
             ("string", item.attrib["name"]): item
             for file in files

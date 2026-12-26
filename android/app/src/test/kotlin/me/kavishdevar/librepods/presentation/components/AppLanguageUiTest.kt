@@ -42,7 +42,7 @@ class AppLanguageUiTest : ComposeScreenTest() {
     @Implements(LocaleConfig::class)
     class LanguageConfig {
         @Implementation fun getSupportedLocales(): LocaleList =
-            LocaleList.forLanguageTags("en,de,es,fr,ja,ko,pt,tr,uk,vi,zh-CN,zh-TW")
+            LocaleList.forLanguageTags("en,de,es,fr,hi,it,ja,ko,pt,ru,tr,uk,vi,zh-CN,zh-TW")
     }
 
     @Test @Config(qualifiers = "zh-rCN-w360dp-h780dp-xhdpi", shadows = [LanguageConfig::class])
@@ -51,7 +51,8 @@ class AppLanguageUiTest : ComposeScreenTest() {
         val activity = host.get()
         val supported = activity.appLanguages()
         assertTrue("Missing language configuration: $supported", supported.containsAll(
-            listOf(chinese, traditional, Locale.KOREAN, Locale.ENGLISH)
+            listOf(chinese, traditional, Locale.KOREAN, Locale.ENGLISH, Locale.ITALIAN,
+                Locale.forLanguageTag("hi"), Locale.forLanguageTag("ru"))
         ))
         val android = activity.getSystemService(LocaleManager::class.java)
         val previous = android.applicationLocales

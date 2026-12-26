@@ -1,0 +1,4 @@
+<resources>
+    <string name="separate_stem_modes">%1$s के लिए कस्टम क्रम</string>
+    <string name="separate_stem_modes_description">कम से कम दो मोड चुनें। कनेक्ट होने पर LibrePods इन्हें बारी-बारी से बदलेगा। हेडफ़ोन में सहेजी साझा सूची के लिए इसे बंद करें।</string>
+</resources>

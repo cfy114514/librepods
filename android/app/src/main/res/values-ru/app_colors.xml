@@ -1,0 +1,13 @@
+<resources>
+    <string name="palette_tonal">Мягкие тона</string>
+    <string name="palette_neutral">Нейтральная</string>
+    <string name="palette_vibrant">Яркая</string>
+    <string name="palette_expressive">Выразительная</string>
+    <string name="palette_rainbow">Радуга</string>
+    <string name="palette_fruit">Фруктовая палитра</string>
+    <string name="palette_mono">Монохромная</string>
+    <string name="palette_fidelity">Точная передача</string>
+    <string name="palette_content">По содержимому</string>
+    <string name="seed_hex">Базовый цвет</string>
+    <string name="seed_hex_hint">Введите шестизначный код цвета, например #007AFF.</string>
+</resources>

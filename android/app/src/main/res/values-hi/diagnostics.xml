@@ -1,0 +1,6 @@
+<resources>
+    <string name="trace_top">ऊपर जाएँ</string>
+    <string name="trace_empty">अभी कोई रिपोर्ट नहीं है। इस कनेक्शन की हाल की गतिविधि यहाँ दिखेगी।</string>
+    <string name="trace_incoming">हेडफ़ोन से मिला</string>
+    <string name="trace_outgoing">हेडफ़ोन को भेजा</string>
+</resources>

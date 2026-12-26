@@ -1,0 +1,18 @@
+<resources>
+    <string name="stem_media_play_pause">Riproduci / Pausa</string>
+    <string name="stem_media_previous">Brano precedente</string>
+    <string name="stem_media_next">Brano successivo</string>
+    <string name="stem_media_scope">I comandi funzionano fuori dalle chiamate se le cuffie sono connesse a LibrePods e selezionate come uscita multimediale di questo dispositivo. Il lettore Android deve supportare l’azione.</string>
+    <string name="stem_headset_assistant">Assistente tramite tasto delle cuffie</string>
+    <string name="stem_headset_assistant_hint">Prova questa opzione se l’assistente non si apre normalmente. Con telefono sbloccato e fuori dalle chiamate, Android gestisce la pressione prolungata del tasto delle cuffie. Su alcuni telefoni potrebbe invece controllare la riproduzione.</string>
+    <string name="stem_volume_down">Abbassa volume</string>
+    <string name="stem_volume_up">Alza volume</string>
+    <string name="stem_repeat_title">Doppia e tripla pressione</string>
+    <string name="stem_repeat_default">Due pressioni per il brano successivo, tre per il precedente</string>
+    <string name="stem_repeat_custom">Azioni personalizzate</string>
+    <string name="stem_repeat_help">Le azioni personalizzate richiedono una connessione continua a LibrePods. Durante le chiamate, i comandi sono gestiti dagli auricolari.</string>
+    <string name="stem_repeat_double">%1$s · Doppia pressione</string>
+    <string name="stem_repeat_triple">%1$s · Tripla pressione</string>
+    <string name="stem_repeat_volume">Doppia pressione per il volume (sinistra −, destra +)</string>
+    <string name="stem_repeat_save">Salva</string>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="palette_tonal">हल्के रंग</string>
+    <string name="palette_neutral">तटस्थ</string>
+    <string name="palette_vibrant">चटख</string>
+    <string name="palette_expressive">उभरते रंग</string>
+    <string name="palette_rainbow">इंद्रधनुष</string>
+    <string name="palette_fruit">फलों के रंग</string>
+    <string name="palette_mono">एक रंग</string>
+    <string name="palette_fidelity">मूल रंग</string>
+    <string name="palette_content">कॉन्टेंट के रंग</string>
+    <string name="seed_hex">मूल रंग</string>
+    <string name="seed_hex_hint">रंग का छह अंकों वाला कोड डालें, जैसे #007AFF।</string>
+</resources>

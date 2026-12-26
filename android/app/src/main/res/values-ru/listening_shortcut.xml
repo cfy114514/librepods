@@ -1,0 +1,11 @@
+<resources>
+    <string name="listening_shortcut_short">Сменить режим</string>
+    <string name="listening_shortcut_long">Сменить режим прослушивания</string>
+    <string name="listening_shortcut_ambiguous">Чтобы сменить режим, наденьте только одну пару наушников.</string>
+    <string name="listening_shortcut_unavailable">Режим прослушивания недоступен. Проверьте подключение и повторите попытку.</string>
+    <string name="listening_shortcut_requested">Запрошено переключение на %1$s</string>
+    <string name="listening_shortcut_title">Ярлык на главном экране</string>
+    <string name="listening_shortcut_description">Нажмите и удерживайте значок LibrePods, затем выберите «Сменить режим». Для каждой пары наушников сохраняются свои режимы.</string>
+    <string name="listening_shortcut_pin">Добавить на главный экран</string>
+    <string name="listening_shortcut_pin_unavailable">Не удалось добавить ярлык в этой оболочке. Попробуйте нажать и удерживать значок LibrePods.</string>
+</resources>
