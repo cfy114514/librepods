@@ -18,80 +18,56 @@
 
 package me.kavishdevar.librepods.core.utils
 
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.job
-import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.core.data.apple.AppleMotionReport
-import kotlin.math.abs
+import me.kavishdevar.librepods.core.data.apple.HeadGestures
 
-class GestureDetector {
-    companion object {
-        private const val TAG = "GestureDetector"
-
-        private const val PEAK_VELOCITY_THRESHOLD = 0.85f
-        private const val FEEDBACK_VELOCITY_THRESHOLD = 1.2f
-        private const val DOMINANCE_RATIO = 1.35f
-
-        private const val MIN_HALF_CYCLE_MS = 80L
-        private const val MAX_HALF_CYCLE_MS = 600L
-        private const val GESTURE_TIMEOUT_MS = 800L
-
-        private const val REQUIRED_ALTERNATIONS = 4
-    }
-
-    private data class Extreme(
-        val isVertical: Boolean,
-        val sign: Int,
-        val peakValue: Float,
-        val timestampMs: Long
-    )
-
-    private val extremes = ArrayList<Extreme>()
-    private var currentVertPeak = 0f
-    private var currentHorizPeak = 0f
-    private var lastFeedbackTimeMs = 0L
-
-    private var isRunning = false
+internal class GestureDetector(
+    private val worker: CoroutineDispatcher = Dispatchers.Default,
+    private val main: CoroutineDispatcher = Dispatchers.Main,
+    private val directional: (Boolean, Double) -> Unit = { vertical, speed ->
+        GestureFeedback.playDirectional(vertical, speed)
+    },
+    private val confirmation: (Boolean) -> Unit = { GestureFeedback.playConfirmation(it) }
+) {
     private var processingJob: Job? = null
-
-    private var wasVertAboveThreshold = false
-    private var wasHorizAboveThreshold = false
 
     @Synchronized fun startDetection(
         motionReports: StateFlow<AppleMotionReport?>,
-        callback: (Boolean) -> Unit
+        callback: (Boolean) -> Unit,
+        allowed: HeadGestures = HeadGestures.Both
     ): Boolean {
-        if (isRunning) return false
+        if (processingJob != null || !allowed.enabled) return false
 
-        Log.d(TAG, "Starting gesture detection...")
-        isRunning = true
-        resetState()
-
-        val job = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.LAZY) {
+        // Do not count the preview's last sample toward a newly ringing call.
+        val previous = motionReports.value
+        val job = CoroutineScope(worker).launch(start = CoroutineStart.LAZY) {
             val owner = coroutineContext.job
-            motionReports.filterNotNull().collect { report ->
-                val result = synchronized(this@GestureDetector) {
-                    if (processingJob === owner) processReport(report) else null
+            val pattern = HeadGesturePattern(allowed) { vertical, speed ->
+                launch(main) {
+                    if (isCurrent(owner)) directional(vertical, speed * 512.0)
                 }
-                if (result != null) {
-                    withContext(Dispatchers.Main) {
-                        synchronized(this@GestureDetector) {
-                            if (processingJob !== owner) return@withContext
-                            processingJob = null
-                            isRunning = false
-                        }
-                        GestureFeedback.playConfirmation(result)
-                        callback(result)
+            }
+            motionReports.collect { report ->
+                if (report != null && report === previous) return@collect
+                val result = pattern.accept(report) ?: return@collect
+                withContext(main) {
+                    synchronized(this@GestureDetector) {
+                        if (processingJob !== owner) return@withContext
+                        processingJob = null
                     }
-                    owner.cancel()
+                    confirmation(result)
+                    callback(result)
                 }
+                owner.cancel()
             }
         }
         processingJob = job
@@ -99,134 +75,11 @@ class GestureDetector {
         return true
     }
 
+    @Synchronized private fun isCurrent(job: Job) = processingJob === job
+
     @Synchronized fun stopDetection() {
-        if (!isRunning) return
-        Log.d(TAG, "Stopping gesture detection")
-        isRunning = false
-        processingJob?.cancel()
+        val active = processingJob ?: return
         processingJob = null
-    }
-
-    private fun processReport(report: AppleMotionReport): Boolean? {
-        if (!isRunning || report.dropped) return null
-
-        val q = report.quaternion
-        if (q[0] == 0f && q[1] == 0f && q[2] == 0f && q[3] == 1f) return null
-
-        val now = report.sensorTimestampUs.toLong() / 1000L
-        val (rx, ry, rz) = report.rotationRate
-
-        val vertVel = rz
-        val horizVel = (rx * 0.78f) + (ry * 0.62f)
-
-        if (extremes.isNotEmpty() && (now - extremes.last().timestampMs) > GESTURE_TIMEOUT_MS) {
-            extremes.clear()
-            currentVertPeak = 0f
-            currentHorizPeak = 0f
-        }
-
-        triggerImmediateFeedback(vertVel, horizVel, now)
-
-        if (abs(vertVel) > abs(currentVertPeak)) currentVertPeak = vertVel
-        if (abs(horizVel) > abs(currentHorizPeak)) currentHorizPeak = horizVel
-
-        val vertLobeEnded = abs(currentVertPeak) >= PEAK_VELOCITY_THRESHOLD &&
-            (vertVel * currentVertPeak <= 0f || abs(vertVel) < abs(currentVertPeak) * 0.4f)
-
-        val horizLobeEnded = abs(currentHorizPeak) >= PEAK_VELOCITY_THRESHOLD &&
-            (horizVel * currentHorizPeak <= 0f || abs(horizVel) < abs(currentHorizPeak) * 0.4f)
-
-        if (vertLobeEnded && abs(currentVertPeak) > abs(currentHorizPeak) * DOMINANCE_RATIO) {
-            recordExtreme(
-                isVertical = true,
-                sign = if (currentVertPeak > 0) 1 else -1,
-                peak = abs(currentVertPeak),
-                now = now
-            )
-            currentVertPeak = 0f
-            currentHorizPeak = 0f
-        } else if (horizLobeEnded && abs(currentHorizPeak) > abs(currentVertPeak) * DOMINANCE_RATIO) {
-            recordExtreme(
-                isVertical = false,
-                sign = if (currentHorizPeak > 0) 1 else -1,
-                peak = abs(currentHorizPeak),
-                now = now
-            )
-            currentHorizPeak = 0f
-            currentVertPeak = 0f
-        }
-
-        return evaluateExtremes()
-    }
-
-    private fun recordExtreme(isVertical: Boolean, sign: Int, peak: Float, now: Long) {
-        val last = extremes.lastOrNull()
-
-        if (last != null) {
-            val dt = now - last.timestampMs
-            if (last.isVertical != isVertical || dt > MAX_HALF_CYCLE_MS) {
-                extremes.clear()
-            } else if (last.sign == sign) {
-                if (peak > last.peakValue) {
-                    extremes[extremes.lastIndex] = Extreme(isVertical, sign, peak, now)
-                }
-                return
-            } else if (dt < MIN_HALF_CYCLE_MS) {
-                return
-            }
-        }
-
-        extremes.add(Extreme(isVertical, sign, peak, now))
-        Log.d(TAG, "Recorded extreme: vertical=$isVertical, sign=$sign, peak=$peak, count=${extremes.size}")
-    }
-
-    private fun evaluateExtremes(): Boolean? {
-        if (extremes.size < REQUIRED_ALTERNATIONS) return null
-
-        val isVertical = extremes.last().isVertical
-        Log.d(TAG, if (isVertical) "\"Yes\" Gesture Detected" else "\"No\" Gesture Detected")
-        return isVertical
-    }
-
-    private fun triggerImmediateFeedback(vertVel: Float, horizVel: Float, now: Long) {
-        val vertAboveThreshold =
-            abs(vertVel) > FEEDBACK_VELOCITY_THRESHOLD &&
-                abs(vertVel) > abs(horizVel) * DOMINANCE_RATIO
-
-        val horizAboveThreshold =
-            abs(horizVel) > FEEDBACK_VELOCITY_THRESHOLD &&
-                abs(horizVel) > abs(vertVel) * DOMINANCE_RATIO
-
-        if (now - lastFeedbackTimeMs >= 200L) {
-            if (vertAboveThreshold && !wasVertAboveThreshold) {
-                lastFeedbackTimeMs = now
-                processingJob?.let { CoroutineScope(it + Dispatchers.Main) }?.launch {
-                    GestureFeedback.playDirectional(
-                        isVertical = true,
-                        value = vertVel * 512.0
-                    )
-                }
-            } else if (horizAboveThreshold && !wasHorizAboveThreshold) {
-                lastFeedbackTimeMs = now
-                processingJob?.let { CoroutineScope(it + Dispatchers.Main) }?.launch {
-                    GestureFeedback.playDirectional(
-                        isVertical = false,
-                        value = horizVel * 512.0
-                    )
-                }
-            }
-        }
-
-        wasVertAboveThreshold = vertAboveThreshold
-        wasHorizAboveThreshold = horizAboveThreshold
-    }
-
-    private fun resetState() {
-        extremes.clear()
-        currentVertPeak = 0f
-        currentHorizPeak = 0f
-        lastFeedbackTimeMs = 0L
-        wasVertAboveThreshold = false
-        wasHorizAboveThreshold = false
+        active.cancel()
     }
 }

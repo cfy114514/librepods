@@ -36,6 +36,7 @@ class HeadTracking {
     }
 
     private val _motionReport = MutableStateFlow<AppleMotionReport?>(null)
+    private var continuity = 0L
     val motionReport = _motionReport.asStateFlow()
 
     private val _referenceQuaternion = MutableStateFlow<FloatArray?>(null)
@@ -120,10 +121,12 @@ class HeadTracking {
             sequence = sequence,
             pitchDegrees = pitch,
             yawDegrees = yaw,
-            dropped = dropped
+            dropped = dropped,
+            continuity = continuity
         )
 
         if (dropped) {
+            continuity++
             if (threshold != null) posture.evaluatePosture(parsed, threshold)
             return false
         }
@@ -159,6 +162,7 @@ class HeadTracking {
     }
 
     @Synchronized fun reset() {
+        continuity++
         _motionReport.value = null
         _referenceQuaternion.value = null
         _headQuaternion.value = floatArrayOf(0f, 0f, 0f, 1f)

@@ -16,7 +16,9 @@ data class AppleMotionReport(
     val sequence: Int,
     val pitchDegrees: Float,
     val yawDegrees: Float,
-    val dropped: Boolean
+    val dropped: Boolean,
+    /** Local stream generation, including dropped frames a state collector may miss. */
+    val continuity: Long = 0
 ) {
     fun toDebugString(): String = buildString {
         append("v=$version size=${if (version == 3) 49 else 47} seq=$sequence timestamp=${sensorTimestampUs}us ")
