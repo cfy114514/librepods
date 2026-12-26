@@ -23,4 +23,13 @@
     <string name="motion_center">Volver a centrar</string>
     <string name="motion_interval">Intervalo de muestreo · %1$d ms</string>
     <string name="motion_interval_help">Cada cuánto tiempo envían los AirPods los datos de movimiento.</string>
+    <string name="head_media_title">Gestos multimedia</string>
+    <string name="head_media_enable">Controlar la reproducción</string>
+    <string name="head_media_nod">Asentir</string>
+    <string name="head_media_shake">Negar con la cabeza</string>
+    <string name="head_media_help">Solo en esta página. Haz una breve pausa entre gestos. Las llamadas desactivan estos controles.</string>
+    <string name="head_media_unavailable">Ponte los auriculares y selecciónalos como salida de audio. Vuelve a intentarlo después de la llamada.</string>
+    <string name="head_media_sent">Enviado · %1$s</string>
+    <string name="head_media_disabled">Configura al menos un gesto.</string>
+    <string name="head_media_preview">Inicia la vista previa del movimiento y termina la prueba de gestos.</string>
 </resources>

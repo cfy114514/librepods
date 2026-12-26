@@ -226,7 +226,7 @@ class MediaControllerTest {
     @Test fun headsetModeIsOneDeliberateLongPressWithoutASecondAssistantRequest() {
         route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
         var unlocked = false
-        val headset = MediaController(audio, { true }, headsetAssistantAllowed = { unlocked }) { starts++ }
+        val headset = MediaController(audio, { true }, interactiveUnlocked = { unlocked }) { starts++ }
         fun send(age: Long = 0, valid: Boolean = true) =
             headset.stem(owner, StemAction.HEADSET_ASSISTANT, SystemClock.elapsedRealtime() - age) { valid }
         try {
@@ -256,6 +256,47 @@ class MediaControllerTest {
             assertEquals(6, shadow.dispatchedMediaKeyEvents.size)
         } finally {
             headset.close()
+        }
+    }
+
+    @Test fun foregroundMotionRequiresTheSameUnlockedMediaRouteAtActivationAndPlayback() {
+        var unlocked = false
+        var selected = true
+        val player = MediaController(audio, { it == owner }, interactiveUnlocked = { unlocked }) { starts++ }
+        fun send(action: StemAction = StemAction.NEXT_TRACK, age: Long = 0) =
+            player.headMedia(owner, action, SystemClock.elapsedRealtime() - age) { selected }
+        try {
+            route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+            assertFalse(player.canStartHeadMedia(owner))
+            unlocked = true
+            assertTrue(player.canStartHeadMedia(owner))
+            assertFalse(send(StemAction.HEADSET_ASSISTANT))
+            assertFalse(send(StemAction.DIGITAL_ASSISTANT))
+            assertFalse(send(StemAction.CUSTOM_SHORTCUT))
+            assertFalse(send(age = 1001))
+            selected = false
+            assertFalse(send())
+            selected = true
+            unlocked = false
+            assertFalse(send())
+            unlocked = true
+            audio.mode = AudioManager.MODE_IN_COMMUNICATION
+            assertFalse(player.canStartHeadMedia(owner))
+            assertFalse(send())
+            audio.mode = AudioManager.MODE_NORMAL
+            route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+            assertFalse(player.canStartHeadMedia(owner))
+            assertFalse(send())
+            route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "01:02:03:04:05:99")
+            assertFalse(send())
+            route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+            assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+            assertTrue(send())
+            val events = shadow.dispatchedMediaKeyEvents
+            assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP), events.map { it.action })
+            assertTrue(events.all { it.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT })
+        } finally {
+            player.close()
         }
     }
 

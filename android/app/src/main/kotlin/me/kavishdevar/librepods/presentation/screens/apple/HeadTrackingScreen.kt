@@ -105,10 +105,12 @@ fun HeadTrackingScreen(
     val waiting = connected && state.headTrackingState == BuddyState.WAITING
     var previewRequested by remember(viewModel) { mutableStateOf(true) }
     var gestureMessage by remember(viewModel) { mutableIntStateOf(0) }
+    val media = remember(viewModel) { HeadMediaPanel() }
 
     LifecycleResumeEffect(viewModel, connected) {
         if (connected && previewRequested) viewModel.startHeadTracking()
         onPauseOrDispose {
+            media.stop()
             gestureMessage = 0
             viewModel.stopHeadTracking()
         }
@@ -116,6 +118,7 @@ fun HeadTrackingScreen(
 
     fun setPreview(enabled: Boolean) {
         previewRequested = enabled
+        if (!enabled) media.stop()
         if (enabled) viewModel.startHeadTracking() else viewModel.stopHeadTracking()
     }
 
@@ -241,8 +244,9 @@ fun HeadTrackingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
             StyledButton(
-                enabled = active && gestureMessage != R.string.shake_your_head_or_nod,
+                enabled = active && media.session == null && gestureMessage != R.string.shake_your_head_or_nod,
                 onClick = {
+                    if (media.session != null) return@StyledButton
                     val started = viewModel.detectHeadGestures { nodded ->
                         gestureMessage = if (nodded) R.string.gesture_nodded else R.string.gesture_shaken
                     }
@@ -284,6 +288,15 @@ fun HeadTrackingScreen(
                     )
                 }
             }
+
+            HeadMediaControls(
+                panel = media,
+                actions = settings.headMediaActions,
+                available = active && gestureMessage != R.string.shake_your_head_or_nod,
+                premium = uiState.isPremium,
+                start = viewModel::startHeadMedia,
+                save = { value -> viewModel.updateSettings { it.copy(headMediaActions = value) } }
+            )
 
             if (active && LocalDebugMode.current) {
                 val neckPosture = viewModel.headTracking.posture.neckPosture.collectAsState()

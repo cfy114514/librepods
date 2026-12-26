@@ -23,4 +23,13 @@
     <string name="motion_center">Yeniden ortala</string>
     <string name="motion_interval">Ölçüm aralığı · %1$d ms</string>
     <string name="motion_interval_help">AirPods’un hareket verilerini gönderme sıklığı.</string>
+    <string name="head_media_title">Medya hareketleri</string>
+    <string name="head_media_enable">Oynatmayı kontrol et</string>
+    <string name="head_media_nod">Başı yukarı aşağı salla</string>
+    <string name="head_media_shake">Başı iki yana salla</string>
+    <string name="head_media_help">Yalnızca bu sayfada çalışır. Hareketler arasında kısa bir süre durun. Aramalarda kapatılır.</string>
+    <string name="head_media_unavailable">Kulaklığı takıp ses çıkışı olarak seçin. Arama bittikten sonra tekrar deneyin.</string>
+    <string name="head_media_sent">Gönderildi · %1$s</string>
+    <string name="head_media_disabled">En az bir hareket seçin.</string>
+    <string name="head_media_preview">Önce hareket önizlemesini başlatın ve hareket testini bitirin.</string>
 </resources>

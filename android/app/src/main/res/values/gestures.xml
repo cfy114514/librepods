@@ -3,4 +3,13 @@
     <string name="gesture_nod_answer">Nod to answer</string>
     <string name="gesture_shake_decline">Shake to decline</string>
     <string name="gesture_phone_permission">To use gestures for incoming calls, allow Phone access in app settings.</string>
+    <string name="head_media_title">Media gestures</string>
+    <string name="head_media_enable">Control playback</string>
+    <string name="head_media_nod">Nod</string>
+    <string name="head_media_shake">Shake head</string>
+    <string name="head_media_help">Only while this page is open. Pause briefly between gestures. Calls stop playback controls.</string>
+    <string name="head_media_unavailable">Wear your headphones and select them as the audio output. Try again after any call.</string>
+    <string name="head_media_sent">Sent · %1$s</string>
+    <string name="head_media_disabled">Choose at least one gesture.</string>
+    <string name="head_media_preview">Start the motion preview and finish any gesture test first.</string>
 </resources>

@@ -3,4 +3,13 @@
     <string name="gesture_nod_answer">點頭接聽</string>
     <string name="gesture_shake_decline">搖頭拒接</string>
     <string name="gesture_phone_permission">若要使用頭部動作處理來電，請在 App 設定中允許「電話」權限。</string>
+    <string name="head_media_title">媒體手勢</string>
+    <string name="head_media_enable">控制播放</string>
+    <string name="head_media_nod">點頭</string>
+    <string name="head_media_shake">搖頭</string>
+    <string name="head_media_help">僅在此頁面生效。兩次動作之間請稍作停頓。來電時會關閉媒體手勢。</string>
+    <string name="head_media_unavailable">請戴上耳機並將其設為音訊輸出，通話結束後再試。</string>
+    <string name="head_media_sent">已傳送 · %1$s</string>
+    <string name="head_media_disabled">請至少設定一個手勢。</string>
+    <string name="head_media_preview">請先開啟動作預覽，等待手勢測試結束。</string>
 </resources>

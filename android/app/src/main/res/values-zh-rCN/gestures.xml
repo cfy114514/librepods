@@ -3,4 +3,13 @@
     <string name="gesture_nod_answer">点头接听</string>
     <string name="gesture_shake_decline">摇头拒接</string>
     <string name="gesture_phone_permission">要用头部动作处理来电，请在应用设置中允许“电话”权限。</string>
+    <string name="head_media_title">媒体手势</string>
+    <string name="head_media_enable">控制播放</string>
+    <string name="head_media_nod">点头</string>
+    <string name="head_media_shake">摇头</string>
+    <string name="head_media_help">仅在本页生效。两次动作之间请稍停片刻。来电会关闭媒体手势。</string>
+    <string name="head_media_unavailable">请戴上耳机并将其设为音频输出，通话结束后再试。</string>
+    <string name="head_media_sent">已发送 · %1$s</string>
+    <string name="head_media_disabled">请至少设置一个手势。</string>
+    <string name="head_media_preview">请先开启动作预览，等待手势测试结束。</string>
 </resources>

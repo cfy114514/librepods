@@ -23,4 +23,13 @@
     <string name="motion_center">Recentrer</string>
     <string name="motion_interval">Intervalle de mesure · %1$d ms</string>
     <string name="motion_interval_help">Intervalle entre les envois de données de mouvement des AirPods.</string>
+    <string name="head_media_title">Gestes multimédias</string>
+    <string name="head_media_enable">Contrôler la lecture</string>
+    <string name="head_media_nod">Hocher la tête</string>
+    <string name="head_media_shake">Secouer la tête</string>
+    <string name="head_media_help">Uniquement sur cette page. Faites une courte pause entre les gestes. Les appels désactivent ces commandes.</string>
+    <string name="head_media_unavailable">Mettez vos écouteurs et sélectionnez-les comme sortie audio. Réessayez après l’appel.</string>
+    <string name="head_media_sent">Envoyé · %1$s</string>
+    <string name="head_media_disabled">Configurez au moins un geste.</string>
+    <string name="head_media_preview">Démarrez l’aperçu des mouvements et terminez le test des gestes.</string>
 </resources>

@@ -23,4 +23,13 @@
     <string name="motion_center">Відцентрувати</string>
     <string name="motion_interval">Інтервал вимірювання · %1$d мс</string>
     <string name="motion_interval_help">Як часто AirPods надсилають дані про рух.</string>
+    <string name="head_media_title">Жести для медіа</string>
+    <string name="head_media_enable">Керувати відтворенням</string>
+    <string name="head_media_nod">Кивок</string>
+    <string name="head_media_shake">Похитування головою</string>
+    <string name="head_media_help">Діє лише на цій сторінці. Робіть короткі паузи між жестами. Під час виклику керування вимикається.</string>
+    <string name="head_media_unavailable">Надягніть навушники й виберіть їх для виведення звуку. Повторіть спробу після виклику.</string>
+    <string name="head_media_sent">Надіслано · %1$s</string>
+    <string name="head_media_disabled">Налаштуйте хоча б один жест.</string>
+    <string name="head_media_preview">Запустіть перегляд рухів і завершіть перевірку жестів.</string>
 </resources>

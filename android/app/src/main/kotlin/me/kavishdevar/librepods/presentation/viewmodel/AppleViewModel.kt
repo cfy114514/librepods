@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
+import me.kavishdevar.librepods.LibrePodsApplication
+import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
@@ -208,6 +210,9 @@ class AppleViewModel(
     fun setCustomEq(low: Int, mid: Int, high: Int, session: Long) = device.setCustomEq(low, mid, high, session)
 
     fun stopGesturePreview() = device.stopGesturePreview()
+    internal fun startHeadMedia(actions: HeadMediaActions) =
+        (device.context.applicationContext as? LibrePodsApplication)?.activeService?.value
+            ?.startHeadMedia(device, actions)
     fun detectHeadGestures(callback: (Boolean) -> Unit) = device.detectHeadGestures(callback)
     fun setHeadTrackingInterval(interval: Duration) = device.setHeadTrackingInterval(interval)
 

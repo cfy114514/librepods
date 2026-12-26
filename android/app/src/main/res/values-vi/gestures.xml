@@ -23,4 +23,13 @@
     <string name="motion_center">Đặt lại tâm</string>
     <string name="motion_interval">Khoảng lấy mẫu · %1$d ms</string>
     <string name="motion_interval_help">Khoảng thời gian giữa các lần AirPods gửi dữ liệu chuyển động.</string>
+    <string name="head_media_title">Cử chỉ đa phương tiện</string>
+    <string name="head_media_enable">Điều khiển phát</string>
+    <string name="head_media_nod">Gật đầu</string>
+    <string name="head_media_shake">Lắc đầu</string>
+    <string name="head_media_help">Chỉ hoạt động khi mở trang này. Dừng một chút giữa các cử chỉ. Cuộc gọi sẽ tắt tính năng này.</string>
+    <string name="head_media_unavailable">Đeo tai nghe và chọn tai nghe làm đầu ra âm thanh. Hãy thử lại sau cuộc gọi.</string>
+    <string name="head_media_sent">Đã gửi · %1$s</string>
+    <string name="head_media_disabled">Chọn ít nhất một cử chỉ.</string>
+    <string name="head_media_preview">Bắt đầu xem trước chuyển động và hoàn thành bước thử cử chỉ trước.</string>
 </resources>

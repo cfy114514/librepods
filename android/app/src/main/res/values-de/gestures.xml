@@ -23,4 +23,13 @@
     <string name="motion_center">Neu zentrieren</string>
     <string name="motion_interval">Messintervall · %1$d ms</string>
     <string name="motion_interval_help">So oft senden die AirPods Bewegungsdaten.</string>
+    <string name="head_media_title">Mediengesten</string>
+    <string name="head_media_enable">Wiedergabe steuern</string>
+    <string name="head_media_nod">Nicken</string>
+    <string name="head_media_shake">Kopfschütteln</string>
+    <string name="head_media_help">Nur auf dieser Seite aktiv. Pausiere kurz zwischen Gesten. Bei Anrufen wird die Steuerung ausgeschaltet.</string>
+    <string name="head_media_unavailable">Setze die Kopfhörer auf und wähle sie als Audioausgabe. Versuche es nach dem Anruf erneut.</string>
+    <string name="head_media_sent">Gesendet · %1$s</string>
+    <string name="head_media_disabled">Wähle mindestens eine Geste.</string>
+    <string name="head_media_preview">Starte die Bewegungsvorschau und beende zunächst den Gestentest.</string>
 </resources>

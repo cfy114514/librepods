@@ -19,6 +19,7 @@
 package me.kavishdevar.librepods.utils
 
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -38,7 +39,7 @@ import me.kavishdevar.librepods.services.PhoneCallWindow
 internal class MediaController(
     private val audio: AudioManager,
     private val isCurrent: (AudioOwner) -> Boolean,
-    private val headsetAssistantAllowed: () -> Boolean = { false },
+    private val interactiveUnlocked: () -> Boolean = { false },
     private val musicPlayed: () -> Unit
 ) : MediaOutput {
     private val handler = Handler(Looper.getMainLooper())
@@ -183,12 +184,20 @@ internal class MediaController(
         true
     }
 
-    /** A physical press controls the phone's current media route only. The route and mode
+    fun canStartHeadMedia(owner: AudioOwner) =
+        safely(false, interactiveUnlocked) && normalMode() && routedTo(owner)
+
+    fun headMedia(owner: AudioOwner, action: StemAction, receivedAt: Long, current: () -> Boolean) =
+        action in HeadMediaActions.choices && stem(owner, action, receivedAt) {
+            safely(false, interactiveUnlocked) && current()
+        }
+
+    /** Physical presses and foreground gestures use the phone's current media route. The route and mode
      * lookups can cross Binder. Recheck the originating session, binding and event age last. */
     fun stem(owner: AudioOwner, action: StemAction, receivedAt: Long, current: () -> Boolean): Boolean {
         val assistant = action == StemAction.HEADSET_ASSISTANT
         if (assistant && (SystemClock.elapsedRealtime() < nextAssistantAt ||
-                !safely(false, headsetAssistantAllowed))) return false
+                !safely(false, interactiveUnlocked))) return false
         if (action.isVolume && (lastVolumeOwner == owner && SystemClock.elapsedRealtime() < nextVolumeAt ||
                 !safely(false) { !audio.isVolumeFixed })) return false
         if (!routedTo(owner) || !normalMode() || calls.blocks(receivedAt) ||

@@ -36,6 +36,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
@@ -74,8 +75,11 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.apple.AppleCache
+import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
@@ -95,6 +99,7 @@ import me.kavishdevar.librepods.core.devices.listeningLevel
 import me.kavishdevar.librepods.data.ListeningTarget
 import me.kavishdevar.librepods.data.WidgetDevice
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
+import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
@@ -131,7 +136,7 @@ class LibrePodsService: Service() {
                 val device = devices.value[owner.address] as? AppleDevice
                 device?.aacp?.sessionId == owner.session && device.connectionState.value == ConnectionState.CONNECTED
             },
-            headsetAssistantAllowed = {
+            interactiveUnlocked = {
                 val lock = getSystemService(android.app.KeyguardManager::class.java)
                 getSystemService(android.os.PowerManager::class.java).isInteractive &&
                     !lock.isKeyguardLocked && !lock.isDeviceLocked
@@ -326,6 +331,34 @@ class LibrePodsService: Service() {
     }
 
     private fun AppleState.worn() = componentState.any { it.status == ComponentStatus.IN_EAR }
+
+    internal fun startHeadMedia(device: AppleDevice, actions: HeadMediaActions): HeadMediaSession? {
+        if (!actions.directions.enabled) return null
+        val model = device.metadata.value.model
+        if (model == AirPodsModel.UNKNOWN ||
+            BaseCapability.HEAD_GESTURES !in AirPodsSpecs.getSpec(model).baseCapabilities) return null
+        val owner = device.audioOwner()
+        val armedAt = SystemClock.elapsedRealtime()
+        val premium = BillingManager.provider.isPremium
+        fun AppleState.eligible() = headTrackingState == BuddyState.ACTIVE && worn() && !hasActiveCall()
+        fun current() = devices.value[owner.address] === device && device.aacp.sessionId == owner.session &&
+            device.metadata.value.model == model &&
+            device.connectionState.value == ConnectionState.CONNECTED && device.state.value.eligible() &&
+            device.settings.value.headMediaActions == actions && premium.value && !media.callBlocked(armedAt)
+
+        if (!current() || !media.canStartHeadMedia(owner)) return null
+        val interrupted = combine(
+            media.callActive,
+            device.state.map { it.eligible() }.distinctUntilChanged(),
+            device.connectionState, premium, device.connectionNumber
+        ) { busy, eligible, state, paid, _ ->
+            busy || !eligible || state != ConnectionState.CONNECTED || !paid || !current()
+        }
+        return HeadMediaSession(
+            actions, device.headTracking.motionReport, interrupted, ::current,
+            send = { action, receivedAt, valid -> media.headMedia(owner, action, receivedAt, valid) }
+        )
+    }
 
     private fun AppleDevice.gestureTarget(): CallGestures.Target<AppleDevice>? {
         val gestures = settings.value.activeCallGestures

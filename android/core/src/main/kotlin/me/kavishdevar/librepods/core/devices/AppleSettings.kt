@@ -4,6 +4,7 @@ import androidx.annotation.IntRange
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.HeadGestures
+import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
 import me.kavishdevar.librepods.data.ListeningShortcut
 import me.kavishdevar.librepods.data.RepeatedPresses
 import kotlin.time.Duration
@@ -27,6 +28,7 @@ data class AppleSettings(
 
     val headGesturesEnabled: Boolean = true, // head_gestures_enabled
     val incomingCallGestures: HeadGestures = HeadGestures.Both,
+    val headMediaActions: HeadMediaActions = HeadMediaActions(),
     val headTrackingInterval: Duration = 40.milliseconds,
 
     val cameraGesture: CameraGesture = CameraGesture.OFF,
