@@ -41,6 +41,7 @@ internal class NearbyConnection(
     private val hasLocalAudio: suspend () -> Boolean,
     private val connect: (stillWanted: suspend () -> Boolean) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
+    private val suppressAfterRelease: (lidOpen: Boolean?) -> Boolean = { false },
 ) {
     private var previous: NearbyReport? = null
     private var timer: Job? = null
@@ -57,11 +58,16 @@ internal class NearbyConnection(
         val last = previous
         if (state == last) return
         previous = state
+        // Observe real closes even while auto-connect is off. Scan gaps have no lid report.
+        val released = suppressAfterRelease(state.lidOpen)
         if (state.session != last?.session || !state.enabled || state.connection != ConnectionState.AVAILABLE) {
             cancel()
             opened = false
             closedAfterOpening = false
         }
+        // BLE may publish a closing lid before it marks this device AVAILABLE.
+        // Consuming the hold must not turn that second event into a new opening.
+        if (released && state.lidOpen == false) closedAfterOpening = true
         if (!state.enabled || state.connection != ConnectionState.AVAILABLE) return
         // Headphones do not report a lid. A scan gap is not an observed close.
         val freshOpening = state.lidOpen == true && !opened
@@ -72,7 +78,7 @@ internal class NearbyConnection(
             opened = false
             closedAfterOpening = true
         }
-        if (!eligible(state)) {
+        if (released || !eligible(state)) {
             cancel()
             return
         }
@@ -83,7 +89,8 @@ internal class NearbyConnection(
             delay(3_000)
             val ticket = coroutineContext.job
             fun current(): NearbyReport? = read().takeIf {
-                scope.isActive && timer === ticket && it.session == state.session && eligible(it)
+                scope.isActive && timer === ticket && it.session == state.session &&
+                    eligible(it) && !suppressAfterRelease(null)
             }
             if (current() == null) return@launch
             connect {

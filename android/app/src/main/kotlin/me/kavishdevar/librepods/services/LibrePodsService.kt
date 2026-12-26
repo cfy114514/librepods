@@ -258,6 +258,7 @@ class LibrePodsService: Service() {
         if (Build.VERSION.SDK_INT >= 37 && bluetoothEnabled.value) reconnects.refresh { audioControls() }
     }
 
+    private lateinit var audioReleases: AudioReleases
     private val audioLinks = AudioLinks(
         mainScope,
         session = { address ->
@@ -441,6 +442,7 @@ class LibrePodsService: Service() {
 
     private fun proximityTarget(trigger: ProximityTrigger): AppleDevice? =
         bleManager.getCandidateDevicesForProxConnect().singleProximityTarget(trigger) { it.settings.value }
+            ?.takeUnless { trigger == ProximityTrigger.MEDIA_ALREADY_PLAYING && audioReleases.suppress(it.macAddress, null) }
 
     private fun attemptConnect(trigger: ProximityTrigger) {
         val target = proximityTarget(trigger) ?: return
@@ -477,7 +479,8 @@ class LibrePodsService: Service() {
                     }
                 }
             },
-            connect = { stillWanted -> requestConnection(device, stillWanted = stillWanted) }
+            connect = { stillWanted -> requestConnection(device, stillWanted = stillWanted) },
+            suppressAfterRelease = { lidOpen -> audioReleases.suppress(device.macAddress, lidOpen) }
         )
         launch {
             combine(
@@ -506,7 +509,8 @@ class LibrePodsService: Service() {
                 stopSelf()
                 return@launch
             }
-            startMonitoring()
+            audioReleases = withContext(Dispatchers.IO) { AudioReleases.load(applicationContext) }
+            if (hasBluetoothAccess()) startMonitoring() else stopSelf()
         }
     }
 
@@ -714,7 +718,11 @@ class LibrePodsService: Service() {
 
     private fun onDeviceDisconnected(mac: MacAddress, expectedLink: Long? = null) {
         val device = devices.value[mac] as? AppleDevice
+        val lidOpen = device?.state?.value?.lidReport?.open == true
         if (device != null && !device.linkLost(expectedLink)) return
+        // Only a confirmed last-profile release carries a link ID. A subsequent
+        // ACL loss must not reset the deadline, and a stale link must never set it.
+        if (expectedLink != null && device != null) audioReleases.remember(mac, lidOpen)
         reconnects.lost(mac)
         audioLinks.forget(mac)
         accessoryServices.forget(mac)
@@ -730,7 +738,9 @@ class LibrePodsService: Service() {
     private fun discoverFromAudio(pair: BluetoothDevice) {
         try {
             if (hasBluetoothAccess()) {
-                reconnects.connected(MacAddress(pair.address))
+                val address = MacAddress(pair.address)
+                audioReleases.clear(address)
+                reconnects.connected(address)
                 discover(pair, fromProfile = true)
             }
         } catch (_: SecurityException) {
@@ -847,6 +857,7 @@ class LibrePodsService: Service() {
                                 }
                                 accessoryServices.forget(mac)
                                 reconnects.forget(mac)
+                                audioReleases.clear(mac)
                                 audioLinks.forget(mac)
                                 registry.remove(mac)
                             }
