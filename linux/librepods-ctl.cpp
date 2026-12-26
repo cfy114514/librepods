@@ -5,15 +5,21 @@
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
-    const QByteArray command = argc == 2 ? argv[1] : "";
-    if (command != "show" && LocalControl::noiseMode(command) < 0) {
-        QTextStream(stderr) << "Usage: librepods-ctl <command>\n"
+    QByteArray command;
+    if (argc >= 2 && QByteArray(argv[1]) == "noise:cycle")
+        command = LocalControl::cycleRequest(app.arguments().mid(2));
+    else if (argc == 2 && (QByteArray(argv[1]) == "show" || LocalControl::noiseMode(argv[1]) >= 0))
+        command = argv[1];
+    if (command.isEmpty()) {
+        QTextStream(stderr) << "Usage: librepods-ctl <command> [modes...]\n"
                             << "Commands:\n"
                             << "  show                Open the LibrePods window\n"
                             << "  noise:off           Disable noise control\n"
                             << "  noise:anc           Enable Active Noise Cancellation\n"
                             << "  noise:transparency  Enable Transparency mode\n"
-                            << "  noise:adaptive      Enable Adaptive mode\n";
+                            << "  noise:adaptive      Enable Adaptive mode\n"
+                            << "  noise:cycle         Cycle between anc and transparency\n"
+                            << "                      Or list 2-4 distinct modes in order, e.g. noise:cycle anc off transparency\n";
         return 1;
     }
 
@@ -23,6 +29,8 @@ int main(int argc, char *argv[])
     case LocalControl::Reply::Rejected:
         if (command == "show")
             QTextStream(stderr) << "LibrePods could not reopen the window.\n";
+        else if (LocalControl::isCycle(command))
+            QTextStream(stderr) << "Check the connection, wait for a mode report and choose at least two supported modes.\n";
         else
             QTextStream(stderr) << "LibrePods could not queue the command. Check your AirPods connection.\n";
         break;

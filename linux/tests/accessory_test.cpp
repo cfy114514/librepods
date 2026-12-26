@@ -27,6 +27,31 @@ class AccessoryTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void cycleUsesReportsFromTheCurrentConnectionOnly()
+    {
+        DeviceInfo device;
+        const QString first = "02:00:00:00:00:01";
+        const QString other = "02:00:00:00:00:02";
+        device.prepareConnection(first);
+        QVERIFY(!device.reportedNoiseMode());
+        device.setNoiseControlModeInt(int(NoiseControlMode::NoiseCancellation));
+        QVERIFY(!device.reportedNoiseMode());
+        // A report that matches the UI still counts.
+        device.receiveNoiseControlMode(NoiseControlMode::NoiseCancellation);
+        QVERIFY(device.reportedNoiseMode() == NoiseControlMode::NoiseCancellation);
+        device.setNoiseControlMode(NoiseControlMode::Off);
+        QVERIFY(device.reportedNoiseMode() == NoiseControlMode::NoiseCancellation);
+        device.prepareConnection(first);
+        QVERIFY(!device.reportedNoiseMode());
+        device.receiveNoiseControlMode(NoiseControlMode::Off);
+        QVERIFY(device.reportedNoiseMode() == NoiseControlMode::Off);
+        device.prepareConnection(other);
+        QVERIFY(!device.reportedNoiseMode());
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.resetConnection();
+        QVERIFY(!device.reportedNoiseMode());
+    }
+
     void recognizesMaxAndKeepsSavedModelNumbers()
     {
         QCOMPARE(int(AirPodsModel::AirPods4ANC), 10);

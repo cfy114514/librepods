@@ -71,6 +71,15 @@ private slots:
 
         QProcess command;
         command.setProcessEnvironment(env);
+        // The desktop is running but no accessory has reported its mode. A
+        // shortcut cannot claim success based on the default control selection.
+        command.start(bin + "/librepods-ctl", {"noise:cycle", "transparency", "anc"});
+        QVERIFY(command.waitForFinished(5'000));
+        QCOMPARE(command.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(command.exitCode(), 1);
+        QVERIFY(command.readAllStandardError().contains("mode report"));
+        QVERIFY(desktop.state() == QProcess::Running);
+
         command.start(bin + "/librepods-ctl", {"show"});
         QVERIFY(command.waitForFinished(5'000));
         QCOMPARE(command.exitStatus(), QProcess::NormalExit);

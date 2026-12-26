@@ -243,7 +243,7 @@ public slots:
         if (!areAirpodsConnected() || !m_deviceInfo->supportsNoiseControl() ||
             (mode == NoiseControlMode::Adaptive && !m_deviceInfo->supportsAdaptiveAudio()))
             return false;
-        if (m_deviceInfo->noiseControlMode() == mode)
+        if (m_deviceInfo->reportedNoiseMode() == mode)
         {
             LOG_INFO("Noise control mode is already set to: " << static_cast<int>(mode));
             return true;
@@ -260,6 +260,19 @@ public slots:
             return false;
         }
         return setNoiseControlMode(static_cast<NoiseControlMode>(mode));
+    }
+
+    bool applyNoiseCommand(const QByteArray &command)
+    {
+        const int fixed = LocalControl::noiseMode(command);
+        if (fixed >= 0)
+            return setNoiseControlModeInt(fixed);
+        const auto current = m_deviceInfo->reportedNoiseMode();
+        if (!current || !areAirpodsConnected() || !m_deviceInfo->supportsNoiseControl())
+            return false;
+        const int next = LocalControl::nextNoiseMode(
+            command, static_cast<int>(*current), m_deviceInfo->supportsAdaptiveAudio());
+        return next >= 0 && setNoiseControlModeInt(next);
     }
 
     void setConversationalAwareness(bool enabled)
@@ -761,7 +774,7 @@ private slots:
         {
             if (auto value = AirPodsPackets::NoiseControl::parseMode(data))
             {
-                m_deviceInfo->setNoiseControlMode(value.value());
+                m_deviceInfo->receiveNoiseControlMode(value.value());
                 LOG_INFO("Noise control mode received: " << m_deviceInfo->noiseControlMode());
             }
         }
@@ -1094,7 +1107,7 @@ int main(int argc, char *argv[]) {
     LocalControl::serve(server, [trayApp](const QByteArray &command) {
         if (command == "reopen")
             return trayApp->reopen("app");
-        return trayApp->setNoiseControlModeInt(LocalControl::noiseMode(command));
+        return trayApp->applyNoiseCommand(command);
     });
     return app.exec();
 }

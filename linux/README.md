@@ -235,6 +235,8 @@ Install the desktop app and command-line tool together. Both use a private local
 | `noise:anc` | Enable Active Noise Cancellation |
 | `noise:transparency` | Enable Transparency mode |
 | `noise:adaptive` | Enable Adaptive mode |
+| `noise:cycle` | Switch between Noise Cancellation and Transparency |
+| `noise:cycle <mode> <mode> [mode] [mode]` | Cycle through two to four distinct modes in your chosen order |
 
 ### Example
 ```bash
@@ -243,7 +245,20 @@ librepods-ctl noise:anc
 
 # Enable Transparency mode
 librepods-ctl noise:transparency
+
+# Cycle through ANC, Transparency and Adaptive with one keyboard shortcut
+librepods-ctl noise:cycle anc transparency adaptive
 ```
+
+To use one key, add a custom shortcut in your desktop keyboard settings and paste
+the last command as the action. Choose from `anc`, `transparency`, `adaptive` and
+`off`. Install the matching desktop app and CLI together.
+
+The cycle starts from the last mode reported by the headphones on this connection.
+If the current mode is outside your list, the first supported entry comes next.
+LibrePods skips Adaptive on models known to lack it. The command fails if fewer
+than two choices remain or if the headphones have yet to report their mode after
+reconnecting. Pressing the key again before a new report requests the same mode.
 
 
 ## Hearing Aid

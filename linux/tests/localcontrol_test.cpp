@@ -3,6 +3,7 @@
 #include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -13,13 +14,13 @@ class LocalControlTest : public QObject
 {
     Q_OBJECT
 
-    void runClient(const QString &runtime, const QString &command, int expected)
+    void runClient(const QString &runtime, const QString &command, int expected, const QStringList &extra = {})
     {
         QProcess client;
         auto env = QProcessEnvironment::systemEnvironment();
         env.insert("XDG_RUNTIME_DIR", runtime);
         client.setProcessEnvironment(env);
-        client.start(QCoreApplication::applicationDirPath() + "/librepods-ctl", {command});
+        client.start(QCoreApplication::applicationDirPath() + "/librepods-ctl", QStringList{command} + extra);
         QVERIFY(client.waitForStarted());
         QTRY_COMPARE(client.state(), QProcess::NotRunning);
         QCOMPARE(client.exitStatus(), QProcess::NormalExit);
@@ -118,7 +119,10 @@ private slots:
         QCOMPARE(start(server, path), Startup::Primary);
         int invoked = 0;
         serve(server, [&invoked](const QByteArray &) { ++invoked; return true; });
-        for (const auto &message : QList<QByteArray>{"unknown\n", "\n", "noise:off\nnoise:anc\n", QByteArray(32, 'x')}) {
+        for (const auto &message : QList<QByteArray>{
+                "unknown\n", "\n", "noise:off\nnoise:anc\n", QByteArray(32, 'x'),
+                "cycle:\n", "cycle:2\n", "cycle:21a\n", "cycle:04\n", "cycle:22\n",
+                "cycle:01230\n", "cycle:12\nreopen\n", QByteArray("cycle:1\x00" "2\n", 10)}) {
             QLocalSocket client;
             client.connectToServer(path);
             QVERIFY(client.waitForConnected(500));
@@ -150,6 +154,70 @@ private slots:
         for (const auto &mode : {"off", "anc", "transparency", "adaptive"})
             runClient(tmp.path(), QString("noise:") + mode, 0);
         QCOMPARE(requested, (QList<int>{1, 0, 1, 2, 3}));
+    }
+
+    void cycleShortcutUsesOneBoundedRequestAndValidatesTheWholeList()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QLocalServer server;
+        QCOMPARE(start(server, tmp.filePath("librepods.sock")), Startup::Primary);
+        QList<QByteArray> requests;
+        bool ready = false;
+        serve(server, [&](const QByteArray &command) {
+            requests.append(command);
+            return ready;
+        });
+        runClient(tmp.path(), "noise:cycle", 1);
+        ready = true;
+        runClient(tmp.path(), "noise:cycle", 0);
+        runClient(tmp.path(), "noise:cycle", 0, {"transparency", "adaptive", "off", "anc"});
+        runClient(tmp.path(), "noise:cycle", 1, {"off"});
+        runClient(tmp.path(), "noise:cycle", 1, {"anc", "anc"});
+        runClient(tmp.path(), "noise:cycle", 1, {"anc", "unknown"});
+        runClient(tmp.path(), "noise:cycle", 1, {"off", "anc", "transparency", "adaptive", "off"});
+        runClient(tmp.path(), "show", 1, {"off"});
+        runClient(tmp.path(), "noise:anc", 1, {"adaptive"});
+        QCOMPARE(requests, (QList<QByteArray>{"cycle:12", "cycle:12", "cycle:2301"}));
+    }
+
+    void cycleHonorsEveryModeOrderAndSkipsUnavailableAdaptive()
+    {
+        const QStringList names = {"off", "anc", "transparency", "adaptive"};
+        QByteArray order = "0123";
+        QSet<QByteArray> covered;
+        do {
+            for (int size = 2; size <= 4; ++size) {
+                const QByteArray sequence = order.left(size);
+                if (covered.contains(sequence))
+                    continue;
+                covered.insert(sequence);
+                QStringList choices;
+                for (char digit : sequence)
+                    choices << names.at(digit - '0');
+                const QByteArray request = cycleRequest(choices);
+                QCOMPARE(request, "cycle:" + sequence);
+                QCOMPARE(nextNoiseMode(request, -1, true), -1);
+                QCOMPARE(nextNoiseMode(request, 4, true), -1);
+                for (bool adaptive : {true, false}) {
+                    QList<int> supported;
+                    for (char digit : sequence)
+                        if (adaptive || digit != '3')
+                            supported << (digit - '0');
+                    for (int current = 0; current < 4; ++current) {
+                        int expected = -1;
+                        if (supported.size() >= 2) {
+                            expected = supported.front();
+                            for (int i = 1; i < supported.size(); ++i)
+                                if (supported[i - 1] == current)
+                                    expected = supported[i];
+                        }
+                        QCOMPARE(nextNoiseMode(request, current, adaptive), expected);
+                    }
+                }
+            }
+        } while (std::next_permutation(order.begin(), order.end()));
+        QCOMPARE(covered.size(), 60);
     }
 };
 

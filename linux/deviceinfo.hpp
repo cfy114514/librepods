@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QByteArray>
 #include <QSettings>
+#include <optional>
 #include "battery.hpp"
 #include "enums.h"
 #include "eardetection.hpp"
@@ -51,6 +52,14 @@ public:
     }
 
     NoiseControlMode noiseControlMode() const { return m_noiseControlMode; }
+    // The displayed default and any local UI write are not accessory reports.
+    std::optional<NoiseControlMode> reportedNoiseMode() const { return m_reportedNoiseMode; }
+    void receiveNoiseControlMode(NoiseControlMode mode)
+    {
+        m_reportedNoiseMode = mode;
+        setNoiseControlMode(mode);
+    }
+
     void setNoiseControlMode(NoiseControlMode mode)
     {
         if (m_noiseControlMode != mode)
@@ -202,6 +211,7 @@ public:
 
     void resetConnection()
     {
+        m_reportedNoiseMode.reset();
         m_battery->reset();
         setNoiseControlMode(NoiseControlMode::Off);
         setBluetoothAddress({});
@@ -213,6 +223,8 @@ public:
 
     void prepareConnection(const QString &address)
     {
+        // A retry with the same address still has a new control socket.
+        m_reportedNoiseMode.reset();
         // Disconnects keep the paired model and keys for its BLE broadcasts.
         // Never apply a previous accessory's readings or keys to a new one.
         if (address != m_lastAddress) {
@@ -284,6 +296,7 @@ signals:
 private:
     QString m_batteryStatus;
     NoiseControlMode m_noiseControlMode = NoiseControlMode::Transparency;
+    std::optional<NoiseControlMode> m_reportedNoiseMode;
     bool m_conversationalAwareness = false;
     bool m_hearingAidEnabled = false;
     int m_adaptiveNoiseLevel = 50;
