@@ -10,9 +10,6 @@ import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.os.PowerManager
 import android.os.SystemClock
-import java.time.Duration
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +33,7 @@ import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.ProximityTrigger
 import me.kavishdevar.librepods.core.devices.allowsProximityConnection
+import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.After
 import org.junit.Assert.*
@@ -46,6 +44,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 
 // Share the host JNI library across both SDKs and use the host JDK cipher provider.
 @RunWith(ControlsTestRunner::class)
@@ -129,6 +130,65 @@ class BleScanLifecycleTest {
         assertTrue(scanner.scanCallbacks.isEmpty())
     }
 
+    @Test fun savedModeAndAnUntouchedCustomDelayReachTheVeryFirstScan() {
+        for (delay in listOf(254L, 1_009L)) {
+            val saved = AppSettingsEntity(bleScanMode = ScanSettings.SCAN_MODE_LOW_POWER, bleReportDelay = delay)
+            val restored = BLEManager(app, scope, saved.bleOptions(), { devices }, emptyMap(), keys)
+            try {
+                restored.start()
+                val registration = scanner.activeScans.single()
+                assertEquals(delay, registration.scanSettings()!!.reportDelayMillis)
+                assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, registration.scanSettings()!!.scanMode)
+                restored.configure(saved.bleOptions())
+                elapse(600)
+                assertEquals(registration, scanner.activeScans.single())
+            } finally {
+                restored.stop()
+            }
+        }
+    }
+
+    @Test fun changingModeAndDelayKeepsTheRadioDeadlineAndIgnoresTheRetiredCallback() {
+        manager.start()
+        val old = scanner.scanCallbacks.single()
+        old.onScanResult(0, result(buds()))
+        elapse(1_000)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        manager.configure(BLEManager.Options(2, 1_009))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        elapse(500)
+        val next = scanner.scanCallbacks.single()
+        assertNotSame(old, next)
+        val settings = scanner.activeScans.single().scanSettings()!!
+        assertEquals(1_009L, settings.reportDelayMillis)
+        assertEquals(2, settings.scanMode)
+        old.onScanResult(0, result(buds()))
+        elapse(3_499)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        elapse(1)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+        next.onScanResult(0, result(buds()))
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        elapse(5_000)
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
+    @Test fun returningToTheCurrentProfileDuringDebounceDoesNotReregister() {
+        manager.start()
+        val original = scanner.scanCallbacks.single()
+        manager.configure(BLEManager.Options(2, 1_009))
+        elapse(200)
+        original.onScanResult(0, result(buds()))
+        manager.configure(BLEManager.Options(1, 250))
+        elapse(750)
+        assertSame(original, scanner.scanCallbacks.single())
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        manager.stop()
+        elapse(1_000)
+        assertTrue(scanner.scanCallbacks.isEmpty())
+        assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
+    }
+
     @Test fun settingsAreCoalescedBoundedAndNeverRestartAStoppedScanner() {
         manager.start()
         val original = scanner.scanCallbacks.single()
@@ -137,7 +197,7 @@ class BleScanLifecycleTest {
         manager.configure(BLEManager.Options(0, 1000))
         manager.configure(BLEManager.Options(2, 100))
         tick(499)
-        assertTrue(scanner.scanCallbacks.isEmpty())
+        assertSame(original, scanner.scanCallbacks.single())
         tick(1)
         val scan = scanner.activeScans.single()
         assertEquals(100L, scan.scanSettings()!!.reportDelayMillis)

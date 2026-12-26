@@ -497,7 +497,15 @@ class BLEManager(
         if (before == profile()) return
         // Coalesce settings without shortening a platform failure's backoff.
         if (restart?.isActive == true && !settingsPending) return
-        if (nextStartDelay() == 0L) stopScan()
+        // Keep the current registration through the debounce. Its live reports still
+        // count, and each pair retains its independent radio-time expiry. startScan
+        // will swap callbacks only when the replacement is ready to register.
+        if (current != null && runningProfile == profile()) {
+            restart?.cancel()
+            restart = null
+            settingsPending = false
+            return
+        }
         scheduleRestart(500L, settings = true)
     }
 
