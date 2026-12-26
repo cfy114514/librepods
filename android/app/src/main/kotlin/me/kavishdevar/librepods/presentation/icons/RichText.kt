@@ -55,7 +55,18 @@ data class RichText(
 fun richText(
     source: String,
 ): RichText {
+    if (!source.contains("\\icon{")) {
+        return remember(source) { RichText(AnnotatedString(source), emptyMap()) }
+    }
     val icons = LocalIcons.current
+    val colors = MaterialTheme.colorScheme
+    val defaultTint = LocalContentColor.current
+    return remember(source, icons, colors, defaultTint) {
+        parseIcons(source, icons, colors, defaultTint)
+    }
+}
+
+private fun parseIcons(source: String, icons: IconSet, colors: ColorScheme, defaultTint: Color): RichText {
     val inlineContent = mutableMapOf<String, InlineTextContent>()
 
     val text = buildAnnotatedString {
@@ -82,7 +93,7 @@ fun richText(
 
             val vector = icons.fromName(name)
 
-            val resolvedTint = tint?.parseColor(MaterialTheme.colorScheme, LocalContentColor.current) ?: LocalContentColor.current
+            val resolvedTint = tint?.parseColor(colors, defaultTint) ?: defaultTint
 
             if (vector != null) {
                 val key = "icon$id"
@@ -109,7 +120,6 @@ fun richText(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .fillMaxHeight()
-//                             .border(Dp.Hairline, Color.Red),
                         )
                     }
                 }
@@ -204,8 +214,6 @@ fun RichTextPreview() {
         ),
         darkTheme = darkTheme.value
     ) {
-        val iconMap = LocalIcons.current.IconMap
-
         val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -256,7 +264,7 @@ fun RichTextPreview() {
                 }
             }
 
-            iconMap.keys.forEach {
+            namedIconKeys.forEach {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically

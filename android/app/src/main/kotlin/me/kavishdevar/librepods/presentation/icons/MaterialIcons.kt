@@ -462,6 +462,7 @@ object MaterialIcons: IconSet {
             _arrow_back =
                 ImageVector.Builder(
                     name = "arrow_back",
+                    autoMirror = true,
                     defaultWidth = 24.dp,
                     defaultHeight = 24.dp,
                     viewportWidth = 24f,
@@ -1198,6 +1199,7 @@ object MaterialIcons: IconSet {
             _chevron_right =
                 ImageVector.Builder(
                     name = "chevron_right",
+                    autoMirror = true,
                     defaultWidth = 24.dp,
                     defaultHeight = 24.dp,
                     viewportWidth = 24f,
@@ -1249,6 +1251,7 @@ object MaterialIcons: IconSet {
             _chevron_left =
                 ImageVector.Builder(
                     name = "chevron_left",
+                    autoMirror = true,
                     defaultWidth = 24.dp,
                     defaultHeight = 24.dp,
                     viewportWidth = 24f,

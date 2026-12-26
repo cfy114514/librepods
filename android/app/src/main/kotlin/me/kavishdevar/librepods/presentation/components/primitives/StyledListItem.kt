@@ -56,7 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -68,7 +68,6 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.design.sectionHeader
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import me.kavishdevar.librepods.presentation.icons.richText
 
 @Composable
 fun StyledListItem(
@@ -753,34 +752,27 @@ private fun StyledListItemContent(
             val trailingContentDefault: @Composable () -> Unit = {
                 if (trailingContent == null) {
                     if (onClick != null) {
+                        val iconModifier = Modifier
+                            .padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                            .size(14.dp)
                         if (selected != null) {
-                            val floatAnimateState by animateFloatAsState(
+                            val visibility = animateFloatAsState(
                                 targetValue = if (selected) 1f else 0f,
-                                animationSpec = tween(durationMillis = 300)
+                                animationSpec = tween(durationMillis = 300),
+                                label = "List selection"
                             )
-
-                            val color = MaterialTheme.colorScheme.primary.copy(alpha = floatAnimateState)
-
-                            val richText = richText(
-                                source = "\\icon{Check,${String.format("#%08X", color.toArgb())}}",
-                            )
-                            Text(
-                                text = richText.text,
-                                inlineContent = richText.inlineContent,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                            Icon(
+                                imageVector = LocalIcons.current.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = iconModifier.graphicsLayer { alpha = visibility.value }
                             )
                         } else {
-                            val color = MaterialTheme.colorScheme.onSurface.copy(0.7f)
-
-                            val richText = richText(
-                                source = "\\icon{ChevronRight,#${String.format("%08X", color.toArgb())}}",
-                            )
-                            Text(
-                                text = richText.text,
-                                inlineContent = richText.inlineContent,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = if (supportingContent != null) 6.dp else 0.dp)
+                            Icon(
+                                imageVector = LocalIcons.current.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                modifier = iconModifier
                             )
                         }
                     }

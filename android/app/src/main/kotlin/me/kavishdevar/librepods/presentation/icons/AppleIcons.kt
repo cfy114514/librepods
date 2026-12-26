@@ -140,6 +140,7 @@ object AppleIcons: IconSet {
 
             return ImageVector.Builder(
                 name = "chevron_left",
+                autoMirror = true,
                 defaultWidth = 38.6879997253418.dp,
                 defaultHeight = 54.28099822998047.dp,
                 viewportWidth = 38.688f,
@@ -175,6 +176,7 @@ object AppleIcons: IconSet {
 
             return ImageVector.Builder(
                 name = "ChevronRight",
+                autoMirror = true,
                 defaultWidth = 38.375.dp,
                 defaultHeight = 54.28099822998047.dp,
                 viewportWidth = 38.375f,
