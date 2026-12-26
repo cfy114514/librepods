@@ -16,6 +16,9 @@ const QString accessoryUuid = QStringLiteral("74ec2172-0bad-4d01-8f77-997b2be072
 BluetoothMonitor::BluetoothMonitor(QObject *parent, const QDBusConnection &bus)
     : QObject(parent), m_dbus(bus)
 {
+    // Qt 6.4 resolves the InterfacesAdded slot by the alias written in its
+    // signature. Registering the underlying map for D-Bus alone is insufficient.
+    qRegisterMetaType<BluezInterfaces>("BluezInterfaces");
     qDBusRegisterMetaType<BluezInterfaces>();
     qDBusRegisterMetaType<ManagedObjectList>();
     if (!m_dbus.isConnected()) {

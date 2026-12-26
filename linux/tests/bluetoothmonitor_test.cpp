@@ -140,6 +140,15 @@ private slots:
         emit bluez.InterfacesRemoved(path, {deviceInterface});
         QTRY_COMPARE(disconnected.size(), 2);
         QVERIFY(!monitor.requestConnection(address, true));
+
+        // BlueZ can recreate the device already connected, with no subsequent
+        // PropertiesChanged. Its InterfacesAdded signal must work on Qt 6.4.
+        bluez.devices[path][deviceInterface] = {
+            {"Address", address}, {"Connected", true}, {"UUIDs", QStringList{uuid}}
+        };
+        emit bluez.InterfacesAdded(path, bluez.devices.value(path));
+        QTRY_COMPARE(connected.size(), 3);
+        QCOMPARE(connected.last().at(0).toString(), address);
     }
 
     void batteryProviderRespectsNativeReadingsAndPermissionErrors()
