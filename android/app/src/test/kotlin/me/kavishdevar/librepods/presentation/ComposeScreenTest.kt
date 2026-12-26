@@ -75,7 +75,7 @@ abstract class ComposeScreenTest {
 
 internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
     val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
-    val bitmap = captureToImage().asAndroidBitmap()
+    val bitmap = renderedSnapshot(name) { captureToImage().asAndroidBitmap() }
     try {
         val file = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
         file.parentFile?.mkdirs()
@@ -83,6 +83,23 @@ internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
     } finally {
         bitmap.recycle()
     }
+}
+
+/** PixelCopy can see the empty window just before the first draw, even after semantics settle. */
+internal fun renderedSnapshot(name: String, capture: () -> Bitmap): Bitmap {
+    repeat(2) { attempt ->
+        if (attempt > 0) shadowOf(Looper.getMainLooper()).idleFor(32, TimeUnit.MILLISECONDS)
+        val frame = capture()
+        // Read a row at a time. Most screens have detail near the top.
+        val row = IntArray(frame.width)
+        val background = frame.getPixel(0, 0)
+        for (y in 0 until frame.height) {
+            frame.getPixels(row, 0, frame.width, 0, y, frame.width, 1)
+            if (row.any { it != background }) return frame
+        }
+        frame.recycle()
+    }
+    error("Uniform screenshot after another draw: $name on SDK ${Build.VERSION.SDK_INT}")
 }
 
 /** Use on a single text node with a solid background, including its surrounding whitespace.

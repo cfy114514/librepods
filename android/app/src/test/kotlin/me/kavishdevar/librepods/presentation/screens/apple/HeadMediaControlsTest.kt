@@ -171,6 +171,9 @@ class HeadMediaControlsTest : ComposeScreenTest() {
     private fun choices(design: DesignSystem, font: Float) {
         show(design, font)
         assertEquals(font, host.get().resources.configuration.fontScale, .001f)
+        advanceUiBy(32)
+        row(R.string.head_media_title).assertIsDisplayed()
+        row(R.string.head_media_nod).assertIsDisplayed()
         snapshot("head-media-$design")
         click(R.string.head_media_nod)
         choose(R.string.stem_media_play_pause).assertIsSelected()
