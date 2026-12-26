@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">未連線 · 點一下來連線</string>
+    <string name="allow_bluetooth_control">允許控制藍牙連線</string>
+    <string name="bluetooth_control_pending">等待 Android 確認…</string>
+    <string name="bluetooth_control_enabled">已允許控制藍牙連線</string>
+    <string name="bluetooth_control_failed">無法確認藍牙授權。請檢查連線後再試一次。</string>
+    <string name="bluetooth_control_prompt">選用。在 Android 中確認後，LibrePods 中斷這副耳機的連線時也能中斷通話及媒體音訊連線。</string>
+    <string name="bluetooth_control_detail">點選「中斷連線」也可一併中斷這副耳機的通話及媒體音訊連線。</string>
 </resources>

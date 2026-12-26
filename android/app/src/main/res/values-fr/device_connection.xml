@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">Non connecté · Appuyez pour connecter</string>
+    <string name="allow_bluetooth_control">Autoriser le contrôle Bluetooth</string>
+    <string name="bluetooth_control_pending">En attente d’Android…</string>
+    <string name="bluetooth_control_enabled">Contrôle Bluetooth autorisé</string>
+    <string name="bluetooth_control_failed">Impossible de vérifier l’accès Bluetooth. Vérifiez la connexion et réessayez.</string>
+    <string name="bluetooth_control_prompt">Facultatif. Confirmez dans Android pour que LibrePods puisse aussi déconnecter l’audio des appels et des médias de ces écouteurs.</string>
+    <string name="bluetooth_control_detail">La déconnexion peut aussi couper les connexions audio des appels et des médias de ces écouteurs.</string>
 </resources>

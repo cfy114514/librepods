@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">Не підключено · Торкніться для підключення</string>
+    <string name="allow_bluetooth_control">Дозволити керування Bluetooth</string>
+    <string name="bluetooth_control_pending">Очікування підтвердження Android…</string>
+    <string name="bluetooth_control_enabled">Керування Bluetooth дозволено</string>
+    <string name="bluetooth_control_failed">Не вдалося перевірити доступ до Bluetooth. Перевірте підключення та повторіть спробу.</string>
+    <string name="bluetooth_control_prompt">Необов’язково. Підтвердьте в Android, щоб LibrePods міг також відключати ці навушники від дзвінків і медіа.</string>
+    <string name="bluetooth_control_detail">Під час відключення можна також розірвати з’єднання цих навушників для дзвінків і медіа.</string>
 </resources>

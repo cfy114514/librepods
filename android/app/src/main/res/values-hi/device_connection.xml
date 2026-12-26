@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">कनेक्ट नहीं है · कनेक्ट करने के लिए टैप करें</string>
+    <string name="allow_bluetooth_control">ब्लूटूथ नियंत्रण की अनुमति दें</string>
+    <string name="bluetooth_control_pending">Android के जवाब का इंतज़ार है…</string>
+    <string name="bluetooth_control_enabled">ब्लूटूथ नियंत्रण की अनुमति मिली</string>
+    <string name="bluetooth_control_failed">ब्लूटूथ ऐक्सेस की पुष्टि नहीं हुई। कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="bluetooth_control_prompt">वैकल्पिक। Android में पुष्टि करने पर LibrePods इन हेडफ़ोन के कॉल और मीडिया कनेक्शन भी बंद कर सकता है।</string>
+    <string name="bluetooth_control_detail">डिसकनेक्ट करने पर इन हेडफ़ोन के कॉल और मीडिया कनेक्शन भी बंद हो सकते हैं।</string>
 </resources>

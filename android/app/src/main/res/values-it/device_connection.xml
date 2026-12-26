@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">Non connesso · Tocca per connettere</string>
+    <string name="allow_bluetooth_control">Consenti controllo Bluetooth</string>
+    <string name="bluetooth_control_pending">In attesa di Android…</string>
+    <string name="bluetooth_control_enabled">Controllo Bluetooth consentito</string>
+    <string name="bluetooth_control_failed">Impossibile verificare l’accesso Bluetooth. Controlla la connessione e riprova.</string>
+    <string name="bluetooth_control_prompt">Facoltativo. Conferma in Android per consentire a LibrePods di disconnettere queste cuffie anche per chiamate e contenuti multimediali.</string>
+    <string name="bluetooth_control_detail">La disconnessione può interrompere anche i collegamenti di queste cuffie per chiamate e contenuti multimediali.</string>
 </resources>

@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">未接続 · タップして接続</string>
+    <string name="allow_bluetooth_control">Bluetooth 接続の制御を許可</string>
+    <string name="bluetooth_control_pending">Android の確認を待っています…</string>
+    <string name="bluetooth_control_enabled">Bluetooth 接続の制御を許可済み</string>
+    <string name="bluetooth_control_failed">Bluetooth の権限を確認できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="bluetooth_control_prompt">任意です。Android で許可すると、LibrePods でこのヘッドフォンの通話とメディアの接続も切断できます。</string>
+    <string name="bluetooth_control_detail">切断時に、このヘッドフォンの通話とメディアの接続も解除できます。</string>
 </resources>

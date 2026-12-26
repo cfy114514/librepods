@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">Nicht verbunden · Zum Verbinden tippen</string>
+    <string name="allow_bluetooth_control">Bluetooth-Steuerung erlauben</string>
+    <string name="bluetooth_control_pending">Warten auf Android…</string>
+    <string name="bluetooth_control_enabled">Bluetooth-Steuerung erlaubt</string>
+    <string name="bluetooth_control_failed">Bluetooth-Zugriff konnte nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="bluetooth_control_prompt">Optional. Bestätige in Android, damit LibrePods auch die Anruf- und Medienverbindung dieser Kopfhörer trennen kann.</string>
+    <string name="bluetooth_control_detail">Beim Trennen können auch die Anruf- und Medienverbindung dieser Kopfhörer beendet werden.</string>
 </resources>

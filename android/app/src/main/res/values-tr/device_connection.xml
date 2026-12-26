@@ -1,3 +1,9 @@
 <resources>
     <string name="nearby_tap_to_connect">Bağlı değil · Bağlanmak için dokunun</string>
+    <string name="allow_bluetooth_control">Bluetooth denetimine izin ver</string>
+    <string name="bluetooth_control_pending">Android bekleniyor…</string>
+    <string name="bluetooth_control_enabled">Bluetooth denetimine izin verildi</string>
+    <string name="bluetooth_control_failed">Bluetooth erişimi doğrulanamadı. Bağlantıyı kontrol edip tekrar deneyin.</string>
+    <string name="bluetooth_control_prompt">İsteğe bağlı. LibrePods’un bu kulaklığın arama ve medya bağlantılarını da kesebilmesi için Android’de onaylayın.</string>
+    <string name="bluetooth_control_detail">Bağlantıyı keserken bu kulaklığın arama ve medya bağlantıları da kesilebilir.</string>
 </resources>

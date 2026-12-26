@@ -692,6 +692,11 @@ fun AppleSettingsScreen(
                 }
             }
             item(key = "spacer_disconnect") { Spacer(modifier = Modifier.height(28.dp)) }
+            if (controls != null && controlSession != null) {
+                item(key = "bluetooth_control") {
+                    BluetoothControl(controls.peer, controlSession) { controls.sessionId == controlSession }
+                }
+            }
             item(key = "disconnect_button") {
                 StyledButton(
                     onClick = disconnect,

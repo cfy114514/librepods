@@ -66,7 +66,10 @@ class PackageChecks(unittest.TestCase):
             check(f'"{name}"', table=resources.replace("0x7f130001", "0x7f130002"))
 
     def test_resolve_launcher_layers_and_every_locale_config_after_r8(self):
-        app = """  E: application (line=1)
+        app = """  E: uses-feature (line=1)
+    A: android:name(0x0204)="android.software.companion_device_setup"
+    A: android:required(0x0205)=false
+  E: application (line=2)
     A: android:icon(0x0201)=@0x1
     A: android:roundIcon(0x0202)=@0x1
     A: android:localeConfig(0x0203)=@0x3
@@ -89,6 +92,8 @@ resource 0x3 xml/locale_config
         )
         pages = {"res/a.xml": icon, "res/c.xml": locales, "res/d.xml": locales}
         check_app_resources(app, resources, pages.__getitem__)
+        with self.assertRaisesRegex(ValueError, "must be optional"):
+            check_app_resources(app.replace("=false", "=true"), resources, pages.__getitem__)
         for broken in (
             {**pages, "res/a.xml": icon.replace("monochrome", "invalid")},
             {**pages, "res/a.xml": icon.replace("@0x2", "@0x3")},
@@ -136,6 +141,7 @@ resource 0x3 xml/locale_config
             with self.assertRaisesRegex(ValueError, "Missing Bluetooth"):
                 check_permissions(missing)
         for extra in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                      "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
                       "com.android.vending.BILLING"):
             for tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-33"):
                 with self.assertRaisesRegex(ValueError, "Unexpected FOSS"):

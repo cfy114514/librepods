@@ -63,6 +63,7 @@ def check_permissions(metadata):
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
     })
+    forbidden.update(p for p in permissions if p.startswith("android.permission.REQUEST_COMPANION_"))
     require(not forbidden, f"Unexpected FOSS permissions: {sorted(forbidden)}")
     for name in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
         require("android.permission." + name in permissions, f"Missing Bluetooth permission: {name}")
@@ -104,6 +105,10 @@ def compiled_xml(resources, ref, kind):
 
 
 def check_app_resources(manifest, resources, read_xml):
+    companion = [item for item in xml_nodes(manifest, "uses-feature")
+                 if item.get("name") == "android.software.companion_device_setup"]
+    require(len(companion) == 1 and companion[0].get("required") == "false",
+            "Companion device setup must be optional")
     apps = list(xml_nodes(manifest, "application"))
     require(len(apps) == 1, "Missing application metadata")
     app = apps[0]
