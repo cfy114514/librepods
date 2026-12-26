@@ -200,7 +200,7 @@ private fun DeviceRow(
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state == ConnectionState.DISCONNECTED) {
-                        BatteryHistorySummary(device)
+                        key(metadata.model) { BatteryHistorySummary(device) }
                     } else {
                         DeviceRowStatus(state, row, spec)
                     }

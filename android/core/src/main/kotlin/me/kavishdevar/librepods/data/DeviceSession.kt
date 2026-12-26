@@ -5,29 +5,54 @@ import kotlinx.coroutines.*
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 import me.kavishdevar.librepods.core.devices.BatteryComponent as Component
 import me.kavishdevar.librepods.core.devices.BatteryStatus as DeviceStatus
 
-/** A missing reading must not turn a known headset into two earbuds and a case. */
-internal fun headsetWidgetReading(model: AirPodsModel, readings: Set<DeviceBattery>): DisplayBattery? {
-    val headset = readings.singleOrNull { it.component == Component.HEADSET && it.isUsable() }
-    if (headset != null) {
-        return DisplayBattery(DisplayBattery.HEADSET, headset.level, headset.status != DeviceStatus.NOT_CHARGING)
+internal fun Set<DeviceBattery>.sessionBatteries(): List<Battery> = map { reading ->
+    val part = when (reading.component) {
+        Component.LEFT -> BatteryComponent.LEFT
+        Component.RIGHT -> BatteryComponent.RIGHT
+        Component.CASE -> BatteryComponent.CASE
+        Component.HEADSET -> BatteryComponent.HEADSET
     }
-    return if (AirPodsSpecs.getSpec(model).isHeadset) DisplayBattery(DisplayBattery.HEADSET) else null
+    val status = when (reading.status) {
+        DeviceStatus.CHARGING -> BatteryStatus.CHARGING
+        DeviceStatus.NOT_CHARGING -> BatteryStatus.NOT_CHARGING
+        DeviceStatus.DISCONNECTED -> BatteryStatus.DISCONNECTED
+        DeviceStatus.OPTIMIZED_CHARGING -> BatteryStatus.OPTIMIZED_CHARGING
+        DeviceStatus.UNKNOWN -> 0
+    }
+    Battery(part, reading.level, status)
+}
+
+/** The model takes precedence over unrelated cached parts. A lone live report can arrive first. */
+internal fun deviceBatteryReadings(
+    model: AirPodsModel, peer: String, live: Set<DeviceBattery>, history: BatteryHistorySnapshot,
+    showHistory: Boolean, now: Long, days: Int
+): List<DisplayBattery> {
+    val headset = when {
+        model != AirPodsModel.UNKNOWN -> AirPodsSpecs.getSpec(model).isHeadset
+        live.isNotEmpty() -> live.any { it.component == Component.HEADSET }
+        else -> showHistory && history.readings.keys.singleOrNull() == BatteryComponent.HEADSET &&
+            history.address == batteryHistoryIdentity(peer)
+    }
+    return displayBatteries(
+        peer, live.sessionBatteries(), live.isNotEmpty(), history, showHistory, now,
+        days.coerceIn(1, 30) * 86_400_000L, headset
+    )
 }
 
 /** One owner per device, independent of the currently visible settings screen. */
 internal class DeviceSession(private val device: AppleDevice) {
     private val history = BatteryHistoryStore(device.context, device.macAddress.value)
     fun closeHistory() = history.close()
-    fun historicalReadings(days: Int): List<DisplayBattery> = displayBatteries(
-        device.macAddress.value, emptyList(), false, history.snapshot(), true,
-        System.currentTimeMillis(), days.coerceIn(1, 30) * 86_400_000L
+    fun historicalReadings(days: Int): List<DisplayBattery> = deviceBatteryReadings(
+        device.metadata.value.model, device.macAddress.value, emptySet(), history.snapshot(),
+        true, System.currentTimeMillis(), days
     )
+
     private val repository = BatterySessionRepository(SystemClock::elapsedRealtime)
     private val lease = repository.claim()
     private var battery: BatterySessionRepository.Connection? = null
@@ -58,24 +83,6 @@ internal class DeviceSession(private val device: AppleDevice) {
         battery = null
     }
 
-    private fun convert(readings: Set<DeviceBattery>): List<Battery> =
-        readings.mapNotNull {
-            val side = when (it.component) {
-                Component.LEFT -> BatteryComponent.LEFT
-                Component.RIGHT -> BatteryComponent.RIGHT
-                Component.CASE -> BatteryComponent.CASE
-                else -> return@mapNotNull null
-            }
-            val status = when (it.status) {
-                DeviceStatus.CHARGING -> BatteryStatus.CHARGING
-                DeviceStatus.NOT_CHARGING -> BatteryStatus.NOT_CHARGING
-                DeviceStatus.DISCONNECTED -> BatteryStatus.DISCONNECTED
-                DeviceStatus.OPTIMIZED_CHARGING -> BatteryStatus.OPTIMIZED_CHARGING
-                else -> 0
-            }
-            Battery(side, it.level, status)
-        }
-
     fun widgetReadings(): List<DisplayBattery> {
         val settings = device.settings.value
         val active = device.connectionState.value
@@ -84,17 +91,17 @@ internal class DeviceSession(private val device: AppleDevice) {
                 (active == me.kavishdevar.librepods.core.devices.ConnectionState.AVAILABLE &&
                     it.source != me.kavishdevar.librepods.core.devices.BatterySource.AACP)
         }
-        // Headsets have a single component and no left/right history slots.
-        headsetWidgetReading(device.metadata.value.model, readings)?.let { return listOf(it) }
-        return displayBatteries(device.macAddress.value, convert(readings), true, history.snapshot(),
-            settings.showBatteryHistory, System.currentTimeMillis(), settings.batteryHistoryDays.coerceIn(1, 30) * 86_400_000L)
+        return deviceBatteryReadings(
+            device.metadata.value.model, device.macAddress.value, readings, history.snapshot(),
+            settings.showBatteryHistory, System.currentTimeMillis(), settings.batteryHistoryDays
+        )
     }
 
     val historyUpdates get() = history.snapshots
 
     fun record(readings: Set<DeviceBattery>, complete: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        val values = convert(readings)
+        val values = readings.sessionBatteries()
         if (complete) battery?.recordReceived(values, now)
         if (values.isNotEmpty()) history.record(device.macAddress.value, values)
     }

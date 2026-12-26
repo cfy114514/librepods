@@ -9,6 +9,29 @@ class BatteryHistoryTest {
     private val time = 1_000_000L
     private fun left(level: Int, status: Int = BatteryStatus.NOT_CHARGING) = Battery(BatteryComponent.LEFT, level, status)
 
+    @Test fun aSingleHeadsetLevelPersistsZeroWithoutBorrowingAnEarbudSlot() {
+        val initial = BatteryHistorySnapshot().merge(first, listOf(left(77)), time)
+        val single = Battery(DisplayBattery.HEADSET, 0, BatteryStatus.CHARGING)
+        val updated = initial.merge(first, listOf(single), time + 1)
+        assertEquals(BatteryHistoryReading(0, time + 1), updated.readings[DisplayBattery.HEADSET])
+        assertEquals(BatteryHistoryReading(77, time), updated.readings[BatteryComponent.LEFT])
+        for (missing in listOf(single.copy(status = BatteryStatus.DISCONNECTED), single.copy(level = 127))) {
+            assertEquals(updated, updated.merge(first, listOf(missing), time + 2))
+        }
+        val other = updated.merge(second, listOf(single.copy(level = 21)), time + 3)
+        assertEquals(setOf(DisplayBattery.HEADSET), other.readings.keys)
+    }
+
+    @Test fun unchangedHeadsetLevelIsThrottledButARealLevelChangeIsNot() {
+        val initial = BatteryHistorySnapshot(first, mapOf(DisplayBattery.HEADSET to BatteryHistoryReading(80, time)))
+        val gate = BatteryHistoryPersistence()
+        gate.saved(initial, 1000)
+        val same = initial.copy(readings = mapOf(DisplayBattery.HEADSET to BatteryHistoryReading(80, time + 1)))
+        assertFalse(gate.shouldSave(same, 1001))
+        val changed = initial.copy(readings = mapOf(DisplayBattery.HEADSET to BatteryHistoryReading(79, time + 2)))
+        assertTrue(gate.shouldSave(changed, 1002))
+    }
+
     @Test fun selectedAddressKeepsKotlinWhitespaceAndRequiresAsciiHex() {
         assertSame(first, batteryHistoryIdentity(first))
         assertEquals(first, batteryHistoryIdentity("\u2003aa:Bb:cC:dd:eE:01\u00a0"))
@@ -17,6 +40,28 @@ class BatteryHistoryTest {
         assertNull(batteryHistoryIdentity("\uff21A:BB:CC:DD:EE:01"))
         assertNull(batteryHistoryIdentity("AA:BB:CC:DD:EE:0\u0000"))
         assertNull(batteryHistoryIdentity("\u200baa:bb:cc:dd:ee:01"))
+    }
+
+    @Test fun existingPreferencesAndSingleHeadsetEntriesDecodeIndependently() {
+        val v1 = mapOf(
+            "address" to first.lowercase(), "version" to 1,
+            "level_4" to 54, "seen_4" to time,
+            "level_2" to 75, "seen_2" to time + 2,
+            "level_8" to 23, "seen_8" to time - 1
+        )
+        val original = decodeBatteryHistory(v1)
+        assertEquals(first, original.address)
+        assertEquals(mapOf(4 to 54, 2 to 75, 8 to 23), original.readings.mapValues { it.value.level })
+        for (level in -2..257) {
+            for (seen in listOf(-1, 0, time)) {
+                val parsed = decodeBatteryHistory(v1 + mapOf("level_1" to level, "seen_1" to seen))
+                assertEquals(original.readings, parsed.readings - BatteryComponent.HEADSET)
+                val expected = if (level in 0..100 && seen > 0) BatteryHistoryReading(level, seen) else null
+                assertEquals(expected, parsed.readings[BatteryComponent.HEADSET])
+            }
+        }
+        assertEquals(original, decodeBatteryHistory(v1 + mapOf("level_1" to "12", "seen_1" to "1")))
+        assertEquals(BatteryHistorySnapshot(), decodeBatteryHistory(v1 + ("version" to 2)))
     }
 
     @Test fun validZeroIsDifferentFromNoReportAndSentinelDoesNotOverwriteHistory() {

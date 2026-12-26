@@ -1,6 +1,8 @@
 package me.kavishdevar.librepods.data
 
-internal val batteryComponents = listOf(BatteryComponent.LEFT, BatteryComponent.RIGHT, BatteryComponent.CASE)
+private val earbudSlots = listOf(BatteryComponent.LEFT, BatteryComponent.RIGHT, BatteryComponent.CASE)
+private val headsetSlot = listOf(BatteryComponent.HEADSET)
+internal val batteryComponents = earbudSlots + headsetSlot
 internal const val DEFAULT_BATTERY_HISTORY_AGE_MS = 7L * 24 * 60 * 60 * 1000
 
 internal data class BatteryHistoryReading(val level: Int, val observedAt: Long)
@@ -47,7 +49,7 @@ data class DisplayBattery(
     val observedAt: Long? = null
 ) {
     companion object {
-        const val HEADSET = 1
+        const val HEADSET = BatteryComponent.HEADSET
     }
 }
 
@@ -58,8 +60,9 @@ internal fun displayBatteries(
     history: BatteryHistorySnapshot,
     showHistory: Boolean,
     now: Long,
-    maxAge: Long = DEFAULT_BATTERY_HISTORY_AGE_MS
-): List<DisplayBattery> = selectDisplayBatteries(address, live, liveAvailable, history, showHistory, now, maxAge).readings
+    maxAge: Long = DEFAULT_BATTERY_HISTORY_AGE_MS,
+    headset: Boolean = false
+): List<DisplayBattery> = selectDisplayBatteries(address, live, liveAvailable, history, showHistory, now, maxAge, headset).readings
 
 internal data class DisplayBatterySelection(val readings: List<DisplayBattery>, val oldestHistoryIndex: Int?)
 
@@ -71,10 +74,12 @@ internal fun selectDisplayBatteries(
     history: BatteryHistorySnapshot,
     showHistory: Boolean,
     now: Long,
-    maxAge: Long
+    maxAge: Long,
+    headset: Boolean = false
 ): DisplayBatterySelection {
     val showStored = showHistory && maxAge > 0 && batteryHistoryIdentity(address) == history.address
-    val candidates = batteryComponents.mapTo(ArrayList(batteryComponents.size)) { component ->
+    val slots = if (headset) headsetSlot else earbudSlots
+    val candidates = slots.mapTo(ArrayList(slots.size)) { component ->
         val current = if (liveAvailable) live.firstOrNull { it.component == component && it.isAvailableReading() } else null
         if (current != null) {
             DisplayBattery(component, current.level, current.status != BatteryStatus.NOT_CHARGING)
@@ -85,26 +90,32 @@ internal fun selectDisplayBatteries(
     }
     if (candidates.none { it.historical }) return DisplayBatterySelection(candidates, null)
 
-    val (left, right, case) = candidates
+    // The native selector accepts up to three independent slots. A headset uses only
+    // the first slot and keeps its own component id through storage and presentation.
+    val first = candidates.first()
+    val second = candidates.getOrNull(1)
+    val third = candidates.getOrNull(2)
     val accepted = NativeBatteryHistory.select(
         now, maxAge,
-        left.level ?: -1, left.observedAt ?: 0L,
-        right.level ?: -1, right.observedAt ?: 0L,
-        case.level ?: -1, case.observedAt ?: 0L
+        first.level ?: -1, first.observedAt ?: 0L,
+        second?.level ?: -1, second?.observedAt ?: 0L,
+        third?.level ?: -1, third?.observedAt ?: 0L
     )
     for ((index, reading) in candidates.withIndex()) {
         if (reading.historical && accepted and (1 shl index) == 0) {
             candidates[index] = DisplayBattery(reading.component)
         }
     }
-    val oldestIndex = ((accepted ushr batteryComponents.size) - 1).takeIf { it >= 0 }
+    val oldestIndex = ((accepted ushr NativeBatteryHistory.SLOT_COUNT) - 1).takeIf { it >= 0 }
     return DisplayBatterySelection(candidates, oldestIndex)
 }
 
 internal object NativeBatteryHistory {
     init { System.loadLibrary("librepods_core") }
 
-    /** Bits for valid saved readings in left, right, case order. */
+    const val SLOT_COUNT = 3
+
+    /** Bits for valid saved readings in input order. */
     external fun persistedReadingMask(
         leftLevel: Int, leftAt: Long, rightLevel: Int, rightAt: Long, caseLevel: Int, caseAt: Long
     ): Int

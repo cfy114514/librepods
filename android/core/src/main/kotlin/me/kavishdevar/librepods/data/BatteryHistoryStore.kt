@@ -41,27 +41,37 @@ private object BatteryHistoryRepositories {
             load = {
                 val values = if (preferences.contains("version")) preferences.all
                     else context.getSharedPreferences("battery_history", Context.MODE_PRIVATE).all
-                decode(values).takeIf { it.address == batteryHistoryIdentity(peer) } ?: BatteryHistorySnapshot()
+                decodeBatteryHistory(values).takeIf { it.address == batteryHistoryIdentity(peer) } ?: BatteryHistorySnapshot()
             })
     }
+}
 
-    private fun decode(values: Map<String, *>): BatteryHistorySnapshot {
-        if (values["version"] != 1) return BatteryHistorySnapshot()
-        val address = batteryHistoryIdentity(values["address"] as? String ?: "") ?: return BatteryHistorySnapshot()
-        val levels = IntArray(batteryComponents.size)
-        val times = LongArray(batteryComponents.size)
-        for ((index, component) in batteryComponents.withIndex()) {
-            levels[index] = values["level_$component"] as? Int ?: -1
-            times[index] = values["seen_$component"] as? Long ?: 0L
-        }
-        val accepted = NativeBatteryHistory.persistedReadingMask(
-            levels[0], times[0], levels[1], times[1], levels[2], times[2]
-        )
-        return BatteryHistorySnapshot(address, buildMap(batteryComponents.size) {
-            for ((index, component) in batteryComponents.withIndex()) {
-                if (accepted and (1 shl index) != 0)
-                    put(component, BatteryHistoryReading(levels[index], times[index]))
+/** Version 1 keys are per component id. Old files have no headset entry and need no migration. */
+internal fun decodeBatteryHistory(values: Map<String, *>): BatteryHistorySnapshot {
+    if (values["version"] != 1) return BatteryHistorySnapshot()
+    val address = batteryHistoryIdentity(values["address"] as? String) ?: return BatteryHistorySnapshot()
+    val valid = buildMap<Int, BatteryHistoryReading>(batteryComponents.size) {
+        val levels = IntArray(NativeBatteryHistory.SLOT_COUNT)
+        val times = LongArray(NativeBatteryHistory.SLOT_COUNT)
+        for (start in batteryComponents.indices step NativeBatteryHistory.SLOT_COUNT) {
+            val slots = minOf(batteryComponents.size - start, NativeBatteryHistory.SLOT_COUNT)
+            if (slots == 1 && "level_${batteryComponents[start]}" !in values) continue
+            levels.fill(-1)
+            times.fill(0L)
+            for (offset in 0 until slots) {
+                val component = batteryComponents[start + offset]
+                levels[offset] = values["level_$component"] as? Int ?: -1
+                times[offset] = values["seen_$component"] as? Long ?: 0L
             }
-        })
+            val accepted = NativeBatteryHistory.persistedReadingMask(
+                levels[0], times[0], levels[1], times[1], levels[2], times[2]
+            )
+            for (offset in 0 until slots) {
+                if (accepted and (1 shl offset) != 0) {
+                    put(batteryComponents[start + offset], BatteryHistoryReading(levels[offset], times[offset]))
+                }
+            }
+        }
     }
+    return BatteryHistorySnapshot(address, valid)
 }

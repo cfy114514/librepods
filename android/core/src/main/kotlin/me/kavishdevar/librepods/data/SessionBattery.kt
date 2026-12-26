@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.data
 
 object BatteryComponent {
+    const val HEADSET = 1
     const val LEFT = 4
     const val RIGHT = 2
     const val CASE = 8

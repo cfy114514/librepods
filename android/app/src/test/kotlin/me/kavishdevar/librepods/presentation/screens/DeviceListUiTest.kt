@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -25,6 +26,7 @@ import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -32,6 +34,33 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [33, 37], qualifiers = "w390dp-h844dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeviceListUiTest : AccessoryScreenTest() {
+    @Test fun offlineMaxReadsItsOwnStoredZeroWithoutReplayingACaseOrAChargeIcon() {
+        val app = RuntimeEnvironment.getApplication()
+        val address = "02:00:00:00:00:EC"
+        val now = System.currentTimeMillis()
+        app.getSharedPreferences("battery_history_0200000000EC", Context.MODE_PRIVATE).edit()
+            .putString("address", address).putInt("version", 1)
+            .putInt("level_1", 0).putLong("seen_1", now)
+            .putInt("level_8", 72).putLong("seen_8", now)
+            .apply()
+        val max = device("Studio", AirPodsModel.AIRPODS_MAX_USBC, ConnectionState.DISCONNECTED, slot = 0xEC)
+        fun history(enabled: Boolean) = max.loadInitialState(max.state.value,
+            max.settings.value.copy(showBatteryHistory = enabled), max.metadata.value)
+        history(true)
+        show(DesignSystem.Material, max)
+        compose.waitUntil(timeoutMillis = 5_000) { max.aacp.widgetReadings().single().historical }
+        val stored = max.aacp.widgetReadings().single()
+        assertEquals(0, stored.level)
+        assertEquals(false, stored.charging)
+        row(R.string.battery_history).assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.headphones) + " 0%", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("72%", substring = true).assertDoesNotExist()
+        snapshot("device-headset-history")
+        compose.runOnIdle { history(false) }
+        row(R.string.battery_history).assertDoesNotExist()
+        assertEquals(null, max.aacp.widgetReadings().single().level)
+    }
+
     private val rows = mutableStateOf<List<AppleDevice>>(emptyList())
     private val opened = mutableListOf<MacAddress>()
     private val toggles = mutableListOf<Triple<AppleDevice, ConnectionState, Long>>()
