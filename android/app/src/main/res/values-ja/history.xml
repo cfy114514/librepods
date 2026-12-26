@@ -1,0 +1,25 @@
+<resources>
+    <string name="battery_history">前回のバッテリー残量</string>
+    <string name="show_battery_history">前回のバッテリー残量を表示</string>
+    <string name="battery_history_reading">%1$d%% · %2$s に取得</string>
+    <string name="battery_history_expiry">過去の記録を非表示にするまでの期間</string>
+    <string name="widget_done">完了</string>
+    <string name="widget_no_devices">対応するヘッドフォンをペアリングしてからウィジェットを設定してください。</string>
+    <string name="widget_waiting">LibrePods を待機中…</string>
+    <string name="widget_historical">* 前回のバッテリー残量</string>
+    <string name="widget_unknown">最近の記録なし</string>
+    <string name="battery_history_title">バッテリー履歴</string>
+    <string name="battery_history_today">過去 24 時間の記録を表示</string>
+    <string name="widget_auto">自動選択</string>
+    <string name="widget_auto_detail">接続中のヘッドフォン、近くのデバイス、最近の記録の順に表示します。</string>
+    <string name="widget_read_failed">ウィジェットの設定を読み込めませんでした。</string>
+    <string name="widget_write_failed">ウィジェットの設定を保存できませんでした。もう一度お試しください。</string>
+    <string name="not_connected">未接続</string>
+    <plurals name="battery_history_days">
+        <item quantity="other">%1$d 日間</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="other">過去 %1$d 日間の記録を表示</item>
+    </plurals>
+    <string name="hide_prox_card">カードを閉じる</string>
+</resources>

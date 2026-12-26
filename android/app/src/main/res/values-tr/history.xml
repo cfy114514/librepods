@@ -1,0 +1,28 @@
+<resources>
+    <string name="battery_history">Son bildirilen pil düzeyi</string>
+    <string name="show_battery_history">Son bildirilen pil düzeyini göster</string>
+    <string name="battery_history_reading">%%%1$d · %2$s bildirildi</string>
+    <string name="battery_history_expiry">Eski ölçümleri gizleme süresi</string>
+    <string name="widget_done">Bitti</string>
+    <string name="widget_no_devices">Bu widget’ı ayarlamak için uyumlu bir kulaklık eşleyin.</string>
+    <string name="widget_waiting">LibrePods bekleniyor…</string>
+    <string name="widget_historical">* Son bildirilen pil düzeyi</string>
+    <string name="widget_unknown">Yakın tarihli ölçüm yok</string>
+    <string name="battery_history_title">Pil geçmişi</string>
+    <string name="battery_history_today">Son 24 saatin ölçümlerini göster</string>
+    <string name="widget_auto">Otomatik seç</string>
+    <string name="widget_auto_detail">Önce bağlı kulaklıkları, ardından yakındaki cihazları ve son ölçümleri göster.</string>
+    <string name="widget_read_failed">Widget ayarları okunamadı.</string>
+    <string name="widget_write_failed">Widget ayarları kaydedilemedi. Lütfen tekrar deneyin.</string>
+    <string name="optimized_charging">İyileştirilmiş şarj sınırı</string>
+    <string name="not_connected">Bağlı değil</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="one">Son %1$d günün ölçümlerini göster</item>
+        <item quantity="other">Son %1$d günün ölçümlerini göster</item>
+    </plurals>
+    <string name="hide_prox_card">Kartı gizle</string>
+</resources>

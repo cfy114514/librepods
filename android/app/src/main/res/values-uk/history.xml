@@ -1,0 +1,32 @@
+<resources>
+    <string name="battery_history">Останній відомий рівень заряду</string>
+    <string name="show_battery_history">Показувати останній відомий рівень заряду</string>
+    <string name="battery_history_reading">%1$d %% · отримано %2$s</string>
+    <string name="battery_history_expiry">Приховувати попередні показники через</string>
+    <string name="widget_done">Готово</string>
+    <string name="widget_no_devices">Щоб налаштувати віджет, спершу створіть пару із сумісними навушниками.</string>
+    <string name="widget_waiting">Очікування на LibrePods…</string>
+    <string name="widget_historical">* Останній відомий рівень заряду</string>
+    <string name="widget_unknown">Немає свіжих даних</string>
+    <string name="battery_history_title">Історія заряду</string>
+    <string name="battery_history_today">Показувати дані за останні 24 години</string>
+    <string name="widget_auto">Вибирати автоматично</string>
+    <string name="widget_auto_detail">Спершу показувати під’єднані навушники, потім пристрої поблизу та останні показники.</string>
+    <string name="widget_read_failed">Не вдалося прочитати налаштування віджета.</string>
+    <string name="widget_write_failed">Не вдалося зберегти налаштування віджета. Спробуйте ще раз.</string>
+    <string name="optimized_charging">Оптимізований ліміт заряджання</string>
+    <string name="not_connected">Не під’єднано</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дні</item>
+        <item quantity="many">%1$d днів</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="one">Показувати дані за останній %1$d день</item>
+        <item quantity="few">Показувати дані за останні %1$d дні</item>
+        <item quantity="many">Показувати дані за останні %1$d днів</item>
+        <item quantity="other">Показувати дані за останні %1$d дня</item>
+    </plurals>
+    <string name="hide_prox_card">Приховати картку</string>
+</resources>

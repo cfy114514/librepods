@@ -1,0 +1,16 @@
+<resources>
+    <string name="battery_session_title">이번 연결의 배터리</string>
+    <string name="battery_session_description">이번 연결에서 받은 측정값만 사용합니다. 남은 시간은 추정치이며 사용 방식과 설정에 따라 달라질 수 있습니다.</string>
+    <string name="battery_session_disconnected">연결하면 배터리 추이 기록이 시작됩니다</string>
+    <string name="battery_session_waiting">실시간 배터리 정보를 기다리는 중</string>
+    <string name="battery_session_charging">충전 중이라 추정을 일시 중지했습니다</string>
+    <string name="battery_session_unavailable">배터리 정보를 받을 수 없어 기록을 일시 중지했습니다</string>
+    <string name="battery_session_stale">최근 측정값이 없어 기록을 일시 중지했습니다</string>
+    <string name="battery_session_clock_changed">시간이 변경되어 새로 기록하는 중</string>
+    <string name="battery_session_collecting">추이를 기록하는 중입니다. 최소 15분이 필요합니다</string>
+    <string name="battery_session_insufficient_drain">배터리 변화량이 적어 추정할 수 없습니다</string>
+    <string name="battery_session_rough_minutes">약 %1$d분 남음</string>
+    <string name="battery_session_rough_under_five">5분 미만 남음</string>
+    <string name="battery_session_trend">%3$d분 동안 %1$d%% → %2$d%%</string>
+    <string name="battery_session_level">%1$d%%</string>
+</resources>

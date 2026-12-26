@@ -1,0 +1,28 @@
+<resources>
+    <string name="battery_history">Zuletzt gemeldeter Akkustand</string>
+    <string name="show_battery_history">Zuletzt gemeldeten Akkustand anzeigen</string>
+    <string name="battery_history_reading">%1$d %% · gemeldet %2$s</string>
+    <string name="battery_history_expiry">Alte Werte ausblenden nach</string>
+    <string name="widget_done">Fertig</string>
+    <string name="widget_no_devices">Kopple einen kompatiblen Kopfhörer, um das Widget einzurichten.</string>
+    <string name="widget_waiting">Warten auf LibrePods…</string>
+    <string name="widget_historical">* Zuletzt gemeldeter Akkustand</string>
+    <string name="widget_unknown">Kein aktueller Wert</string>
+    <string name="battery_history_title">Akkuverlauf</string>
+    <string name="battery_history_today">Werte der letzten 24 Stunden anzeigen</string>
+    <string name="widget_auto">Automatisch auswählen</string>
+    <string name="widget_auto_detail">Zuerst verbundene Kopfhörer, dann Geräte in der Nähe und zuletzt gemeldete Werte anzeigen.</string>
+    <string name="widget_read_failed">Die Widget-Einstellungen konnten nicht gelesen werden.</string>
+    <string name="widget_write_failed">Die Widget-Einstellungen konnten nicht gespeichert werden. Bitte versuche es erneut.</string>
+    <string name="optimized_charging">Optimiertes Ladelimit</string>
+    <string name="not_connected">Nicht verbunden</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="one">Werte für %1$d Tag anzeigen</item>
+        <item quantity="other">Werte der letzten %1$d Tage anzeigen</item>
+    </plurals>
+    <string name="hide_prox_card">Karte ausblenden</string>
+</resources>

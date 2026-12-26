@@ -3,4 +3,5 @@
     <string name="conversation_only_both_description">片耳だけで使用中は、話し始めても LibrePods が音楽を一時停止したり音量を下げたりすることはありません。</string>
     <string name="clear_text">テキストを消去</string>
     <string name="scene_close">閉じる</string>
+    <string name="scene_off">オフ</string>
 </resources>

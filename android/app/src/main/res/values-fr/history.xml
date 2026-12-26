@@ -1,0 +1,28 @@
+<resources>
+    <string name="battery_history">Dernier niveau de batterie connu</string>
+    <string name="show_battery_history">Afficher le dernier niveau de batterie connu</string>
+    <string name="battery_history_reading">%1$d %% · relevé %2$s</string>
+    <string name="battery_history_expiry">Masquer les anciens relevés après</string>
+    <string name="widget_done">Terminé</string>
+    <string name="widget_no_devices">Associez des écouteurs ou un casque compatibles pour configurer ce widget.</string>
+    <string name="widget_waiting">En attente de LibrePods…</string>
+    <string name="widget_historical">* Dernier niveau de batterie connu</string>
+    <string name="widget_unknown">Aucun relevé récent</string>
+    <string name="battery_history_title">Historique de la batterie</string>
+    <string name="battery_history_today">Afficher les relevés des dernières 24 heures</string>
+    <string name="widget_auto">Sélection automatique</string>
+    <string name="widget_auto_detail">Priorité aux appareils connectés, puis aux appareils à proximité et aux relevés récents.</string>
+    <string name="widget_read_failed">Impossible de lire les réglages du widget.</string>
+    <string name="widget_write_failed">Impossible d’enregistrer les réglages du widget. Veuillez réessayer.</string>
+    <string name="optimized_charging">Limite de charge optimisée</string>
+    <string name="not_connected">Non connecté</string>
+    <plurals name="battery_history_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="one">Afficher les relevés sur %1$d jour</item>
+        <item quantity="other">Afficher les relevés des %1$d derniers jours</item>
+    </plurals>
+    <string name="hide_prox_card">Masquer la fiche</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="battery_history">마지막으로 확인한 배터리 잔량</string>
+    <string name="show_battery_history">마지막으로 확인한 배터리 잔량 표시</string>
+    <string name="battery_history_reading">%1$d%% · %2$s에 확인</string>
+    <string name="battery_history_expiry">이전 기록을 숨길 시점</string>
+    <string name="widget_done">완료</string>
+    <string name="widget_no_devices">호환되는 헤드폰을 페어링한 후 위젯을 설정하세요.</string>
+    <string name="widget_waiting">LibrePods 대기 중…</string>
+    <string name="widget_historical">* 마지막으로 확인한 배터리 잔량</string>
+    <string name="widget_unknown">최근 기록 없음</string>
+    <string name="battery_history_title">배터리 기록</string>
+    <string name="battery_history_today">지난 24시간의 기록 표시</string>
+    <string name="widget_auto">자동 선택</string>
+    <string name="widget_auto_detail">연결된 헤드폰, 주변 기기, 최근 기록 순으로 표시합니다.</string>
+    <string name="widget_read_failed">위젯 설정을 읽을 수 없습니다.</string>
+    <string name="widget_write_failed">위젯 설정을 저장할 수 없습니다. 다시 시도하세요.</string>
+    <string name="not_connected">연결 안 됨</string>
+    <plurals name="battery_history_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="other">지난 %1$d일의 기록 표시</item>
+    </plurals>
+    <string name="hide_prox_card">카드 닫기</string>
+</resources>

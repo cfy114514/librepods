@@ -1,0 +1,26 @@
+<resources>
+    <string name="battery_history">Mức pin ghi nhận gần nhất</string>
+    <string name="show_battery_history">Hiển thị mức pin ghi nhận gần nhất</string>
+    <string name="battery_history_reading">%1$d%% · ghi nhận %2$s</string>
+    <string name="battery_history_expiry">Ẩn dữ liệu cũ sau</string>
+    <string name="widget_done">Xong</string>
+    <string name="widget_no_devices">Ghép đôi tai nghe tương thích để thiết lập tiện ích này.</string>
+    <string name="widget_waiting">Đang chờ LibrePods…</string>
+    <string name="widget_historical">* Mức pin ghi nhận gần nhất</string>
+    <string name="widget_unknown">Không có dữ liệu gần đây</string>
+    <string name="battery_history_title">Lịch sử pin</string>
+    <string name="battery_history_today">Hiển thị dữ liệu trong 24 giờ qua</string>
+    <string name="widget_auto">Chọn tự động</string>
+    <string name="widget_auto_detail">Ưu tiên tai nghe đang kết nối, sau đó là thiết bị ở gần và dữ liệu gần đây.</string>
+    <string name="widget_read_failed">Không đọc được cài đặt tiện ích.</string>
+    <string name="widget_write_failed">Không lưu được cài đặt tiện ích. Vui lòng thử lại.</string>
+    <string name="optimized_charging">Giới hạn sạc tối ưu</string>
+    <string name="not_connected">Chưa kết nối</string>
+    <plurals name="battery_history_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
+    <plurals name="battery_history_range">
+        <item quantity="other">Hiển thị dữ liệu trong %1$d ngày qua</item>
+    </plurals>
+    <string name="hide_prox_card">Ẩn thẻ</string>
+</resources>
