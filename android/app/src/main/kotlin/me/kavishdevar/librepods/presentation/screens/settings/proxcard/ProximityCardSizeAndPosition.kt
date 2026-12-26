@@ -12,25 +12,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.AirPodsSpecs
-import me.kavishdevar.librepods.core.devices.Battery
-import me.kavishdevar.librepods.core.devices.BatteryComponent
-import me.kavishdevar.librepods.core.devices.BatterySource
-import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
@@ -52,43 +43,8 @@ fun ProximityCardSizeAndPositionRoute(
     val uiState by viewModel.uiState.collectAsState()
     val settings = uiState.settings
 
-    val context = LocalContext.current
-    val proximityCardWindow = (context.applicationContext as LibrePodsApplication).proximityCardWindow
-
     val currentSettings = settings.proximityCardSettings
-
-    DisposableEffect(Unit) {
-        proximityCardWindow.show(
-            name = "[Test] AirPods Pro",
-            batteries = setOf(
-                Battery(
-                    BatteryComponent.LEFT,
-                    70,
-                    BatteryStatus.CHARGING,
-                    BatterySource.AACP,
-                    System.currentTimeMillis()
-                ),
-                Battery(
-                    BatteryComponent.RIGHT,
-                    68,
-                    BatteryStatus.NOT_CHARGING,
-                    BatterySource.AACP,
-                    System.currentTimeMillis()
-                ),
-                Battery(
-                    BatteryComponent.CASE,
-                    20,
-                    BatteryStatus.CHARGING,
-                    BatterySource.AACP,
-                    System.currentTimeMillis()
-                )
-            ),
-            spec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3)
-        )
-        onDispose {
-            proximityCardWindow.close()
-        }
-    }
+    val preview = rememberProximityCardPreview()
 
     ProximityCardSizeAndPositionScreen(
         navigateBack = navigateBack,
@@ -107,12 +63,8 @@ fun ProximityCardSizeAndPositionRoute(
                 )
             }
         },
-        showProximityCard = {
-            proximityCardWindow.show()
-        },
-        hideProximityCard = {
-            proximityCardWindow.close()
-        }
+        showProximityCard = preview::show,
+        hideProximityCard = preview::hide
     )
 }
 

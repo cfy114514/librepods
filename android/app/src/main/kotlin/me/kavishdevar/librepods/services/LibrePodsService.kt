@@ -106,6 +106,7 @@ import me.kavishdevar.librepods.data.widgetTarget
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
+import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.batteryViews
@@ -126,7 +127,8 @@ class LibrePodsService: Service() {
     private var started = false
 
     // Window ownership is confined to the main thread. Other devices cannot dismiss or repaint it.
-    private var cardOwner: AppleDevice? = null
+    private class DeviceCard(val owner: AppleDevice, val session: ProximityCardSession)
+    private var activeCard: DeviceCard? = null
     private var islandOwner: AppleDevice? = null
     private val shownConnections = mutableSetOf<MacAddress>()
     private val media by lazy {
@@ -149,9 +151,10 @@ class LibrePodsService: Service() {
 
 
     private fun closeCard(device: AppleDevice) {
-        if (cardOwner !== device) return
-        cardOwner = null
-        proximityCardWindow.close()
+        val card = activeCard ?: return
+        if (card.owner !== device) return
+        activeCard = null
+        card.session.close()
     }
 
     private fun closeIsland(device: AppleDevice) {
@@ -192,14 +195,14 @@ class LibrePodsService: Service() {
                             closeCard(device)
                         } else if (opening && (proximityCardWindow.usingAccessibilityService ||
                                 Settings.canDrawOverlays(this@LibrePodsService))) {
-                            proximityCardWindow.show(
+                            val session = proximityCardWindow.show(
                                 name = device.metadata.value.name,
                                 batteries = device.state.value.battery,
                                 spec = AirPodsSpecs.getSpec(device.metadata.value.model),
-                                onConnect = { if (cardOwner === device) requestConnection(device) },
+                                onConnect = { if (devices.value[device.macAddress] === device) requestConnection(device) },
                                 airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                             )
-                            cardOwner = device.takeIf { proximityCardWindow.isVisible }
+                            activeCard = DeviceCard(device, session)
                         }
                     }
                 }
@@ -555,7 +558,7 @@ class LibrePodsService: Service() {
             unregisterBluetoothReceivers()
             bleManager.stop()
         }
-        cardOwner?.let(::closeCard)
+        activeCard?.owner?.let(::closeCard)
         islandOwner?.let(::closeIsland)
         if (started) media.close()
         audioLinks.reset()
@@ -718,7 +721,7 @@ class LibrePodsService: Service() {
                     BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
                         _bluetoothEnabled.value = false
                         bleManager.stop()
-                        cardOwner?.let(::closeCard)
+                        activeCard?.owner?.let(::closeCard)
                         islandOwner?.let(::closeIsland)
                         media.release()
                         accessoryServices.reset()
@@ -934,7 +937,8 @@ class LibrePodsService: Service() {
             var previousConnectionState = ConnectionState.DISCONNECTED
             device.connectionState.collect { state ->
                 withContext(Dispatchers.Main.immediate) {
-                    if (cardOwner === device) proximityCardWindow.updateConnectionState(state == ConnectionState.CONNECTED)
+                    activeCard?.takeIf { it.owner === device }?.session
+                        ?.updateConnectionState(state == ConnectionState.CONNECTED)
                     if (device is AppleDevice && state == ConnectionState.CONNECTED) {
                         showIsland(device)
                     }
@@ -1003,9 +1007,7 @@ class LibrePodsService: Service() {
                         if (islandOwner === device && islandWindow.isVisible) {
                             state.battery.listeningLevel()?.let(islandWindow::updateBattery)
                         }
-                        if (cardOwner === device && proximityCardWindow.isVisible) {
-                            proximityCardWindow.updateBatteries(state.battery)
-                        }
+                        activeCard?.takeIf { it.owner === device }?.session?.updateBatteries(state.battery)
                     }
                 }
                 if (state.controlStates != previousState.controlStates) {

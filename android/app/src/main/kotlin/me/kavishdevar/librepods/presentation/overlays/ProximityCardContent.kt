@@ -69,13 +69,17 @@ fun ProximityCardContent(
     onClosed: () -> Unit,
     spec: AirPodsSpec,
     modifier: Modifier = Modifier,
-    airPodsConnected: Boolean = false
+    airPodsConnected: Boolean = false,
+    onDismissRequest: () -> Unit = {}
 ) {
     val drag = key(name, spec) { rememberCardDrag() }
     val scroll = key(name, spec) { rememberScrollState() }
     val visible = cardState == ProximityCardState.VISIBLE && !drag.dismissed
     val visibilityState = remember { MutableTransitionState(false) }
-    LaunchedEffect(visible) { visibilityState.targetState = visible }
+    LaunchedEffect(visible) {
+        if (drag.dismissed) onDismissRequest()
+        visibilityState.targetState = visible
+    }
     // All exit paths share one transition. Replacing a pair cancels an in-flight close.
     LaunchedEffect(visible, visibilityState.isIdle, visibilityState.currentState) {
         if (!visible && visibilityState.isIdle && !visibilityState.currentState) onClosed()

@@ -9,9 +9,11 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.annotation.MainThread
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,13 +31,10 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpec
-import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.NightTheme
-import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
@@ -46,39 +45,55 @@ enum class ProximityCardState {
     CLOSED
 }
 
-@Suppress("unused")
+/** A caller can only update or close the card it opened, even if the next pair
+ * has the same name and model. A preview never inherits a connection action. */
+internal class ProximityCardSession(
+    val name: String,
+    val spec: AirPodsSpec,
+    batteries: Set<Battery>,
+    connected: Boolean,
+    onConnect: () -> Unit
+) {
+    var state by mutableStateOf(ProximityCardState.VISIBLE)
+        private set
+    var batteries by mutableStateOf(batteries)
+        private set
+    var connected by mutableStateOf(connected)
+        private set
+    private var connectAction: (() -> Unit)? = onConnect
+
+    fun updateBatteries(value: Set<Battery>) {
+        if (state == ProximityCardState.VISIBLE) batteries = value
+    }
+
+    fun updateConnectionState(value: Boolean) {
+        if (state == ProximityCardState.VISIBLE) connected = value
+    }
+
+    fun connect() {
+        if (!connected) connectAction?.invoke()
+    }
+
+    fun close() {
+        state = ProximityCardState.CLOSED
+        connectAction = null
+    }
+}
+
 class ProximityCardWindow(
     private var context: Context,
-    private var appSettings: AppSettingsEntity
+    appSettings: AppSettingsEntity
 ) {
     private var windowManager: WindowManager = context.getSystemService(WindowManager::class.java)
     private var composeView: ComposeView? = null
     private var lifecycleOwner: ProxCardLifecycleOwner? = null
 
-    private var autoCloseHandler: Handler? = null
-    private var autoCloseRunnable: Runnable? = null
-
     private var currentAppSettings by mutableStateOf(appSettings)
     private var viewport by mutableStateOf(context.overlayViewport())
+    private var current by mutableStateOf<ProximityCardSession?>(null)
 
-    private var name by mutableStateOf("AirPods Pro2")
-    private var batteries by mutableStateOf(emptySet<Battery>())
-    private var spec by mutableStateOf(AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3))
-    private var onConnect by mutableStateOf<() -> Unit>({})
-    private var airPodsConnected by mutableStateOf(false)
-
-    var usingAccessibilityService by mutableStateOf(false)
+    var usingAccessibilityService by mutableStateOf(context is LibrePodsAccessibilityService)
         private set
-
-    init {
-        usingAccessibilityService = context is LibrePodsAccessibilityService
-    }
-
-    var cardState by mutableStateOf(ProximityCardState.CLOSED)
-        private set
-
-    val isVisible: Boolean
-        get() = composeView?.parent != null && composeView?.visibility == View.VISIBLE
 
     fun updateContext(context: Context) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -87,16 +102,12 @@ class ProximityCardWindow(
         }
 
         if (this.context === context) return
-        val previous = cardState
-        val reopen = composeView != null && previous != ProximityCardState.CLOSED
-        if (composeView != null) cleanupAndRemoveView()
+        val reopen = current?.takeIf { it.state == ProximityCardState.VISIBLE }
+        if (composeView != null) cleanupAndRemoveView(keepSession = reopen != null)
         this.context = context
         usingAccessibilityService = context is LibrePodsAccessibilityService
         windowManager = context.getSystemService(WindowManager::class.java)
-        if (reopen) {
-            cardState = previous
-            attachWindow()
-        }
+        if (reopen != null) attachWindow()
     }
 
     fun updateSettings(appSettings: AppSettingsEntity) {
@@ -105,42 +116,27 @@ class ProximityCardWindow(
             return
         }
 
-        this.appSettings = appSettings
-        this.currentAppSettings = appSettings
-
-        updateWindowParams()
+        val before = currentAppSettings.proximityCardSettings
+        currentAppSettings = appSettings
+        val after = appSettings.proximityCardSettings
+        if (before.width != after.width || before.height != after.height || before.offsetY != after.offsetY ||
+            before.centerOnTablet != after.centerOnTablet || before.useMaterialStyle != after.useMaterialStyle
+        ) updateWindowParams()
     }
 
-    fun updateBatteries(batteries: Set<Battery>) {
-        this.batteries = batteries
-    }
-
-    fun updateConnectionState(airPodsConnected: Boolean) {
-        this.airPodsConnected = airPodsConnected
-    }
-
-    fun show(
-        name: String = this.name,
-        batteries: Set<Battery> = this.batteries,
-        spec: AirPodsSpec = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_PRO_3),
-        onConnect: () -> Unit = this.onConnect,
-        airPodsConnected: Boolean = this.airPodsConnected
-    ) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post {
-                show(name, batteries, spec, onConnect, airPodsConnected)
-            }
-            return
-        }
-
-        this.name = name
-        this.batteries = batteries
-        this.spec = spec
-        this.onConnect = onConnect
-        this.cardState = ProximityCardState.VISIBLE
-        this.airPodsConnected = airPodsConnected
-
+    @MainThread
+    internal fun show(
+        name: String,
+        batteries: Set<Battery>,
+        spec: AirPodsSpec,
+        onConnect: () -> Unit = {},
+        airPodsConnected: Boolean = false
+    ): ProximityCardSession {
+        val next = ProximityCardSession(name, spec, batteries, airPodsConnected, onConnect)
+        current?.close()
+        current = next
         attachWindow()
+        return next
     }
 
     private fun attachWindow() {
@@ -183,7 +179,7 @@ class ProximityCardWindow(
         }
 
         viewport = context.overlayViewport()
-        val cardSettings = viewport.card(appSettings.proximityCardSettings)
+        val cardSettings = viewport.card(currentAppSettings.proximityCardSettings)
 
         val isTabletDevice = isTablet() && cardSettings.centerOnTablet
 
@@ -248,38 +244,29 @@ class ProximityCardWindow(
                     val available = with(LocalDensity.current) {
                         (viewport.height - if (isTablet() && card.centerOnTablet) 0f else card.offsetY).toDp()
                     }
-                    ProximityCardContent(
-                        name = name,
-                        batteries = batteries,
-                        settings = card,
-                        modifier = Modifier.heightIn(max = available),
-                        spec = spec,
-
-                        cardState = cardState,
-                        onConnect = onConnect,
-                        onClosed = {
-                            if (composeView === ownerView) cleanupAndRemoveView()
-                        },
-                        airPodsConnected = airPodsConnected
-                    )
+                    val session = current ?: return@LibrePodsTheme
+                    key(session) {
+                        ProximityCardContent(
+                            name = session.name,
+                            batteries = session.batteries,
+                            settings = card,
+                            modifier = Modifier.heightIn(max = available),
+                            spec = session.spec,
+                            cardState = session.state,
+                            onConnect = session::connect,
+                            onClosed = {
+                                if (composeView === ownerView && current === session) cleanupAndRemoveView()
+                            },
+                            airPodsConnected = session.connected,
+                            onDismissRequest = session::close
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun close() {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            Handler(Looper.getMainLooper()).post { close() }
-            return
-        }
-
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        cardState = ProximityCardState.CLOSED
-
-
-    }
-
-    private fun cleanupAndRemoveView() {
+    private fun cleanupAndRemoveView(keepSession: Boolean = false) {
         try {
             composeView?.let { view ->
                 if (view.parent != null) {
@@ -292,7 +279,10 @@ class ProximityCardWindow(
             composeView = null
             lifecycleOwner?.stop()
             lifecycleOwner = null
-            cardState = ProximityCardState.CLOSED
+            if (!keepSession) {
+                current?.close()
+                current = null
+            }
         }
     }
 }
