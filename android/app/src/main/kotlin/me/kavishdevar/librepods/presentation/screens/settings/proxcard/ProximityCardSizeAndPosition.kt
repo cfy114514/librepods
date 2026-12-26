@@ -27,6 +27,7 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
+import me.kavishdevar.librepods.data.app.withCardGeometry
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -43,25 +44,16 @@ fun ProximityCardSizeAndPositionRoute(
     val uiState by viewModel.uiState.collectAsState()
     val settings = uiState.settings
 
-    val currentSettings = settings.proximityCardSettings
     val preview = rememberProximityCardPreview()
 
     ProximityCardSizeAndPositionScreen(
         navigateBack = navigateBack,
         proximityCardSettings = settings.proximityCardSettings,
-        updateProximityCardSettings = { proximityCardSettings ->
-            viewModel.updateSettings {
-                it.copy(
-                    proximityCardSettings = proximityCardSettings
-                )
-            }
+        updateProximityCardSettings = { next ->
+            viewModel.updateSettings { it.copy(proximityCardSettings = it.proximityCardSettings.withCardGeometry(next)) }
         },
         resetSettings = {
-            viewModel.updateSettings {
-                it.copy(
-                    proximityCardSettings = currentSettings
-                )
-            }
+            viewModel.updateSettings { it.copy(proximityCardSettings = it.proximityCardSettings.withCardGeometry(ProximityCardSettings())) }
         },
         showProximityCard = preview::show,
         hideProximityCard = preview::hide

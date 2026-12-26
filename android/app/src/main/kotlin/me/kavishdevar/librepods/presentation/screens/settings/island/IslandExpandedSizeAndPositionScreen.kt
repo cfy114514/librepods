@@ -30,6 +30,7 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IslandSettings
+import me.kavishdevar.librepods.data.app.withExpandedGeometry
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -52,8 +53,6 @@ fun IslandExpandedSizeAndPositionRoute(
 
     val previousState = islandWindow.islandState
 
-    val currentSettings = settings.islandSettings
-
     DisposableEffect(Unit) {
         onDispose {
             if (previousState != islandWindow.islandState) {
@@ -65,19 +64,11 @@ fun IslandExpandedSizeAndPositionRoute(
     IslandExpandedSizeAndPositionScreen(
         navigateBack = navigateBack,
         islandSettings = settings.islandSettings,
-        updateIslandSettings = { islandSettings ->
-            viewModel.updateSettings {
-                it.copy(
-                    islandSettings = islandSettings
-                )
-            }
+        updateIslandSettings = { next ->
+            viewModel.updateSettings { it.copy(islandSettings = it.islandSettings.withExpandedGeometry(next)) }
         },
         resetSettings = {
-            viewModel.updateSettings {
-                it.copy(
-                    islandSettings = currentSettings
-                )
-            }
+            viewModel.updateSettings { it.copy(islandSettings = it.islandSettings.withExpandedGeometry(IslandSettings())) }
         },
         showIsland = {
             islandWindow.show(

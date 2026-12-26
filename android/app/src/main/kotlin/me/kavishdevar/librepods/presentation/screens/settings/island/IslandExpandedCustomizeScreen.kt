@@ -30,6 +30,7 @@ import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.data.app.OverlayBatteryStyle
+import me.kavishdevar.librepods.data.app.withExpandedAppearance
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -55,8 +56,6 @@ fun IslandExpandedCustomizeRoute(
 
     val previousState = islandWindow.islandState
 
-    val currentSettings = settings.islandSettings
-
     DisposableEffect(Unit) {
         onDispose {
             if (previousState != islandWindow.islandState) {
@@ -68,19 +67,11 @@ fun IslandExpandedCustomizeRoute(
     IslandExpandedSettingsScreen(
         navigateBack = navigateBack,
         islandSettings = settings.islandSettings,
-        updateIslandSettings = { islandSettings ->
-            viewModel.updateSettings {
-                it.copy(
-                    islandSettings = islandSettings
-                )
-            }
+        updateIslandSettings = { next ->
+            viewModel.updateSettings { it.copy(islandSettings = it.islandSettings.withExpandedAppearance(next)) }
         },
         resetSettings = {
-            viewModel.updateSettings {
-                it.copy(
-                    islandSettings = currentSettings
-                )
-            }
+            viewModel.updateSettings { it.copy(islandSettings = it.islandSettings.withExpandedAppearance(IslandSettings())) }
         },
         showIsland = {
             islandWindow.show(

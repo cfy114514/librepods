@@ -32,6 +32,7 @@ import me.kavishdevar.librepods.data.app.FontFamilyOption
 import me.kavishdevar.librepods.data.app.FontSettings
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.data.app.OverlayBatteryStyle
+import me.kavishdevar.librepods.data.app.withCompactAppearance
 import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -57,8 +58,6 @@ fun IslandCompactCustomizeRoute(
 
     val previousState = islandWindow.islandState
 
-    val currentSettings = settings.islandSettings
-
     DisposableEffect(Unit) {
         onDispose {
             if (previousState != islandWindow.islandState) {
@@ -80,7 +79,7 @@ fun IslandCompactCustomizeRoute(
         resetSettings = {
             viewModel.updateSettings {
                 it.copy(
-                    islandSettings = currentSettings
+                    islandSettings = it.islandSettings.withCompactAppearance(IslandSettings())
                 )
             }
         },
@@ -96,7 +95,7 @@ fun IslandCompactCustomizeRoute(
         updateIslandSettings = { islandSettings ->
             viewModel.updateSettings {
                 it.copy(
-                    islandSettings = islandSettings
+                    islandSettings = it.islandSettings.withCompactAppearance(islandSettings)
                 )
             }
         },
