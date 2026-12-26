@@ -34,16 +34,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +49,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.FilledTonalIconButton
@@ -65,6 +64,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,14 +75,19 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -91,6 +96,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalDesign
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.navigation.LocalIsCurrentEntry
 import me.kavishdevar.librepods.presentation.navigation.LocalSharedTransitionScope
@@ -108,7 +114,14 @@ fun StyledScaffold(
 ) {
     val design = LocalDesign.current
 
-    val hazeState = rememberHazeState()
+    val surface = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface
+        else MaterialTheme.colorScheme.surfaceContainer
+    val useBlur = LocalGlassEffects.current && (design.system == DesignSystem.Apple || design.blurTopBarInMaterial)
+    // A disabled blur can still leave a translucent tint. Skip both capture and blending
+    // when reduced transparency is requested or the renderer cannot draw the effect.
+    val hazeState = if (useBlur) rememberHazeState() else null
+    val source = if (hazeState == null) Modifier else Modifier.hazeSource(hazeState)
+    val input = hazeState?.let { HazeInput.Sources(it) } ?: HazeInput.Content
 
     val windowInsets = LocalView.current.rootWindowInsets
     val density = LocalDensity.current
@@ -131,7 +144,7 @@ fun StyledScaffold(
     when (design.system) {
         DesignSystem.Material -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = surface,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(
@@ -192,14 +205,12 @@ fun StyledScaffold(
                             },
                             actions = {
                                 actionButtons.forEach { actionButton ->
-                                    actionButton(HazeInput.Sources(hazeState))
+                                    actionButton(input)
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                             },
-                            modifier = if (design.blurTopBarInMaterial) Modifier.hazeBlur(
-                                input = HazeInput.Sources(hazeState),
-                            ) else Modifier,
-                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (design.blurTopBarInMaterial) Color.Transparent else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                            modifier = if (useBlur) Modifier.hazeBlur(input = input) else Modifier,
+                            colors = TopAppBarDefaults.topAppBarColors().copy(containerColor = if (useBlur) Color.Transparent else surface)
                         )
                     }
                 },
@@ -215,7 +226,7 @@ fun StyledScaffold(
                             ) else Modifier
                         )
                         .fillMaxSize()
-                        .hazeSource(hazeState)
+                        .then(source)
                         .clip(screenCutoutShape)
                 ) {
                     content(paddingValues.calculateTopPadding(), paddingValues.calculateBottomPadding())
@@ -224,7 +235,7 @@ fun StyledScaffold(
         }
         DesignSystem.Apple -> {
             Scaffold(
-                containerColor = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = surface,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 modifier = Modifier
                     .then(
@@ -244,8 +255,8 @@ fun StyledScaffold(
             ) { paddingValues ->
                 val topPadding = paddingValues.calculateTopPadding()
                 val bottomPadding = paddingValues.calculateBottomPadding()
-                val startPadding = paddingValues.calculateLeftPadding(LocalLayoutDirection.current)
-                val endPadding = paddingValues.calculateRightPadding(LocalLayoutDirection.current)
+                val startPadding = paddingValues.calculateStartPadding(LocalLayoutDirection.current)
+                val endPadding = paddingValues.calculateEndPadding(LocalLayoutDirection.current)
 
                 Box(
                     modifier = Modifier
@@ -259,6 +270,9 @@ fun StyledScaffold(
                     var sharedTransitionScope = LocalSharedTransitionScope.current
 
                     val showBackButton = if (motion?.moving == true) !isCurrentEntry else navigateBack != null
+                    val trailingWidth = remember(actionButtons.size, density) {
+                        mutableIntStateOf(with(density) { (72.dp * actionButtons.size).roundToPx() })
+                    }
 
                     @SuppressLint("UnusedSharedTransitionModifierParameter")
                     if (sharedTransitionScope == null) {
@@ -278,7 +292,7 @@ fun StyledScaffold(
                                     zIndexInOverlay = 1f,
                                     renderInOverlay = { motion?.moving == true }
                                 )
-                                .hazeSource(hazeState)
+                                .then(source)
                         )
                     }
 
@@ -287,7 +301,7 @@ fun StyledScaffold(
                             Box(
                                 modifier = Modifier
                                     .zIndex(3f)
-                                    .padding(top = topPadding, start = 8.dp)
+                                    .padding(top = topPadding + 4.dp, start = 8.dp)
                                     .align(Alignment.TopStart)
                                     .pointerInput(Unit) {
                                         awaitPointerEventScope {
@@ -337,7 +351,7 @@ fun StyledScaffold(
                             ) {
                                 StyledIconButton(
                                     onClick = { navigateBack?.invoke() },
-                                    hazeInput = HazeInput.Sources(hazeState)
+                                    hazeInput = input
                                 ) {
                                     Icon(
                                         imageVector = LocalIcons.current.ArrowBack,
@@ -366,23 +380,16 @@ fun StyledScaffold(
                             .fillMaxWidth()
                     ){
                         Box(
-                            modifier = Modifier
+                            modifier = if (hazeState == null) Modifier.background(surface) else Modifier
                                 .hazeSource(state = hazeState, zIndex = 1f, key = "titleBar")
-                                .hazeBlur(
-                                    input = HazeInput.Sources(state = hazeState)
-                                )
+                                .hazeBlur(input = input)
                         ) {
 
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Spacer(modifier = Modifier.height(topPadding + 12.dp))
-                                Crossfade(targetState = title) {
-                                    Text(
-                                        text = it,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                            Crossfade(
+                                targetState = title,
+                                modifier = Modifier.padding(top = topPadding).height(56.dp)
+                            ) { label ->
+                                AppleToolbarTitle(label, showBackButton) { trailingWidth.intValue }
                             }
                         }
                     }
@@ -399,7 +406,7 @@ fun StyledScaffold(
                         ),
                         modifier = Modifier
                             .zIndex(3f)
-                            .padding(top = topPadding, end = 8.dp)
+                            .padding(top = topPadding + 4.dp, end = 8.dp)
                             .align(Alignment.TopEnd)
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
@@ -417,22 +424,54 @@ fun StyledScaffold(
                                 }
                             }
                     ) {
-                        Row{
+                        Row(Modifier.onSizeChanged { trailingWidth.intValue = it.width }) {
                             actionButtons.forEach { actionButton ->
-                                actionButton(HazeInput.Sources(hazeState))
+                                actionButton(input)
                             }
                         }
                     }
 
                     Box(
                         modifier = modifier
-                            .hazeSource(hazeState)
+                            .then(source)
                             .fillMaxSize()
                     ) {
                         content(topPadding + 64.dp, bottomPadding)
                     }
                 }
             }
+        }
+    }
+}
+
+/** Center short titles on the whole pane. Long titles can use the unused space
+ * opposite the back button, but never draw behind controls or wrap onto the page. */
+@Composable
+private fun AppleToolbarTitle(title: String, back: Boolean, actionWidth: () -> Int) {
+    val type = MaterialTheme.typography.titleLarge
+    Layout(
+        content = {
+            Text(
+                title,
+                modifier = Modifier.semantics { heading() },
+                style = type.copy(lineHeight = 1.15.em),
+                autoSize = TextAutoSize.StepBased(15.sp, type.fontSize, 1.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        modifier = Modifier.fillMaxSize()
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        // The 48 dp back button has 12 dp padding on either side, plus 8 dp at the edge.
+        val start = (if (back) 80.dp else 12.dp).roundToPx().coerceAtMost(width)
+        val end = maxOf(12.dp.roundToPx(), actionWidth() + 8.dp.roundToPx())
+        val room = (width - start - end).coerceAtLeast(0)
+        val text = measurables.single().measure(constraints.copy(minWidth = 0, maxWidth = room, minHeight = 0))
+        val x = ((width - text.width) / 2).coerceIn(start, start + room - text.width)
+        layout(width, height) {
+            text.placeRelative(x, (height - text.height) / 2)
         }
     }
 }
