@@ -3,4 +3,6 @@
     <string name="stem_media_previous">前の曲</string>
     <string name="stem_media_next">次の曲</string>
     <string name="stem_media_scope">メディア操作は通話中は使えません。イヤホンを LibrePods に接続し、この端末のメディア出力先に指定してください。Android の再生アプリが対応している操作のみ使えます。</string>
+    <string name="stem_headset_assistant">ヘッドセットボタンでアシスタントを起動</string>
+    <string name="stem_headset_assistant_hint">通常の方法で起動しない場合にお試しください。ロック解除中かつ通話中でない場合に長押し操作を送信します。機種によっては再生操作になります。</string>
 </resources>

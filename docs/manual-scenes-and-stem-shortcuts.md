@@ -62,6 +62,17 @@ the custom cycle for that side. Choose at least two supported modes. The app
 must stay connected to apply separate cycles. Turn the option off to use the
 shared list stored on the headphones.
 
+### Voice assistants
+
+Select **Digital Assistant** for either ear to use the phone's configured
+assistant. If that request opens a chooser but never starts voice input, try
+**Assistant via headset button** on the same screen. This optional mode sends
+one headset-button long press through Android's media service. It works only
+with an unlocked, interactive phone and this pair selected for media output.
+Detected calls block it. Android decides how to handle the gesture. If it
+controls playback or does nothing, switch it off to return to the default
+assistant request. A single hold never tries both paths.
+
 ### Apps and shortcuts
 
 Open either side's press-and-hold settings and choose **App or shortcut**. Select

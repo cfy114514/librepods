@@ -81,23 +81,50 @@ class StemMediaUiTest {
 
     @Test fun materialRoutesActionsOnlyToTheRequestedEar() = select(DesignSystem.Material)
 
+    @Test fun headsetAssistantIsAnExplicitPerEarChoice() = headsetAssistant(DesignSystem.Material)
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w360dp-h800dp-xxhdpi")
+    fun headsetAssistantInAppleDesign() = headsetAssistant(DesignSystem.Apple)
+
+    private fun headsetAssistant(design: DesignSystem) {
+        bud.value = StemShortcutSide.RIGHT
+        actions(design)
+        row(R.string.stem_headset_assistant).assertDoesNotExist()
+        row(R.string.digital_assistant).performClick()
+        row(R.string.stem_headset_assistant).assertIsEnabled().performClick()
+        row(R.string.digital_assistant).assertIsSelected().performClick()
+        snapshot("assistant-$design")
+        compose.runOnIdle {
+            assertEquals(listOf("right" to StemAction.DIGITAL_ASSISTANT, "right" to StemAction.HEADSET_ASSISTANT), writes)
+        }
+        row(R.string.stem_headset_assistant).performClick()
+        compose.runOnIdle { assertEquals("right" to StemAction.DIGITAL_ASSISTANT, writes.last()) }
+        row(R.string.listening_mode).performClick()
+        row(R.string.stem_headset_assistant).assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = "zh-rCN-w360dp-h800dp-xxhdpi")
     fun appleRoutesActionsOnlyToTheRequestedEar() = select(DesignSystem.Apple)
 
-    private fun select(design: DesignSystem) {
-        actions(design)
-        row(R.string.stem_media_scope).assertIsDisplayed()
+    private fun snapshot(name: String) {
         System.getenv("LIBREPODS_SCREENSHOT_DIR")?.let { directory ->
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
             try {
-                val output = File(directory, "holds-$design-sdk${Build.VERSION.SDK_INT}.png")
+                val output = File(directory, "$name-sdk${Build.VERSION.SDK_INT}.png")
                 output.parentFile?.mkdirs()
                 output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally {
                 bitmap.recycle()
             }
         }
+    }
+
+    private fun select(design: DesignSystem) {
+        actions(design)
+        row(R.string.stem_media_scope).assertIsDisplayed()
+        snapshot("holds-$design")
         assertTrue(writes.isEmpty())
         for (side in StemShortcutSide.entries) {
             compose.runOnIdle { bud.value = side }

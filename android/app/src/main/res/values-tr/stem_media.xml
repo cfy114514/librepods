@@ -3,4 +3,6 @@
     <string name="stem_media_previous">Önceki parça</string>
     <string name="stem_media_next">Sonraki parça</string>
     <string name="stem_media_scope">Medya denetimleri, görüşme dışında kulaklık LibrePods’a bağlıyken ve bu cihazın medya çıkışı olarak seçiliyken çalışır. Android oynatıcının bu işlemi desteklemesi gerekir.</string>
+    <string name="stem_headset_assistant">Kulaklık düğmesiyle asistan</string>
+    <string name="stem_headset_assistant_hint">Normal istek başarısızsa deneyin. Telefonun kilidi açıkken ve arama yokken Android uzun basma alır. Bazı telefonlarda bu işlem oynatmayı kontrol edebilir.</string>
 </resources>

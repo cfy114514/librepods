@@ -14,6 +14,7 @@ import me.kavishdevar.librepods.core.devices.CameraGesture
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.effectiveStemSettings
 import me.kavishdevar.librepods.data.sideMask
+import me.kavishdevar.librepods.database.Converters
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -44,6 +45,22 @@ class CameraRemoteTest {
             assertFalse(report.copy(lidReport = null).hasActiveCall())
         }
         assertTrue(idle.copy(audioSource = idle.audioSource.copy(type = AudioSourceType.CALL)).hasActiveCall())
+    }
+
+    @Test fun headsetAssistantIsOptInForOneEarAndOnlyForIdentifiedHardware() {
+        val chosen = AppleSettings(
+            leftLongPressAction = StemAction.DIGITAL_ASSISTANT,
+            rightLongPressAction = StemAction.HEADSET_ASSISTANT
+        )
+        val saved = Converters.bytesToAppleSettings(Converters.appleSettingsToBytes(chosen))
+        assertEquals(chosen, saved)
+        assertNull(saved.mediaHold(StemShortcutSide.LEFT))
+        assertEquals(StemAction.HEADSET_ASSISTANT, saved.mediaHold(StemShortcutSide.RIGHT))
+        assertEquals(StemAction.HEADSET_ASSISTANT, StemAction.fromString("HEADSET_ASSISTANT"))
+        for (model in listOf(AirPodsModel.AIRPODS_MAX_USBC, AirPodsModel.UNKNOWN)) {
+            assertNull(saved.effectiveStemSettings(model).mediaHold(StemShortcutSide.RIGHT))
+        }
+        assertFalse(saved.reporting(paid = false, camera = null).long)
     }
 
     @Test fun separateCyclesRequestLongPressEventsOnlyWithPermission() {

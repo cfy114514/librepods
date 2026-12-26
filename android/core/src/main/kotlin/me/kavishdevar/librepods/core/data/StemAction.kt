@@ -44,7 +44,8 @@ enum class StemAction {
     NEXT_TRACK,
     DIGITAL_ASSISTANT,
     CUSTOM_SHORTCUT,
-    CYCLE_listening_mode_MODES;
+    CYCLE_listening_mode_MODES,
+    HEADSET_ASSISTANT;
     companion object {
         fun fromString(action: String): StemAction? {
             return entries.find { it.name == action }

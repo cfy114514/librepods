@@ -27,6 +27,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -35,6 +37,7 @@ import me.kavishdevar.librepods.core.devices.AppleSettings
 internal class MediaController(
     private val audio: AudioManager,
     private val isCurrent: (AudioOwner) -> Boolean,
+    private val headsetAssistantAllowed: () -> Boolean = { false },
     private val musicPlayed: () -> Unit
 ) : MediaOutput {
     private val handler = Handler(Looper.getMainLooper())
@@ -45,6 +48,7 @@ internal class MediaController(
     private var active = false
     private var confirmed = false
     private var ignoreUntil = 0L
+    private var nextAssistantAt = 0L
     private val onStart = Runnable {
         if (closed) return@Runnable
         // Playback callbacks are snapshots. A burst can start with an empty list or end
@@ -140,8 +144,7 @@ internal class MediaController(
     private fun key(code: Int) = safely(false) {
         handler.removeCallbacks(onStart)
         ignoreUntil = SystemClock.elapsedRealtime() + 800
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        dispatchMediaPress(code, audio::dispatchMediaKeyEvent)
         true
     }
 
@@ -152,10 +155,15 @@ internal class MediaController(
             StemAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             StemAction.NEXT_TRACK -> KeyEvent.KEYCODE_MEDIA_NEXT
             StemAction.PREVIOUS_TRACK -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            StemAction.HEADSET_ASSISTANT -> KeyEvent.KEYCODE_HEADSETHOOK
             else -> return false
         }
+        val assistant = action == StemAction.HEADSET_ASSISTANT
+        if (assistant && (SystemClock.elapsedRealtime() < nextAssistantAt ||
+                !safely(false, headsetAssistantAllowed))) return false
         if (!routedTo(owner) || !safely(false) { audio.mode == AudioManager.MODE_NORMAL } ||
             !current() || SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
+        if (assistant) nextAssistantAt = SystemClock.elapsedRealtime() + 1_000L
         if (!key(code)) return false
         // An explicit control supersedes an ear-insertion or conversation auto-resume.
         playback.playbackStarted()
@@ -196,4 +204,26 @@ internal class MediaController(
     }
     fun routeReady(owner: AudioOwner) = playback.routeReady(owner)
     fun release(address: MacAddress? = null) = playback.release(address)
+}
+
+/**
+ * Only the explicit headset-assistant binding requests a long press. Android owns
+ * the resulting action. Never also launch an activity or try a second media key.
+ */
+internal fun dispatchMediaPress(code: Int, send: (KeyEvent) -> Unit) {
+    val down = SystemClock.uptimeMillis()
+    fun event(action: Int, repeat: Int = 0, flags: Int = 0) = KeyEvent(
+        down, SystemClock.uptimeMillis(), action, code, repeat, 0,
+        KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_KEYBOARD
+    )
+    send(event(KeyEvent.ACTION_DOWN))
+    var completed = false
+    try {
+        if (code == KeyEvent.KEYCODE_HEADSETHOOK) {
+            send(event(KeyEvent.ACTION_DOWN, repeat = 1, flags = KeyEvent.FLAG_LONG_PRESS))
+        }
+        completed = true
+    } finally {
+        send(event(KeyEvent.ACTION_UP, flags = if (completed) 0 else KeyEvent.FLAG_CANCELED))
+    }
 }

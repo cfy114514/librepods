@@ -30,6 +30,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 internal fun StemAction.longPressLabel(): Int = when (this) {
     StemAction.CYCLE_listening_mode_MODES -> R.string.listening_mode
     StemAction.DIGITAL_ASSISTANT -> R.string.digital_assistant
+    StemAction.HEADSET_ASSISTANT -> R.string.stem_headset_assistant
     StemAction.CUSTOM_SHORTCUT -> R.string.stem_shortcut_custom
     StemAction.PLAY_PAUSE -> R.string.stem_media_play_pause
     StemAction.PREVIOUS_TRACK -> R.string.stem_media_previous

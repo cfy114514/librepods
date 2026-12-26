@@ -3,4 +3,6 @@
     <string name="stem_media_previous">Попередній трек</string>
     <string name="stem_media_next">Наступний трек</string>
     <string name="stem_media_scope">Керування відтворенням працює поза викликами, коли навушники під’єднано до LibrePods і вибрано для виведення медіазвуку на цьому пристрої. Програвач Android має підтримувати цю дію.</string>
+    <string name="stem_headset_assistant">Асистент через кнопку гарнітури</string>
+    <string name="stem_headset_assistant_hint">Якщо звичайний виклик не працює, Android отримає довге натискання лише на розблокованому телефоні поза дзвінками. На деяких моделях це керує відтворенням.</string>
 </resources>

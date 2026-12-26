@@ -129,6 +129,11 @@ class LibrePodsService: Service() {
                 val device = devices.value[owner.address] as? AppleDevice
                 device?.aacp?.sessionId == owner.session && device.connectionState.value == ConnectionState.CONNECTED
             },
+            headsetAssistantAllowed = {
+                val lock = getSystemService(android.app.KeyguardManager::class.java)
+                getSystemService(android.os.PowerManager::class.java).isInteractive &&
+                    !lock.isKeyguardLocked && !lock.isDeviceLocked
+            },
             musicPlayed = { attemptConnect(ProximityTrigger.MEDIA_STARTED) }
         )
     }

@@ -3,4 +3,6 @@
     <string name="stem_media_previous">Bài trước</string>
     <string name="stem_media_next">Bài tiếp theo</string>
     <string name="stem_media_scope">Điều khiển phát nhạc chỉ hoạt động ngoài cuộc gọi khi tai nghe được kết nối với LibrePods và được chọn làm đầu ra âm thanh đa phương tiện của thiết bị này. Trình phát trên Android phải hỗ trợ thao tác này.</string>
+    <string name="stem_headset_assistant">Trợ lý qua nút tai nghe</string>
+    <string name="stem_headset_assistant_hint">Thử khi cách gọi thông thường không hoạt động. Android nhận thao tác nhấn giữ khi máy đã mở khóa và không có cuộc gọi. Một số máy có thể điều khiển phát nhạc.</string>
 </resources>

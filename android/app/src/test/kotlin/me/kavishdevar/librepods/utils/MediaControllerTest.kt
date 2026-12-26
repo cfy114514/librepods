@@ -152,6 +152,54 @@ class MediaControllerTest {
         assertEquals(expected, shadow.dispatchedMediaKeyEvents.map { it.keyCode to it.action })
     }
 
+    @Test fun headsetModeIsOneDeliberateLongPressWithoutASecondAssistantRequest() {
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        var unlocked = false
+        val headset = MediaController(audio, { true }, headsetAssistantAllowed = { unlocked }) { starts++ }
+        fun send(age: Long = 0, valid: Boolean = true) =
+            headset.stem(owner, StemAction.HEADSET_ASSISTANT, SystemClock.elapsedRealtime() - age) { valid }
+        try {
+            assertFalse(send())
+            unlocked = true
+            for (mode in listOf(AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_RINGTONE)) {
+                audio.mode = mode
+                assertFalse(send())
+            }
+            audio.mode = AudioManager.MODE_NORMAL
+            assertFalse(send(valid = false))
+            assertFalse(send(1_001))
+            route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+            assertFalse(send())
+            route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+            assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+            assertTrue(send())
+            assertFalse(send())
+            val events = shadow.dispatchedMediaKeyEvents
+            assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP), events.map { it.action })
+            assertTrue(events.all { it.keyCode == KeyEvent.KEYCODE_HEADSETHOOK && !it.isCanceled })
+            assertEquals(1, events.map { it.downTime }.distinct().size)
+            assertEquals(listOf(0, 1, 0), events.map { it.repeatCount })
+            assertEquals(listOf(false, true, false), events.map { it.isLongPress })
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertTrue(send())
+            assertEquals(6, shadow.dispatchedMediaKeyEvents.size)
+        } finally {
+            headset.close()
+        }
+    }
+
+    @Test fun rejectedHeadsetRepeatReleasesWithACancelledUpEvent() {
+        val sent = mutableListOf<KeyEvent>()
+        assertThrows(SecurityException::class.java) {
+            dispatchMediaPress(KeyEvent.KEYCODE_HEADSETHOOK) {
+                if (it.isLongPress) throw SecurityException("handler unavailable")
+                sent += it
+            }
+        }
+        assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP), sent.map { it.action })
+        assertTrue(sent.last().isCanceled)
+    }
+
     @Test fun staleCallAndOtherRoutesNeverReceiveControls() {
         fun send(age: Long = 0, valid: Boolean = true) =
             controller.stem(owner, StemAction.PLAY_PAUSE, SystemClock.elapsedRealtime() - age) { valid }

@@ -19,7 +19,8 @@ fun AirPodsModel.supportsSeparateListeningModes(): Boolean {
 }
 
 private fun StemAction.isMediaControl(): Boolean =
-    this == StemAction.PLAY_PAUSE || this == StemAction.NEXT_TRACK || this == StemAction.PREVIOUS_TRACK
+    this == StemAction.PLAY_PAUSE || this == StemAction.NEXT_TRACK ||
+        this == StemAction.PREVIOUS_TRACK || this == StemAction.HEADSET_ASSISTANT
 
 fun AppleSettings.mediaHold(side: StemShortcutSide): StemAction? {
     val hold = if (side == StemShortcutSide.LEFT) leftLongPressAction else rightLongPressAction

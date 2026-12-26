@@ -285,25 +285,40 @@ internal fun LongPressActions(
     onPickShortcut: () -> Unit
 ) {
     val mediaSupported = model.supportsMediaHold()
+    val headset = action == StemAction.HEADSET_ASSISTANT
     StyledList(description = if (mediaSupported) stringResource(R.string.stem_media_scope) else null) {
         for (choice in longPressOptions) {
             val custom = choice == StemAction.CUSTOM_SHORTCUT
+            val assistant = choice == StemAction.DIGITAL_ASSISTANT
+            val selected = action == choice || (assistant && headset)
             val allowed = when (choice) {
                 StemAction.CYCLE_listening_mode_MODES -> true
                 StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT -> premium
-                StemAction.PLAY_PAUSE, StemAction.PREVIOUS_TRACK, StemAction.NEXT_TRACK -> premium && mediaSupported
+                StemAction.PLAY_PAUSE, StemAction.PREVIOUS_TRACK, StemAction.NEXT_TRACK,
+                StemAction.HEADSET_ASSISTANT -> premium && mediaSupported
             }
             styledListItem(
                 contentText = stringResource(choice.longPressLabel()),
                 supportingText = if (custom) shortcutLabel else null,
-                selected = action == choice,
+                selected = selected,
                 enabled = allowed,
                 onClick = {
                     if (allowed) {
-                        if (custom) onPickShortcut() else onChoose(bud.id, choice)
+                        if (custom) onPickShortcut() else if (!selected) onChoose(bud.id, choice)
                     }
                 }
             )
+            if (selected && assistant && mediaSupported) {
+                styledToggle(
+                    label = stringResource(R.string.stem_headset_assistant),
+                    description = stringResource(R.string.stem_headset_assistant_hint),
+                    checked = headset,
+                    enabled = premium,
+                    onCheckedChange = { useHeadset ->
+                        if (premium) onChoose(bud.id, if (useHeadset) StemAction.HEADSET_ASSISTANT else choice)
+                    }
+                )
+            }
         }
     }
 }

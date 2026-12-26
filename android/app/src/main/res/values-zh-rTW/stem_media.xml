@@ -3,4 +3,6 @@
     <string name="stem_media_previous">上一首</string>
     <string name="stem_media_next">下一首</string>
     <string name="stem_media_scope">媒體控制僅在非通話時生效。耳機須連線至 LibrePods，並設為本機目前的媒體輸出裝置。Android 播放器也須支援該操作。</string>
+    <string name="stem_headset_assistant">透過耳機按鍵喚起助理</string>
+    <string name="stem_headset_assistant_hint">一般方式無效時可嘗試。僅在手機已解鎖且未通話時，向系統送出耳機長按操作。部分手機可能會控制播放。</string>
 </resources>
