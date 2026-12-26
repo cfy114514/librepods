@@ -3,6 +3,7 @@
         android:id="@+id/widget_adaptive_button"
         style="@style/WidgetCell.Mode">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/widget_adaptive_icon"
             style="@style/WidgetModeIcon"
             android:src="@drawable/ic_adaptive" />
@@ -15,6 +16,7 @@
         android:id="@+id/widget_anc_button"
         style="@style/WidgetCell.Mode">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/widget_anc_icon"
             style="@style/WidgetModeIcon"
             android:src="@drawable/ic_noise_cancellation" />

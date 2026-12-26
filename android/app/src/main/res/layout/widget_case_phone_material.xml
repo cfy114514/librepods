@@ -3,6 +3,7 @@
         android:id="@+id/case_battery_widget_container"
         style="@style/WidgetCell">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/case_widget_ring"
             style="@style/WidgetMaterialGauge" />
         <TextView
@@ -14,6 +15,7 @@
         style="@style/WidgetCell"
         android:visibility="gone">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/phone_widget_ring"
             style="@style/WidgetMaterialGauge" />
         <TextView

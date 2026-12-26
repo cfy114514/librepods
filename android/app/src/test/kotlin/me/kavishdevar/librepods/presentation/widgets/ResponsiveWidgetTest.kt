@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.presentation.widgets
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Parcel
@@ -176,6 +177,16 @@ class ResponsiveWidgetTest {
         } finally {
             parcel.recycle()
         }
+    }
+
+    @Test @Config(qualifiers = "w390dp-h840dp-xxxhdpi")
+    fun launcherAndControlsDoNotDecodeUpscaledModeArtwork() {
+        val bytes = listOf(R.drawable.ic_noise_cancellation, R.drawable.ic_adaptive, R.drawable.ic_transparency)
+            .sumOf { resource ->
+                val bitmap = BitmapFactory.decodeResource(context.resources, resource)
+                bitmap.allocationByteCount.also { bitmap.recycle() }
+            }
+        assertTrue("Decoded $bytes bytes for three 200px icons", bytes in 1..3 * 200 * 200 * 4)
     }
 
     @Test fun launcherExamples() = examples("day")

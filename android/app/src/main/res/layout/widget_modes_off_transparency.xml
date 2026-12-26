@@ -3,6 +3,7 @@
         android:id="@+id/widget_off_button"
         style="@style/WidgetCell.Mode">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/widget_off_icon"
             style="@style/WidgetModeIcon"
             android:src="@drawable/ic_listening_off" />
@@ -15,6 +16,7 @@
         android:id="@+id/widget_transparency_button"
         style="@style/WidgetCell.Mode">
         <ImageView
+            android:contentDescription="@null"
             android:id="@+id/widget_transparency_icon"
             style="@style/WidgetModeIcon"
             android:src="@drawable/ic_transparency" />

@@ -124,7 +124,7 @@ internal fun batteryViews(
         }
         val diameter = if (headset && size.twoRows) 52 else size.gauge
         RemoteViews(context.packageName, layout).apply {
-            setOnClickPendingIntent(R.id.battery_widget, openApp)
+            setOnClickPendingIntent(android.R.id.background, openApp)
             val visible = if (headset) View.GONE else View.VISIBLE
             setViewVisibility(R.id.right_battery_widget_container, visible)
             setViewVisibility(R.id.case_battery_widget_container, visible)

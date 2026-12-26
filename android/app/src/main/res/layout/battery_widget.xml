@@ -1,17 +1,11 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/battery_widget"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget"
-    android:theme="@style/Theme.LibrePods.AppWidgetContainer">
-
-    <LinearLayout
-        android:id="@android:id/background"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
-        <include layout="@layout/widget_buds" />
-        <include layout="@layout/widget_case_phone" />
-    </LinearLayout>
-</FrameLayout>
+    android:theme="@style/Theme.LibrePods.AppWidgetContainer"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+    <include layout="@layout/widget_buds" />
+    <include layout="@layout/widget_case_phone" />
+</LinearLayout>

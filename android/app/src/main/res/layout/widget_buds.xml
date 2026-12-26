@@ -10,10 +10,12 @@
                 android:id="@+id/left_battery_progress"
                 style="@style/WidgetClassicTrack.Level" />
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/left_widget_icon"
                 style="@style/WidgetClassicGlyph"
                 android:src="@drawable/airpods_pro_left_notification" />
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/left_charging_icon"
                 style="@style/WidgetClassicBolt" />
         </FrameLayout>
@@ -32,10 +34,12 @@
                 android:id="@+id/right_battery_progress"
                 style="@style/WidgetClassicTrack.Level" />
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/right_widget_icon"
                 style="@style/WidgetClassicGlyph"
                 android:src="@drawable/airpods_pro_right_notification" />
             <ImageView
+                android:contentDescription="@null"
                 android:id="@+id/right_charging_icon"
                 style="@style/WidgetClassicBolt" />
         </FrameLayout>
