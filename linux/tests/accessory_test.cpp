@@ -97,6 +97,20 @@ private slots:
         QCOMPARE(flipped->rightPodBattery, 100);
     }
 
+    void proximityRecordSlicesAreBoundedByTheDeclaredLength()
+    {
+        const auto prefix = QByteArray::fromHex("01000303abcdef");
+        const auto trailer = QByteArray::fromHex("0302aaaa");
+        auto bytes = prefix + maxAdvert + trailer;
+        const auto device = BleInfo::fromManufacturerData(bytes);
+        QVERIFY(device);
+        bytes.fill(char(0)); // Both extracted fields must own their bytes.
+        QCOMPARE(device->rawData, maxHeader);
+        QCOMPARE(device->encryptedPayload, QByteArray(16, char(0x55)));
+        for (int n = 0; n < maxAdvert.size(); ++n)
+            QVERIFY(!BleInfo::fromManufacturerData(prefix + maxAdvert.left(n)));
+    }
+
     void modelAndKeysStayWithOneAccessory()
     {
         DeviceInfo device;

@@ -138,12 +138,14 @@ std::optional<BleInfo> BleInfo::fromManufacturerData(const QByteArray &manufactu
             break;
         data = data.sliced(length + 2);
     }
-    if (data.size() < 27)
+    constexpr qsizetype headerSize = 11;
+    constexpr qsizetype payloadSize = 16;
+    if (data.size() < headerSize + payloadSize)
         return std::nullopt;
 
     BleInfo deviceInfo;
-    deviceInfo.rawData = data.left(11).toByteArray();
-    deviceInfo.encryptedPayload = data.mid(11, 16).toByteArray();
+    deviceInfo.rawData = data.sliced(0, headerSize).toByteArray();
+    deviceInfo.encryptedPayload = data.sliced(headerSize, payloadSize).toByteArray();
 
     // Parse device model (big-endian: high byte at data[3], low byte at data[4])
     deviceInfo.modelName = getModelName(static_cast<quint8>(data[4]) | (static_cast<quint8>(data[3]) << 8));
