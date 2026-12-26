@@ -83,6 +83,36 @@ class HeadGesturePatternTest {
         }
     }
 
+    @Test fun isolatedSpikesInFastStreamsAreNotDeliberateMovements() {
+        for (dt in listOf(10, 20, 25, 40, 50)) for (nod in listOf(true, false)) {
+            val cues = mutableListOf<Boolean>()
+            val recognizer = HeadGesturePattern { axis, _ -> cues.add(axis) }
+            val result = (0..8_000 step dt).mapNotNull { t ->
+                val spike = when (t % 400) {
+                    100 -> 3.5f
+                    300 -> -3.5f
+                    else -> 0f
+                }
+                recognizer.accept(if (nod) sample(t.toLong(), spike, 0f) else sample(t.toLong(), 0f, spike))
+            }
+            assertTrue("dt=$dt axis=$nod unexpected calls=$result", result.isEmpty())
+            assertTrue("dt=$dt axis=$nod unexpected cues=$cues", cues.isEmpty())
+        }
+    }
+
+    @Test fun mixedLowSpeedNoiseAndUnrelatedTransientSpikesStaySilent() {
+        val random = kotlin.random.Random(821)
+        for (dt in listOf(10L, 20L, 40L, 50L)) {
+            val recognizer = HeadGesturePattern()
+            repeat(20_000) { index ->
+                val rate = if (index % 5 == 0) 5f else .65f
+                val x = (random.nextFloat() * 2 - 1) * rate
+                val y = (random.nextFloat() * 2 - 1) * rate
+                assertNull("dt=$dt frame=$index", recognizer.accept(sample(index * dt, x, y)))
+            }
+        }
+    }
+
     @Test fun invalidSamplesCannotJoinTwoPartsOfAnOldMotion() {
         val invalid = listOf(
             null,
@@ -145,6 +175,26 @@ class HeadGesturePatternTest {
         private val tasks = ArrayDeque<Runnable>()
         override fun dispatch(context: CoroutineContext, block: Runnable) { tasks.add(block) }
         fun runAll() { while (tasks.isNotEmpty()) tasks.removeFirst().run() }
+    }
+
+    @Test fun aStaleOrFailedCallCommandNeverPlaysConfirmation() {
+        val reports = MutableStateFlow<AppleMotionReport?>(null)
+        val confirmations = mutableListOf<Boolean>()
+        val attempted = mutableListOf<Boolean>()
+        val detector = GestureDetector(
+            Dispatchers.Unconfined, Dispatchers.Unconfined, { _, _ -> }, confirmations::add
+        )
+        for (attempt in 0..1) {
+            assertTrue(detector.startDetection(reports, { attempted.add(it); false }))
+            repeat(4) { i ->
+                val v = if (i % 2 == 0) 2f else -2f
+                val t = 1_000L * attempt + i * 200L
+                reports.value = if (attempt == 0) sample(t, v, 0f) else sample(t, 0f, v)
+            }
+            assertEquals(0, reports.subscriptionCount.value)
+        }
+        assertEquals(listOf(true, false), attempted)
+        assertTrue(confirmations.isEmpty())
     }
 
     @Test fun stoppedDetectionCancelsPendingFeedbackAndAReplacementStartsFresh() {

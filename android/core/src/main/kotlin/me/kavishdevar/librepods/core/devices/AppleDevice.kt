@@ -191,12 +191,15 @@ class AppleDevice(
     fun detectHeadGestures(callback: (Boolean) -> Unit) =
         aacp.startGesture(MotionConsumer.PREVIEW, aacp.sessionId) {
             previewDetector.stopDetection()
-            previewDetector.startDetection(headTracking.motionReport, callback)
+            previewDetector.startDetection(headTracking.motionReport, { answer ->
+                callback(answer)
+                true
+            })
         }
 
     fun stopGesturePreview() = previewDetector.stopDetection()
 
-    fun beginCallGesture(session: Long, gestures: HeadGestures, callback: (Boolean) -> Unit) {
+    fun beginCallGesture(session: Long, gestures: HeadGestures, callback: (Boolean) -> Boolean) {
         if (!gestures.enabled || gestures != settings.value.activeCallGestures) return
         aacp.startGesture(MotionConsumer.CALL, session) {
             callDetector.startDetection(headTracking.motionReport, callback, gestures)

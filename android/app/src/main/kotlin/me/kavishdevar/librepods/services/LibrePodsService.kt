@@ -354,18 +354,25 @@ class LibrePodsService: Service() {
     }
 
     @Suppress("DEPRECATION")
-    private fun handleCallGesture(request: CallGestures.Request<AppleDevice>, answer: Boolean) {
+    private fun handleCallGesture(request: CallGestures.Request<AppleDevice>, answer: Boolean): Boolean {
         refreshCallGestures()
-        if (!canControlCalls() || !calls.consume(request, answer)) return
-        try {
+        if (!canControlCalls()) {
+            observeCalls(false)
+            return false
+        }
+        if (!calls.consume(request, answer)) return false
+        return try {
             // A queued gesture can arrive just after the user answers on the phone.
-            if (getSystemService(TelephonyManager::class.java)?.callState != TelephonyManager.CALL_STATE_RINGING) return
-            val telecom = getSystemService(TelecomManager::class.java) ?: return
+            val state = getSystemService(TelephonyManager::class.java)?.callState
+            if (state != TelephonyManager.CALL_STATE_RINGING) return false
+            val telecom = getSystemService(TelecomManager::class.java) ?: return false
             if (answer) telecom.acceptRingingCall(VideoProfile.STATE_AUDIO_ONLY)
-            else if (!telecom.endCall()) return
+            else if (!telecom.endCall()) return false
             Toast.makeText(this, if (answer) R.string.call_accepted else R.string.call_rejected, Toast.LENGTH_SHORT).show()
+            true
         } catch (e: RuntimeException) {
             Log.w(TAG, "Call control unavailable", e)
+            false
         }
     }
 

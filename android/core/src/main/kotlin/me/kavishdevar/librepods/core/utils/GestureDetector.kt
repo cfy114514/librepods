@@ -42,7 +42,7 @@ internal class GestureDetector(
 
     @Synchronized fun startDetection(
         motionReports: StateFlow<AppleMotionReport?>,
-        callback: (Boolean) -> Unit,
+        callback: (Boolean) -> Boolean,
         allowed: HeadGestures = HeadGestures.Both
     ): Boolean {
         if (processingJob != null || !allowed.enabled) return false
@@ -64,8 +64,8 @@ internal class GestureDetector(
                         if (processingJob !== owner) return@withContext
                         processingJob = null
                     }
-                    confirmation(result)
-                    callback(result)
+                    // A call can stop ringing before Android handles the action.
+                    if (callback(result)) confirmation(result)
                 }
                 owner.cancel()
             }

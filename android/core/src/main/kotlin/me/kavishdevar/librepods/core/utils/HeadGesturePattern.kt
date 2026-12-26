@@ -6,13 +6,17 @@ import me.kavishdevar.librepods.core.data.apple.HeadGestures
 
 /** One run of alternating, dominant angular velocities. Slow call streams can
  * switch sign on every sample without ever reporting the intervening rest.
- * Count the new lobe on arrival, retaining only its strongest sample. */
+ * Require adjacent samples in the same direction on faster streams so that
+ * individual sensor spikes cannot answer or decline a call. */
 internal class HeadGesturePattern(
     private val allowed: HeadGestures = HeadGestures.Both,
     private val feedback: (vertical: Boolean, speed: Float) -> Unit = { _, _ -> }
 ) {
     private var epoch = 0L
     private var lastSample = -1L
+    private var firstSample = false
+    private var previousSpeed = 0f
+    private var previousVertical = false
     private var count = 0
     private var vertical = false
     private var peak = 0f
@@ -23,6 +27,8 @@ internal class HeadGesturePattern(
     private fun reset() {
         count = 0
         lastSample = -1
+        previousSpeed = 0f
+        firstSample = false
         lastFeedback = -FEEDBACK_INTERVAL_MS
         feedbackAxis = null
     }
@@ -52,20 +58,36 @@ internal class HeadGesturePattern(
         if (report.continuity != epoch || now < lastSample || now - lastSample > MAX_HALF_CYCLE_MS) reset()
         epoch = report.continuity
         if (now == lastSample) return null
+        val dense = lastSample >= 0 && now - lastSample < MIN_HALF_CYCLE_MS
+        // Only the second timestamp tells us whether the first peak needed corroboration.
+        if (firstSample && !dense && previousSpeed != 0f) {
+            recordPeak(lastSample, previousVertical, previousSpeed)
+        }
+        firstSample = lastSample < 0
         lastSample = now
 
         val isVertical = abs(pitch) > abs(yaw)
         val speed = if (isVertical) pitch else yaw
         val cross = if (isVertical) yaw else pitch
         if (abs(speed) < PEAK_VELOCITY) {
+            previousSpeed = 0f
             feedbackAxis = null
             return null
         }
         if (abs(speed) <= abs(cross) * DOMINANCE || !allowed.allows(isVertical)) {
             count = 0
+            previousSpeed = 0f
             feedbackAxis = null
             return null
         }
+        val supported = previousVertical == isVertical && previousSpeed * speed > 0f
+        previousSpeed = speed
+        previousVertical = isVertical
+        if (firstSample || (dense && !supported)) return null
+        return recordPeak(now, isVertical, speed)
+    }
+
+    private fun recordPeak(now: Long, isVertical: Boolean, speed: Float): Boolean? {
         if (abs(speed) > FEEDBACK_VELOCITY) {
             if (feedbackAxis != isVertical && now - lastFeedback >= FEEDBACK_INTERVAL_MS) {
                 feedback(isVertical, speed)
