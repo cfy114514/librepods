@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp.packet
 
+import me.kavishdevar.librepods.core.bluetooth.aacp.isControlMessage
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.devices.PacketDestination
@@ -7,44 +8,34 @@ import me.kavishdevar.librepods.core.devices.PacketDestination
 data class CustomEqPacket(
     val customEq: CustomEq,
     override val destination: PacketDestination
-): AACPPacket {
+) : AACPPacket {
     override val type: AACPPacketType = AACPPacketType.MESSAGE
     override val service: Byte = 0x04
 
-    override val opcode = MessageOpcode.CONTROL_COMMAND
+    override val opcode = MessageOpcode.CUSTOM_EQ
 
-    override val payload: ByteArray = customEq.toAACPPayload()
+    override val payload: ByteArray get() = customEq.toAACPPayload()
 
     companion object {
         fun parse(
             packet: ByteArray,
             destination: PacketDestination = PacketDestination.HOST
         ): CustomEqPacket {
-            val payload = packet.copyOfRange(6, packet.size)
-
-            val length = payload[0].toInt()
-            require(length == 5) { "Invalid length for CustomEqPacket: $length" }
-
-            val state = payload[3].toInt()
-            val low = payload[4].toInt()
-            val mid = payload[5].toInt()
-            val high = payload[6].toInt()
-
-            val customEq = CustomEq(state, low, mid, high)
-
-            return CustomEqPacket(customEq, destination)
+            require(packet.size >= 13 && isControlMessage(packet) && packet[4] == MessageOpcode.CUSTOM_EQ.value) {
+                "Expected a complete custom EQ frame"
+            }
+            // Only settings have length five (little-endian) and subtype one.
+            // Tolerate trailing bytes, as in the legacy codec.
+            require(packet[6] == 5.toByte() && packet[7] == 0.toByte() && packet[8] == 1.toByte()) {
+                "Expected a custom EQ settings report"
+            }
+            val eq = CustomEq(packet[9].toInt(), packet[10].toInt(), packet[11].toInt(), packet[12].toInt())
+            return CustomEqPacket(eq, destination)
         }
 
-        // TODO: not all customeq messages are sending custom eq. there is one to request the current custom eq settings.
-        //  this AACPPacket class only supports sending/receiving the custom eq settings, not other messages.
         fun create(
             customEq: CustomEq,
             destination: PacketDestination = PacketDestination.DEVICE
-        ): CustomEqPacket {
-            return CustomEqPacket(
-                customEq = customEq,
-                destination = destination,
-            )
-        }
+        ): CustomEqPacket = CustomEqPacket(customEq, destination)
     }
 }

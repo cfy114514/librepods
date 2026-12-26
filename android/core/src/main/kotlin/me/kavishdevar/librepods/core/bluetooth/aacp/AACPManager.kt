@@ -890,14 +890,7 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     private fun sendCustomEq(customEq: CustomEq, owner: BluetoothSocket): Boolean {
-        val payload = customEq.toAACPPayload()
-
-        val packet = AACPPacket.createUnknownPacket(
-            opcode = MessageOpcode.CUSTOM_EQ,
-            payload = payload
-        )
-
-        if (!sendPacket(packet, owner)) return false
+        if (!sendPacket(CustomEqPacket.create(customEq), owner)) return false
         synchronized(lifecycleLock) {
             if (socket !== owner) return false
             device.updateState { it.copy(customEq = customEq) }
