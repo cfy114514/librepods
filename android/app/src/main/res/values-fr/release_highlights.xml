@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Masquer l’avis de mise à jour</string>
+    <string name="release_stem">Sur les écouteurs compatibles, choisissez les actions pour chaque oreille. Essayez deux pressions à gauche pour baisser le volume et à droite pour l’augmenter.</string>
+    <string name="release_conversation">Vous pouvez réserver les pauses et les changements de volume automatiques aux moments où vous portez les deux écouteurs.</string>
+    <string name="release_max">Les AirPods Max affichent une seule courbe de batterie. Dès que la charge a assez baissé, une estimation de l’autonomie restante apparaît.</string>
+    <string name="release_wide_title">Côte à côte</string>
+    <string name="release_wide">Sur grand écran, changez d’appareil à côté de ses réglages. Sur les écrans pliables, les panneaux évitent la charnière.</string>
+</resources>

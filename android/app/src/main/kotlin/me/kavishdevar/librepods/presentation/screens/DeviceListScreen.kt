@@ -61,7 +61,8 @@ fun DeviceListScreen(
     navigateToAppSettings: () -> Unit,
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
-    splitPane: Boolean = false
+    splitPane: Boolean = false,
+    releaseNotice: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val service by (context.applicationContext as LibrePodsApplication).activeService.collectAsState()
@@ -82,6 +83,7 @@ fun DeviceListScreen(
     DeviceListContent(
         devices = remember(devices) { devices.values.filterIsInstance<AppleDevice>() },
         splitPane = splitPane,
+        releaseNotice = releaseNotice,
         isPremium = isPremium,
         prompt = prompt,
         showCompatibilityWarning = prompt == DeviceListPrompt.PAIR && !isCompatibleDevice() &&
@@ -110,7 +112,8 @@ internal fun DeviceListContent(
     navigateToAppSettings: () -> Unit,
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
-    toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit
+    toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
+    releaseNotice: (@Composable () -> Unit)? = null
 ) {
     val design = LocalDesign.current
     StyledScaffold(
@@ -158,6 +161,7 @@ internal fun DeviceListContent(
             if (prompt != null) item(key = "guide") {
                 DeviceListGuide(prompt, showCompatibilityWarning, guideAction)
             }
+            if (releaseNotice != null) item(key = "release") { releaseNotice() }
             items(devices, key = { it.macAddress.value }) { device ->
                 // A service restart may replace the object behind an unchanged address.
                 key(device) {

@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">업데이트 알림 닫기</string>
+    <string name="release_stem">지원되는 이어버드에서는 양쪽 동작을 따로 설정할 수 있습니다. 왼쪽을 두 번 누르면 볼륨이 줄고 오른쪽을 두 번 누르면 커지도록 설정해 보세요.</string>
+    <string name="release_conversation">이어버드를 양쪽 모두 착용할 때만 대화 중에 음악이 자동으로 멈추거나 볼륨이 줄어들도록 설정할 수 있습니다.</string>
+    <string name="release_max">AirPods Max의 배터리를 그래프 하나로 표시합니다. 배터리가 충분히 소모되면 남은 사용 시간을 대략적으로 알려 줍니다.</string>
+    <string name="release_wide_title">나란히 보기</string>
+    <string name="release_wide">넓은 화면에서는 설정 옆에서 기기를 전환할 수 있습니다. 접이식 화면에서는 두 패널이 경첩을 피해서 표시됩니다.</string>
+</resources>

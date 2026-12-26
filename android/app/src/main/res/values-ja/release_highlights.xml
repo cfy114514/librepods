@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">更新のお知らせを閉じる</string>
+    <string name="release_stem">対応するイヤホンでは左右別々に操作を割り当てられます。左を2回押すと音量が下がり、右を2回押すと上がる設定を試してみましょう。</string>
+    <string name="release_conversation">両耳に装着しているときだけ、会話に合わせて音楽を一時停止したり音量を下げたりできるようになりました。</string>
+    <string name="release_max">AirPods Max のバッテリー残量を1本のグラフで表示します。残量が十分に減ると、使用可能な時間の目安が表示されます。</string>
+    <string name="release_wide_title">2つのパネルで表示</string>
+    <string name="release_wide">横幅の広い画面では設定の隣でデバイスを切り替えられます。折りたたみ画面ではヒンジを避けて表示します。</string>
+</resources>

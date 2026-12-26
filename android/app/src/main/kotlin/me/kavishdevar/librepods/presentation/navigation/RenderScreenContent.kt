@@ -21,11 +21,11 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.Device
-import me.kavishdevar.librepods.data.updates.updates
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
 import me.kavishdevar.librepods.presentation.screens.PurchaseScreen
 import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
+import me.kavishdevar.librepods.presentation.screens.ReleaseNotice
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.CallControlScreen
@@ -89,6 +89,13 @@ private fun createAppleViewModelFactory(
     }
 }
 
+/** A preview page remains composed during a swipe and may still have pending callbacks. */
+internal fun NavBackStack<Screen>.navigateFrom(origin: Screen, target: Screen): Boolean {
+    if (lastOrNull() != origin || target in this) return false
+    add(target)
+    return true
+}
+
 @Composable
 fun RenderScreenContent(
     screen: Screen,
@@ -103,10 +110,11 @@ fun RenderScreenContent(
     updatesShown: () -> Unit,
     onboardingComplete: () -> Unit
 ) {
-    val navigate: (Screen) -> Unit = { target ->
-        if (backStack.lastOrNull() == screen && target !in backStack) backStack.add(target)
-    }
+    val navigate: (Screen) -> Unit = { target -> backStack.navigateFrom(screen, target) }
     fun navigateToPurchase() = navigate(Screen.Purchase)
+    fun openReleaseNotes() {
+        if (backStack.navigateFrom(screen, Screen.ReleaseNotes) && showReleaseNotes) updatesShown()
+    }
 
     if (screen is DeviceScreen && devices[screen.macAddress] !is AppleDevice) {
         StyledScaffold(title = stringResource(R.string.devices), navigateBack = navigateBack) { _, _ ->
@@ -123,6 +131,13 @@ fun RenderScreenContent(
         Screen.DeviceList -> {
             DeviceListScreen(
                 splitPane = splitPane,
+                releaseNotice = if (!showReleaseNotes) null else {
+                    {
+                        ReleaseNotice(::openReleaseNotes) {
+                            if (backStack.lastOrNull() == screen) updatesShown()
+                        }
+                    }
+                },
                 devices = devices,
                 navigateToAppSettings = { navigate(Screen.AppSettings) },
                 navigateToDevice = { macAddress ->
@@ -208,7 +223,7 @@ fun RenderScreenContent(
                 navigateToLiveListen = { navigate(Screen.LiveListen()) },
                 navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },
-                navigateToReleaseNotesScreen = { navigate(Screen.ReleaseNotes) },
+                navigateToReleaseNotesScreen = ::openReleaseNotes,
                 navigateToBleSettingsScreen = { navigate(Screen.BLESettings) },
                 navigateToAppAppearanceScreen = { navigate(Screen.AppAppearance) },
                 navigateToAppAccessibilityScreen = { navigate(Screen.AppAccessibilitySettings) },
@@ -418,20 +433,7 @@ fun RenderScreenContent(
             )
         }
 
-        is Screen.ReleaseNotes -> {
-            ReleaseNotesScreen(
-                updates = updates,
-                releaseNotesShown = {
-                    if (showReleaseNotes) {
-                        navigate(Screen.DeviceList)
-                        backStack.remove(screen)
-                        updatesShown()
-                    } else {
-                        backStack.removeAt(backStack.lastIndex)
-                    }
-                }
-            )
-        }
+        Screen.ReleaseNotes -> ReleaseNotesScreen(navigateBack)
 
         is Screen.Recording -> {
             val device = devices[screen.macAddress] as? AppleDevice ?: return

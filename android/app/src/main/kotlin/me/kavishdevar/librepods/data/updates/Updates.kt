@@ -1,37 +1,19 @@
 package me.kavishdevar.librepods.data.updates
 
-import androidx.compose.runtime.Composable
-import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.app.DesignSystem
-import me.kavishdevar.librepods.presentation.design.LocalDesign
-import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsScreenPreviewMaterial
-import me.kavishdevar.librepods.presentation.screens.apple.EqualizerScreenPreviewApple
-import me.kavishdevar.librepods.presentation.screens.apple.EqualizerScreenPreviewMaterial
+import me.kavishdevar.librepods.BuildConfig
+import me.kavishdevar.librepods.database.app.AppStateEntity
 
-val update1_0_0 = listOf(
-        UpdateItem(
-            titleRes = R.string.material3e,
-            descriptionRes = R.string.update_m3e_description,
-            demoComposeable = @Composable {
-                AppleSettingsScreenPreviewMaterial()
-            }
-        ),
-        UpdateItem(
-            titleRes = R.string.equalizer,
-            descriptionRes = R.string.update_equalizer_description,
-            demoComposeable = @Composable {
-                val design = LocalDesign.current
-                
-                when (design.system) {
-                    DesignSystem.Apple -> {
-                        EqualizerScreenPreviewApple()
-                    }
-                    DesignSystem.Material -> {
-                        EqualizerScreenPreviewMaterial()
-                    }
-                }
-            }
-        ),
-    )
+internal fun releaseVersion(version: String) = version
+    .removeSuffix("-debug")
+    .removeSuffix("-foss-preview")
+    .removeSuffix("-play")
 
-val updates = update1_0_0
+internal val currentRelease = releaseVersion(BuildConfig.VERSION_NAME)
+
+internal val AppStateEntity.hasUnseenRelease: Boolean
+    get() = hasCompletedOnboarding && lastVersionShown?.let(::releaseVersion) != currentRelease
+
+/** Completing the first setup acknowledges the installed release. Re-granting permissions
+ * on an existing installation must preserve an unread upgrade notice. */
+internal fun AppStateEntity.completeOnboarding() = if (hasCompletedOnboarding) this
+    else copy(hasCompletedOnboarding = true, lastVersionShown = currentRelease)

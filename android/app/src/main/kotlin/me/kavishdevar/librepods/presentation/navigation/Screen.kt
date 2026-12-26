@@ -114,9 +114,7 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
-    data object ReleaseNotes: Screen {
-        override val showTopBar: Boolean = false
-    }
+    data object ReleaseNotes: Screen
 
     @Serializable
     data class Recording(

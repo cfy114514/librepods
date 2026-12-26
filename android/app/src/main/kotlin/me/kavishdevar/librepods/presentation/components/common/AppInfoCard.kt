@@ -30,10 +30,15 @@ fun AppInfoCard(
     navigateToReleaseNotesScreen: (() -> Unit)? = null,
 ) {
     StyledList(title = stringResource(R.string.about)) {
+        if (navigateToReleaseNotesScreen != null) {
+            styledListItem(
+                contentText = stringResource(R.string.what_s_new),
+                onClick = navigateToReleaseNotesScreen
+            )
+        }
         styledListItem(
             contentText = stringResource(R.string.version),
-            supportingText = BuildConfig.VERSION_NAME,
-//            onClick = navigateToReleaseNotesScreen
+            supportingText = BuildConfig.VERSION_NAME
         )
 
         styledListItem(

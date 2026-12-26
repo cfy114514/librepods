@@ -270,8 +270,6 @@
     <string name="recommended">推荐</string>
     <string name="appearance">外观</string>
     <string name="material3e">Material 3 Expressive</string>
-    <string name="update_m3e_description">LibrePods 现已支持基于 Material 3 Expressive 的全新外观，包括更新的字体排版和自适应配色方案。\n你可以在应用设置中切换回 Apple 外观。</string>
-    <string name="update_equalizer_description">仅在最新的 AirPods Beta 固件上可用。安装 Beta 固件需要一台运行 OS 27 版本的 Apple 设备。</string>
     <string name="what_s_new">新功能</string>
     <string name="reconnecting">正在重新连接</string>
     <string name="tap_to_reconnect">点按以重新连接</string>

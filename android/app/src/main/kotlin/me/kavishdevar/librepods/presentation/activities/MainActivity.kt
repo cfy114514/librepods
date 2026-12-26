@@ -54,6 +54,9 @@ import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.NightTheme
+import me.kavishdevar.librepods.data.updates.completeOnboarding
+import me.kavishdevar.librepods.data.updates.currentRelease
+import me.kavishdevar.librepods.data.updates.hasUnseenRelease
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
@@ -204,26 +207,21 @@ fun Main() {
         }
     }
 
-    val currentVersion = BuildConfig.VERSION_NAME.removeSuffix("-debug").removeSuffix("-play")
-    val lastVersionShown = appState.lastVersionShown
-
-    val releaseNotesShown = lastVersionShown == currentVersion
-
     val devicesState = remember(service) {
         service?.devices ?: MutableStateFlow(emptyMap())
     }.collectAsState()
 
     NavigationRoot(
-        showReleaseNotes = !releaseNotesShown,
+        showReleaseNotes = appState.hasUnseenRelease,
         updatesShown = {
             appDataRepository.updateState {
-                it.copy(lastVersionShown = currentVersion)
+                it.copy(lastVersionShown = currentRelease)
             }
         },
         showOnboarding = !onboardingComplete,
         onboardingComplete = {
             appDataRepository.updateState {
-                it.copy(hasCompletedOnboarding = true)
+                it.completeOnboarding()
             }
             hasAccess = context.hasBluetoothAccess()
         },

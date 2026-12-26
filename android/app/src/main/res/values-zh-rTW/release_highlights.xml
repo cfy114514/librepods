@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">關閉更新提示</string>
+    <string name="release_stem">支援的耳機可分別設定左右耳操作。試試按兩下左耳降低音量，按兩下右耳提高音量。</string>
+    <string name="release_conversation">現在可以設定為僅在雙耳配戴時，說話才會讓 LibrePods 暫停音樂或降低音量。</string>
+    <string name="release_max">AirPods Max 現在會顯示一條電量曲線。記錄到足夠的電量變化後，會顯示預估剩餘續航時間。</string>
+    <string name="release_wide_title">並排檢視</string>
+    <string name="release_wide">在寬螢幕上一邊切換裝置，一邊查看設定。摺疊螢幕上的兩個面板會避開轉軸。</string>
+</resources>

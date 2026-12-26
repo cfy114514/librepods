@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Đóng thông báo cập nhật</string>
+    <string name="release_stem">Với tai nghe được hỗ trợ, hãy đặt thao tác riêng cho mỗi bên. Thử nhấn hai lần bên trái để giảm âm lượng và bên phải để tăng.</string>
+    <string name="release_conversation">Bạn có thể giới hạn việc tự động tạm dừng và đổi âm lượng khi nói chuyện để chỉ áp dụng khi đeo cả hai tai nghe.</string>
+    <string name="release_max">AirPods Max nay hiển thị một biểu đồ pin duy nhất. Khi pin đã giảm đủ, bạn sẽ thấy thời lượng sử dụng còn lại ước tính.</string>
+    <string name="release_wide_title">Hai khung cạnh nhau</string>
+    <string name="release_wide">Trên màn hình rộng, bạn có thể chuyển thiết bị bên cạnh phần cài đặt. Trên màn hình gập, các khung tránh phần bản lề.</string>
+</resources>

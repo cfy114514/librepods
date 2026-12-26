@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Update-Hinweis schließen</string>
+    <string name="release_stem">Bei unterstützten Ohrhörern kannst du die Aktionen für jedes Ohr festlegen. Zweimal links drücken für leiser, zweimal rechts für lauter.</string>
+    <string name="release_conversation">Du kannst automatische Pausen und Lautstärkeänderungen auf das Tragen beider Ohrhörer beschränken.</string>
+    <string name="release_max">Für AirPods Max gibt es jetzt eine einzelne Akkukurve. Sobald der Ladestand ausreichend gesunken ist, siehst du die geschätzte Restlaufzeit.</string>
+    <string name="release_wide_title">Nebeneinander</string>
+    <string name="release_wide">Auf breiten Bildschirmen wechselst du direkt neben den Einstellungen das Gerät. Bei Faltgeräten bleibt das Scharnier frei.</string>
+</resources>

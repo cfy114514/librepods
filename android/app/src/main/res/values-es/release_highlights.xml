@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Descartar aviso de actualización</string>
+    <string name="release_stem">En auriculares compatibles, asigna acciones a cada lado. Prueba a pulsar dos veces el izquierdo para bajar el volumen y el derecho para subirlo.</string>
+    <string name="release_conversation">Ahora puedes limitar las pausas y los cambios de volumen automáticos a cuando lleves puestos ambos auriculares.</string>
+    <string name="release_max">Los AirPods Max muestran una sola gráfica de batería. Cuando la carga haya bajado lo suficiente, verás una estimación de la autonomía restante.</string>
+    <string name="release_wide_title">Vista en dos paneles</string>
+    <string name="release_wide">En pantallas anchas puedes cambiar de dispositivo junto a sus ajustes. En las plegables, los paneles evitan la bisagra.</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="release_dismiss">Dismiss update notice</string>
+    <string name="release_stem">On supported earbuds, set actions for each ear. Try a double press on the left to turn the volume down and on the right to turn it up.</string>
+    <string name="release_conversation">You can now limit automatic pauses and volume changes to when you wear both earbuds.</string>
+    <string name="release_max">AirPods Max now show a single battery graph. Once enough charge has been used, you’ll see a rough estimate of time left.</string>
+    <string name="release_wide_title">Side by side</string>
+    <string name="release_wide">On wide screens, switch between devices beside their settings. On foldables the panels stay clear of the hinge.</string>
+</resources>
