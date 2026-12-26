@@ -15,7 +15,7 @@ internal interface AudioDecoder : AutoCloseable {
 }
 
 /** One codec per recording, created only after the first frame arrives. */
-internal class EldDecoder(private val onPcm: PcmSink) : AudioDecoder {
+internal class EldDecoder(private val onPcm: PcmSink) : QueuedAudioDecoder() {
     private val info = MediaCodec.BufferInfo()
     private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
     private var rate = 64_000
@@ -34,43 +34,21 @@ internal class EldDecoder(private val onPcm: PcmSink) : AudioDecoder {
         }
     }
 
-    override fun decode(accessUnit: ByteArray) {
-        require(accessUnit.isNotEmpty())
-        submit(accessUnit, 0)
-        while (drain(0) == Drain.MORE) {
-            // Drain all immediately available buffers before queuing another access unit.
+    override fun nowMillis() = SystemClock.elapsedRealtime()
+
+    override fun tryQueue(bytes: ByteArray, end: Boolean, timeoutUs: Long): Boolean {
+        val index = codec.dequeueInputBuffer(timeoutUs)
+        if (index < 0) return false
+        checkNotNull(codec.getInputBuffer(index)).apply {
+            clear()
+            put(bytes)
         }
+        codec.queueInputBuffer(index, 0, bytes.size, 0, if (end) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+        return true
     }
 
-    override fun finish() {
-        submit(byteArrayOf(), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-        val deadline = SystemClock.elapsedRealtime() + 1_000
-        while (drain(10_000) != Drain.END) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Audio decoder did not finish" }
-        }
-    }
-
-    private fun submit(bytes: ByteArray, flags: Int) {
-        val deadline = SystemClock.elapsedRealtime() + 1_000
-        while (true) {
-            val index = codec.dequeueInputBuffer(10_000)
-            if (index >= 0) {
-                checkNotNull(codec.getInputBuffer(index)).apply {
-                    clear()
-                    put(bytes)
-                }
-                codec.queueInputBuffer(index, 0, bytes.size, 0, flags)
-                return
-            }
-            // Some codecs stall input until already decoded output is consumed.
-            drain(0)
-            check(SystemClock.elapsedRealtime() < deadline) { "Audio decoder stopped accepting input" }
-        }
-    }
-
-    private enum class Drain { MORE, EMPTY, END }
-
-    private fun drain(timeoutUs: Long): Drain {
+    @Suppress("DEPRECATION")
+    override fun drain(timeoutUs: Long): Drain {
         val index = codec.dequeueOutputBuffer(info, timeoutUs)
         if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
             val format = codec.outputFormat
@@ -80,6 +58,7 @@ internal class EldDecoder(private val onPcm: PcmSink) : AudioDecoder {
                 AudioFormat.ENCODING_PCM_16BIT)
             return Drain.MORE
         }
+        if (index == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) return Drain.MORE
         if (index < 0) return Drain.EMPTY
         try {
             if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
