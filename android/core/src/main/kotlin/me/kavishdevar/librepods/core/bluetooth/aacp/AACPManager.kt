@@ -59,6 +59,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.MagicKeyResponsePacke
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RenamePacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.StemPressPacket
+import me.kavishdevar.librepods.core.data.RawGestures
 import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorDataWX
 import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
@@ -433,8 +434,13 @@ class AACPManager(private val device: AppleDevice) {
                 val source = sessionId
                 val received = android.os.SystemClock.elapsedRealtime()
                 val duringCall = device.state.value.hasActiveCall()
+                val settings = device.settings.value
+                val model = device.metadata.value.model
 
                 connectionScope?.launch {
+                    // Do not reinterpret a buffered press using a newly selected action.
+                    if (source != sessionId || settings !== device.settings.value ||
+                        model != device.metadata.value.model) return@launch
                     device.emitEvent(
                         AppleEvent.StemPress(
                             session = source, receivedAt = received,
@@ -766,21 +772,16 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     fun sendRawGesturesConfig(
-        singlePressCustomized: Boolean = false,
-        doublePressCustomized: Boolean = false,
-        triplePressCustomized: Boolean = false,
-        longPressCustomized: Boolean = false
-    ): Boolean {
-        val value = (
-            (if (singlePressCustomized) 0x01 else 0) or
-            (if (doublePressCustomized) 0x02 else 0) or
-            (if (triplePressCustomized) 0x04 else 0) or
-            (if (longPressCustomized) 0x08 else 0)
-        ).toByte()
-
-        return sendControlCommand(
-            ControlCommandIdentifier.RAW_GESTURES_CONFIG.value, value
-        )
+        gestures: RawGestures,
+        expected: Long,
+        stillRequested: () -> Boolean
+    ): Boolean = synchronized(writeLock) {
+        val owner = socket ?: return false
+        if (sessionId != expected || device.connectionState.value != ConnectionState.CONNECTED ||
+            !stillRequested()) return false
+        val id = ControlCommandIdentifier.RAW_GESTURES_CONFIG
+        session.supersede(id)
+        writeControl(id, byteArrayOf(gestures.mask), owner)
     }
 
     fun sendPhoneMediaEQ(eq: FloatArray, phone: Byte = 0x02.toByte(), media: Byte = 0x02.toByte()) {

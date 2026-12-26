@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.core.devices
 import androidx.annotation.IntRange
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.data.RepeatedPresses
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -32,6 +33,7 @@ data class AppleSettings(
     val rightShortcut: String? = null,
     val leftLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // left_long_press_action
     val rightLongPressAction: StemAction = StemAction.CYCLE_listening_mode_MODES, // right_long_press_action
+    val repeatedPresses: RepeatedPresses = RepeatedPresses(),
 
     // Null delegates to the shared on-device mask. Local overrides require a stem event.
     val leftListeningMask: Int? = null,

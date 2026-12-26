@@ -37,6 +37,19 @@ enum class StemPressType(val value: Byte) {
     }
 }
 
+/** The four flags in the AirPods RAW_GESTURES_CONFIG control are shared by both sides. */
+data class RawGestures(
+    val single: Boolean = false,
+    val long: Boolean = false,
+    val double: Boolean = false,
+    val triple: Boolean = false
+) {
+    val mask: Byte get() = (
+        (if (single) 0x01 else 0) or (if (double) 0x02 else 0) or
+            (if (triple) 0x04 else 0) or (if (long) 0x08 else 0)
+        ).toByte()
+}
+
 @Serializable
 enum class StemAction {
     PLAY_PAUSE,

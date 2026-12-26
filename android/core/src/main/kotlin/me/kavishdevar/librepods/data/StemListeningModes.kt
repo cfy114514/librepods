@@ -18,7 +18,7 @@ fun AirPodsModel.supportsSeparateListeningModes(): Boolean {
     return BaseCapability.STEM_CONFIG in capabilities && BaseCapability.LISTENING_MODE in capabilities
 }
 
-private fun StemAction.isMediaControl(): Boolean =
+fun StemAction.isMediaControl(): Boolean =
     isVolume || this == StemAction.PLAY_PAUSE || this == StemAction.NEXT_TRACK ||
         this == StemAction.PREVIOUS_TRACK || this == StemAction.HEADSET_ASSISTANT
 
@@ -46,10 +46,12 @@ fun AppleSettings.effectiveStemSettings(model: AirPodsModel): AppleSettings {
     fun StemAction.supported() = if (!canControl && isMediaControl()) StemAction.CYCLE_listening_mode_MODES else this
     val left = leftLongPressAction.supported()
     val right = rightLongPressAction.supported()
-    if (left == leftLongPressAction && right == rightLongPressAction &&
+    val presses = repeatedPresses.supportedBy(model)
+    if (left == leftLongPressAction && right == rightLongPressAction && presses == repeatedPresses &&
         (canCycle || leftListeningMask == null && rightListeningMask == null)) return this
     return copy(
         leftLongPressAction = left, rightLongPressAction = right,
+        repeatedPresses = presses,
         leftListeningMask = leftListeningMask.takeIf { canCycle },
         rightListeningMask = rightListeningMask.takeIf { canCycle }
     )

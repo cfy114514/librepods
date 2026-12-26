@@ -10,7 +10,7 @@ internal class PhoneCallWindow {
     val busy = active.asStateFlow()
     private var telephony = false
     private var communication = false
-    private var endedAt = Long.MIN_VALUE
+    @Volatile private var endedAt = Long.MIN_VALUE
 
     fun update(active: Boolean, now: Long): Boolean {
         telephony = active

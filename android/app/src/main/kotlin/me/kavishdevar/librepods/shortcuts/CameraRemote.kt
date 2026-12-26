@@ -11,7 +11,6 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.StemPressType
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -48,15 +47,6 @@ internal fun AppleSettings.cameraPress(window: CameraWindow?): StemPressType? {
         CameraGesture.LONG_PRESS -> StemPressType.LONG_PRESS
         CameraGesture.OFF -> null
     }
-}
-
-internal data class RawGestures(val single: Boolean, val long: Boolean)
-
-internal fun AppleSettings.reporting(paid: Boolean, camera: StemPressType?): RawGestures {
-    val shortcuts = paid && (leftLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
-        rightLongPressAction != StemAction.CYCLE_listening_mode_MODES ||
-        leftListeningMask != null || rightListeningMask != null)
-    return RawGestures(camera == StemPressType.SINGLE_PRESS, shortcuts || camera == StemPressType.LONG_PRESS)
 }
 
 internal fun Context.isUnlockedAndInteractive(): Boolean =
