@@ -1,9 +1,12 @@
 package me.kavishdevar.librepods.data
 
 import java.io.Closeable
+import java.util.Collections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 
 /**
  * One service lease and one opaque connection own the receive-only series. All mutations and
@@ -13,19 +16,26 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class BatterySessionRepository(private val elapsedRealtime: () -> Long) {
     private class Side(val component: Int, private var state: BatterySessionPartState) {
         private val observations = ArrayDeque<BatterySessionObservation>()
+        private var points: List<BatterySessionObservation>? = emptyList()
         var lastReceivedAt: Long? = null
             private set
         var level: Int? = null
             private set
         val lastObservation get() = observations.lastOrNull()
 
-        fun snapshot() = BatterySessionSeries(component, observations.toList(), state, lastReceivedAt, level)
+        fun snapshot(): BatterySessionSeries {
+            // An unchanged level may refresh the timestamp without appending a point. Never expose
+            // the mutable deque or copy a four-hour window for a timestamp-only update.
+            val stable = points ?: Collections.unmodifiableList(observations.toList()).also { points = it }
+            return BatterySessionSeries(component, stable, state, lastReceivedAt, level)
+        }
 
         fun prune(now: Long) {
             while (observations.isNotEmpty() &&
                 (observations.size > BATTERY_SESSION_MAX_OBSERVATIONS ||
                     now - observations.first().receivedAtElapsedMs > BATTERY_SESSION_WINDOW_MS)) {
                 observations.removeFirst()
+                points = null
             }
         }
 
@@ -39,9 +49,13 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
             }
             lastReceivedAt = received
             level = first.level.takeUnless { state == BatterySessionPartState.UNAVAILABLE }
-            if (decision and NativeBatterySessionReceipt.RESET_HISTORY != 0) observations.clear()
+            if (decision and NativeBatterySessionReceipt.RESET_HISTORY != 0) {
+                observations.clear()
+                points = emptyList()
+            }
             if (decision and NativeBatterySessionReceipt.APPEND_SAMPLE != 0) {
                 observations.addLast(BatterySessionObservation(received, first.level))
+                points = null
             }
             return true
         }
@@ -57,12 +71,15 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
     private var lastClock: Long? = null
     private var lastPacketAt: Long? = null
     private var sides = freshSides()
+    private var headset: Side? = null
+    private var expectsBuds = false
 
     private fun freshSides(state: BatterySessionPartState = BatterySessionPartState.WAITING) =
         listOf(Side(BatteryComponent.LEFT, state), Side(BatteryComponent.RIGHT, state))
 
     internal class Lease internal constructor(private val repository: BatterySessionRepository) : Closeable {
-        fun connect(address: String): Connection? = repository.connect(this, address)
+        fun connect(address: String, model: AirPodsModel = AirPodsModel.UNKNOWN): Connection? =
+            repository.connect(this, address, model)
         override fun close() { repository.release(this) }
     }
 
@@ -83,7 +100,7 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         lease
     }
 
-    private fun connect(expectedOwner: Lease, peer: String): Connection? = synchronized(lock) {
+    private fun connect(expectedOwner: Lease, peer: String, model: AirPodsModel): Connection? = synchronized(lock) {
         if (owner !== expectedOwner) return null
         clear()
         val identity = batteryHistoryIdentity(peer)
@@ -93,6 +110,9 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
             return null
         }
         address = identity
+        val spec = AirPodsSpecs.getSpec(model)
+        expectsBuds = spec.hasSeparateEarbuds
+        if (spec.isHeadset) headset = Side(BatteryComponent.HEADSET, BatterySessionPartState.WAITING)
         startedAt = now
         lastClock = now
         val next = Connection(this, expectedOwner)
@@ -109,6 +129,7 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         if (now < 0 || (previousClock != null && now < previousClock)) {
             // An elapsed-clock discontinuity cannot share a regression window with old points.
             sides = freshSides(BatterySessionPartState.CLOCK_CHANGED)
+            if (headset != null) headset = Side(BatteryComponent.HEADSET, BatterySessionPartState.CLOCK_CHANGED)
             startedAt = now.coerceAtLeast(0)
             lastClock = now
             lastPacketAt = null
@@ -121,8 +142,10 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
 
         var leftReading: Battery? = null
         var rightReading: Battery? = null
+        var headsetReading: Battery? = null
         var leftCount = 0
         var rightCount = 0
+        var headsetCount = 0
         for (battery in batteries) {
             when (battery.component) {
                 BatteryComponent.LEFT -> {
@@ -133,8 +156,31 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
                     if (rightReading == null) rightReading = battery
                     rightCount = minOf(rightCount + 1, 2)
                 }
+                BatteryComponent.HEADSET -> {
+                    headsetReading = battery
+                    headsetCount++
+                }
             }
         }
+        if (headsetReading != null) {
+            // A complete single-battery report may precede model identification. Never
+            // change an established session's form factor or mix it with a case report.
+            if (expectsBuds || headsetCount != batteries.size) return false
+            val side = headset ?: Side(BatteryComponent.HEADSET, BatterySessionPartState.WAITING)
+                .also { headset = it }
+            val sample = side.lastObservation
+            val decision = NativeBatterySessionReceipt.reduce(
+                side.lastReceivedAt ?: -1, side.level ?: -1, sample?.receivedAtElapsedMs ?: -1, sample?.level ?: -1,
+                received, headsetReading.level, headsetReading.status, headsetCount > 1,
+                BATTERY_SESSION_MAX_GAP_MS, BATTERY_SESSION_SAMPLE_INTERVAL_MS
+            )
+            val accepted = side.applyDecision(headsetReading, received, decision)
+            side.prune(now)
+            if (accepted) lastPacketAt = received
+            publish()
+            return accepted
+        }
+        if (headset != null) return false
         val (left, right) = sides
         val leftSample = left.lastObservation
         val rightSample = right.lastObservation
@@ -150,7 +196,10 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         val rightAccepted = right.applyDecision(rightReading, received, decisions ushr NativeBatterySessionReceipt.SIDE_BITS)
         right.prune(now)
         val accepted = leftAccepted || rightAccepted
-        if (accepted) lastPacketAt = received
+        if (accepted) {
+            expectsBuds = true
+            lastPacketAt = received
+        }
         publish()
         accepted
     }
@@ -168,11 +217,13 @@ internal class BatterySessionRepository(private val elapsedRealtime: () -> Long)
         lastClock = null
         lastPacketAt = null
         sides = freshSides()
+        headset = null
+        expectsBuds = false
     }
 
     private fun publish() {
         val (left, right) = sides
-        state.value = BatterySessionSnapshot(address, connection != null, left.snapshot(), right.snapshot())
+        state.value = BatterySessionSnapshot(address, connection != null, left.snapshot(), right.snapshot(), headset?.snapshot())
     }
 }
 
@@ -187,6 +238,12 @@ internal object NativeBatterySessionReceipt {
     const val APPEND_SAMPLE = 1 shl 3
     const val SIDE_BITS = 4
     const val LEFT_MASK = (1 shl SIDE_BITS) - 1
+
+    /** A single sensor uses the same native gap, charging and sample rules as a bud. */
+    external fun reduce(
+        lastReceipt: Long, previousLevel: Int, sampleAt: Long, sampleLevel: Int,
+        received: Long, level: Int, status: Int, duplicate: Boolean, maxGap: Long, interval: Long
+    ): Int
 
     /** Left then right receipt decisions. Each count is capped at two to mark duplicates. */
     external fun reduceBoth(

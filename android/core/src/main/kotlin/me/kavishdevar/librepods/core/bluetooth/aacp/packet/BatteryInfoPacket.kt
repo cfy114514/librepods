@@ -11,6 +11,7 @@ import me.kavishdevar.librepods.core.devices.PacketDestination
 data class BatteryInfoPacket(
     val batteries: Set<Battery>,
     override val payload: ByteArray,
+    internal val isCompleteReport: Boolean,
 ): AACPPacket {
     override val destination: PacketDestination = PacketDestination.HOST
 
@@ -44,7 +45,12 @@ data class BatteryInfoPacket(
                 batteries.add(Battery(component, if (level <= 100) level else -1, status, BatterySource.AACP, observedAt))
             }
 
-            return BatteryInfoPacket(batteries, payload)
+            // A session sample must be a complete, unextended report from one device.
+            // A partial earbud/case update still belongs in the normal battery display.
+            val headset = batteries.any { it.component == BatteryComponent.HEADSET }
+            val complete = packet[5].toInt() == 0 && payload.size == 1 + 5 * count &&
+                (if (headset) count == 1 else count == 3)
+            return BatteryInfoPacket(batteries, payload, complete)
         }
     }
 }

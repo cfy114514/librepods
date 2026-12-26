@@ -291,7 +291,7 @@ fun AppleSettingsScreen(
 
             if (controls != null) {
                 item(key = "battery_session") {
-                    me.kavishdevar.librepods.presentation.components.BatterySessionCard(controls)
+                    me.kavishdevar.librepods.presentation.components.BatterySessionCard(controls, spec)
                 }
             }
             item(key = "history_settings") {

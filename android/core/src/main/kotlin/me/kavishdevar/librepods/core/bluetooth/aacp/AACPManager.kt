@@ -361,8 +361,7 @@ class AACPManager(private val device: AppleDevice) {
 
             MessageOpcode.BATTERY_INFO -> {
                 val batteryPacket = BatteryInfoPacket.parse(packet).also(::acknowledge)
-                session.record(batteryPacket.batteries,
-                    complete = packet.size == 22 && packet[5].toInt() == 0 && packet[6].toInt() == 3)
+                session.record(batteryPacket.batteries, complete = batteryPacket.isCompleteReport)
                 val cache = device.settings.value.cacheDisconnectedComponentBattery
                 device.updateState { state ->
                     state.copy(battery = state.battery.mergeAacpReadings(batteryPacket.batteries, cache))

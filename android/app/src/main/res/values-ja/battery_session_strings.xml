@@ -1,5 +1,5 @@
 <resources>
-    <string name="battery_session_title">今回の接続中のバッテリー</string>
+    <string name="battery_session_title">バッテリーの推移</string>
     <string name="battery_session_description">今回の接続中に受信した測定値のみを使用します。残り時間は目安で、使い方や設定によって変わります。</string>
     <string name="battery_session_disconnected">接続するとバッテリー残量の推移を記録します</string>
     <string name="battery_session_waiting">現在のバッテリー残量を待っています</string>
@@ -9,7 +9,7 @@
     <string name="battery_session_clock_changed">時刻が変わったため記録をやり直しています</string>
     <string name="battery_session_collecting">推移を記録中です。15 分以上かかります</string>
     <string name="battery_session_insufficient_drain">残量の変化が小さいため推定できません</string>
-    <string name="battery_session_rough_minutes">残り約 %1$d 分</string>
+    <string name="battery_session_rough_duration">残り約 %1$s</string>
     <string name="battery_session_rough_under_five">残り 5 分未満</string>
     <string name="battery_session_trend">%3$d 分間で %1$d%% → %2$d%%</string>
     <string name="battery_session_level">%1$d%%</string>

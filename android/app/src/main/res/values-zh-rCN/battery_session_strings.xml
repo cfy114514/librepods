@@ -10,8 +10,8 @@
     <string name="battery_session_clock_changed">计时基准已变化 · 正在重新记录趋势</string>
     <string name="battery_session_collecting">正在记录趋势 · 至少需要 15 分钟</string>
     <string name="battery_session_insufficient_drain">电量变化不足，暂时无法估计</string>
-    <string name="battery_session_rough_minutes">粗略估计剩余：约 %1$d 分钟</string>
-    <string name="battery_session_rough_under_five">粗略估计剩余：不足 5 分钟</string>
+    <string name="battery_session_rough_duration">预计还可使用 %1$s</string>
+    <string name="battery_session_rough_under_five">预计剩余不足 5 分钟</string>
     <string name="battery_session_trend">%3$d 分钟内从 %1$d%% 降至 %2$d%%</string>
     <string name="battery_session_level">%1$d%%</string>
 </resources>

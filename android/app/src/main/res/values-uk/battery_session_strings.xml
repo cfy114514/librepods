@@ -10,8 +10,8 @@
     <string name="battery_session_clock_changed">Часову шкалу змінено · починається нове відстеження</string>
     <string name="battery_session_collecting">Збираються дані · потрібно щонайменше 15 хв</string>
     <string name="battery_session_insufficient_drain">Зміна заряду замала для оцінки</string>
-    <string name="battery_session_rough_minutes">Приблизний залишок часу: близько %1$d хв</string>
-    <string name="battery_session_rough_under_five">Приблизний залишок часу: менше ніж 5 хв</string>
+    <string name="battery_session_rough_duration">Залишилося близько %1$s</string>
+    <string name="battery_session_rough_under_five">Залишилося менше ніж 5 хвилин</string>
     <string name="battery_session_trend">%1$d%% → %2$d%% за %3$d хв</string>
     <string name="battery_session_level">%1$d%%</string>
 </resources>

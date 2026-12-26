@@ -67,7 +67,7 @@ internal class DeviceSession(private val device: AppleDevice) {
     @Synchronized fun open() {
         close()
         val peer = device.macAddress.value
-        battery = lease.connect(peer)
+        battery = lease.connect(peer, device.metadata.value.model)
         context = SceneContext(peer, 0, 0, ++generation)
         controller.setContext(context)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

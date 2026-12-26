@@ -15,6 +15,41 @@ class BatterySessionRepositoryTest {
     private fun record(vararg readings: Battery): Boolean = connection.recordReceived(readings.toList(), now)
     private fun snapshot() = repository.snapshots.value
 
+    @Test fun aFreshTimestampDoesNotCopyUnchangedPointsAndOlderSnapshotsStayImmutable() {
+        repeat(BATTERY_SESSION_MAX_OBSERVATIONS) {
+            if (it > 0) now += BATTERY_SESSION_SAMPLE_INTERVAL_MS
+            record(left(80), right(71))
+        }
+        val first = snapshot()
+        assertEquals(BATTERY_SESSION_MAX_OBSERVATIONS, first.left.observations.size)
+        repeat(10_000) {
+            now++
+            assertTrue(record(left(80), right(71)))
+            assertEquals(now, snapshot().left.lastReceivedAtElapsedMs)
+            assertSame(first.left.observations, snapshot().left.observations)
+            assertSame(first.right.observations, snapshot().right.observations)
+        }
+        now += BATTERY_SESSION_SAMPLE_INTERVAL_MS
+        record(left(79), right(71, BatteryStatus.CHARGING))
+        assertEquals(79, snapshot().left.observations.last().level)
+        assertTrue(snapshot().right.observations.isEmpty())
+        assertEquals(80, first.left.observations.last().level)
+        assertEquals(71, first.right.observations.last().level)
+    }
+
+    @Test fun aHeadsetSessionAcceptsSingleReportsWithoutFillingEitherEarbud() {
+        val headset = Battery(BatteryComponent.HEADSET, 70, BatteryStatus.NOT_CHARGING)
+        assertTrue(record(headset))
+        now += 60_000
+        assertTrue(record(headset.copy(level = 69)))
+        assertNull(snapshot().left.level)
+        assertNull(snapshot().right.level)
+        assertFalse(record(left(97), right(81)))
+        now += 60_000
+        assertFalse(record(headset, left(49)))
+        assertTrue(record(headset.copy(level = 68)))
+    }
+
     @Test fun actualReportsAreSeparateAndOmittedOrCaseReportsDoNotRefreshAnEarbud() {
         assertTrue(record(left(90), right(80), Battery(BatteryComponent.CASE, 70, BatteryStatus.NOT_CHARGING)))
         val first = snapshot()

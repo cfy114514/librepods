@@ -10,8 +10,8 @@
     <string name="battery_session_clock_changed">Cambió la referencia de tiempo · registrando una nueva tendencia</string>
     <string name="battery_session_collecting">Registrando tendencia · se necesitan al menos 15 min</string>
     <string name="battery_session_insufficient_drain">Cambio de batería insuficiente para estimar</string>
-    <string name="battery_session_rough_minutes">Tiempo restante aproximado: unos %1$d min</string>
-    <string name="battery_session_rough_under_five">Tiempo restante aproximado: menos de 5 min</string>
+    <string name="battery_session_rough_duration">Quedan aprox. %1$s</string>
+    <string name="battery_session_rough_under_five">Quedan menos de 5 minutos</string>
     <string name="battery_session_trend">%1$d%% → %2$d%% en %3$d min</string>
     <string name="battery_session_level">%1$d%%</string>
 </resources>

@@ -24,6 +24,7 @@ class BatteryInfoPacketTest {
     @Test fun maxUsbCReportHasOneBatteryAndNoEarbudsOrCase() {
         // Single-row A3184 report documented in librepods-org/librepods#767.
         val frame = byteArrayOf(4, 0, 4, 0, 4, 0, 1, 1, 1, 0x64, 2, 1)
+        assertTrue(BatteryInfoPacket.parse(frame).isCompleteReport)
         val reading = BatteryInfoPacket.parse(frame).batteries.single()
         assertEquals(BatteryComponent.HEADSET, reading.component)
         assertEquals(100, reading.level)
@@ -31,6 +32,18 @@ class BatteryInfoPacketTest {
         assertEquals(BatterySource.AACP, reading.source)
         for (length in frame.indices) {
             assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(frame.copyOf(length)) }
+        }
+    }
+
+    @Test fun onlyUnextendedSingleHeadsetAndFullBudReportsCanAdvanceDischarge() {
+        for (mask in 1..15) {
+            val components = listOf(1, 2, 4, 8).filter { mask and it != 0 }
+            val body = packet(*components.map { row(it, 73, 2) }.toTypedArray())
+            val complete = mask == 1 || mask == 14
+            assertEquals("components=$components", complete, BatteryInfoPacket.parse(body).isCompleteReport)
+            assertFalse(BatteryInfoPacket.parse(body + 0.toByte()).isCompleteReport)
+            body[5] = 1
+            assertFalse(BatteryInfoPacket.parse(body).isCompleteReport)
         }
     }
 

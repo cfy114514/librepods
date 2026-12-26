@@ -9,7 +9,7 @@
     <string name="battery_session_clock_changed">시간이 변경되어 새로 기록하는 중</string>
     <string name="battery_session_collecting">추이를 기록하는 중입니다. 최소 15분이 필요합니다</string>
     <string name="battery_session_insufficient_drain">배터리 변화량이 적어 추정할 수 없습니다</string>
-    <string name="battery_session_rough_minutes">약 %1$d분 남음</string>
+    <string name="battery_session_rough_duration">약 %1$s 남음</string>
     <string name="battery_session_rough_under_five">5분 미만 남음</string>
     <string name="battery_session_trend">%3$d분 동안 %1$d%% → %2$d%%</string>
     <string name="battery_session_level">%1$d%%</string>

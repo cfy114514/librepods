@@ -15,8 +15,9 @@ data class BatterySessionSidePresentation(
 )
 
 data class BatterySessionPresentation(
-    val left: BatterySessionSidePresentation,
-    val right: BatterySessionSidePresentation
+    val left: BatterySessionSidePresentation = BatterySessionSidePresentation(BatteryComponent.LEFT, BatterySessionEstimateState.WAITING),
+    val right: BatterySessionSidePresentation = BatterySessionSidePresentation(BatteryComponent.RIGHT, BatterySessionEstimateState.WAITING),
+    val headset: BatterySessionSidePresentation? = null
 )
 
 /** Expiry is evaluated at display time as well as ingestion; a silent connection cannot freeze an estimate. */
@@ -24,21 +25,24 @@ fun batterySessionPresentation(
     address: String, snapshot: BatterySessionSnapshot, elapsedNowMs: Long
 ): BatterySessionPresentation {
     val connected = snapshot.connected && batteryHistoryIdentity(address) == snapshot.address
-    val left = snapshot.left
+    val first = snapshot.headset ?: snapshot.left
     val right = snapshot.right
     if (!connected) return BatterySessionPresentation(
-        BatterySessionSidePresentation(left.component, BatterySessionEstimateState.DISCONNECTED),
-        BatterySessionSidePresentation(right.component, BatterySessionEstimateState.DISCONNECTED)
+        BatterySessionSidePresentation(snapshot.left.component, BatterySessionEstimateState.DISCONNECTED),
+        BatterySessionSidePresentation(right.component, BatterySessionEstimateState.DISCONNECTED),
+        snapshot.headset?.let { BatterySessionSidePresentation(it.component, BatterySessionEstimateState.DISCONNECTED) }
     )
-    val leftReceipt = left.lastReceivedAtElapsedMs
+    val firstReceipt = first.lastReceivedAtElapsedMs
     val rightReceipt = right.lastReceivedAtElapsedMs
     val admission = NativeBatterySession.admitSides(
         elapsedNowMs, BATTERY_SESSION_MAX_GAP_MS,
-        left.state.ordinal, leftReceipt ?: 0, leftReceipt != null, left.level != null,
+        first.state.ordinal, firstReceipt ?: 0, firstReceipt != null, first.level != null,
         right.state.ordinal, rightReceipt ?: 0, rightReceipt != null, right.level != null
     )
+    val primary = presentBatterySessionSide(first, elapsedNowMs, admission and NativeBatterySession.SIDE_MASK)
+    if (snapshot.headset != null) return BatterySessionPresentation(headset = primary)
     return BatterySessionPresentation(
-        presentBatterySessionSide(left, elapsedNowMs, admission and NativeBatterySession.SIDE_MASK),
+        primary,
         presentBatterySessionSide(right, elapsedNowMs, admission ushr NativeBatterySession.SIDE_BITS)
     )
 }

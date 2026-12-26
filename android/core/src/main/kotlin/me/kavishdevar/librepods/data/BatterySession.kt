@@ -12,7 +12,7 @@ data class BatterySessionObservation(val receivedAtElapsedMs: Long, val level: I
 
 enum class BatterySessionPartState { WAITING, DISCHARGING, CHARGING, UNAVAILABLE, CLOCK_CHANGED }
 
-/** Observations contain only the bud's current uninterrupted discharge. */
+/** Observations contain only this component's current uninterrupted discharge. */
 data class BatterySessionSeries(
     val component: Int,
     val observations: List<BatterySessionObservation> = emptyList(),
@@ -26,5 +26,6 @@ data class BatterySessionSnapshot(
     val address: String = "",
     val connected: Boolean = false,
     val left: BatterySessionSeries = BatterySessionSeries(BatteryComponent.LEFT),
-    val right: BatterySessionSeries = BatterySessionSeries(BatteryComponent.RIGHT)
+    val right: BatterySessionSeries = BatterySessionSeries(BatteryComponent.RIGHT),
+    val headset: BatterySessionSeries? = null
 )
