@@ -1,8 +1,10 @@
 package me.kavishdevar.librepods.presentation.navigation
 
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -11,253 +13,158 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
+import androidx.navigation3.ui.NavDisplay
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 
-// mostly AI generated
+private class LastDestination(var screen: Screen? = null)
 
-private enum class Direction {
-    Forward,
-    Back,
-    None
+@Composable
+internal fun ScreenNavDisplay(
+    backStack: NavBackStack<Screen>,
+    swipeEnabled: Boolean,
+    page: @Composable (Screen, (() -> Unit)?) -> Unit
+) {
+    val top = backStack.last()
+    // Navigation3 also calculates scenes for back previews. Only a committed top is history.
+    val last = remember { LastDestination() }
+    val entering = remember(top) { backStack.size > 1 && backStack[backStack.lastIndex - 1] == last.screen }
+    SideEffect { last.screen = top }
+
+    val dismiss = remember(backStack) {
+        { expected: Any ->
+            if (backStack.size > 1 && backStack.last().toString() == expected) {
+                backStack.removeAt(backStack.lastIndex)
+            }
+        }
+    }
+    val strategy = remember(swipeEnabled, entering, dismiss) {
+        SwipeBackSceneStrategy(swipeEnabled, entering, dismiss)
+    }
+
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            NavDisplay(
+                sharedTransitionScope = this,
+                backStack = backStack,
+                sceneStrategies = listOf(strategy),
+                onBack = { dismiss(top.toString()) },
+                entryProvider = { screen ->
+                    NavEntry(screen, contentKey = screen.toString()) {
+                        page(screen, LocalNavigateBack.current)
+                    }
+                },
+                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None }
+            )
+        }
+    }
 }
 
-class SwipeBackSceneStrategy<T : Any>(
+private class SwipeBackSceneStrategy(
     private val enabled: Boolean,
-    private val backRequests: Channel<CompletableDeferred<Unit>>,
-    private val onDismiss: () -> Unit
-) : SceneStrategy<T> {
-
-    private var previousEntries: List<NavEntry<T>> = emptyList()
-
-    override fun SceneStrategyScope<T>.calculateScene(
-        entries: List<NavEntry<T>>
-    ): Scene<T>? {
-        if (entries.isEmpty()) return null
-
-        val currentEntry = entries.last()
-        val previousEntry = entries.getOrNull(entries.lastIndex - 1)
-
-        val direction = when {
-            previousEntries.isEmpty() -> Direction.None
-            currentEntry in previousEntries -> Direction.Back
-            else -> Direction.Forward
-        }
-
-        previousEntries = entries
-
-        return object : Scene<T> {
-            override val key: Any
-                get() = "${currentEntry.contentKey}_${currentEntry.hashCode()}"
-
-            override val entries: List<NavEntry<T>>
-                get() = entries
-
-            override val previousEntries: List<NavEntry<T>>
-                get() = listOfNotNull(previousEntry)
-
-            override val content: @Composable () -> Unit
-                get() = {
-                    SwipeBackSceneContent(
-                        previousEntry = previousEntry,
-                        currentEntry = currentEntry,
-                        direction = direction,
-                        swipeEnabled = enabled,
-                        backRequests = backRequests,
-                        onDismiss = onDismiss
-                    )
+    private val entering: Boolean,
+    private val onDismiss: (Any) -> Unit
+) : SceneStrategy<Screen> {
+    override fun SceneStrategyScope<Screen>.calculateScene(
+        entries: List<NavEntry<Screen>>
+    ): Scene<Screen>? {
+        val current = entries.lastOrNull() ?: return null
+        val parent = entries.getOrNull(entries.lastIndex - 1)
+        val history = entries.dropLast(1)
+        return object : Scene<Screen> {
+            override val key = current.contentKey
+            override val entries = listOfNotNull(parent, current)
+            override val previousEntries = history
+            override val content: @Composable () -> Unit = {
+                key(current.contentKey) {
+                    SwipeBackPane(parent, current, enabled, entering) { onDismiss(current.contentKey) }
                 }
+            }
         }
     }
 }
 
 @Composable
-private fun <T : Any> SwipeBackSceneContent(
-    previousEntry: NavEntry<T>?,
-    currentEntry: NavEntry<T>,
-    direction: Direction,
+private fun SwipeBackPane(
+    parent: NavEntry<Screen>?,
+    current: NavEntry<Screen>,
     swipeEnabled: Boolean,
-    backRequests: Channel<CompletableDeferred<Unit>>,
+    entering: Boolean,
     onDismiss: () -> Unit
 ) {
-    val density = LocalDensity.current
-    val screenWidthPx = with(density) {
-        LocalWindowInfo.current.containerDpSize.width.toPx()
-    }
-
-    val animatedOffset = remember(
-        "${currentEntry.contentKey}_${currentEntry.hashCode()}"
-    ) {
-        Animatable(
-            if (direction == Direction.Forward) {
-                screenWidthPx
-            } else {
-                0f
-            }
-        )
-    }
-
-    var transitionProgress by remember {
-        mutableFloatStateOf(
-            if (direction == Direction.Forward) 1f else 0f
-        )
-    }
-
     val scope = rememberCoroutineScope()
+    val motion = remember { PaneMotion(scope, entering && parent != null, onDismiss) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val direction = if (rtl) -1f else 1f
+    val flingThreshold = with(LocalDensity.current) { 1000.dp.toPx() }
+    val navigateBack = remember(motion, parent != null) { if (parent == null) null else motion::requestBack }
 
-    LaunchedEffect(
-        "${currentEntry.contentKey}_${currentEntry.hashCode()}",
-        direction
-    ) {
-        if (direction == Direction.Forward) {
-            animatedOffset.animateTo(
-                0f,
-                tween(220)
-            ) {
-                transitionProgress = (value / screenWidthPx).coerceIn(0f, 1f)
-            }
-            transitionProgress = 0f
-        }
-    }
+    LaunchedEffect(motion) { motion.enter() }
 
-    LaunchedEffect(Unit) {
-        for (completed in backRequests) {
-            animatedOffset.animateTo(
-                screenWidthPx,
-                tween(150)
-            ) {
-                transitionProgress = -(value / screenWidthPx).coerceIn(0f, 1f)
-            }
-            transitionProgress = -1f
-            onDismiss()
-            completed.complete(Unit)
-        }
-    }
-
-    PredictiveBackHandler(enabled = previousEntry != null) { progressFlow ->
+    PredictiveBackHandler(enabled = parent != null) { events ->
+        motion.startPredictive()
         try {
-            progressFlow.collect { backEvent ->
-                if (previousEntry == null) return@collect
-                val progress = backEvent.progress
-
-                transitionProgress = -progress
-
-                animatedOffset.snapTo(
-                    progress * screenWidthPx
-                )
-            }
-
-            animatedOffset.animateTo(
-                screenWidthPx,
-                tween(150)
-            ) {
-                transitionProgress = -(value / screenWidthPx).coerceIn(0f, 1f)
-            }
-            transitionProgress = -1f
-            onDismiss()
+            events.collect { motion.predict(it.progress) }
+            motion.finishPredictive(true)
         } catch (_: CancellationException) {
-            animatedOffset.animateTo(
-                0f,
-                tween(150)
-            ) {
-                transitionProgress = -(value / screenWidthPx).coerceIn(0f, 1f)
-            }
-            transitionProgress = 0f
+            motion.finishPredictive(false)
         }
     }
 
-    val draggableState = rememberDraggableState { delta ->
-        scope.launch {
-            val offset =
-                (animatedOffset.value + delta)
-                    .coerceAtLeast(0f)
-
-            animatedOffset.snapTo(offset)
-
-            transitionProgress =
-                -(offset / screenWidthPx)
-                    .coerceIn(0f, 1f)
-        }
-    }
-
-    CompositionLocalProvider(
-        LocalTransitionProgress provides transitionProgress
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(
-                LocalIsCurrentEntry provides false
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val progress = (animatedOffset.value / screenWidthPx).coerceIn(0f, 1f)
-                            translationX = -(screenWidthPx / 3f) * (1f - progress)
-                        }
-                ) {
-                    previousEntry?.Content()
-                }
-            }
-
-            CompositionLocalProvider(
-                LocalIsCurrentEntry provides true
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            translationX = animatedOffset.value
-                        }
-                        .draggable(
-                            enabled = swipeEnabled && previousEntry != null,
-                            state = draggableState,
-                            orientation = Orientation.Horizontal,
-                            onDragStopped = { velocity ->
-                                val currentOffset = animatedOffset.value
-                                val shouldDismiss = currentOffset > screenWidthPx * 0.35f || velocity > 1000f
-
-                                scope.launch {
-                                    if (shouldDismiss) {
-                                        animatedOffset.animateTo(
-                                            targetValue = screenWidthPx,
-                                            animationSpec = tween(150),
-                                            initialVelocity = velocity
-                                        ) {
-                                            transitionProgress = -(value / screenWidthPx).coerceIn(0f, 1f)
-                                        }
-                                        transitionProgress = -1f
-                                        onDismiss()
-                                    } else {
-                                        animatedOffset.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = tween(150),
-                                            initialVelocity = velocity
-                                        ) {
-                                            transitionProgress = -(value / screenWidthPx).coerceIn(0f, 1f)
-                                        }
-                                        transitionProgress = 0f
-                                    }
+    CompositionLocalProvider(LocalPaneMotion provides motion) {
+        Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { motion.widthPx = it.width }) {
+            // Keep the parent out of composition at rest. During a preview it is visual only.
+            if (parent != null && motion.moving) {
+                CompositionLocalProvider(LocalIsCurrentEntry provides false, LocalNavigateBack provides null) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .clearAndSetSemantics { }
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                                 }
                             }
-                        )
-                ) {
-                    currentEntry.Content()
+                            .graphicsLayer {
+                                translationX = -direction * size.width / 3f * (1f - abs(motion.progress))
+                            }
+                    ) { parent.Content() }
                 }
+            }
+            CompositionLocalProvider(LocalIsCurrentEntry provides true, LocalNavigateBack provides navigateBack) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .draggable(
+                            enabled = swipeEnabled && parent != null,
+                            state = rememberDraggableState { motion.dragBy(it) },
+                            orientation = Orientation.Horizontal,
+                            reverseDirection = rtl,
+                            onDragStarted = { motion.startDrag() },
+                            onDragStopped = { motion.stopDrag(it, flingThreshold) }
+                        )
+                        .graphicsLayer { translationX = direction * size.width * abs(motion.progress) }
+                ) { current.Content() }
             }
         }
     }

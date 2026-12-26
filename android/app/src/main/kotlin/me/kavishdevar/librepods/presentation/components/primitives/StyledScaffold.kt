@@ -78,7 +78,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -94,7 +94,7 @@ import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.navigation.LocalIsCurrentEntry
 import me.kavishdevar.librepods.presentation.navigation.LocalSharedTransitionScope
-import me.kavishdevar.librepods.presentation.navigation.LocalTransitionProgress
+import me.kavishdevar.librepods.presentation.navigation.LocalPaneMotion
 
 @Composable
 fun StyledScaffold(
@@ -253,16 +253,12 @@ fun StyledScaffold(
                         .clip(screenCutoutShape)
                         .padding(start = startPadding, end = endPadding)
                 ) {
-                    val density = LocalDensity.current
-                    val screenWidthPx = with(density) {
-                        LocalWindowInfo.current.containerDpSize.width.toPx()
-                    }
-
+                    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
                     val isCurrentEntry = LocalIsCurrentEntry.current
-                    val transitionProgress = LocalTransitionProgress.current
+                    val motion = LocalPaneMotion.current
                     var sharedTransitionScope = LocalSharedTransitionScope.current
 
-                    val showBackButton = if (transitionProgress == 0f) navigateBack != null else !isCurrentEntry
+                    val showBackButton = if (motion?.moving == true) !isCurrentEntry else navigateBack != null
 
                     @SuppressLint("UnusedSharedTransitionModifierParameter")
                     if (sharedTransitionScope == null) {
@@ -280,7 +276,7 @@ fun StyledScaffold(
                                 .fillMaxSize()
                                 .renderInSharedTransitionScopeOverlay(
                                     zIndexInOverlay = 1f,
-                                    renderInOverlay = { transitionProgress != 0f }
+                                    renderInOverlay = { motion?.moving == true }
                                 )
                                 .hazeSource(hazeState)
                         )
@@ -311,14 +307,14 @@ fun StyledScaffold(
                                     .renderInSharedTransitionScopeOverlay(
                                         zIndexInOverlay = 3f,
                                         renderInOverlay = {
-                                            !isCurrentEntry && transitionProgress != 0f
+                                            !isCurrentEntry && motion?.moving == true
                                         }
                                     )
-                                    .graphicsLayer { // AI generated
-                                        if (!isCurrentEntry && transitionProgress < 0f) {
-                                            val progress = (-transitionProgress).coerceIn(0f, 1f)
+                                    .graphicsLayer {
+                                        if (!isCurrentEntry && motion != null && motion.progress < 0f) {
+                                            val progress = (-motion.progress).coerceIn(0f, 1f)
 
-                                            translationX = (screenWidthPx / 3f) * (1f - progress)
+                                            translationX = direction * (motion.widthPx / 3f) * (1f - progress)
 
                                             if (navigateBack == null) {
                                                 val eased = progress * progress * (3f - 2f * progress)

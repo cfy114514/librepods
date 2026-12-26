@@ -8,8 +8,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -87,7 +85,7 @@ private fun createAppleViewModelFactory(
 fun RenderScreenContent(
     screen: Screen,
     backStack: NavBackStack<Screen>,
-    backRequests: Channel<CompletableDeferred<Unit>>,
+    navigateBack: (() -> Unit)?,
     devices: Map<MacAddress, Device<*, *, *>>,
     appDataRepository: AppDataRepository,
     recordingRepository: RecordingRepository,
@@ -96,15 +94,10 @@ fun RenderScreenContent(
     updatesShown: () -> Unit,
     onboardingComplete: () -> Unit
 ) {
-    val navigate: (Screen) -> Unit = { target -> if (target !in backStack) backStack.add(target) } // prevents multiple clicks while transitioning
+    val navigate: (Screen) -> Unit = { target ->
+        if (backStack.lastOrNull() == screen && target !in backStack) backStack.add(target)
+    }
     fun navigateToPurchase() = navigate(Screen.Purchase)
-
-    val navigateBack: (() -> Unit)? = if (backStack.size > 1) {
-        {
-            val completed = CompletableDeferred<Unit>()
-            backRequests.trySend(completed)
-        }
-    } else null
 
     when (screen) {
         Screen.Onboarding -> {

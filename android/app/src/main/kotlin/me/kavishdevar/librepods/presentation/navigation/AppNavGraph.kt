@@ -1,22 +1,12 @@
 package me.kavishdevar.librepods.presentation.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.ui.NavDisplay
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -31,8 +21,6 @@ fun AppNavGraph(
     updatesShown: () -> Unit = {},
     onboardingComplete: () -> Unit = {},
 ) {
-    val backRequests = remember { Channel<CompletableDeferred<Unit>>(Channel.BUFFERED) }
-
     val devices by devicesState
     val context = LocalContext.current
 
@@ -56,14 +44,7 @@ fun AppNavGraph(
                 ConnectionState.DISCONNECTED -> {
                     if (!wasConnected) return@collect
 
-                    while (
-                        backStack.size > 1 &&
-                        backStack.lastOrNull() is DeviceScreen
-                    ) {
-                        val completed = CompletableDeferred<Unit>()
-                        backRequests.send(completed)
-                        completed.await()
-                    }
+                    backStack.leaveDevice(device.macAddress)
                 }
 
                 else -> Unit
@@ -73,51 +54,25 @@ fun AppNavGraph(
 
     val appSettings by appDataRepository.settings.collectAsState()
 
-    val sceneStrategy = remember(appSettings.swipeAnywhereForBack) {
-        SwipeBackSceneStrategy<Screen>(
-            enabled = appSettings.swipeAnywhereForBack,
-            backRequests = backRequests,
-            onDismiss = {
-                if (backStack.size > 1) {
-                    backStack.removeAt(backStack.lastIndex)
-                }
-            }
+    ScreenNavDisplay(backStack, appSettings.swipeAnywhereForBack) { screen, navigateBack ->
+        RenderScreenContent(
+            screen = screen,
+            backStack = backStack,
+            navigateBack = navigateBack,
+            devices = devices,
+            appDataRepository = appDataRepository,
+            recordingRepository = recordingRepository,
+            heartRateRepository = heartRateRepository,
+            showReleaseNotes = showReleaseNotes,
+            updatesShown = updatesShown,
+            onboardingComplete = onboardingComplete
         )
     }
+}
 
-    SharedTransitionLayout {
-        CompositionLocalProvider(
-            LocalSharedTransitionScope provides this,
-        ) {
-            NavDisplay(
-                sharedTransitionScope = this,
-                backStack = backStack,
-                sceneStrategies = listOf(sceneStrategy),
-                onBack = {
-                    if (backStack.size > 1) {
-                        backStack.removeAt(backStack.lastIndex)
-                    }
-                },
-                entryProvider = { screen ->
-                    NavEntry(screen) {
-                        RenderScreenContent(
-                            screen = screen,
-                            backStack = backStack,
-                            backRequests = backRequests,
-                            devices = devices,
-                            appDataRepository = appDataRepository,
-                            recordingRepository = recordingRepository,
-                            heartRateRepository = heartRateRepository,
-                            showReleaseNotes = showReleaseNotes,
-                            updatesShown = updatesShown,
-                            onboardingComplete = onboardingComplete
-                        )
-                    }
-                },
-                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-                predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None }
-            )
-        }
+/** Drop one disconnected device's detail stack without queuing callbacks against future pages. */
+internal fun NavBackStack<Screen>.leaveDevice(address: MacAddress) {
+    while (size > 1 && (last() as? DeviceScreen)?.macAddress == address) {
+        removeAt(lastIndex)
     }
 }

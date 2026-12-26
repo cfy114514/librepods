@@ -40,4 +40,20 @@ class NavigationRestoreTest {
             assertEquals(stack.toList(), screenBackStackSaver.restore(encodeToSavedState(stack))?.toList())
         }
     }
+
+    @Test fun disconnectOnlyUnwindsRoutesFromTheMatchingDevice() {
+        val other = MacAddress("AB:CD:EF:12:34:56")
+        val stack = NavBackStack<Screen>(
+            Screen.DeviceList, Screen.AppleScreen(other), Screen.AppleScreen(address),
+            Screen.Accessibility(address), Screen.HearingProtection(address)
+        )
+        stack.leaveDevice(other)
+        assertEquals(5, stack.size)
+        stack.leaveDevice(address)
+        assertEquals(listOf(Screen.DeviceList, Screen.AppleScreen(other)), stack.toList())
+        stack.leaveDevice(address)
+        assertEquals(Screen.AppleScreen(other), stack.last())
+        stack.leaveDevice(other)
+        assertEquals(Screen.DeviceList, stack.single())
+    }
 }
