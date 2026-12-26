@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.billing.BillingProviderFactory
-import me.kavishdevar.librepods.core.utils.GestureFeedback
 import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.LibrePodsDatabase
 import me.kavishdevar.librepods.presentation.overlays.IslandWindow
@@ -96,8 +95,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
 
         BillingManager.provider = BillingProviderFactory.create(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
-
-        GestureFeedback.init(this)
 
         scope.launch {
             appDataRepository.status.first { it == LoadStatus.READY }

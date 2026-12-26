@@ -23,6 +23,7 @@ import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.core.utils.GestureDetector
+import me.kavishdevar.librepods.core.utils.GestureFeedback
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import kotlin.time.Duration
 
@@ -195,7 +196,7 @@ class AppleDevice(
                 callback(answer)
                 true
             })
-        }
+        }.also { started -> if (started) GestureFeedback.prepare(context) }
 
     fun stopGesturePreview() = previewDetector.stopDetection()
 
@@ -203,7 +204,7 @@ class AppleDevice(
         if (!gestures.enabled || gestures != settings.value.activeCallGestures) return
         aacp.startGesture(MotionConsumer.CALL, session) {
             callDetector.startDetection(headTracking.motionReport, callback, gestures)
-        }
+        }.also { started -> if (started) GestureFeedback.prepare(context) }
     }
 
     fun endCallGesture() {
