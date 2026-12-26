@@ -72,6 +72,109 @@ class AccessoryPlaybackTest {
         assertEquals(10, level)
     }
 
+    @Test fun highResolutionVolumeUsesABoundedNumberOfWritesInEachDirection() {
+        maximum = 150
+        level = 150
+        val checkpoints = mutableListOf<Int>()
+        for (phase in listOf(2, 7)) {
+            audio.conversation(buds, phase, settings)
+            val start = writes.size
+            repeat(160) { if (audio.ramping) audio.tick() }
+            checkpoints += writes.size - start
+            assertEquals(if (phase == 2) 30 else 150, level)
+            assertFalse(audio.ramping)
+        }
+        assertEquals(listOf(12, 12), checkpoints)
+    }
+
+    @Test fun eachFadeConvergesWithoutOvershootAcrossMediaScales() {
+        fun fadeTo(phase: Int, preferences: AppleSettings, target: Int) {
+            val initial = level
+            writes.clear()
+            audio.conversation(buds, phase, preferences)
+            drain()
+            assertEquals(target, level)
+            assertTrue(writes.size <= 12)
+            var last = initial
+            for (step in writes) {
+                assertTrue(if (initial > target) step in target until last else step in last + 1..target)
+                last = step
+            }
+        }
+        for (scale in listOf(7, 15, 25, 100, 150, 255, 1000)) {
+            maximum = scale
+            for (relative in listOf(true, false)) {
+                for (percent in listOf(0, 1, 20, 43, 90, 99, 100)) {
+                    val prefs = settings.copy(
+                        relativeConversationAwarenessVolumeEnabled = relative,
+                        conversationAwarenessVolume = percent.toFloat()
+                    )
+                    for (start in 0..scale) {
+                        level = start
+                        val target = (if (relative) start else scale) * percent / 100
+                        fadeTo(1, prefs, minOf(start, target))
+                        fadeTo(8, prefs, start)
+                    }
+                }
+            }
+        }
+        assertTrue(keys.isEmpty())
+    }
+
+    @Test fun speechDuringReconnectionCanOnlyUseTheOriginalInsertionWindow() {
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.removed(buds)
+        route = null
+        audio.inserted(buds)
+        assertEquals(buds, audio.awaitingRoute)
+        audio.conversation(buds, 2, pause)
+        assertNull(audio.awaitingRoute)
+        now += 7_500
+        audio.finish(buds)
+        assertEquals(buds, audio.awaitingRoute)
+        now += 501
+        route = buds
+        audio.routeReady(buds)
+        assertNull(audio.awaitingRoute)
+        assertEquals(listOf("pause"), keys)
+    }
+
+    @Test fun reinsertionDoesNotResumeThroughAnOngoingSpeechPause() {
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.conversation(buds, 1, pause)
+        audio.removed(buds)
+        audio.inserted(buds)
+        audio.routeReady(buds)
+        assertEquals(listOf("pause"), keys)
+        audio.finish(buds)
+        assertEquals(listOf("pause", "play"), keys)
+    }
+
+    @Test fun speechCanStartAfterAnEarPauseWithoutStealingItsResume() {
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.removed(buds)
+        audio.conversation(buds, 2, pause)
+        audio.inserted(buds)
+        assertEquals(listOf("pause"), keys)
+        audio.conversation(buds, 6, pause)
+        audio.conversation(buds, 8, pause)
+        assertEquals(listOf("pause", "play"), keys)
+    }
+
+    @Test fun manualPlayDuringSpeechSurvivesSubsequentPhases() {
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.conversation(buds, 1, pause)
+        playing = true
+        audio.playbackStarted()
+        audio.conversation(buds, 2, pause)
+        audio.conversation(buds, 3, pause)
+        audio.finish(buds)
+        assertTrue(playing)
+        assertEquals(listOf("pause"), keys)
+        audio.conversation(buds, 1, pause)
+        assertEquals(listOf("pause", "pause"), keys)
+    }
+
     @Test fun absoluteModeNeverRaisesQuietOrMutedAudio() {
         val absolute = settings.copy(relativeConversationAwarenessVolumeEnabled = false)
         for (start in 0..7) {

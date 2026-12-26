@@ -2,6 +2,10 @@ package me.kavishdevar.librepods.utils
 
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleSettings
+import kotlin.math.abs
+
+// At 40 ms per step, keep even 150-level Android streams within half a second.
+private const val MAX_FADE_STEPS = 12
 
 data class AudioOwner(val address: MacAddress, val session: Long)
 
@@ -20,23 +24,35 @@ interface MediaOutput {
  * run on one thread. Only the current route may acquire or restore them.
  */
 class AccessoryPlayback(private val output: MediaOutput, private val now: () -> Long) {
-    private data class Pause(val owner: AudioOwner, val at: Long, var forSpeech: Boolean, var waiting: Long? = null)
+    private class Pause(
+        val owner: AudioOwner,
+        val at: Long,
+        var forSpeech: Boolean,
+        var removed: Boolean,
+        var waiting: Long? = null
+    )
     private data class Fade(
         val owner: AudioOwner,
         val base: Int,
         var expected: Int,
-        var target: Int,
-        var restoring: Boolean = false
-    )
+        val target: Int,
+        val restoring: Boolean = false
+    ) {
+        // Both endpoints are non-negative. Round the stride up, then clamp the last
+        // step instead of overshooting or extending the animation on fine scales.
+        private val stride = 1 + (abs(target - expected) - 1) / MAX_FADE_STEPS
+        fun next() = expected + (target - expected).coerceIn(-stride, stride)
+    }
 
     private var pause: Pause? = null
     private var fade: Fade? = null
     private var overridden: AudioOwner? = null
     val ramping: Boolean get() = fade?.run { target != expected } == true
-    val awaitingRoute: AudioOwner? get() = pause?.takeIf { it.waiting != null }?.owner
+    val awaitingRoute: AudioOwner? get() = pause?.takeIf { !it.forSpeech && it.waiting != null }?.owner
 
     fun playbackStarted() {
         // The user or another app has taken control. Never issue a later matching play.
+        pause?.let { if (it.forSpeech) overridden = it.owner }
         pause = null
     }
 
@@ -44,21 +60,22 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         if (fade?.owner == owner) releaseVolume()
         val previous = pause
         if (previous?.owner == owner) {
-            previous.forSpeech = false
+            previous.removed = true
             previous.waiting = null
         } else if (output.routedTo(owner) && output.playing() && output.pause()) {
-            pause = Pause(owner, now(), forSpeech = false)
+            pause = Pause(owner, now(), forSpeech = false, removed = true)
         }
     }
 
     fun inserted(owner: AudioOwner) {
-        val previous = pause?.takeIf { !it.forSpeech && it.owner == owner } ?: return
+        val previous = pause?.takeIf { it.removed && it.owner == owner } ?: return
+        previous.removed = false
         previous.waiting = now()
         routeReady(owner)
     }
 
     fun routeReady(owner: AudioOwner) {
-        val previous = pause?.takeIf { it.owner == owner } ?: return
+        val previous = pause?.takeIf { it.owner == owner && !it.forSpeech } ?: return
         val waiting = previous.waiting ?: return
         if (now() - waiting !in 0L..8_000L || now() - previous.at !in 0L..120_000L) {
             pause = null
@@ -77,13 +94,21 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
     }
 
     private fun lower(owner: AudioOwner, phase: Int, settings: AppleSettings) {
-        if (overridden == owner || !output.routedTo(owner)) return
-        if (pause?.owner == owner) return
+        if (overridden == owner) return
+        // Speech and removal overlap. Remember both reasons on the original pause,
+        // even if ear detection has temporarily disconnected the audio profile.
+        pause?.takeIf { it.owner == owner }?.let { previous ->
+            if (settings.conversationAwarenessPauseMusicEnabled) {
+                previous.forSpeech = true
+            }
+            return
+        }
+        if (!output.routedTo(owner)) return
         if (fade?.owner != owner) {
             fade = null
             if (!output.playing()) return
             if (settings.conversationAwarenessPauseMusicEnabled) {
-                if (output.pause()) pause = Pause(owner, now(), forSpeech = true)
+                if (output.pause()) pause = Pause(owner, now(), forSpeech = true, removed = false)
                 return
             }
         }
@@ -104,8 +129,15 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         if (overridden == owner) overridden = null
         val paused = pause
         if (paused?.owner == owner && paused.forSpeech) {
-            pause = null
-            if (now() - paused.at in 0L..120_000L && output.routedTo(owner) && !output.playing()) output.play()
+            paused.forSpeech = false
+            if (paused.waiting != null) {
+                // Speech may overlap a reconnect. Keep the insertion time as the
+                // deadline's origin, even when several speech reports arrive.
+                routeReady(owner)
+            } else if (!paused.removed) {
+                pause = null
+                if (now() - paused.at in 0L..120_000L && output.routedTo(owner) && !output.playing()) output.play()
+            }
         }
         val current = fade?.takeIf { it.owner == owner && !it.restoring } ?: return
         if (!output.routedTo(owner) || output.volume() != current.expected) {
@@ -118,9 +150,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             return
         }
         val plan = VolumeRampPlan(NativeConversationVolume.restore(current.expected, maximum, current.base))
-        current.target = plan.target
-        current.restoring = true
-        if (!ramping) fade = null
+        fade = if (current.expected == plan.target) null else current.copy(target = plan.target, restoring = true)
     }
 
     fun tick() {
@@ -131,7 +161,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         }
         if (current.expected != output.volume()) return manualOverride(current.owner)
         if (!ramping) return
-        val next = current.expected + current.target.compareTo(current.expected)
+        val next = current.next()
         if (!output.adjust(next)) return manualOverride(current.owner)
         current.expected = next
         if (current.restoring && !ramping) fade = null

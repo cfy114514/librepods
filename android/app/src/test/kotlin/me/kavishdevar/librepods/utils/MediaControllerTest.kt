@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.utils
 
 import android.os.SystemClock
 import me.kavishdevar.librepods.core.data.StemAction
+import me.kavishdevar.librepods.core.devices.AppleSettings
 import android.app.Application
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -250,6 +251,27 @@ class MediaControllerTest {
         route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
         settle()
         controller.routeReady(owner)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
+    @Test fun reinsertedWhileSpeakingWaitsForBothTheEndAndTheOriginalRoute() {
+        val pause = AppleSettings(conversationAwarenessPauseMusicEnabled = true)
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        controller.conversation(owner, 1, pause)
+        media(false)
+        controller.removed(owner)
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        controller.inserted(owner)
+        settle()
+        controller.conversation(owner, 7, pause)
+        settle()
+        assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        settle()
         settle()
         assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
             shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })

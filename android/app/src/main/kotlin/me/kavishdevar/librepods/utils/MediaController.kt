@@ -184,6 +184,7 @@ internal class MediaController(
     fun conversation(owner: AudioOwner, phase: Int, settings: AppleSettings) {
         playback.conversation(owner, phase, settings)
         if (playback.ramping && !handler.hasCallbacks(step)) handler.post(step)
+        scheduleRouteCheck(owner)
     }
 
     // A2DP may already be connected, or announce connection before AudioManager has
@@ -200,6 +201,10 @@ internal class MediaController(
     fun removed(owner: AudioOwner) = playback.removed(owner)
     fun inserted(owner: AudioOwner) {
         playback.inserted(owner)
+        scheduleRouteCheck(owner)
+    }
+
+    private fun scheduleRouteCheck(owner: AudioOwner) {
         if (playback.awaitingRoute == owner && !handler.hasCallbacks(checkRoute)) handler.postDelayed(checkRoute, 350)
     }
     fun routeReady(owner: AudioOwner) = playback.routeReady(owner)
