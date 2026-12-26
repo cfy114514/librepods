@@ -12,11 +12,13 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
 @Composable
 fun AppNavGraph(
     backStack: NavBackStack<Screen>,
     devicesState: State<Map<MacAddress, Device<*, *, *>>>,
+    devicesReady: Boolean,
     showReleaseNotes: Boolean = false,
     updatesShown: () -> Unit = {},
     onboardingComplete: () -> Unit = {},
@@ -28,29 +30,7 @@ fun AppNavGraph(
     val recordingRepository by lazy { (context.applicationContext as LibrePodsApplication).recordingRepository }
     val heartRateRepository by lazy { (context.applicationContext as LibrePodsApplication).heartRateRepository }
 
-    val currentDevice: Device<*, *, *>? = devices[backStack.lastOrNull()?.let { (it as? DeviceScreen)?.macAddress }]
-
-    LaunchedEffect(currentDevice) {
-        val device = currentDevice as? AppleDevice ?: return@LaunchedEffect
-
-        var wasConnected = false
-
-        device.connectionState.collect { state ->
-            when (state) {
-                ConnectionState.CONNECTED -> {
-                    wasConnected = true
-                }
-
-                ConnectionState.DISCONNECTED -> {
-                    if (!wasConnected) return@collect
-
-                    backStack.leaveDevice(device.macAddress)
-                }
-
-                else -> Unit
-            }
-        }
-    }
+    ObserveDeviceRoute(backStack, devices, devicesReady)
 
     val appSettings by appDataRepository.settings.collectAsState()
 
@@ -67,6 +47,40 @@ fun AppNavGraph(
             updatesShown = updatesShown,
             onboardingComplete = onboardingComplete
         )
+    }
+}
+
+@Composable
+internal fun ObserveDeviceRoute(
+    stack: NavBackStack<Screen>,
+    devices: Map<MacAddress, Device<*, *, *>>,
+    ready: Boolean
+) {
+    val route = stack.lastOrNull() as? DeviceScreen ?: return
+    val device = devices[route.macAddress] as? AppleDevice
+    if (device == null) {
+        // A restored screen may precede the service or its asynchronous database read.
+        LaunchedEffect(route, ready) {
+            if (ready) stack.leaveDevice(route.macAddress)
+        }
+        return
+    }
+    if (route is Screen.CameraControl && !device.metadata.collectAsState().value.model.supportsCameraRemote()) {
+        LaunchedEffect(route) {
+            if (stack.size > 1 && stack.last() == route) stack.removeAt(stack.lastIndex)
+        }
+    }
+    LaunchedEffect(device) {
+        var wasConnected = false
+        device.connectionState.collect { state ->
+            when (state) {
+                ConnectionState.CONNECTED -> wasConnected = true
+                ConnectionState.DISCONNECTED, ConnectionState.AVAILABLE -> {
+                    if (wasConnected) stack.leaveDevice(device.macAddress)
+                }
+                else -> Unit
+            }
+        }
     }
 }
 

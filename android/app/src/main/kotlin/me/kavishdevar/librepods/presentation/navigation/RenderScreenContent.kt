@@ -1,14 +1,22 @@
 package me.kavishdevar.librepods.presentation.navigation
 
 import me.kavishdevar.librepods.presentation.screens.settings.TroubleshootingRoute
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.data.StemShortcutSide
+import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -98,6 +106,13 @@ fun RenderScreenContent(
         if (backStack.lastOrNull() == screen && target !in backStack) backStack.add(target)
     }
     fun navigateToPurchase() = navigate(Screen.Purchase)
+
+    if (screen is DeviceScreen && devices[screen.macAddress] !is AppleDevice) {
+        StyledScaffold(title = stringResource(R.string.devices), navigateBack = navigateBack) { _, _ ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+        return
+    }
 
     when (screen) {
         Screen.Onboarding -> {

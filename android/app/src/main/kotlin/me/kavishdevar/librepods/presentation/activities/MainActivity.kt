@@ -227,6 +227,7 @@ fun Main() {
             }
             hasAccess = context.hasBluetoothAccess()
         },
+        devicesReady = service?.loadingDevices?.collectAsState()?.value == false,
         devicesState = devicesState
     )
 }

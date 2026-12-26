@@ -5,6 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation3.runtime.NavBackStack
@@ -20,7 +23,7 @@ internal val screenBackStackSaver = Saver<NavBackStack<Screen>, SavedState>(
     save = { encodeToSavedState(it) },
     restore = { saved ->
         try {
-            decodeFromSavedState<NavBackStack<Screen>>(saved)
+            decodeFromSavedState<NavBackStack<Screen>>(saved).takeIf { it.isNotEmpty() }
         } catch (_: IllegalArgumentException) {
             // Older LongPress entries stored a localized label in place of the side enum.
             // Return to the normal entry screen instead of guessing which ear to edit.
@@ -36,44 +39,73 @@ fun rememberScreenNavBackStack(vararg elements: Screen): NavBackStack<Screen> {
     }
 }
 
+internal data class ConnectedAccessory(val device: AppleDevice, val session: Long) {
+    val address get() = device.macAddress
+
+    fun currentIn(devices: Map<MacAddress, Device<*, *, *>>) =
+        devices[address] === device && device.connectionState.value == ConnectionState.CONNECTED &&
+            device.aacp.sessionId == session
+}
+
+@Composable
+internal fun connectedAccessories(devices: Map<MacAddress, Device<*, *, *>>): List<ConnectedAccessory> {
+    val connected = mutableListOf<ConnectedAccessory>()
+    for (device in devices.values) {
+        if (device !is AppleDevice) continue
+        key(device) {
+            val status by device.connectionState.collectAsState()
+            if (status == ConnectionState.CONNECTED) {
+                // A rapid reconnect can conflate intermediate state emissions.
+                val number by device.connectionNumber.collectAsState()
+                connected.add(key(number) { ConnectedAccessory(device, device.aacp.sessionId) })
+            }
+        }
+    }
+    return connected
+}
+
+@Composable
+internal fun rememberDeviceNavigation(
+    showOnboarding: Boolean,
+    ready: Boolean,
+    devicesState: State<Map<MacAddress, Device<*, *, *>>>,
+    connected: List<ConnectedAccessory>
+): NavBackStack<Screen> {
+    // Permission changes must discard a private detail stack, including after recreation.
+    val stack = key(showOnboarding) {
+        rememberScreenNavBackStack(if (showOnboarding) Screen.Onboarding else Screen.DeviceList)
+    }
+    var seenSessions by rememberSaveable { mutableStateOf(longArrayOf()) }
+    LaunchedEffect(showOnboarding, ready, connected) {
+        if (showOnboarding || !ready) return@LaunchedEffect
+        val peer = connected.singleOrNull()
+        if (peer != null && peer.session !in seenSessions && stack.singleOrNull() == Screen.DeviceList &&
+            peer.currentIn(devicesState.value)) {
+            stack.add(Screen.AppleScreen(peer.address))
+        }
+        // Back, rotation or a second accessory disconnecting must not undo a manual choice.
+        seenSessions = connected.map { it.session }.toLongArray()
+    }
+    return stack
+}
+
 @Composable
 fun NavigationRoot(
     showReleaseNotes: Boolean = false,
     updatesShown: () -> Unit = {},
     showOnboarding: Boolean = false,
     onboardingComplete: () -> Unit = {},
+    devicesReady: Boolean,
     devicesState: State<Map<MacAddress, Device<*, *, *>>>
 ) {
-    val devices by devicesState
-
-    val backStack = rememberScreenNavBackStack(if (showOnboarding) Screen.Onboarding else Screen.DeviceList)
-
-    // Permission changes can also happen while the activity is stopped or being restored.
-    LaunchedEffect(showOnboarding) {
-        if (showOnboarding != (backStack.firstOrNull() == Screen.Onboarding)) {
-            backStack.clear()
-            backStack.add(if (showOnboarding) Screen.Onboarding else Screen.DeviceList)
-        }
-    }
-
-    val connectedDevice = devices.values.filter {
-        it.connectionState.collectAsState().value == ConnectionState.CONNECTED
-    }.singleOrNull()
-
-    LaunchedEffect(connectedDevice) {
-        if (connectedDevice != null && !showOnboarding && !showReleaseNotes &&
-            backStack.singleOrNull() == Screen.DeviceList) {
-            when (connectedDevice) {
-                is AppleDevice -> backStack.add(Screen.AppleScreen(connectedDevice.macAddress))
-            }
-        }
-    }
-
+    val connected = connectedAccessories(devicesState.value)
+    val backStack = rememberDeviceNavigation(showOnboarding, devicesReady, devicesState, connected)
     AppNavGraph(
         backStack = backStack,
         devicesState = devicesState,
+        devicesReady = devicesReady,
         showReleaseNotes = showReleaseNotes,
         updatesShown = updatesShown,
-        onboardingComplete = onboardingComplete,
+        onboardingComplete = onboardingComplete
     )
 }

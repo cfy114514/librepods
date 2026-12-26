@@ -27,6 +27,10 @@ private sealed interface LegacyScreen : NavKey {
 class NavigationRestoreTest {
     private val address = MacAddress("01:23:45:67:89:AB")
 
+    @Test fun anEmptyRestoredStackFallsBackBeforeBuildingTheNavigationScene() {
+        assertNull(screenBackStackSaver.restore(encodeToSavedState(NavBackStack<Screen>())))
+    }
+
     @Test fun legacySideLabelsFallBackToTheEntryScreenWithoutGuessingASide() {
         for (label in listOf("Left", "左", "Right", "右")) {
             val legacy = NavBackStack<LegacyScreen>(LegacyScreen.LongPress(address, label))
