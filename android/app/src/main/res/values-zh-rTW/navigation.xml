@@ -1,0 +1,5 @@
+<resources>
+    <string name="navigation_discard_title">捨棄變更？</string>
+    <string name="navigation_discard_detail">離開此頁後，尚未儲存的變更將會遺失。</string>
+    <string name="navigation_discard">捨棄</string>
+</resources>

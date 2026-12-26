@@ -1,0 +1,5 @@
+<resources>
+    <string name="navigation_discard_title">Discard changes?</string>
+    <string name="navigation_discard_detail">Leaving this page will discard your unsaved edits.</string>
+    <string name="navigation_discard">Discard</string>
+</resources>

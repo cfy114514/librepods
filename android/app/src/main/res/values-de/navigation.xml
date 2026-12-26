@@ -1,0 +1,11 @@
+<resources>
+    <string name="navigation_discard_title">Änderungen verwerfen?</string>
+    <string name="navigation_discard_detail">Beim Verlassen dieser Seite gehen ungespeicherte Änderungen verloren.</string>
+    <string name="navigation_discard">Verwerfen</string>
+    <string name="what_s_new">Neuigkeiten</string>
+    <string name="devices">Geräte</string>
+    <string name="connect">Verbinden</string>
+    <string name="headphones">Kopfhörer</string>
+    <string name="battery_not_available">Keine Batteriedaten verfügbar</string>
+    <string name="cancel">Abbrechen</string>
+</resources>

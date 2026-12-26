@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.navigation.ProtectEdits
 import me.kavishdevar.librepods.presentation.components.primitives.StyledInputField
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
@@ -82,6 +83,7 @@ internal fun RenameEditor(
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf<String?>(null) }
+    ProtectEdits(name != current && name != submitted)
     var failed by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current

@@ -181,4 +181,33 @@ class SwipeBackUiTest : ComposeScreenTest() {
         assertEquals(Screen.BLESettings, stack.last())
         assertEquals(setOf(Screen.BLESettings), active.toSet())
     }
+
+    @Test fun returningToTheRootAfterSiblingReplacementAlwaysDisplaysTheList() {
+        show()
+        repeat(5) {
+            compose.runOnIdle {
+                stack.selectSection(stack.last(), Screen.DeviceList, null, emptyMap())
+            }
+            compose.onNodeWithText("DeviceList").assertIsDisplayed()
+            compose.runOnIdle { stack.add(Screen.AppSettings) }
+            compose.onNodeWithText("AppSettings").assertIsDisplayed()
+            compose.runOnIdle { stack.add(Screen.Troubleshooting) }
+            compose.onNodeWithText("Troubleshooting").assertIsDisplayed()
+            compose.runOnIdle { stack.selectSection(stack.last(), Screen.AppSettings, null, emptyMap()) }
+            compose.onNodeWithText("AppSettings").assertIsDisplayed()
+            compose.runOnIdle { requireNotNull(requestBack).invoke() }
+            compose.onNodeWithText("DeviceList").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "he-rIL-ldrtl-w1100dp-h760dp-mdpi")
+    fun rtlBackSwipesTowardTheLeftInsideTheSamePane() {
+        show()
+        compose.onNodeWithTag("pane").performTouchInput {
+            swipe(Offset(410f, centerY), Offset(130f, centerY), durationMillis = 800)
+        }
+        compose.waitForIdle()
+        assertEquals(Screen.AppSettings, stack.last())
+    }
 }

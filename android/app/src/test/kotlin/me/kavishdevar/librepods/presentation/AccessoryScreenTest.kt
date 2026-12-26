@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation
 
 import android.bluetooth.BluetoothManager
+import androidx.compose.runtime.Composable
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -11,6 +12,8 @@ import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsScreen
+import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import org.junit.After
 import org.robolectric.RuntimeEnvironment
 
@@ -43,4 +46,46 @@ abstract class AccessoryScreenTest : ComposeScreenTest() {
     @After fun releasePeers() {
         peers.forEach { it.aacp.stopMonitoring() }
     }
+}
+
+@Composable
+internal fun testAppleSettings(
+    state: AppleUiState,
+    device: AppleDevice,
+    navigateBack: (() -> Unit)? = null,
+    rename: () -> Unit = {},
+    onWrite: () -> Unit
+) {
+    AppleSettingsScreen(
+        uiState = state,
+        controls = device.aacp,
+        applyScene = { onWrite() },
+        setControlCommandInt = { _, _ -> onWrite() },
+        setControlCommandBoolean = { _, _ -> onWrite() },
+        updateSettings = { onWrite() },
+        disconnect = { onWrite() },
+        navigateBack = navigateBack,
+        navigateToRename = rename,
+        navigateToHearingProtection = {},
+        navigateToHearingAid = {},
+        navigateToLeftLongPress = {},
+        navigateToRightLongPress = {},
+        navigateToPurchase = {},
+        navigateToEqualizer = {},
+        navigateToHeadTracking = {},
+        navigateToAccessibility = {},
+        navigateToVersion = {},
+        navigateToCallControlScreen = {},
+        navigateToMicrophoneSettings = {},
+        navigateToRecordingScreen = {},
+        timerSummary = null,
+        navigateToSleepTimer = {},
+        navigateToCamera = {},
+        navigateToLiveListen = {},
+        navigateToLiveTranslation = {},
+        navigateToHeartRateScreen = {},
+        navigateToDebugScreen = {},
+        navigateToOverlaySettings = {},
+        navigateToProxConnectSettings = {}
+    )
 }

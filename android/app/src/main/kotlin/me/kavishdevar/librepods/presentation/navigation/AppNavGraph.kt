@@ -15,10 +15,11 @@ import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
 @Composable
-fun AppNavGraph(
+internal fun AppNavGraph(
     backStack: NavBackStack<Screen>,
     devicesState: State<Map<MacAddress, Device<*, *, *>>>,
     devicesReady: Boolean,
+    connected: List<ConnectedAccessory>,
     showReleaseNotes: Boolean = false,
     updatesShown: () -> Unit = {},
     onboardingComplete: () -> Unit = {},
@@ -34,19 +35,22 @@ fun AppNavGraph(
 
     val appSettings by appDataRepository.settings.collectAsState()
 
-    ScreenNavDisplay(backStack, appSettings.swipeAnywhereForBack) { screen, navigateBack ->
-        RenderScreenContent(
-            screen = screen,
-            backStack = backStack,
-            navigateBack = navigateBack,
-            devices = devices,
-            appDataRepository = appDataRepository,
-            recordingRepository = recordingRepository,
-            heartRateRepository = heartRateRepository,
-            showReleaseNotes = showReleaseNotes,
-            updatesShown = updatesShown,
-            onboardingComplete = onboardingComplete
-        )
+    AdaptiveDeviceLayout(backStack, devicesState, connected) { splitPane ->
+        ScreenNavDisplay(backStack, appSettings.swipeAnywhereForBack) { screen, navigateBack ->
+            RenderScreenContent(
+                screen = screen,
+                splitPane = splitPane,
+                backStack = backStack,
+                navigateBack = navigateBack,
+                devices = devices,
+                appDataRepository = appDataRepository,
+                recordingRepository = recordingRepository,
+                heartRateRepository = heartRateRepository,
+                showReleaseNotes = showReleaseNotes,
+                updatesShown = updatesShown,
+                onboardingComplete = onboardingComplete
+            )
+        }
     }
 }
 

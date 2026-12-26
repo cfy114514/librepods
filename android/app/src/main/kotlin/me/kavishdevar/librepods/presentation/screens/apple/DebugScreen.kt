@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.navigation.ProtectEdits
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.AACPPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.PacketSummary
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +84,7 @@ fun DebugScreen(
             val focusRequester = remember { FocusRequester() }
 
             val success = remember { mutableStateOf(false) }
+            val sent = remember { mutableStateOf<String?>(null) }
             val firstPacketSent = remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
@@ -90,6 +92,7 @@ fun DebugScreen(
             }
 
             val hex = inputState.text.toString().replace(" ", "")
+            ProtectEdits(hex.isNotEmpty() && hex != sent.value)
             val valid = hex.length in 12..2048 && hex.length % 2 == 0 &&
                 hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
@@ -110,6 +113,7 @@ fun DebugScreen(
                         scope.launch {
                             try {
                                 success.value = sendPacket(data)
+                                if (success.value) sent.value = hex
                                 firstPacketSent.value = true
                             } finally {
                                 sending.value = false

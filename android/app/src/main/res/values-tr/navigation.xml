@@ -1,0 +1,12 @@
+<resources>
+    <string name="navigation_discard_title">Değişiklikler silinsin mi?</string>
+    <string name="navigation_discard_detail">Bu sayfadan ayrılırsanız kaydedilmemiş değişiklikler kaybolur.</string>
+    <string name="navigation_discard">Sil</string>
+    <string name="what_s_new">Yenilikler</string>
+    <string name="devices">Cihazlar</string>
+    <string name="settings">Ayarlar</string>
+    <string name="connect">Bağlan</string>
+    <string name="headphones">Kulaklık</string>
+    <string name="battery_not_available">Pil bilgisi yok</string>
+    <string name="cancel">İptal</string>
+</resources>

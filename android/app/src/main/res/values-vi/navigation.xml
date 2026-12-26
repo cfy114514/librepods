@@ -1,0 +1,12 @@
+<resources>
+    <string name="navigation_discard_title">Bỏ thay đổi?</string>
+    <string name="navigation_discard_detail">Nếu rời khỏi trang này, bạn sẽ mất mọi thay đổi chưa lưu.</string>
+    <string name="navigation_discard">Bỏ</string>
+    <string name="what_s_new">Tính năng mới</string>
+    <string name="devices">Thiết bị</string>
+    <string name="settings">Cài đặt</string>
+    <string name="connect">Kết nối</string>
+    <string name="headphones">Tai nghe</string>
+    <string name="battery_not_available">Chưa có thông tin pin</string>
+    <string name="cancel">Hủy</string>
+</resources>

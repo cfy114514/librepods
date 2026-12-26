@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.navigation.ProtectEdits
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.data.HearingSettings
@@ -55,11 +56,9 @@ internal fun parseLoss(text: String): Float? = text.trim().takeIf(decimal::match
 
 @Composable
 internal fun HearingTestFields(profile: HearingSettings, reading: AttReading, edit: (HearingSettings) -> Unit) {
-    val fields = remember(reading) {
-        mutableStateListOf<String>().apply {
-            addAll((profile.left.eq + profile.right.eq).map { it.toString() })
-        }
-    }
+    val original = remember(reading) { (profile.left.eq + profile.right.eq).map { it.toString() } }
+    val fields = remember(reading) { mutableStateListOf<String>().apply { addAll(original) } }
+    ProtectEdits(fields.toList() != original)
 
     fun update() {
         val values = fields.map { parseLoss(it) ?: return edit(profile) }

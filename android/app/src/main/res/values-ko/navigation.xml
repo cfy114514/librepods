@@ -1,0 +1,10 @@
+<resources>
+    <string name="navigation_discard_title">변경사항을 삭제할까요?</string>
+    <string name="navigation_discard_detail">이 페이지를 나가면 저장하지 않은 변경사항이 사라집니다.</string>
+    <string name="navigation_discard">삭제</string>
+    <string name="devices">기기</string>
+    <string name="connect">연결</string>
+    <string name="headphones">헤드폰</string>
+    <string name="battery_not_available">배터리 정보를 확인할 수 없음</string>
+    <string name="cancel">취소</string>
+</resources>

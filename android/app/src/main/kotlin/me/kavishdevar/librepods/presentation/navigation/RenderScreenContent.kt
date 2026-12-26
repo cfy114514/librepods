@@ -92,6 +92,7 @@ private fun createAppleViewModelFactory(
 @Composable
 fun RenderScreenContent(
     screen: Screen,
+    splitPane: Boolean,
     backStack: NavBackStack<Screen>,
     navigateBack: (() -> Unit)?,
     devices: Map<MacAddress, Device<*, *, *>>,
@@ -121,6 +122,7 @@ fun RenderScreenContent(
 
         Screen.DeviceList -> {
             DeviceListScreen(
+                splitPane = splitPane,
                 devices = devices,
                 navigateToAppSettings = { navigate(Screen.AppSettings) },
                 navigateToDevice = { macAddress ->

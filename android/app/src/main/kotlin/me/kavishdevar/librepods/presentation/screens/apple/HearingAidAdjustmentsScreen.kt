@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.navigation.ProtectEdits
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
@@ -117,6 +118,7 @@ internal fun HearingEditor(
                 val profile = remember(reading) { bytes?.let { decodeHearingSettings(handle, it) } }
                 if (reading?.status == AttStatus.READY && profile != null && bytes != null) {
                     var draft by remember(reading) { mutableStateOf(profile) }
+                    ProtectEdits(!hearingTest && draft != profile)
                     val confirm = remember(reading) { mutableStateOf(false) }
                     val save = {
                         encodeHearingSettings(handle, bytes, draft)?.let { data ->

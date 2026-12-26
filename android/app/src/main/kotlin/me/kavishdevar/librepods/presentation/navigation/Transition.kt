@@ -4,10 +4,10 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,8 +22,10 @@ internal val LocalNavigateBack = compositionLocalOf<(() -> Unit)?> { null }
 /** A single owner for a pane's motion. Drag deltas stay synchronous, only settling needs a job. */
 internal class PaneMotion(
     private val scope: CoroutineScope,
+    width: IntState,
     entering: Boolean,
-    private val onDismiss: () -> Unit
+    private val onDismiss: () -> Unit,
+    private val canLeave: () -> Boolean
 ) {
     private enum class Phase { Idle, Entering, Drag, Predictive, Returning, Leaving }
     private var phase = if (entering) Phase.Entering else Phase.Idle
@@ -32,7 +34,7 @@ internal class PaneMotion(
     // A fraction keeps in-flight animations in sync with window resizing. Negative means back.
     var progress by mutableFloatStateOf(if (entering) 1f else 0f)
         private set
-    var widthPx by mutableIntStateOf(0)
+    val widthPx by width
     val moving by derivedStateOf { progress != 0f }
 
     fun enter() {
@@ -86,8 +88,9 @@ internal class PaneMotion(
     }
 
     private fun settle(dismiss: Boolean) {
-        phase = if (dismiss) Phase.Leaving else Phase.Returning
+        val leaving = dismiss && canLeave()
+        phase = if (leaving) Phase.Leaving else Phase.Returning
         progress = -abs(progress)
-        animateTo(if (dismiss) -1f else 0f, 150)
+        animateTo(if (leaving) -1f else 0f, 150)
     }
 }

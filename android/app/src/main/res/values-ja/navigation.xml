@@ -1,0 +1,10 @@
+<resources>
+    <string name="navigation_discard_title">変更を破棄しますか？</string>
+    <string name="navigation_discard_detail">このページを離れると、保存していない変更は失われます。</string>
+    <string name="navigation_discard">破棄</string>
+    <string name="devices">デバイス</string>
+    <string name="connect">接続</string>
+    <string name="headphones">ヘッドフォン</string>
+    <string name="battery_not_available">バッテリー情報を取得できません</string>
+    <string name="cancel">キャンセル</string>
+</resources>

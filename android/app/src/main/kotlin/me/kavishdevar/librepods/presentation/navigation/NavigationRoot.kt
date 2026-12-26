@@ -104,6 +104,7 @@ fun NavigationRoot(
         backStack = backStack,
         devicesState = devicesState,
         devicesReady = devicesReady,
+        connected = connected,
         showReleaseNotes = showReleaseNotes,
         updatesShown = updatesShown,
         onboardingComplete = onboardingComplete
