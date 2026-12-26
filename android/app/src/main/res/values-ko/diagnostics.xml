@@ -1,0 +1,15 @@
+<resources>
+    <string name="trace_top">맨 위로</string>
+    <string name="trace_empty">아직 기록이 없습니다. 이 연결의 최근 활동이 여기에 표시됩니다.</string>
+    <string name="trace_incoming">이어폰에서 받음</string>
+    <string name="trace_outgoing">이어폰으로 보냄</string>
+    <string name="debug_title">진단</string>
+    <string name="debug_packets">패킷(%1$d개)</string>
+    <string name="debug_hex_data">16진수 데이터</string>
+    <string name="debug_send">패킷 보내기</string>
+    <string name="debug_sent">전송됨</string>
+    <string name="debug_failed">패킷을 보내지 못했습니다</string>
+    <plurals name="debug_hidden">
+        <item quantity="other">내용 숨김 · %1$d바이트</item>
+    </plurals>
+</resources>

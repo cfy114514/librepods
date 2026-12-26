@@ -1,0 +1,17 @@
+<resources>
+    <string name="trace_top">Volver arriba</string>
+    <string name="trace_empty">Aún no hay registros. Aquí se mostrará la actividad reciente de esta conexión.</string>
+    <string name="trace_incoming">Recibido de los auriculares</string>
+    <string name="trace_outgoing">Enviado a los auriculares</string>
+    <string name="debug_title">Diagnóstico</string>
+    <string name="debug_packets">Paquetes (%1$d)</string>
+    <string name="debug_hex_data">Datos hexadecimales</string>
+    <string name="debug_send">Enviar paquete</string>
+    <string name="debug_sent">Enviado</string>
+    <string name="debug_failed">No se pudo enviar el paquete</string>
+    <string name="battery">Batería</string>
+    <plurals name="debug_hidden">
+        <item quantity="one">Contenido oculto · %1$d byte</item>
+        <item quantity="other">Contenido oculto · %1$d bytes</item>
+    </plurals>
+</resources>

@@ -30,7 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -106,7 +106,7 @@ fun StyledButton(
             when (materialButtonStyle) {
                 MaterialButtonStyle.Filled -> {
                     Button(
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.heightIn(min = 48.dp),
                         onClick = click,
                         content = content,
                         enabled = enabled,
@@ -114,7 +114,7 @@ fun StyledButton(
                 }
                 MaterialButtonStyle.Tonal -> {
                     FilledTonalButton(
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.heightIn(min = 48.dp),
                         onClick = click,
                         content = content,
                         enabled = enabled,
@@ -124,7 +124,7 @@ fun StyledButton(
 
                 MaterialButtonStyle.Outlined -> {
                     OutlinedButton(
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.heightIn(min = 48.dp),
                         onClick = click,
                         content = content,
                         enabled = enabled,
@@ -133,7 +133,7 @@ fun StyledButton(
 
                 MaterialButtonStyle.Normal -> {
                     TextButton(
-                        modifier = modifier.height(48.dp),
+                        modifier = modifier.heightIn(min = 48.dp),
                         onClick = click,
                         content = content,
                         enabled = enabled,
@@ -360,8 +360,8 @@ fun StyledButton(
                             Modifier
                         }
                     )
-                    .height(48f.dp)
-                    .padding(horizontal = 16f.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8f.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content

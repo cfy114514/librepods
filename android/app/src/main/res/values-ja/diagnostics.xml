@@ -1,0 +1,15 @@
+<resources>
+    <string name="trace_top">先頭に戻る</string>
+    <string name="trace_empty">記録はまだありません。この接続での最近の通信がここに表示されます。</string>
+    <string name="trace_incoming">イヤホンから受信</string>
+    <string name="trace_outgoing">イヤホンに送信</string>
+    <string name="debug_title">診断</string>
+    <string name="debug_packets">パケット（%1$d）</string>
+    <string name="debug_hex_data">16 進データ</string>
+    <string name="debug_send">パケットを送信</string>
+    <string name="debug_sent">送信しました</string>
+    <string name="debug_failed">パケットを送信できませんでした</string>
+    <plurals name="debug_hidden">
+        <item quantity="other">内容は非表示 · %1$d バイト</item>
+    </plurals>
+</resources>

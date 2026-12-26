@@ -1,0 +1,16 @@
+<resources>
+    <string name="trace_top">Başa dön</string>
+    <string name="trace_empty">Henüz kayıt yok. Bu bağlantının son etkinlikleri burada görünür.</string>
+    <string name="trace_incoming">Kulaklıktan alındı</string>
+    <string name="trace_outgoing">Kulaklığa gönderildi</string>
+    <string name="debug_title">Tanılama</string>
+    <string name="debug_packets">Paketler (%1$d)</string>
+    <string name="debug_hex_data">Onaltılık veriler</string>
+    <string name="debug_send">Paketi gönder</string>
+    <string name="debug_sent">Gönderildi</string>
+    <string name="debug_failed">Paket gönderilemedi</string>
+    <string name="battery">Pil</string>
+    <plurals name="debug_hidden">
+        <item quantity="other">İçerik gizli · %1$d bayt</item>
+    </plurals>
+</resources>

@@ -1,0 +1,16 @@
+<resources>
+    <string name="trace_top">Về đầu trang</string>
+    <string name="trace_empty">Chưa có bản ghi. Hoạt động gần đây của kết nối này sẽ xuất hiện ở đây.</string>
+    <string name="trace_incoming">Nhận từ tai nghe</string>
+    <string name="trace_outgoing">Gửi tới tai nghe</string>
+    <string name="debug_title">Chẩn đoán</string>
+    <string name="debug_packets">Gói tin (%1$d)</string>
+    <string name="debug_hex_data">Dữ liệu thập lục phân</string>
+    <string name="debug_send">Gửi gói tin</string>
+    <string name="debug_sent">Đã gửi</string>
+    <string name="debug_failed">Không thể gửi gói tin</string>
+    <string name="battery">Pin</string>
+    <plurals name="debug_hidden">
+        <item quantity="other">Đã ẩn nội dung · %1$d byte</item>
+    </plurals>
+</resources>

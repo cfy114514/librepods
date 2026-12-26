@@ -1,0 +1,19 @@
+<resources>
+    <string name="trace_top">На початок</string>
+    <string name="trace_empty">Записів поки немає. Тут з’являться останні події цього з’єднання.</string>
+    <string name="trace_incoming">Отримано від навушників</string>
+    <string name="trace_outgoing">Надіслано до навушників</string>
+    <string name="debug_title">Діагностика</string>
+    <string name="debug_packets">Пакети (%1$d)</string>
+    <string name="debug_hex_data">Шістнадцяткові дані</string>
+    <string name="debug_send">Надіслати пакет</string>
+    <string name="debug_sent">Надіслано</string>
+    <string name="debug_failed">Не вдалося надіслати пакет</string>
+    <string name="battery">Акумулятор</string>
+    <plurals name="debug_hidden">
+        <item quantity="one">Вміст приховано · %1$d байт</item>
+        <item quantity="few">Вміст приховано · %1$d байти</item>
+        <item quantity="many">Вміст приховано · %1$d байтів</item>
+        <item quantity="other">Вміст приховано · %1$d байта</item>
+    </plurals>
+</resources>

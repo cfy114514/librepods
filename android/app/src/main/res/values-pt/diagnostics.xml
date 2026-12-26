@@ -1,0 +1,17 @@
+<resources>
+    <string name="trace_top">Voltar ao topo</string>
+    <string name="trace_empty">Ainda não há registros. A atividade recente desta conexão aparecerá aqui.</string>
+    <string name="trace_incoming">Recebido dos fones</string>
+    <string name="trace_outgoing">Enviado aos fones</string>
+    <string name="debug_title">Diagnóstico</string>
+    <string name="debug_packets">Pacotes (%1$d)</string>
+    <string name="debug_hex_data">Dados hexadecimais</string>
+    <string name="debug_send">Enviar pacote</string>
+    <string name="debug_sent">Enviado</string>
+    <string name="debug_failed">Não foi possível enviar o pacote</string>
+    <string name="battery">Bateria</string>
+    <plurals name="debug_hidden">
+        <item quantity="one">Conteúdo oculto · %1$d byte</item>
+        <item quantity="other">Conteúdo oculto · %1$d bytes</item>
+    </plurals>
+</resources>
