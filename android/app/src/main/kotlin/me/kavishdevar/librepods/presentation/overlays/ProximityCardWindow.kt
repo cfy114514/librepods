@@ -253,11 +253,7 @@ class ProximityCardWindow(
                         batteries = batteries,
                         settings = card,
                         modifier = Modifier.heightIn(max = available),
-                        iconName = spec.genericIconName.takeUnless { spec == AirPodsSpecs.getSpec(AirPodsModel.UNKNOWN) },
-
-                        primaryImageRes = spec.primaryImageRes,
-                        caseImageRes = spec.caseImageRes,
-                        videoResId = spec.videoResId,
+                        spec = spec,
 
                         cardState = cardState,
                         onConnect = onConnect,

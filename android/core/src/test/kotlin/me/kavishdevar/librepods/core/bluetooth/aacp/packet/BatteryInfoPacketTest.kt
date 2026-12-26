@@ -21,6 +21,19 @@ class BatteryInfoPacketTest {
     private val case = left.copy(component = BatteryComponent.CASE, level = 33, source = BatterySource.CASE_ADVERT)
     private val current = setOf(left, right, case)
 
+    @Test fun maxUsbCReportHasOneBatteryAndNoEarbudsOrCase() {
+        // Single-row A3184 report documented in librepods-org/librepods#767.
+        val frame = byteArrayOf(4, 0, 4, 0, 4, 0, 1, 1, 1, 0x64, 2, 1)
+        val reading = BatteryInfoPacket.parse(frame).batteries.single()
+        assertEquals(BatteryComponent.HEADSET, reading.component)
+        assertEquals(100, reading.level)
+        assertEquals(BatteryStatus.NOT_CHARGING, reading.status)
+        assertEquals(BatterySource.AACP, reading.source)
+        for (length in frame.indices) {
+            assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(frame.copyOf(length)) }
+        }
+    }
+
     @Test fun documentedPro2PacketUsesComponentIdsRatherThanRowOrder() {
         val report = BatteryInfoPacket.parse(packet(row(2, 100, 2), row(4, 99, 1), row(8, 17, 2)))
         val byComponent = report.batteries.associateBy { it.component }

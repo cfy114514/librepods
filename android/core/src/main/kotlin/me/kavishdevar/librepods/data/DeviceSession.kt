@@ -5,7 +5,6 @@ import kotlinx.coroutines.*
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
@@ -18,8 +17,7 @@ internal fun headsetWidgetReading(model: AirPodsModel, readings: Set<DeviceBatte
     if (headset != null) {
         return DisplayBattery(DisplayBattery.HEADSET, headset.level, headset.status != DeviceStatus.NOT_CHARGING)
     }
-    val component = AirPodsSpecs.getSpec(model).components.singleOrNull()?.type
-    return if (component == DeviceComponent.HEADSET) DisplayBattery(DisplayBattery.HEADSET) else null
+    return if (AirPodsSpecs.getSpec(model).isHeadset) DisplayBattery(DisplayBattery.HEADSET) else null
 }
 
 /** One owner per device, independent of the currently visible settings screen. */

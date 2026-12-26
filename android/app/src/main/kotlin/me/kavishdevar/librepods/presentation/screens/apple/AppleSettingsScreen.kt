@@ -286,11 +286,7 @@ fun AppleSettingsScreen(
 
             item(key = "spacer_battery") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "battery") {
-                BatteryView(
-                    batteryList = state.battery,
-                    primaryImageRes = spec.primaryImageRes,
-                    caseImageRes = spec.caseImageRes
-                )
+                BatteryView(state.battery, spec)
             }
 
             if (controls != null) {

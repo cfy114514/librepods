@@ -91,7 +91,7 @@ class MaterialOverlayTest {
                         Box(Modifier.align(Alignment.BottomCenter).width(with(density) { card.width.toDp() })) {
                             ProximityCardContent(
                                 name = spec.displayName, batteries = readings, settings = card,
-                                iconName = spec.genericIconName, airPodsConnected = connected,
+                                spec = spec, airPodsConnected = connected,
                                 cardState = ProximityCardState.VISIBLE, onConnect = { connects++ }, onClosed = { closes++ }
                             )
                         }

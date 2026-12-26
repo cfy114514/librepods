@@ -7,6 +7,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DevicePresentationTest {
+    @Test fun allMaxGenerationsHaveOnlyHeadsetArtworkWithoutTheEarbudVideo() {
+        for (number in listOf("A2096", "A3184", "A3454")) {
+            val spec = AirPodsSpecs.getSpec(AirPodsModel.fromModelNumber(number))
+            assertEquals(DeviceComponent.HEADSET, spec.components.single().type)
+            assertFalse(spec.hasSeparateEarbuds)
+            assertNull(number, spec.caseImageRes)
+            assertNull(number, spec.videoResId)
+        }
+        for (spec in AirPodsSpecs.specs.values.filter { it.hasSeparateEarbuds }) {
+            assertNotNull(spec.displayName, spec.caseImageRes)
+        }
+    }
+
     private val open = LidReport(true, 7, true, true)
     private val left = Battery(BatteryComponent.LEFT, 55, BatteryStatus.NOT_CHARGING, BatterySource.AACP, 123L)
     private val right = left.copy(component = BatteryComponent.RIGHT, level = 0)

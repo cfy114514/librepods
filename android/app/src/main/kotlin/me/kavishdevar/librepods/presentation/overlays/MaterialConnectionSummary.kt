@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.data.app.OverlayBatteryStyle
@@ -45,6 +46,8 @@ import me.kavishdevar.librepods.presentation.components.primitives.materialClick
 import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.utils.BatteryDisplay
+import me.kavishdevar.librepods.presentation.utils.description
+import me.kavishdevar.librepods.presentation.utils.isCharging
 
 @Composable
 private fun DeviceBadge(iconName: String?, modifier: Modifier) {
@@ -108,10 +111,11 @@ internal fun RowScope.MaterialIslandSummary(
 
 @Composable
 internal fun MaterialProximitySummary(
-    name: String, iconName: String?, batteries: Set<Battery>, connected: Boolean,
+    name: String, spec: AirPodsSpec, batteries: Set<Battery>, connected: Boolean,
     showClose: Boolean, onClose: () -> Unit, showConnect: Boolean, onConnect: () -> Unit
 ) {
-    val readings = BatteryDisplay(batteries, groupBuds = false)
+    val readings = BatteryDisplay(batteries, groupBuds = false, spec)
+    val iconName = spec.genericIconName.takeIf { spec.components.isNotEmpty() || readings.isHeadset }
     val scroll = rememberScrollState()
     // Leave drag-to-dismiss in charge when the whole card is visible.
     Column(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(16.dp),
@@ -169,15 +173,10 @@ internal fun MaterialProximitySummary(
 @Composable
 private fun BatteryCell(battery: Battery, label: String, modifier: Modifier, inlineValue: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val charging = battery.status == BatteryStatus.CHARGING
+    val charging = battery.isCharging
     val historical = battery.status == BatteryStatus.DISCONNECTED
     val percent = "${battery.level}%"
-    val status = when {
-        historical -> stringResource(R.string.widget_historical)
-        charging -> stringResource(R.string.overlay_charging)
-        else -> ""
-    }
-    val description = listOf(label, percent, status).filter { it.isNotEmpty() }.joinToString(", ")
+    val description = battery.description(label)
     val percentage = @Composable {
         Text(if (historical) "$percent*" else percent, style = MaterialTheme.typography.titleMedium,
             color = colors.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1)

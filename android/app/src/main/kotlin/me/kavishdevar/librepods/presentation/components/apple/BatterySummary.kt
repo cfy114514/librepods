@@ -24,6 +24,8 @@ import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.utils.BatteryDisplay
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
+import me.kavishdevar.librepods.presentation.utils.description
+import me.kavishdevar.librepods.presentation.utils.isCharging
 import me.kavishdevar.librepods.presentation.utils.rememberRelativeTime
 
 private data class Reading(val battery: Battery, val icon: String, val label: Int)
@@ -36,7 +38,7 @@ private fun BatteryDisplay.entries(spec: AirPodsSpec): List<Reading> = buildList
         add(Reading(headset, icon(DeviceComponent.HEADSET, "AirPodsMax"), R.string.headphones))
     } else {
         if (pair != null) {
-            add(Reading(pair, spec.genericIconName, R.string.headphones))
+            add(Reading(pair, spec.genericIconName, R.string.buds))
         } else {
             left?.let { add(Reading(it, icon(DeviceComponent.LEFT, "AirPodsPro3Left"), R.string.left)) }
             right?.let { add(Reading(it, icon(DeviceComponent.RIGHT, "AirPodsPro3Right"), R.string.right)) }
@@ -48,7 +50,7 @@ private fun BatteryDisplay.entries(spec: AirPodsSpec): List<Reading> = buildList
 /** Each component wraps and is announced as a unit, including at large font scales. */
 @Composable
 internal fun BatterySummary(battery: Set<Battery>, spec: AirPodsSpec, debug: Boolean = LocalDebugMode.current) {
-    val readings = remember(battery, spec, debug) { BatteryDisplay(battery, groupBuds = !debug).entries(spec) }
+    val readings = remember(battery, spec, debug) { BatteryDisplay(battery, groupBuds = !debug, spec).entries(spec) }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     if (readings.isEmpty()) {
         Text(stringResource(R.string.battery_not_available), style = MaterialTheme.typography.bodySmall, color = color)
@@ -57,15 +59,10 @@ internal fun BatterySummary(battery: Set<Battery>, spec: AirPodsSpec, debug: Boo
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((reading, icon, label) in readings) {
-            val charging = reading.status == BatteryStatus.CHARGING || reading.status == BatteryStatus.OPTIMIZED_CHARGING
+            val charging = reading.isCharging
             val stale = reading.status == BatteryStatus.DISCONNECTED
             val level = "${reading.level}%"
-            val detail = when {
-                charging -> stringResource(R.string.widget_charging)
-                stale -> stringResource(R.string.not_connected)
-                else -> null
-            }
-            val description = listOfNotNull(stringResource(label), level, detail).joinToString(", ")
+            val description = reading.description(stringResource(label))
             Column {
                 Row(
                     modifier = Modifier.clearAndSetSemantics { contentDescription = description },

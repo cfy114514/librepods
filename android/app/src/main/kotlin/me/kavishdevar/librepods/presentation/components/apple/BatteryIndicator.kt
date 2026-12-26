@@ -20,225 +20,134 @@ package me.kavishdevar.librepods.presentation.components.apple
 
 
 import android.content.res.Configuration
-import androidx.compose.animation.core.Animatable
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.visible
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.Battery
-import me.kavishdevar.librepods.presentation.utils.hasDisplayLevel
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
-import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
-import me.kavishdevar.librepods.presentation.icons.richText
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
+import me.kavishdevar.librepods.presentation.utils.description
+import me.kavishdevar.librepods.presentation.utils.isCharging
 import me.kavishdevar.librepods.presentation.utils.rememberRelativeTime
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
+
+private const val CHARGE_LIMIT = 0.8f
+private const val START = -90f
+private val limitDirection = Math.toRadians((START + 360f * CHARGE_LIMIT).toDouble()).let {
+    Offset(cos(it).toFloat(), sin(it).toFloat())
+}
 
 @Composable
-fun BatteryIndicator(
-    battery: Battery,
-    showLabel: Boolean = true,
-    surfaceColor: Color = Color.Unspecified,
-    showIcon: Boolean = true
-) {
-    val design = LocalDesign.current
-    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val batteryFillColor = if (battery.status != BatteryStatus.DISCONNECTED) {
-        if (battery.level > 25) if (isDarkTheme) Color(0xFF2ED158) else Color(0xFF35C759)
-            else if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
+private fun BatteryRing(battery: Battery, color: Color, track: Color) {
+    val scale = animateFloatAsState(if (battery.isCharging) 1f else 0f, tween(250), label = "charge")
+    val optimized = battery.status == BatteryStatus.OPTIMIZED_CHARGING
+    val limit = if (optimized) CHARGE_LIMIT else 1f
+    val progress = (battery.level / 100f).coerceIn(0f, limit)
+    Box(contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(38.dp)) {
+            val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+            val inset = Offset(stroke.width / 2, stroke.width / 2)
+            val bounds = Size(size.width - stroke.width, size.height - stroke.width)
+            drawArc(track, START, 360f * limit, false, inset, bounds, style = stroke)
+            if (progress > 0f) {
+                drawArc(color, START, 360f * progress, false, inset, bounds, style = stroke)
+            }
+            if (optimized) {
+                drawLine(
+                    color = if (progress >= limit) color else track,
+                    start = center + limitDirection * (bounds.minDimension / 2),
+                    end = center + limitDirection * 9.dp.toPx(),
+                    strokeWidth = stroke.width, cap = StrokeCap.Round
+                )
+            }
         }
-        else MaterialTheme.colorScheme.surfaceContainerHighest
-
-    val charging = battery.status == BatteryStatus.CHARGING || battery.status == BatteryStatus.OPTIMIZED_CHARGING
-    val scaleAnim = remember { Animatable(if (charging) 1f else 0f) }
-
-    LaunchedEffect(charging) {
-        scaleAnim.animateTo(
-            targetValue = if (charging) 1f else 0f,
-            animationSpec = tween(durationMillis = 250)
+        Icon(
+            imageVector = LocalIcons.current.Bolt, contentDescription = null, tint = color,
+            modifier = Modifier.size(16.dp).graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
         )
     }
+}
 
+@Composable
+internal fun BatteryIndicator(
+    battery: Battery,
+    @StringRes label: Int,
+    modifier: Modifier = Modifier,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    showIcon: Boolean = true
+) {
+    val dark = textColor.luminance() > 0.5f
+    val stale = battery.status == BatteryStatus.DISCONNECTED
+    val color = when {
+        stale -> textColor.copy(alpha = 0.65f)
+        battery.level <= 25 -> if (dark) Color(0xFFFC4244) else Color(0xFFDA2633)
+        else -> if (dark) Color(0xFF2ED158) else Color(0xFF16994A)
+    }
+    val foreground = if (stale) color else textColor
+    val description = battery.description(stringResource(label))
     Column(
-        modifier = Modifier
-            .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer) // just for haze to work
-            .padding(4.dp)
-            .visible(battery.hasDisplayLevel()),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
-            modifier = Modifier.padding(bottom = 4.dp),
-            contentAlignment = Alignment.Center
+        BatteryRing(battery, color, textColor.copy(alpha = 0.14f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            if (LocalDebugMode.current ){
-                Text(
-                    text = "${battery.source} ${rememberRelativeTime(battery.timestamp)}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
-            val strokeWidthPx = with(LocalDensity.current) { 4.dp.toPx() }
-            val gapFromCenterPx = with(LocalDensity.current) { 8.sp.toPx() }
-
-            val trackColor = MaterialTheme.colorScheme.surfaceContainerLow
-            val optimizedLimit = 0.8f
-            val progress = battery.level / 100f
-
-            Canvas(modifier = Modifier.size(34.dp)) {
-                val startAngle = -90f
-                val stroke = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
-                val inset = strokeWidthPx / 2
-                Rect(
-                    left = inset,
-                    top = inset,
-                    right = size.width - inset,
-                    bottom = size.height - inset
-                )
-                val radius = size.minDimension / 2
-
-                if (battery.status == BatteryStatus.OPTIMIZED_CHARGING) {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = startAngle,
-                        sweepAngle = 360f * optimizedLimit,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    val sweep = 360f * min(progress, optimizedLimit)
-                    drawArc(
-                        color = batteryFillColor,
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    val angleDeg = startAngle + 360f * optimizedLimit
-                    val angleRad = Math.toRadians(angleDeg.toDouble())
-
-                    val arcRadius = radius - strokeWidthPx
-
-                    val outerX = center.x + arcRadius * cos(angleRad).toFloat()
-                    val outerY = center.y + arcRadius * sin(angleRad).toFloat()
-
-                    val dirX = center.x - outerX
-                    val dirY = center.y - outerY
-                    val length = sqrt(dirX * dirX + dirY * dirY)
-
-                    val normX = dirX / length
-                    val normY = dirY / length
-
-                    val startX = outerX - normX * strokeWidthPx / 2
-                    val startY = outerY - normY * strokeWidthPx / 2
-
-                    val endX = center.x - normX * gapFromCenterPx
-                    val endY = center.y - normY * gapFromCenterPx
-
-                    drawLine(
-                        color = if (battery.level >= 80) batteryFillColor else trackColor,
-                        start = Offset(startX, startY),
-                        end = Offset(endX, endY),
-                        strokeWidth = strokeWidthPx,
-                        cap = StrokeCap.Round
-                    )
-                } else {
-                    drawArc(
-                        color = trackColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = stroke
-                    )
-
-                    drawArc(
-                        color = batteryFillColor,
-                        startAngle = startAngle,
-                        sweepAngle = 360f * progress,
-                        useCenter = false,
-                        style = stroke
-                    )
+            val icons = LocalIcons.current
+            if (showIcon) {
+                val icon = when (battery.component) {
+                    BatteryComponent.LEFT -> icons.LeftCircleFill
+                    BatteryComponent.RIGHT -> icons.RightCircleFill
+                    BatteryComponent.CASE -> icons.AirPodsPro3CaseFill
+                    BatteryComponent.HEADSET -> icons.AirPodsMax
                 }
+                Icon(icon, null, Modifier.size(16.dp), tint = foreground)
             }
-
-            Icon(
-                imageVector = LocalIcons.current.Bolt,
-                contentDescription = null,
-                tint = batteryFillColor,
-                modifier = Modifier
-                    .size(14.dp)
-                    .scale(scaleAnim.value)
-            )
+            Text("${battery.level}%", style = MaterialTheme.typography.labelMedium, color = foreground, softWrap = false)
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        if (showLabel) {
-            Row {
-                val color = MaterialTheme.colorScheme.onSurface.copy(if (battery.status == BatteryStatus.DISCONNECTED) 0.3f else 1f)
-                val colorHex = String.format(
-                    "%08X",
-                    color.toArgb()
-                )
-
-                val imageVectorName = if (showIcon) when (battery.component) {
-                    BatteryComponent.LEFT -> "LeftCircleFill"
-                    BatteryComponent.RIGHT -> "RightCircleFill"
-                    BatteryComponent.CASE -> "AirPodsPro3CaseFill"
-                    BatteryComponent.HEADSET -> "AirPodsMax"
-                } else null
-
-                val richText = if (imageVectorName != null) {
-                    richText("\\icon{$imageVectorName,#${colorHex}} ${battery.level}%")
-                } else {
-                    richText("${battery.level}%")
-                }
-
-                Text(
-                    text = richText.text,
-                    inlineContent = richText.inlineContent,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = color,
-                )
-            }
+        if (LocalDebugMode.current) {
+            Text(
+                "${battery.source} ${rememberRelativeTime(battery.timestamp)}",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp), color = foreground
+            )
         }
     }
 }
@@ -252,6 +161,7 @@ fun BatteryIndicatorPreview() {
         )
     ) {
         BatteryIndicator(
+            label = R.string.left,
             battery = Battery(
                 component = BatteryComponent.LEFT,
                 level = 85,

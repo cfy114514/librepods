@@ -63,12 +63,13 @@ data class AirPodsSpec(
     val components: Set<ComponentSpec> = emptySet(),
     val genericIconName: String = "AirPodsPro3",
     @DrawableRes val primaryImageRes: Int = R.drawable.img_airpods_pro_2_buds,
-    @DrawableRes val caseImageRes: Int? = R.drawable.img_airpods_pro_2_case,
-    @RawRes val videoResId: Int = R.raw.airpods_pro_2_prox_loop,
+    @DrawableRes val caseImageRes: Int? = null,
+    @RawRes val videoResId: Int? = caseImageRes?.let { R.raw.airpods_pro_2_prox_loop },
     val baseCapabilities: Set<BaseCapability>,
 ) {
     val hasSeparateEarbuds = components.any { it.type == DeviceComponent.LEFT } &&
         components.any { it.type == DeviceComponent.RIGHT }
+    val isHeadset = components.singleOrNull()?.type == DeviceComponent.HEADSET
 }
 
 object AirPodsSpecs {
