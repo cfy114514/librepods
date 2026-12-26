@@ -43,4 +43,7 @@
     <string name="tap_to_expand">Toque para expandir</string>
     <string name="tap_to_open_something">Toque para abrir %s</string>
     <string name="text">Texto</string>
+    <string name="overlay_sample">Prévia ao vivo</string>
+    <string name="overlay_center_on_tablet">Centralizar em tablets</string>
+    <string name="overlay_preview_failed">Não foi possível mostrar a prévia. Confira se o LibrePods pode aparecer sobre outros apps.</string>
 </resources>

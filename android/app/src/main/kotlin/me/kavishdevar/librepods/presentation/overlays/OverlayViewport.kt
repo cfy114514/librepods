@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
@@ -12,7 +13,10 @@ import kotlin.math.floor
 /** Saved geometry is in pixels. Constrain only the displayed copy so unfolding or
  * rotating back restores the user's original size and position. */
 internal data class OverlayViewport(val width: Int, val height: Int, val density: Float) {
-    private val maxWidth = if (width >= 600f * density) 400f * density else width.toFloat()
+    val maxWidth = if (width >= 600f * density) 400f * density else width.toFloat()
+
+    val cardWidths = minOf(240 * density, maxWidth)..maxWidth
+    val cardHeights = minOf(120 * density, height.toFloat())..height.toFloat()
 
     private fun Float.fit(minDp: Int, limit: Float): Float {
         val min = minOf(minDp * density, limit)
@@ -34,11 +38,16 @@ internal data class OverlayViewport(val width: Int, val height: Int, val density
     }
 
     fun card(settings: ProximityCardSettings): ProximityCardSettings {
-        val cardHeight = settings.height.fit(120, height.toFloat())
-        return settings.copy(width = settings.width.fit(240, maxWidth), height = cardHeight,
+        fun Float.within(range: ClosedFloatingPointRange<Float>) =
+            if (isFinite()) coerceIn(range) else range.start
+        val cardHeight = settings.height.within(cardHeights)
+        return settings.copy(width = settings.width.within(cardWidths), height = cardHeight,
             offsetY = settings.offsetY.fit(0, height - cardHeight))
     }
 }
+
+internal fun Configuration.centerCard(card: ProximityCardSettings) = card.centerOnTablet &&
+    (screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK) >= Configuration.SCREENLAYOUT_SIZE_XLARGE
 
 internal fun Context.overlayViewport() = resources.displayMetrics.run {
     OverlayViewport(widthPixels.coerceAtLeast(1), heightPixels.coerceAtLeast(1), density.takeIf { it > 0f } ?: 1f)

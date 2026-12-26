@@ -43,4 +43,7 @@
     <string name="tap_to_expand">Toucher pour développer</string>
     <string name="tap_to_open_something">Toucher pour ouvrir %s</string>
     <string name="text">Texte</string>
+    <string name="overlay_sample">Aperçu en direct</string>
+    <string name="overlay_center_on_tablet">Centrer sur les tablettes</string>
+    <string name="overlay_preview_failed">Aperçu indisponible. Vérifiez que LibrePods peut se superposer aux autres applications.</string>
 </resources>

@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
@@ -167,10 +166,6 @@ class ProximityCardWindow(
         }
     }
 
-    private fun isTablet(): Boolean {
-        return (context.resources.configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK) >= Configuration.SCREENLAYOUT_SIZE_XLARGE
-    }
-
     private fun createLayoutParams(): WindowManager.LayoutParams {
         val windowType = if (context is android.accessibilityservice.AccessibilityService) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -181,7 +176,7 @@ class ProximityCardWindow(
         viewport = context.overlayViewport()
         val cardSettings = viewport.card(currentAppSettings.proximityCardSettings)
 
-        val isTabletDevice = isTablet() && cardSettings.centerOnTablet
+        val isTabletDevice = context.resources.configuration.centerCard(cardSettings)
 
         return WindowManager.LayoutParams(
             cardSettings.width.toInt(),
@@ -242,7 +237,7 @@ class ProximityCardWindow(
                     val card = viewport.card(currentAppSettings.proximityCardSettings)
                     // WRAP_CONTENT plus FLAG_LAYOUT_NO_LIMITS can otherwise put a tall card offscreen.
                     val available = with(LocalDensity.current) {
-                        (viewport.height - if (isTablet() && card.centerOnTablet) 0f else card.offsetY).toDp()
+                        (viewport.height - if (context.resources.configuration.centerCard(card)) 0f else card.offsetY).toDp()
                     }
                     val session = current ?: return@LibrePodsTheme
                     key(session) {

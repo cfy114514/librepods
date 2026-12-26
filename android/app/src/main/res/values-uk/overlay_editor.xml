@@ -43,4 +43,7 @@
     <string name="tap_to_expand">Торкніться, щоб розгорнути</string>
     <string name="tap_to_open_something">Торкніться, щоб відкрити %s</string>
     <string name="text">Текст</string>
+    <string name="overlay_sample">Попередній перегляд</string>
+    <string name="overlay_center_on_tablet">По центру на планшетах</string>
+    <string name="overlay_preview_failed">Не вдалося показати попередній перегляд. Перевірте, чи може LibrePods відображатися поверх інших програм.</string>
 </resources>

@@ -43,4 +43,7 @@
     <string name="tap_to_expand">탭하여 펼치기</string>
     <string name="tap_to_open_something">탭하여 %s 열기</string>
     <string name="text">텍스트</string>
+    <string name="overlay_sample">실시간 미리보기</string>
+    <string name="overlay_center_on_tablet">태블릿에서 가운데 정렬</string>
+    <string name="overlay_preview_failed">미리보기를 표시할 수 없습니다. LibrePods에 다른 앱 위에 표시할 권한이 있는지 확인하세요.</string>
 </resources>

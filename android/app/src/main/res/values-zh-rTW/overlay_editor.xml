@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_sample">即時預覽</string>
+    <string name="overlay_center_on_tablet">在平板上置中</string>
+    <string name="overlay_preview_failed">無法顯示預覽。請確認是否已允許 LibrePods 顯示在其他應用程式上層。</string>
+</resources>

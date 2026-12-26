@@ -43,4 +43,7 @@
     <string name="tap_to_expand">タップして展開</string>
     <string name="tap_to_open_something">タップして %s を開く</string>
     <string name="text">テキスト</string>
+    <string name="overlay_sample">ライブプレビュー</string>
+    <string name="overlay_center_on_tablet">タブレットでは中央に表示</string>
+    <string name="overlay_preview_failed">プレビューを表示できません。LibrePods に他のアプリの上に表示する権限があるか確認してください。</string>
 </resources>

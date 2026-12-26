@@ -43,4 +43,7 @@
     <string name="tap_to_expand">Chạm để mở rộng</string>
     <string name="tap_to_open_something">Chạm để mở %s</string>
     <string name="text">Văn bản</string>
+    <string name="overlay_sample">Xem trước trực tiếp</string>
+    <string name="overlay_center_on_tablet">Căn giữa trên máy tính bảng</string>
+    <string name="overlay_preview_failed">Không thể hiển thị bản xem trước. Hãy kiểm tra xem LibrePods có thể hiển thị trên các ứng dụng khác không.</string>
 </resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="overlay_sample">Live preview</string>
+    <string name="overlay_center_on_tablet">Center on tablets</string>
+    <string name="overlay_preview_failed">Couldn’t show the preview. Check whether LibrePods can display over other apps.</string>
+</resources>

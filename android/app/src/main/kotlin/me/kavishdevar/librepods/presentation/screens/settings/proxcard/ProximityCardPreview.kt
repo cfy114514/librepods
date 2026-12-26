@@ -2,8 +2,13 @@ package me.kavishdevar.librepods.presentation.screens.settings.proxcard
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -13,18 +18,22 @@ import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.presentation.navigation.LocalIsCurrentEntry
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
+import me.kavishdevar.librepods.presentation.overlays.ProximityCardState
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 
 internal class ProximityCardPreview(private val window: ProximityCardWindow) {
-    private var session: ProximityCardSession? = null
+    private var session by mutableStateOf<ProximityCardSession?>(null)
+    val showing get() = session?.state == ProximityCardState.VISIBLE
+    val usingAccessibility get() = window.usingAccessibilityService
 
-    fun show() {
+    fun show(): Boolean {
         session = window.show(
             name = spec.displayName,
             batteries = levels,
             spec = spec,
             onConnect = { session?.updateConnectionState(true) }
         )
+        return showing
     }
 
     fun hide() {
@@ -48,8 +57,8 @@ internal fun rememberProximityCardPreview(): ProximityCardPreview {
     val window = (LocalContext.current.applicationContext as LibrePodsApplication).proximityCardWindow
     val preview = remember(window) { ProximityCardPreview(window) }
     if (LocalIsCurrentEntry.current) {
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { preview.hide() }
         DisposableEffect(preview) {
-            preview.show()
             onDispose { preview.hide() }
         }
     }

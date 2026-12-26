@@ -43,4 +43,7 @@
     <string name="tap_to_expand">Genişletmek için dokunun</string>
     <string name="tap_to_open_something">%s uygulamasını açmak için dokunun</string>
     <string name="text">Metin</string>
+    <string name="overlay_sample">Canlı önizleme</string>
+    <string name="overlay_center_on_tablet">Tabletlerde ortala</string>
+    <string name="overlay_preview_failed">Önizleme gösterilemedi. LibrePods uygulamasının diğer uygulamaların üzerinde görünme iznini kontrol edin.</string>
 </resources>
