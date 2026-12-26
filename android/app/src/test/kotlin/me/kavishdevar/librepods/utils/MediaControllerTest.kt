@@ -286,6 +286,91 @@ class MediaControllerTest {
         assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
     }
 
+    @Test fun anIncomingCallCannotPlayMusicOnTheReappearingRoute() {
+        reinsertBeforeAudioReroutes()
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        settle()
+        audio.mode = AudioManager.MODE_NORMAL
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
+    @Test fun ringingCancelsAnEarlierEarPauseEvenIfTheCallEndsBeforeTheRouteReturns() {
+        reinsertBeforeAudioReroutes()
+        audio.mode = AudioManager.MODE_RINGTONE
+        settle()
+        audio.mode = AudioManager.MODE_NORMAL
+        settle()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
+    @Test fun conversationOrRemovalDuringACallDoesNotSendAnyMediaKey() {
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        audio.mode = AudioManager.MODE_IN_CALL
+        val pause = AppleSettings(conversationAwarenessPauseMusicEnabled = true)
+        controller.conversation(owner, 1, pause)
+        controller.removed(owner)
+        media(false)
+        controller.inserted(owner)
+        controller.conversation(owner, 8, pause)
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun telephonyAndAudioModeMustBothEndBeforeNewMediaKeysAreAllowed() {
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        controller.phoneCallChanged(true)
+        val earlier = SystemClock.elapsedRealtime()
+        fun next(at: Long = SystemClock.elapsedRealtime()) =
+            controller.stem(owner, StemAction.NEXT_TRACK, at) { true }
+        assertFalse(next())
+        audio.mode = AudioManager.MODE_IN_CALL
+        settle()
+        controller.phoneCallChanged(false)
+        assertTrue(controller.callActive.value)
+        audio.mode = AudioManager.MODE_NORMAL
+        settle()
+        assertFalse(controller.callActive.value)
+        assertFalse(next(earlier))
+        assertTrue(next())
+        assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
+    }
+
+    @Test fun speakerMusicDuringRingingCannotClaimTheHeadphones() {
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        media(true)
+        controller.phoneCallChanged(true)
+        settle()
+        assertFalse(controller.canTakeOver())
+        controller.phoneCallChanged(false)
+        settle()
+        assertEquals(0, starts)
+        media(false)
+        settle()
+        media(true)
+        settle()
+        assertEquals(1, starts)
+    }
+
+    @Test fun closedControllerStopsReceivingAudioModeChanges() {
+        controller.start()
+        controller.start()
+        controller.close()
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        settle()
+        assertFalse(controller.callActive.value)
+        controller.phoneCallChanged(true)
+        assertFalse(controller.callActive.value)
+    }
+
     @Test fun routeThatAppearsAfterTheWaitingWindowCannotResumeMusic() {
         reinsertBeforeAudioReroutes()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))

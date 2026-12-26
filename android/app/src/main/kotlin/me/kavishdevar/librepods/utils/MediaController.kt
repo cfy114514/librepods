@@ -32,6 +32,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.services.PhoneCallWindow
 
 /** Owned by one running service. All audio actions run on the main looper. */
 internal class MediaController(
@@ -42,9 +43,13 @@ internal class MediaController(
 ) : MediaOutput {
     private val handler = Handler(Looper.getMainLooper())
     private val playback = AccessoryPlayback(this, SystemClock::elapsedRealtime)
+    private val calls = PhoneCallWindow()
+    val callActive get() = calls.busy
     private val music = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private var closed = false
+    private var started = false
+    private var observingMode = false
     private var active = false
     private var confirmed = false
     private var ignoreUntil = 0L
@@ -88,8 +93,33 @@ internal class MediaController(
                 attributes.contentType == AudioAttributes.CONTENT_TYPE_UNKNOWN)
     }
 
+    private val modeListener = AudioManager.OnModeChangedListener { mode ->
+        if (!closed && calls.audioMode(mode != AudioManager.MODE_NORMAL, SystemClock.elapsedRealtime())) {
+            interruptPlayback()
+        }
+    }
+
+    fun phoneCallChanged(busy: Boolean) {
+        if (!closed && calls.update(busy, SystemClock.elapsedRealtime())) interruptPlayback()
+    }
+
+    private fun interruptPlayback() {
+        handler.removeCallbacks(checkRoute)
+        handler.removeCallbacks(onStart)
+        handler.removeCallbacks(step)
+        playback.release()
+    }
+
+    private fun normalMode() = !callActive.value && safely(false) { audio.mode == AudioManager.MODE_NORMAL }
+
     fun start() {
-        if (closed) return
+        if (closed || started) return
+        started = true
+        observingMode = safely(false) {
+            audio.addOnModeChangedListener({ command -> handler.post(command) }, modeListener)
+            true
+        }
+        if (observingMode) safely(Unit) { modeListener.onModeChanged(audio.mode) }
         safely(Unit) { audio.registerAudioPlaybackCallback(callback, handler) }
         // A service restart mid-track is not a new request to take over another host's call.
         // If the initial query fails, wait for silence before treating playback as new.
@@ -101,7 +131,8 @@ internal class MediaController(
         if (closed) return
         playback.release()
         closed = true
-        safely(Unit) { audio.unregisterAudioPlaybackCallback(callback) }
+        if (started) safely(Unit) { audio.unregisterAudioPlaybackCallback(callback) }
+        if (observingMode) safely(Unit) { audio.removeOnModeChangedListener(modeListener) }
         handler.removeCallbacksAndMessages(null)
     }
 
@@ -123,7 +154,7 @@ internal class MediaController(
     }
 
     fun canTakeOver(): Boolean {
-        if (closed || !active || SystemClock.elapsedRealtime() < ignoreUntil || !playing()) return false
+        if (closed || !active || SystemClock.elapsedRealtime() < ignoreUntil || !playing() || !normalMode()) return false
         return when (output()?.type) {
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
             AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> true
@@ -161,7 +192,7 @@ internal class MediaController(
         val assistant = action == StemAction.HEADSET_ASSISTANT
         if (assistant && (SystemClock.elapsedRealtime() < nextAssistantAt ||
                 !safely(false, headsetAssistantAllowed))) return false
-        if (!routedTo(owner) || !safely(false) { audio.mode == AudioManager.MODE_NORMAL } ||
+        if (!routedTo(owner) || !normalMode() || calls.blocks(receivedAt) ||
             !current() || SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
         if (assistant) nextAssistantAt = SystemClock.elapsedRealtime() + 1_000L
         if (!key(code)) return false
@@ -170,8 +201,8 @@ internal class MediaController(
         return true
     }
 
-    override fun pause() = key(KeyEvent.KEYCODE_MEDIA_PAUSE)
-    override fun play() { key(KeyEvent.KEYCODE_MEDIA_PLAY) }
+    override fun pause() = normalMode() && key(KeyEvent.KEYCODE_MEDIA_PAUSE)
+    override fun play() { if (normalMode()) key(KeyEvent.KEYCODE_MEDIA_PLAY) }
 
     private val step = object : Runnable {
         override fun run() {
@@ -182,6 +213,7 @@ internal class MediaController(
     }
 
     fun conversation(owner: AudioOwner, phase: Int, settings: AppleSettings) {
+        if (closed || callActive.value || (phase in 1..3 && !normalMode())) return
         playback.conversation(owner, phase, settings)
         if (playback.ramping && !handler.hasCallbacks(step)) handler.post(step)
         scheduleRouteCheck(owner)

@@ -301,7 +301,6 @@ class LibrePodsService: Service() {
     }
 
     private var observingCalls = false
-    private val phoneCalls = PhoneCallWindow()
     private val calls = CallGestures<AppleDevice>(
         start = { request ->
             request.owner.beginCallGesture(request.session) { answer -> handleCallGesture(request, answer) }
@@ -316,7 +315,7 @@ class LibrePodsService: Service() {
     private val telephonyCallback = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
         override fun onCallStateChanged(state: Int) {
             if (!observingCalls) return
-            phoneCalls.update(state != TelephonyManager.CALL_STATE_IDLE, android.os.SystemClock.elapsedRealtime())
+            media.phoneCallChanged(state != TelephonyManager.CALL_STATE_IDLE)
             val ringing = state == TelephonyManager.CALL_STATE_RINGING
             val incoming = ringing && !calls.ringing
             calls.setRinging(ringing)
@@ -366,7 +365,7 @@ class LibrePodsService: Service() {
 
     fun observeCalls(enabled: Boolean = canControlCalls()) {
         if (enabled == observingCalls) return
-        if (!enabled) phoneCalls.update(false, android.os.SystemClock.elapsedRealtime())
+        if (!enabled) media.phoneCallChanged(false)
         val manager = getSystemService(TelephonyManager::class.java) ?: return
         try {
             if (enabled && canControlCalls()) {
@@ -879,7 +878,7 @@ class LibrePodsService: Service() {
 
     private fun CoroutineScope.observeStemActions(device: AppleDevice) {
         launch {
-            me.kavishdevar.librepods.shortcuts.observeStems(device, media, phoneBusy = phoneCalls::blocks) {
+            me.kavishdevar.librepods.shortcuts.observeStems(device, media) {
                 devices.value[device.macAddress] === device && serviceCoroutineScope.isActive
             }
         }
