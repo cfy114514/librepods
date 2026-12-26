@@ -7,8 +7,6 @@
 #include <QDebug>
 #include <utility>
 #include <QRegularExpression>
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
 
 MediaController::MediaController(QObject *parent) : QObject(parent) {
   m_pulseAudio = new PulseAudioController(this);
@@ -42,10 +40,12 @@ void MediaController::handleEarDetection(EarDetection *earDetection)
 
   const int required = earDetectionBehavior == PauseWhenOneRemoved ? 2 : 1;
   if (previous && worn < *previous && worn < required) {
-    if (isActiveOutputDeviceAirPods())
-      pause();
-    else
-      pausedByAppServices.clear();
+    if (isActiveOutputDeviceAirPods()) {
+      followMediaChanges();
+      playerStatusWatcher->pausePlaying();
+    } else {
+      cancelResume();
+    }
   }
 
   if (!worn) {
@@ -58,27 +58,31 @@ void MediaController::handleEarDetection(EarDetection *earDetection)
     return;
 
   activateA2dpProfile();
-  if (*previous < required && worn >= required && !pausedByAppServices.isEmpty()) {
-    if (isActiveOutputDeviceAirPods())
-      play();
-    else
-      pausedByAppServices.clear();
-  }
+  if (*previous < required && worn >= required && playerStatusWatcher)
+    playerStatusWatcher->resumePaused();
 }
 
 void MediaController::setEarDetectionBehavior(EarDetectionBehavior behavior)
 {
   if (behavior == earDetectionBehavior)
     return;
-  pausedByAppServices.clear();
+  cancelResume();
   earDetectionBehavior = behavior;
   if (behavior == Disabled)
     m_wornCount.reset();
   LOG_INFO("Set ear detection behavior to: " << behavior);
 }
 
+void MediaController::cancelResume()
+{
+  if (playerStatusWatcher)
+    playerStatusWatcher->cancelResume();
+}
+
 void MediaController::followMediaChanges() {
-  playerStatusWatcher = new PlayerStatusWatcher("", this);
+  if (playerStatusWatcher)
+    return;
+  playerStatusWatcher = new PlayerStatusWatcher([this] { return isActiveOutputDeviceAirPods(); }, this);
   connect(playerStatusWatcher, &PlayerStatusWatcher::playbackStatusChanged,
           this, [this](const QString &status)
           {
@@ -255,7 +259,7 @@ void MediaController::setConnectedDeviceMacAddress(const QString &macAddress)
     return;
   restoreConversationVolume();
   m_conversation.reset();
-  pausedByAppServices.clear();
+  cancelResume();
   m_wornCount.reset();
   m_transportRequested = false;
   stopProfileRetry();
@@ -270,43 +274,5 @@ MediaController::MediaState MediaController::mediaStateFromPlayerctlOutput(
     return MediaState::Paused;
   } else {
     return MediaState::Stopped;
-  }
-}
-
-namespace {
-bool sendPlayerCommand(const QString &service, const QString &method)
-{
-  auto message = QDBusMessage::createMethodCall(service, "/org/mpris/MediaPlayer2",
-                                                 "org.mpris.MediaPlayer2.Player", method);
-  message.setAutoStartService(false);
-  const auto reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 750);
-  if (reply.type() == QDBusMessage::ReplyMessage)
-    return true;
-  LOG_WARN("Player command failed: " << method << reply.errorMessage());
-  return false;
-}
-}
-
-void MediaController::play()
-{
-  for (const auto &service : std::as_const(pausedByAppServices)) {
-    if (PlayerStatusWatcher::getCurrentPlaybackStatus(service) == "Paused")
-      sendPlayerCommand(service, "Play");
-  }
-  pausedByAppServices.clear();
-}
-
-void MediaController::pause()
-{
-  const auto bus = QDBusConnection::sessionBus();
-  if (!bus.interface())
-    return;
-  const auto services = bus.interface()->registeredServiceNames().value();
-  for (const auto &service : services) {
-    if (!service.startsWith("org.mpris.MediaPlayer2."))
-      continue;
-    if (PlayerStatusWatcher::getCurrentPlaybackStatus(service) == "Playing" &&
-        sendPlayerCommand(service, "Pause") && !pausedByAppServices.contains(service))
-      pausedByAppServices.append(service);
   }
 }

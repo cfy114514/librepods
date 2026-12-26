@@ -44,9 +44,6 @@ public:
   void setEarDetectionBehavior(EarDetectionBehavior behavior);
   inline EarDetectionBehavior getEarDetectionBehavior() const { return earDetectionBehavior; }
 
-  void play();
-  void pause();
-
 Q_SIGNALS:
   void mediaStateChanged(MediaState state);
   void a2dpTransportMissing();
@@ -57,7 +54,8 @@ private:
   void retryA2dpProfile(bool missingCard);
   void stopProfileRetry();
 
-  QStringList pausedByAppServices;
+  void cancelResume();
+
   struct ConversationVolume {
     QString sink;
     pa_cvolume original;

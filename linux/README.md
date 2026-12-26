@@ -140,6 +140,8 @@ The Qt client keeps an active A2DP stream and lets PipeWire negotiate the codec 
 
 The first wear report after connecting establishes how many earbuds you are wearing. If you connect with one earbud already in, LibrePods leaves your player alone. Further reports with the same number of earbuds in your ears do not pause a player you manually restarted. Changing the ear detection setting cancels a pending automatic resume.
 
+LibrePods checks each desktop player through MPRIS. A slow player can time out without blocking the others. Automatic resume requires a confirmed pause, the same player process, a paused track and the active AirPods output. If you manually start and pause playback again, a player that reports those changes stays paused.
+
 Choose **Settings → Preferred audio codec** in the app. You can also close LibrePods and add this section to `~/.config/AirPodsTrayApp/AirPodsTrayApp.conf` before reopening it.
 
 ```ini

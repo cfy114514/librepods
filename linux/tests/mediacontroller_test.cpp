@@ -6,6 +6,8 @@
 #include <QDBusVirtualObject>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QScopeGuard>
 #include <QDBusVariant>
 
 Q_LOGGING_CATEGORY(librepods, "librepods")
@@ -68,26 +70,368 @@ public:
 class BrowserPlayer final : public QDBusVirtualObject
 {
 public:
+    explicit BrowserPlayer(const QDBusConnection &connection = QDBusConnection::sessionBus())
+        : bus(connection) {}
     QString status = "Playing";
     QStringList commands;
-    QString introspect(const QString &) const override { return {}; }
-    bool handleMessage(const QDBusMessage &message, const QDBusConnection &bus) override
+    bool ignorePause = false;
+    QString holdMethod;
+    std::optional<QDBusMessage> heldReply;
+    int reads = 0;
+    bool publish(const QString &name = "org.mpris.MediaPlayer2.Stream")
     {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS") ||
+            !bus.registerVirtualObject("/org/mpris/MediaPlayer2", this))
+            return false;
+        if (!bus.registerService(name)) {
+            bus.unregisterObject("/org/mpris/MediaPlayer2");
+            return false;
+        }
+        service = name;
+        return true;
+    }
+    ~BrowserPlayer() override
+    {
+        if (service.isEmpty()) return;
+        bus.unregisterObject("/org/mpris/MediaPlayer2");
+        bus.unregisterService(service);
+    }
+    bool announce(const QString &value)
+    {
+        status = value;
+        auto message = QDBusMessage::createSignal("/org/mpris/MediaPlayer2",
+            "org.freedesktop.DBus.Properties", "PropertiesChanged");
+        message << QString("org.mpris.MediaPlayer2.Player")
+                << QVariantMap{{"PlaybackStatus", status}} << QStringList{};
+        return bus.send(message);
+    }
+    bool invalidateStatus()
+    {
+        auto message = QDBusMessage::createSignal("/org/mpris/MediaPlayer2",
+            "org.freedesktop.DBus.Properties", "PropertiesChanged");
+        message << QString("org.mpris.MediaPlayer2.Player")
+                << QVariantMap{} << QStringList{"PlaybackStatus"};
+        return bus.send(message);
+    }
+    QString introspect(const QString &) const override { return {}; }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
+    {
+        auto send = [&](const QDBusMessage &reply) {
+            if (message.member() != holdMethod)
+                return connection.send(reply);
+            message.setDelayedReply(true);
+            heldReply = reply;
+            return true;
+        };
         if (message.member() == "Get" &&
-            message.arguments().value(1).toString() == "PlaybackStatus")
-            return bus.send(message.createReply(QVariant::fromValue(QDBusVariant(status))));
+            message.arguments().value(1).toString() == "PlaybackStatus") {
+            ++reads;
+            return send(message.createReply(QVariant::fromValue(QDBusVariant(status))));
+        }
         if (message.member() != "Pause" && message.member() != "Play")
             return false;
         commands.append(message.member());
-        status = message.member() == "Play" ? "Playing" : "Paused";
-        return bus.send(message.createReply());
+        if (message.member() != "Pause" || !ignorePause)
+            status = message.member() == "Play" ? "Playing" : "Paused";
+        return send(message.createReply());
     }
+
+private:
+    QDBusConnection bus;
+    QString service;
 };
 
 class MediaControllerTest : public QObject
 {
     Q_OBJECT
+    static bool settled(const MediaController &media)
+    {
+        return media.findChildren<QDBusPendingCallWatcher *>().isEmpty();
+    }
 private slots:
+    void invalidationBurstCannotReplaceANewerStatus()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        const QString id = "librepods-test-stale";
+        auto other = QDBusConnection::connectToBus(QDBusConnection::SessionBus, id);
+        auto close = qScopeGuard([&] { QDBusConnection::disconnectFromBus(id); });
+        BrowserPlayer player(other);
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        QSignalSpy changes(&media, &MediaController::mediaStateChanged);
+        media.followMediaChanges();
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        player.holdMethod = "Get";
+        QVERIFY(player.invalidateStatus());
+        QTRY_VERIFY_WITH_TIMEOUT(player.heldReply.has_value(), 1500);
+        for (int i = 0; i < 100; ++i)
+            QVERIFY(player.invalidateStatus());
+        QVERIFY(player.announce("Paused"));
+        QTRY_COMPARE_WITH_TIMEOUT(changes.size(), 1, 1500);
+        QCOMPARE(changes.first().at(0).value<MediaController::MediaState>(), MediaController::Paused);
+        player.holdMethod.clear();
+        QVERIFY(other.send(*player.heldReply));
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(player.reads, 2); // Initial state and one refresh.
+        player.status = "Playing";
+        QVERIFY(player.invalidateStatus());
+        QTRY_COMPARE_WITH_TIMEOUT(changes.size(), 2, 1500);
+        QCOMPARE(changes.last().at(0).value<MediaController::MediaState>(), MediaController::Playing);
+    }
+
+    void bothRemovedPreferenceNeedsTheLastBudAndOnlyTheFirstReinsertion()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        BrowserPlayer player;
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        media.setEarDetectionBehavior(MediaController::PauseWhenBothRemoved);
+        media.setConnectedDeviceMacAddress(address);
+        media.followMediaChanges();
+        EarDetection detection;
+        auto report = [&](bool left, bool right) {
+            detection.overrideEarDetectionStatus(left, right);
+            media.handleEarDetection(&detection);
+            QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        };
+        report(true, true);
+        report(true, false);
+        QVERIFY(player.commands.isEmpty());
+        report(false, false);
+        QCOMPARE(player.commands, QStringList{"Pause"});
+        report(false, true);
+        report(true, true);
+        QCOMPARE(player.commands, QStringList({"Pause", "Play"}));
+        report(false, false);
+        media.setEarDetectionBehavior(MediaController::PauseWhenOneRemoved);
+        report(true, true);
+        QCOMPARE(player.commands, QStringList({"Pause", "Play", "Pause"}));
+    }
+
+    void stalledPlayerDoesNotBlockOtherPlayersOrPauseAfterReinsertion()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        const QString id = "librepods-test-delayed";
+        auto other = QDBusConnection::connectToBus(QDBusConnection::SessionBus, id);
+        auto close = qScopeGuard([&] { QDBusConnection::disconnectFromBus(id); });
+        BrowserPlayer fast;
+        BrowserPlayer slow(other);
+        QVERIFY(fast.publish());
+        QVERIFY(slow.publish("org.mpris.MediaPlayer2.Slow"));
+        Audio audio;
+        MediaController media(audio);
+        media.followMediaChanges();
+        media.setConnectedDeviceMacAddress(address);
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(slow.reads, 1);
+        slow.holdMethod = "Get";
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        detection.overrideEarDetectionStatus(false, true);
+        media.handleEarDetection(&detection);
+        QTRY_VERIFY_WITH_TIMEOUT(slow.heldReply && !fast.commands.isEmpty(), 1500);
+        QVERIFY(!settled(media)); // Fast player has paused before the slow reply or timeout.
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QVERIFY(other.send(*slow.heldReply));
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(fast.commands, QStringList({"Pause", "Play"}));
+        QVERIFY(slow.commands.isEmpty());
+    }
+
+    void resumeWaitsForPauseConfirmationAndDoesNotFollowAReusedName()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        const QString id = "librepods-test-owner";
+        auto other = QDBusConnection::connectToBus(QDBusConnection::SessionBus, id);
+        auto close = qScopeGuard([&] { QDBusConnection::disconnectFromBus(id); });
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        EarDetection detection;
+        auto report = [&](bool inEar) {
+            detection.overrideEarDetectionStatus(inEar, inEar);
+            media.handleEarDetection(&detection);
+        };
+        {
+            BrowserPlayer old(other);
+            QVERIFY(old.publish());
+            media.followMediaChanges();
+            QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+            old.holdMethod = "Pause";
+            report(true);
+            report(false);
+            QTRY_VERIFY_WITH_TIMEOUT(old.heldReply.has_value(), 1500);
+            report(true);
+            QCOMPARE(old.commands, QStringList{"Pause"});
+            old.holdMethod.clear();
+            QVERIFY(other.send(*old.heldReply));
+            QTRY_COMPARE_WITH_TIMEOUT(old.commands.size(), 2, 1500);
+            QCOMPARE(old.commands.last(), QString("Play"));
+            report(false);
+            QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+            QCOMPARE(old.commands.last(), QString("Pause"));
+        }
+        BrowserPlayer replacement;
+        replacement.status = "Paused";
+        QVERIFY(replacement.publish());
+        QTRY_COMPARE_WITH_TIMEOUT(replacement.reads, 1, 1500);
+        report(true);
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QVERIFY(replacement.commands.isEmpty());
+    }
+
+    void latePlayerAndAliasesFollowOneOwner()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        media.followMediaChanges();
+        BrowserPlayer player;
+        QVERIFY(player.publish());
+        QTRY_COMPARE_WITH_TIMEOUT(player.reads, 1, 1500);
+        auto bus = QDBusConnection::sessionBus();
+        const QString alias = "org.mpris.MediaPlayer2.StreamAlias";
+        QVERIFY(bus.registerService(alias));
+        QSignalSpy changes(&media, &MediaController::mediaStateChanged);
+        QVERIFY(player.announce("Paused"));
+        QVERIFY(player.announce("Playing"));
+        QTRY_COMPARE_WITH_TIMEOUT(changes.count(), 2, 1500);
+        QCOMPARE(player.reads, 1);
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        detection.overrideEarDetectionStatus(true, false);
+        media.handleEarDetection(&detection);
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(player.commands, QStringList{"Pause"});
+        QVERIFY(bus.unregisterService(alias));
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QTRY_COMPARE_WITH_TIMEOUT(player.commands.size(), 2, 1500);
+        QCOMPARE(player.commands.last(), QString("Play"));
+    }
+
+    void routeChangeOrDisconnectWhileCheckingNeverControlsTheOldPlayer()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        BrowserPlayer player;
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        media.followMediaChanges();
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        EarDetection detection;
+        auto report = [&](bool left, bool right) {
+            detection.overrideEarDetectionStatus(left, right);
+            media.handleEarDetection(&detection);
+        };
+        for (int mode = 0; mode < 3; ++mode) {
+            media.setConnectedDeviceMacAddress({});
+            media.setConnectedDeviceMacAddress(address);
+            audio.defaultSink = output;
+            report(true, true);
+            report(false, false);
+            if (mode == 0)
+                audio.defaultSink.clear();
+            else if (mode == 1)
+                media.setConnectedDeviceMacAddress({});
+            else
+                report(true, true);
+            QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+            QVERIFY(player.commands.isEmpty());
+        }
+    }
+
+    void duplicatePlayingDoesNotRequestAnotherConnection()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        BrowserPlayer player;
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        QSignalSpy changes(&media, &MediaController::mediaStateChanged);
+        media.followMediaChanges();
+        media.followMediaChanges(); // Installing the listener twice must be harmless.
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Paused"));
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Stopped"));
+        QTRY_VERIFY(!changes.isEmpty() &&
+                    changes.last().at(0).value<MediaController::MediaState>() == MediaController::Stopped);
+        QCOMPARE(changes.size(), 3);
+        QCOMPARE(changes.at(0).at(0).value<MediaController::MediaState>(), MediaController::Paused);
+        QCOMPARE(changes.at(1).at(0).value<MediaController::MediaState>(), MediaController::Playing);
+    }
+
+    void manualPlayThenPauseCancelsEarResume()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        BrowserPlayer player;
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        media.followMediaChanges();
+        QSignalSpy changes(&media, &MediaController::mediaStateChanged);
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        detection.overrideEarDetectionStatus(true, false);
+        media.handleEarDetection(&detection);
+        QTRY_COMPARE(player.commands, QStringList{"Pause"});
+        QVERIFY(player.announce("Paused"));
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Paused"));
+        QTRY_VERIFY(changes.size() >= 2 &&
+                    changes.last().at(0).value<MediaController::MediaState>() == MediaController::Paused);
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(player.commands, QStringList{"Pause"});
+    }
+
+    void ignoredPauseDoesNotClaimTheUsersNextPause()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        BrowserPlayer player;
+        player.ignorePause = true;
+        QVERIFY(player.publish());
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        media.followMediaChanges();
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        detection.overrideEarDetectionStatus(false, false);
+        media.handleEarDetection(&detection);
+        QTRY_COMPARE(player.commands, QStringList{"Pause"});
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QVERIFY(player.reads >= 3);
+        player.status = "Paused";
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(player.commands, QStringList{"Pause"});
+    }
+
     void firstReadingAndRepeatedReportsDoNotRequestAProfile()
     {
         Audio audio;
@@ -139,10 +483,10 @@ private slots:
         detection.overrideEarDetectionStatus(true, false);
         media.handleEarDetection(&detection);
         media.handleEarDetection(&detection);
-        QCOMPARE(player.commands, QStringList{"Pause"});
+        QTRY_COMPARE(player.commands, QStringList{"Pause"});
         detection.overrideEarDetectionStatus(true, true);
         media.handleEarDetection(&detection);
-        QCOMPARE(player.commands, QStringList({"Pause", "Play"}));
+        QTRY_COMPARE(player.commands, QStringList({"Pause", "Play"}));
         player.status = "Paused";
         detection.overrideEarDetectionStatus(false, false);
         media.handleEarDetection(&detection);
@@ -176,13 +520,14 @@ private slots:
         report(true, true);
         QCOMPARE(player.commands.size(), 0);
         report(false, true);
-        QCOMPARE(player.commands, QStringList{"Pause"});
+        QTRY_COMPARE(player.commands, QStringList{"Pause"});
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
         player.status = "Playing"; // User continued with one earbud.
         report(false, true);
         report(true, false);
         QCOMPARE(player.commands.size(), 1);
         report(false, false);
-        QCOMPARE(player.commands.size(), 2);
+        QTRY_COMPARE(player.commands.size(), 2);
         media.setEarDetectionBehavior(MediaController::Disabled);
         media.setEarDetectionBehavior(MediaController::PauseWhenOneRemoved);
         report(true, true);
