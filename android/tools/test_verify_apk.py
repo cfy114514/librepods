@@ -1,7 +1,9 @@
 import struct
 import unittest
 
-from verify_apk import RELEASE_CERTIFICATE, check_metadata, check_native_library, check_permissions, check_signer
+from verify_apk import (
+    RELEASE_CERTIFICATE, check_listening_shortcut, check_metadata, check_native_library, check_permissions, check_signer,
+)
 
 PACKAGE = "package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'"
 OTHER_KEY = "ad" * 32
@@ -24,6 +26,44 @@ class PackageChecks(unittest.TestCase):
         for abi in ["x86", "x86_64", "armeabi-v7a"]:
             with self.assertRaises(ValueError):
                 check_native_library(abi, "wrong.so", arm64_library())
+
+    def test_compiled_shortcut_keeps_the_package_literal_and_private(self):
+        name = "me.kavishdevar.librepods"
+        manifest = f"""
+        E: activity (line=1)
+          A: android:name(0x01)="{name}.shortcuts.ListeningShortcutActivity"
+          A: android:exported(0x02)=false
+        E: meta-data (line=2)
+          A: android:name(0x01)="android.app.shortcuts"
+          A: android:resource(0x04)=@0x7f130001
+        """
+        resources = "resource 0x7f130001 xml/shortcuts\n    () (file) res/b7.xml type=XML"
+
+        def check(target, kind="release", raw=manifest, table=resources):
+            def xml(path):
+                self.assertEqual("res/b7.xml", path)
+                return f"""
+                E: shortcut (line=5)
+                  A: android:shortcutId(0x01)="toggle_listening_mode"
+                  A: android:enabled(0x02)=true
+                  E: intent (line=6)
+                    A: android:targetPackage(0x03)={target}
+                    A: android:targetClass(0x04)="{name}.shortcuts.ListeningShortcutActivity"
+                    A: android:action(0x05)="{name}.action.TOGGLE_LISTENING_MODE"
+                """
+            check_listening_shortcut(raw, table, xml, kind)
+
+        check(f'"{name}"')
+        check(f'"{name}.preview"', "preview")
+        for wrong in ['@0x7f100104', f'"{name}.preview"', '""']:
+            with self.assertRaisesRegex(ValueError, "shortcut intent"):
+                check(wrong)
+        with self.assertRaisesRegex(ValueError, "shortcut intent"):
+            check(f'"{name}"', "preview")
+        with self.assertRaisesRegex(ValueError, "private"):
+            check(f'"{name}"', raw=manifest.replace("false", "true"))
+        with self.assertRaisesRegex(ValueError, "compiled"):
+            check(f'"{name}"', table=resources.replace("0x7f130001", "0x7f130002"))
 
     def test_sdk_certificate_formats(self):
         for signer in ["Signer #1", "V2 Signer:", "V3.1 Signer:"]:

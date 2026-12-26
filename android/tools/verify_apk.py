@@ -85,6 +85,36 @@ def check_metadata(metadata, kind):
     return version
 
 
+def xml_nodes(dump, name):
+    """Read immediate attributes from aapt2's compiled XML, before any child elements."""
+    pattern = rf"^[ \t]*E: {re.escape(name)} .*\n((?:[ \t]*A: .*(?:\n|$))*)"
+    for attrs in re.findall(pattern, dump, re.MULTILINE):
+        yield {key: value.strip('"') for key, value in re.findall(
+            r'android:(\w+)\(0x[0-9a-fA-F]+\)=("[^"]*"|\S+)', attrs
+        )}
+
+
+def check_listening_shortcut(manifest, resources, read_xml, kind):
+    # A launcher takes targetPackage literally, including a compiled @string ID.
+    # The preview must resolve within its own application ID, even with R8 file renaming.
+    namespace = "me.kavishdevar.librepods"
+    target = namespace + ".shortcuts.ListeningShortcutActivity"
+    entry = [node for node in xml_nodes(manifest, "activity") if node.get("name") == target]
+    require(len(entry) == 1 and entry[0].get("exported") == "false", "Expected private shortcut activity")
+    refs = [node.get("resource") for node in xml_nodes(manifest, "meta-data")
+            if node.get("name") == "android.app.shortcuts"]
+    require(len(refs) == 1 and re.fullmatch(r"@0x[\da-fA-F]+", refs[0] or ""), "Missing shortcut metadata")
+    files = re.findall(rf"resource {refs[0][1:]} xml/\S+\s+\(\) \(file\) (\S+) type=XML", resources)
+    require(len(files) == 1, "Missing compiled shortcut XML")
+    shortcuts = read_xml(files[0])
+    ids = [node for node in xml_nodes(shortcuts, "shortcut") if node.get("shortcutId") == "toggle_listening_mode"]
+    require(len(ids) == 1 and ids[0].get("enabled") == "true", "Missing listening shortcut")
+    intents = [node for node in xml_nodes(shortcuts, "intent") if node.get("targetClass") == target]
+    package = namespace + (".preview" if kind == "preview" else "")
+    require(len(intents) == 1 and intents[0].get("targetPackage") == package and
+            intents[0].get("action") == namespace + ".action.TOGGLE_LISTENING_MODE", "Broken listening shortcut intent")
+
+
 def check_signer(output, kind):
     # Build tools 36 use 'Signer #1', while 37 label certificates by signing scheme.
     fingerprints = re.findall(r"^.*?Signer(?: #\d+)?:? certificate SHA-256 digest: ([0-9a-fA-F]{64})$",
@@ -122,7 +152,15 @@ def verify(apk, kind, *, checksums=None, tools=None):
         require(package.testzip() is None, "Damaged APK")
     metadata = subprocess.check_output([tools / "aapt2", "dump", "badging", apk], text=True)
     check_permissions(metadata)
-    return check_metadata(metadata, kind)
+    version = check_metadata(metadata, kind)
+    # The previous release did not declare a listening shortcut.
+    if int(re.search(r"versionCode='(\d+)'", metadata.splitlines()[0])[1]) >= 200000005:
+        def read_xml(path):
+            return subprocess.check_output([tools / "aapt2", "dump", "xmltree", "--file", path, apk], text=True)
+
+        resources = subprocess.check_output([tools / "aapt2", "dump", "resources", apk], text=True)
+        check_listening_shortcut(read_xml("AndroidManifest.xml"), resources, read_xml, kind)
+    return version
 
 
 if __name__ == "__main__":
