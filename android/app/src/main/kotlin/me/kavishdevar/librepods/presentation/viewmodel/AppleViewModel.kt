@@ -46,6 +46,7 @@ import me.kavishdevar.librepods.database.app.AppStateEntity
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
+import me.kavishdevar.librepods.repository.SavedRecording
 import kotlin.time.Duration
 
 data class AppleUiState(
@@ -145,7 +146,8 @@ class AppleViewModel(
         viewModelScope.launch(Dispatchers.IO) { device.disconnect(session) }
     }
 
-    suspend fun recordings(): List<Recording> = withContext(Dispatchers.IO) { recordingRepository.recordings() }
+    internal suspend fun recordings(): List<SavedRecording> =
+        withContext(Dispatchers.IO) { recordingRepository.recordings() }
 
     fun setControlCommand(identifier: ControlCommandIdentifier, value: ByteArray) =
         controls.queueControl(identifier, value)
