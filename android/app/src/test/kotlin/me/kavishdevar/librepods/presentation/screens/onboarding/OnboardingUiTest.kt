@@ -23,6 +23,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [33, 37])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OnboardingUiTest : ComposeScreenTest() {
+    @Test @Config(qualifiers = "fr-w360dp-h661dp-hdpi")
+    fun longFrenchPolicyHeadingRemainsReadableAtLargeType() = checkWelcome("fr-large", 2f)
+
     @Test @Config(qualifiers = "zh-rCN-w320dp-h600dp-hdpi")
     fun enlargedWelcomeDoesNotBreakTheProductName() = checkWelcome("large-zh", 1.65f)
 
@@ -103,6 +106,9 @@ class OnboardingUiTest : ComposeScreenTest() {
         compose.waitForIdle()
         snapshot("policy-$name")
         val title = compose.onNodeWithText(activity.getString(R.string.privacy_policy)).assertIsDisplayed()
+        val heading = mutableListOf<TextLayoutResult>()
+        title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(heading)) }
+        assertFalse("Policy heading is clipped", heading.single().hasVisualOverflow)
         assertTrue("Reading column is too wide", title.getUnclippedBoundsInRoot().width <= 660.dp)
         compose.onNodeWithText(activity.getString(R.string.i_agree)).performScrollTo().assertIsDisplayed()
     }

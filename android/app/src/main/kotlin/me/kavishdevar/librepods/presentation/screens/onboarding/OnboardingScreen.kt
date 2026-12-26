@@ -106,7 +106,7 @@ private fun OnboardingPanel(title: String, content: @Composable () -> Unit) {
                 modifier = Modifier.fillMaxWidth().semantics { heading() },
                 style = MaterialTheme.typography.displayMedium.copy(lineHeight = 1.14.em),
                 autoSize = TextAutoSize.StepBased(14.sp, if (compact) 24.sp else 40.sp, 1.sp),
-                maxLines = 1,
+                maxLines = if (compact) 1 else 2,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
