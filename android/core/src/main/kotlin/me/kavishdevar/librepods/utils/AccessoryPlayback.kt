@@ -56,6 +56,12 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         pause = null
     }
 
+    fun volumeSelected(owner: AudioOwner) {
+        // Android can apply a Bluetooth volume command asynchronously or clamp it
+        // at a limit. An explicit press still takes priority over the next fade tick.
+        if (fade?.owner == owner) manualOverride(owner)
+    }
+
     fun removed(owner: AudioOwner) {
         if (fade?.owner == owner) releaseVolume()
         val previous = pause

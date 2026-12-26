@@ -48,7 +48,7 @@ results from the previous connection are labeled. Demo mode sends no changes.
 
 Select the left or right ear in the press-and-hold settings. On supported
 models with advanced features enabled, choose **Play / Pause**, **Previous
-track** or **Next track** independently for each ear. The other ear can keep
+track**, **Next track**, **Volume down** or **Volume up** independently for each ear. The other ear can keep
 cycling listening modes. These choices leave single, double and triple presses
 unchanged. An enabled camera gesture in the selected camera app takes priority.
 
@@ -56,6 +56,11 @@ A media command goes directly to Android when the connected pair is the
 current media output. The player decides how to handle it. LibrePods drops
 stale events and media gestures during detected calls. Other outputs receive
 no command, and a failed media request does not launch the assistant.
+
+Volume actions request a single step on the Android music stream with the
+system volume panel. Android controls step size and limits. An explicit
+adjustment takes priority over the current conversation fade. Repeated
+reports within 180 ms cannot produce a burst of changes.
 
 To give an ear its own listening cycle, select listening modes and turn on
 the custom cycle for that side. Choose at least two supported modes. The app

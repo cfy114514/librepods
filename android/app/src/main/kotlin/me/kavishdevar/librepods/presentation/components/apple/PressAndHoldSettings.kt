@@ -35,6 +35,8 @@ internal fun StemAction.longPressLabel(): Int = when (this) {
     StemAction.PLAY_PAUSE -> R.string.stem_media_play_pause
     StemAction.PREVIOUS_TRACK -> R.string.stem_media_previous
     StemAction.NEXT_TRACK -> R.string.stem_media_next
+    StemAction.VOLUME_DOWN -> R.string.stem_volume_down
+    StemAction.VOLUME_UP -> R.string.stem_volume_up
 }
 
 @Composable

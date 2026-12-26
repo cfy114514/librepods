@@ -5,4 +5,6 @@
     <string name="stem_media_scope">Los controles multimedia funcionan fuera de las llamadas si los auriculares están conectados a LibrePods y seleccionados como salida multimedia de este dispositivo. El reproductor de Android debe admitir la acción.</string>
     <string name="stem_headset_assistant">Asistente por botón de auriculares</string>
     <string name="stem_headset_assistant_hint">Si falla la solicitud habitual, Android recibe una pulsación larga con el teléfono desbloqueado y sin llamadas. En algunos teléfonos puede controlar la reproducción.</string>
+    <string name="stem_volume_down">Bajar volumen</string>
+    <string name="stem_volume_up">Subir volumen</string>
 </resources>

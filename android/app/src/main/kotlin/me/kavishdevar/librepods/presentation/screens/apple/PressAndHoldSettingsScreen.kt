@@ -271,7 +271,9 @@ private val longPressOptions = listOf(
     StemAction.CUSTOM_SHORTCUT,
     StemAction.PLAY_PAUSE,
     StemAction.PREVIOUS_TRACK,
-    StemAction.NEXT_TRACK
+    StemAction.NEXT_TRACK,
+    StemAction.VOLUME_DOWN,
+    StemAction.VOLUME_UP
 )
 
 @Composable
@@ -295,7 +297,7 @@ internal fun LongPressActions(
                 StemAction.CYCLE_listening_mode_MODES -> true
                 StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT -> premium
                 StemAction.PLAY_PAUSE, StemAction.PREVIOUS_TRACK, StemAction.NEXT_TRACK,
-                StemAction.HEADSET_ASSISTANT -> premium && mediaSupported
+                StemAction.VOLUME_DOWN, StemAction.VOLUME_UP, StemAction.HEADSET_ASSISTANT -> premium && mediaSupported
             }
             styledListItem(
                 contentText = stringResource(choice.longPressLabel()),

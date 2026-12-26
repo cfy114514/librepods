@@ -5,4 +5,6 @@
     <string name="stem_media_scope">Die Mediensteuerung funktioniert außerhalb von Anrufen, wenn die Kopfhörer mit LibrePods verbunden und als Medienausgabe dieses Geräts ausgewählt sind. Der Android-Player muss die Aktion unterstützen.</string>
     <string name="stem_headset_assistant">Assistent per Headset-Taste</string>
     <string name="stem_headset_assistant_hint">Falls der normale Aufruf scheitert, verarbeitet Android einen langen Tastendruck. Nur bei entsperrtem Gerät und außerhalb von Anrufen. Manche Geräte steuern damit die Wiedergabe.</string>
+    <string name="stem_volume_down">Leiser</string>
+    <string name="stem_volume_up">Lauter</string>
 </resources>

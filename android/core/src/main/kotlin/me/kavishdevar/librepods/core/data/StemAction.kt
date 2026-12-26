@@ -45,7 +45,12 @@ enum class StemAction {
     DIGITAL_ASSISTANT,
     CUSTOM_SHORTCUT,
     CYCLE_listening_mode_MODES,
-    HEADSET_ASSISTANT;
+    HEADSET_ASSISTANT,
+    VOLUME_DOWN,
+    VOLUME_UP;
+
+    val isVolume: Boolean get() = this == VOLUME_DOWN || this == VOLUME_UP
+
     companion object {
         fun fromString(action: String): StemAction? {
             return entries.find { it.name == action }

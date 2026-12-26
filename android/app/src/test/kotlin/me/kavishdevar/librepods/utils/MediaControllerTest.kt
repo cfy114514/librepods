@@ -20,12 +20,27 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.AudioDeviceInfoBuilder
+import org.robolectric.shadows.ShadowAudioManager
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33, 37], application = Application::class)
 class MediaControllerTest {
+    @Implements(AudioManager::class)
+    class RecordingAudio : ShadowAudioManager() {
+        val requests = mutableListOf<Triple<Int, Int, Int>>()
+
+        @Implementation
+        override fun adjustStreamVolume(stream: Int, direction: Int, flags: Int) {
+            // The default shadow copies the new volume to all streams. Capture
+            // the actual stream, direction and flags at the Android API boundary.
+            requests += Triple(stream, direction, flags)
+            super.adjustStreamVolume(stream, direction, flags)
+        }
+    }
     private val audio = RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)
     private val shadow = shadowOf(audio)
     private var starts = 0
@@ -145,12 +160,67 @@ class MediaControllerTest {
             StemAction.NEXT_TRACK to KeyEvent.KEYCODE_MEDIA_NEXT
         )
         for (action in StemAction.entries) {
+            if (action.isVolume) continue // Stream adjustments are covered separately.
             assertEquals(action in keys, controller.stem(owner, action, SystemClock.elapsedRealtime()) { true })
         }
         val expected = StemAction.entries.mapNotNull(keys::get).flatMap { key ->
             listOf(key to KeyEvent.ACTION_DOWN, key to KeyEvent.ACTION_UP)
         }
         assertEquals(expected, shadow.dispatchedMediaKeyEvents.map { it.keyCode to it.action })
+    }
+
+    @Test
+    @Config(shadows = [RecordingAudio::class])
+    fun onePressChangesOnlyMusicByOneStepAndRejectsDuplicateReports() {
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
+        fun change(action: StemAction) = controller.stem(owner, action, SystemClock.elapsedRealtime()) { true }
+        assertTrue(change(StemAction.VOLUME_UP))
+        assertFalse(change(StemAction.VOLUME_UP))
+        assertEquals(6, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        settle()
+        assertTrue(change(StemAction.VOLUME_DOWN))
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertEquals(listOf(
+            Triple(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI),
+            Triple(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+        ), (shadow as RecordingAudio).requests)
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun oneVolumeStepCannotBeRedirectedToASpeakerAnotherDeviceOrACall() {
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
+        fun send(age: Long = 0, valid: Boolean = true) =
+            controller.stem(owner, StemAction.VOLUME_UP, SystemClock.elapsedRealtime() - age) { valid }
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "AA:BB:CC:DD:EE:FF")
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        assertFalse(send(1_001))
+        assertFalse(send(-1))
+        assertFalse(send(valid = false))
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        assertFalse(send())
+        audio.mode = AudioManager.MODE_NORMAL
+        controller.phoneCallChanged(true)
+        assertFalse(send())
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun aVolumePressDoesNotCancelEarResume() {
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 8, 0)
+        media(true)
+        controller.removed(owner)
+        media(false)
+        assertTrue(controller.stem(owner, StemAction.VOLUME_DOWN, SystemClock.elapsedRealtime()) { true })
+        assertEquals(7, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        controller.inserted(owner)
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
     }
 
     @Test fun headsetModeIsOneDeliberateLongPressWithoutASecondAssistantRequest() {

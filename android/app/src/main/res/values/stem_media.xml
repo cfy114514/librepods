@@ -5,4 +5,6 @@
     <string name="stem_media_scope">Media controls work when the headphones are connected to LibrePods and selected as this device’s media output, outside calls. The Android player must support the action.</string>
     <string name="stem_headset_assistant">Assistant via headset button</string>
     <string name="stem_headset_assistant_hint">Try this if the usual assistant request fails. When unlocked and outside calls, Android handles a headset long press. Some phones may control playback instead.</string>
+    <string name="stem_volume_down">Volume down</string>
+    <string name="stem_volume_up">Volume up</string>
 </resources>

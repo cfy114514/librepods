@@ -47,7 +47,9 @@ class StemMediaUiTest {
     private val media = listOf(
         R.string.stem_media_play_pause to StemAction.PLAY_PAUSE,
         R.string.stem_media_previous to StemAction.PREVIOUS_TRACK,
-        R.string.stem_media_next to StemAction.NEXT_TRACK
+        R.string.stem_media_next to StemAction.NEXT_TRACK,
+        R.string.stem_volume_down to StemAction.VOLUME_DOWN,
+        R.string.stem_volume_up to StemAction.VOLUME_UP
     )
     private val bud = mutableStateOf(StemShortcutSide.LEFT)
     private val model = mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
@@ -137,7 +139,7 @@ class StemMediaUiTest {
         row(R.string.stem_shortcut_custom).performClick()
         compose.runOnIdle {
             assertEquals(1, picks)
-            assertEquals(6, writes.size)
+            assertEquals(media.size * StemShortcutSide.entries.size, writes.size)
         }
     }
 

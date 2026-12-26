@@ -5,4 +5,6 @@
     <string name="stem_media_scope">媒体控制仅在非通话时生效。耳机须连接 LibrePods，并作为本机当前的媒体输出设备。能否响应取决于 Android 播放器是否支持该操作。</string>
     <string name="stem_headset_assistant">通过耳机按键唤起助理</string>
     <string name="stem_headset_assistant_hint">常规方式无效时可尝试。仅在手机已解锁且未通话时向系统发送耳机长按操作。部分手机可能会控制播放。</string>
+    <string name="stem_volume_down">降低音量</string>
+    <string name="stem_volume_up">提高音量</string>
 </resources>

@@ -5,4 +5,6 @@
     <string name="stem_media_scope">Os controles de mídia funcionam fora de chamadas quando os fones estão conectados ao LibrePods e selecionados como saída de mídia deste dispositivo. O reprodutor do Android precisa oferecer suporte à ação.</string>
     <string name="stem_headset_assistant">Assistente pelo botão do fone</string>
     <string name="stem_headset_assistant_hint">Se a solicitação normal falhar, o Android recebe um toque longo com o aparelho desbloqueado e fora de chamadas. Em alguns aparelhos, isso pode controlar a reprodução.</string>
+    <string name="stem_volume_down">Diminuir volume</string>
+    <string name="stem_volume_up">Aumentar volume</string>
 </resources>

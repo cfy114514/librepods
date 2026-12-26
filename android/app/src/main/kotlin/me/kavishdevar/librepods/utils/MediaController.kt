@@ -54,6 +54,8 @@ internal class MediaController(
     private var confirmed = false
     private var ignoreUntil = 0L
     private var nextAssistantAt = 0L
+    private var lastVolumeOwner: AudioOwner? = null
+    private var nextVolumeAt = 0L
     private val onStart = Runnable {
         if (closed) return@Runnable
         // Playback callbacks are snapshots. A burst can start with an empty list or end
@@ -179,26 +181,38 @@ internal class MediaController(
         true
     }
 
-    /** A physical hold controls the phone's current media route only. The route and mode
+    /** A physical press controls the phone's current media route only. The route and mode
      * lookups can cross Binder. Recheck the originating session, binding and event age last. */
     fun stem(owner: AudioOwner, action: StemAction, receivedAt: Long, current: () -> Boolean): Boolean {
+        val assistant = action == StemAction.HEADSET_ASSISTANT
+        if (assistant && (SystemClock.elapsedRealtime() < nextAssistantAt ||
+                !safely(false, headsetAssistantAllowed))) return false
+        if (action.isVolume && (lastVolumeOwner == owner && SystemClock.elapsedRealtime() < nextVolumeAt ||
+                !safely(false) { !audio.isVolumeFixed })) return false
+        if (!routedTo(owner) || !normalMode() || calls.blocks(receivedAt) ||
+            !current() || SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
         val code = when (action) {
             StemAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             StemAction.NEXT_TRACK -> KeyEvent.KEYCODE_MEDIA_NEXT
             StemAction.PREVIOUS_TRACK -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
             StemAction.HEADSET_ASSISTANT -> KeyEvent.KEYCODE_HEADSETHOOK
+            StemAction.VOLUME_UP, StemAction.VOLUME_DOWN -> return volumeStep(owner, action)
             else -> return false
         }
-        val assistant = action == StemAction.HEADSET_ASSISTANT
-        if (assistant && (SystemClock.elapsedRealtime() < nextAssistantAt ||
-                !safely(false, headsetAssistantAllowed))) return false
-        if (!routedTo(owner) || !normalMode() || calls.blocks(receivedAt) ||
-            !current() || SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
         if (assistant) nextAssistantAt = SystemClock.elapsedRealtime() + 1_000L
         if (!key(code)) return false
         // An explicit control supersedes an ear-insertion or conversation auto-resume.
         playback.playbackStarted()
         return true
+    }
+
+    private fun volumeStep(owner: AudioOwner, action: StemAction): Boolean = safely(false) {
+        // A duplicate report must not accelerate into a sustained volume change.
+        lastVolumeOwner = owner
+        nextVolumeAt = SystemClock.elapsedRealtime() + 180L
+        audio.adjustStemVolume(action)
+        playback.volumeSelected(owner)
+        true
     }
 
     override fun pause() = normalMode() && key(KeyEvent.KEYCODE_MEDIA_PAUSE)
@@ -242,6 +256,15 @@ internal class MediaController(
     }
     fun routeReady(owner: AudioOwner) = playback.routeReady(owner)
     fun release(address: MacAddress? = null) = playback.release(address)
+}
+
+internal fun AudioManager.adjustStemVolume(action: StemAction) {
+    val direction = when (action) {
+        StemAction.VOLUME_UP -> AudioManager.ADJUST_RAISE
+        StemAction.VOLUME_DOWN -> AudioManager.ADJUST_LOWER
+        else -> return
+    }
+    adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
 }
 
 /**

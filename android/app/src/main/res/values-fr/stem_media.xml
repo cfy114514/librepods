@@ -5,4 +5,6 @@
     <string name="stem_media_scope">Hors appel, les commandes multimédias fonctionnent si les écouteurs sont connectés à LibrePods et sélectionnés comme sortie multimédia de cet appareil. Le lecteur Android doit prendre en charge la commande.</string>
     <string name="stem_headset_assistant">Assistant via le bouton du casque</string>
     <string name="stem_headset_assistant_hint">Si la méthode habituelle échoue, Android reçoit un appui long hors appel, téléphone déverrouillé. Certains appareils peuvent contrôler la lecture à la place.</string>
+    <string name="stem_volume_down">Baisser le volume</string>
+    <string name="stem_volume_up">Monter le volume</string>
 </resources>

@@ -202,6 +202,32 @@ class AccessoryPlaybackTest {
         assertEquals(2, level)
     }
 
+    @Test fun anExplicitVolumeRequestOverridesEvenBeforeAndroidChangesTheLevel() {
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        audio.volumeSelected(other)
+        assertTrue(audio.ramping)
+        audio.volumeSelected(buds)
+        assertFalse(audio.ramping)
+        audio.conversation(buds, 2, settings)
+        audio.finish(buds)
+        drain()
+        assertEquals(listOf(9), writes)
+    }
+
+    @Test fun loweringVolumeWithAStemDuringSpeechPreventsAnyLaterRestore() {
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        level -= 1
+        audio.volumeSelected(buds)
+        drain()
+        audio.conversation(buds, 2, settings)
+        audio.conversation(buds, 8, settings)
+        drain()
+        assertEquals(8, level)
+        assertEquals(listOf(9), writes)
+    }
+
     @Test fun disablingAutomaticEarDetectionCancelsOnlyTheInsertion() {
         audio.conversation(buds, 1, settings)
         audio.stopEarDetection(buds)
