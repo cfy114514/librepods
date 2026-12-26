@@ -1,6 +1,8 @@
 #include <QSettings>
 #include "localcontrol.hpp"
 #include <QApplication>
+#include <QCommandLineParser>
+#include <QWindow>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QBluetoothSocket>
@@ -38,6 +40,7 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(int earDetectionBehavior READ earDetectionBehavior WRITE setEarDetectionBehavior NOTIFY earDetectionBehaviorChanged)
     Q_PROPERTY(bool crossDeviceEnabled READ crossDeviceEnabled WRITE setCrossDeviceEnabled NOTIFY crossDeviceEnabledChanged)
     Q_PROPERTY(AutoStartManager *autoStartManager READ autoStartManager CONSTANT)
+    Q_PROPERTY(bool trayEnabled READ trayEnabled CONSTANT)
     Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled WRITE setNotificationsEnabled NOTIFY notificationsEnabledChanged)
     Q_PROPERTY(bool trayUsesThemeColor READ trayUsesThemeColor WRITE setTrayUsesThemeColor NOTIFY trayUsesThemeColorChanged)
     Q_PROPERTY(int retryAttempts READ retryAttempts WRITE setRetryAttempts NOTIFY retryAttemptsChanged)
@@ -50,43 +53,17 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(bool hearingAidEnabled READ hearingAidEnabled WRITE setHearingAidEnabled NOTIFY hearingAidEnabledChanged)
 
 public:
-    AirPodsTrayApp(bool debugMode, bool hideOnStart, QQmlApplicationEngine *parent = nullptr)
-        : QObject(parent), debugMode(debugMode), m_settings(new QSettings("AirPodsTrayApp", "AirPodsTrayApp", this))
-        , m_autoStartManager(new AutoStartManager(this)), m_hideOnStart(hideOnStart), parent(parent)
+    AirPodsTrayApp(const QCommandLineParser &options, QQmlApplicationEngine *parent)
+        : QObject(parent), parent(parent), m_settings(new QSettings("AirPodsTrayApp", "AirPodsTrayApp", this))
+        , m_autoStartManager(new AutoStartManager(this))
         , m_deviceInfo(new DeviceInfo(this)), m_bleManager(new BleManager(this))
         , m_systemSleepMonitor(new SystemSleepMonitor(this))
     {
-        QLoggingCategory::setFilterRules(QString("librepods.debug=%1").arg(debugMode ? "true" : "false"));
+        QLoggingCategory::setFilterRules(QString("librepods.debug=%1").arg(options.isSet("debug") ? "true" : "false"));
         LOG_INFO("Initializing LibrePods");
 
-        // Initialize tray icon and connect signals
-        trayManager = new TrayIconManager(this);
-        trayManager->setNotificationsEnabled(loadNotificationsEnabled());
-        trayManager->setTrayUsesThemeColor(m_settings->value("tray/useThemeColor", false).toBool());
-        connect(trayManager, &TrayIconManager::trayClicked, this, &AirPodsTrayApp::onTrayIconActivated);
-        connect(trayManager, &TrayIconManager::openApp, this, &AirPodsTrayApp::onOpenApp);
-        connect(trayManager, &TrayIconManager::openSettings, this, &AirPodsTrayApp::onOpenSettings);
-        connect(trayManager, &TrayIconManager::noiseControlChanged, this, [this](NoiseControlMode mode) {
-            setNoiseControlMode(mode);
-            trayManager->updateNoiseControlState(m_deviceInfo->noiseControlMode());
-        });
-        const auto updateControls = [this]() {
-            trayManager->updateAvailableControls(areAirpodsConnected(), m_deviceInfo->supportsNoiseControl(),
-                                                 m_deviceInfo->supportsAdaptiveAudio());
-        };
-        connect(m_deviceInfo, &DeviceInfo::modelChanged, this, updateControls);
-        connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, updateControls);
-        updateControls();
-        connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
-        connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager, &TrayIconManager::updateBatteryStatus);
-        connect(m_deviceInfo, &DeviceInfo::noiseControlModeChanged, trayManager, &TrayIconManager::updateNoiseControlState);
-        connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
-        connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
-        connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::notificationsEnabledChanged);
-        connect(trayManager, &TrayIconManager::trayUsesThemeColorChanged, this, [this](bool enabled) {
-            m_settings->setValue("tray/useThemeColor", enabled);
-            emit trayUsesThemeColorChanged(enabled);
-        });
+        if (!options.isSet("no-tray-icon"))
+            setupTray();
 
         // Initialize MediaController and connect signals
         mediaController = new MediaController(this);
@@ -111,7 +88,8 @@ public:
         connect(m_systemSleepMonitor, &SystemSleepMonitor::systemWakingUp, this, &AirPodsTrayApp::onSystemWakingUp);
 
         // Load settings
-        m_hideOnStart = hideOnStart || (startHidden() && QSystemTrayIcon::isSystemTrayAvailable());
+        // An explicit --hide also works for panels that reopen us over the local socket.
+        m_hideOnStart = options.isSet("hide") || (trayEnabled() && startHidden() && QSystemTrayIcon::isSystemTrayAvailable());
         CrossDevice.isEnabled = loadCrossDeviceEnabled();
         setEarDetectionBehavior(loadEarDetectionSettings());
         setRetryAttempts(loadRetryAttempts());
@@ -135,10 +113,11 @@ public:
     int earDetectionBehavior() const { return mediaController->getEarDetectionBehavior(); }
     bool crossDeviceEnabled() const { return CrossDevice.isEnabled; }
     AutoStartManager *autoStartManager() const { return m_autoStartManager; }
-    bool notificationsEnabled() const { return trayManager->notificationsEnabled(); }
-    void setNotificationsEnabled(bool enabled) { trayManager->setNotificationsEnabled(enabled); }
-    bool trayUsesThemeColor() const { return trayManager->trayUsesThemeColor(); }
-    void setTrayUsesThemeColor(bool enabled) { trayManager->setTrayUsesThemeColor(enabled); }
+    bool trayEnabled() const { return trayManager != nullptr; }
+    bool notificationsEnabled() const { return trayManager && trayManager->notificationsEnabled(); }
+    void setNotificationsEnabled(bool enabled) { if (trayManager) trayManager->setNotificationsEnabled(enabled); }
+    bool trayUsesThemeColor() const { return trayManager && trayManager->trayUsesThemeColor(); }
+    void setTrayUsesThemeColor(bool enabled) { if (trayManager) trayManager->setTrayUsesThemeColor(enabled); }
     int retryAttempts() const { return m_retryAttempts; }
     bool hideOnStart() const { return m_hideOnStart; }
     bool shareBattery() const { return m_settings->value("battery/shareWithBlueZ", false).toBool(); }
@@ -174,7 +153,6 @@ public:
     bool hearingAidEnabled() const { return m_deviceInfo->hearingAidEnabled(); }
 
 private:
-    bool debugMode;
     bool isConnectedLocally = false;
 
     QQmlApplicationEngine *parent = nullptr;
@@ -183,6 +161,37 @@ private:
         bool isAvailable = true;
         bool isEnabled = true; // Ability to disable the feature
     } CrossDevice;
+
+    void setupTray()
+    {
+        trayManager = new TrayIconManager(this);
+        trayManager->setNotificationsEnabled(loadNotificationsEnabled());
+        trayManager->setTrayUsesThemeColor(m_settings->value("tray/useThemeColor", false).toBool());
+        connect(trayManager, &TrayIconManager::trayClicked, this, &AirPodsTrayApp::onTrayIconActivated);
+        connect(trayManager, &TrayIconManager::openApp, this, &AirPodsTrayApp::onOpenApp);
+        connect(trayManager, &TrayIconManager::openSettings, this, &AirPodsTrayApp::onOpenSettings);
+        connect(trayManager, &TrayIconManager::noiseControlChanged, this, [this](NoiseControlMode mode) {
+            setNoiseControlMode(mode);
+            trayManager->updateNoiseControlState(m_deviceInfo->noiseControlMode());
+        });
+        const auto updateControls = [this]() {
+            trayManager->updateAvailableControls(areAirpodsConnected(), m_deviceInfo->supportsNoiseControl(),
+                                                 m_deviceInfo->supportsAdaptiveAudio());
+        };
+        connect(m_deviceInfo, &DeviceInfo::modelChanged, this, updateControls);
+        connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, updateControls);
+        updateControls();
+        connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
+        connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager, &TrayIconManager::updateBatteryStatus);
+        connect(m_deviceInfo, &DeviceInfo::noiseControlModeChanged, trayManager, &TrayIconManager::updateNoiseControlState);
+        connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
+        connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
+        connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::notificationsEnabledChanged);
+        connect(trayManager, &TrayIconManager::trayUsesThemeColorChanged, this, [this](bool enabled) {
+            m_settings->setValue("tray/useThemeColor", enabled);
+            emit trayUsesThemeColorChanged(enabled);
+        });
+    }
 
     void updateSystemBattery()
     {
@@ -552,11 +561,12 @@ private slots:
         updateBleScan();
         emit airPodsStatusChanged();
 
-        // Show system notification
-        trayManager->showNotification(
-            tr("AirPods Disconnected"),
-            tr("Your AirPods have been disconnected"));
-        trayManager->resetTrayIcon();
+        if (trayManager) {
+            trayManager->showNotification(
+                tr("AirPods Disconnected"),
+                tr("Your AirPods have been disconnected"));
+            trayManager->resetTrayIcon();
+        }
     }
 
     void bluezDeviceDisconnected(const QString &address, const QString &name)
@@ -998,7 +1008,7 @@ private:
     QByteArray lastBatteryStatus;
     QByteArray lastEarDetectionStatus;
     MediaController* mediaController;
-    TrayIconManager *trayManager;
+    TrayIconManager *trayManager = nullptr;
     BluetoothMonitor *monitor;
     QSettings *m_settings;
     AutoStartManager *m_autoStartManager;
@@ -1027,6 +1037,14 @@ int main(int argc, char *argv[]) {
     }))
         app.installTranslator(&translator);
 
+    QCommandLineParser options;
+    options.setApplicationDescription("LibrePods desktop client");
+    options.addHelpOption();
+    options.addOption({"debug", "Enable debug logging."});
+    options.addOption({{"hide", "start-minimized"}, "Start with the window hidden. Use librepods-ctl show to open it."});
+    options.addOption({"no-tray-icon", "Skip tray registration and exit when the main window closes."});
+    options.process(app);
+
     QLocalServer server;
     const auto path = LocalControl::endpoint();
     switch (LocalControl::start(server, path)) {
@@ -1043,22 +1061,11 @@ int main(int argc, char *argv[]) {
     }
 
     app.setDesktopFileName("me.kavishdevar.librepods");
-    app.setQuitOnLastWindowClosed(false);
-
-    bool debugMode = false;
-    bool hideOnStart = false;
-    for (int i = 1; i < argc; ++i) {
-        if (QString(argv[i]) == "--debug")
-            debugMode = true;
-
-        if (QString(argv[i]) == "--hide")
-            hideOnStart = true;
-    }
-
     QQmlApplicationEngine engine;
     qmlRegisterType<Battery>("me.kavishdevar.Battery", 1, 0, "Battery");
     qmlRegisterType<DeviceInfo>("me.kavishdevar.DeviceInfo", 1, 0, "DeviceInfo");
-    AirPodsTrayApp *trayApp = new AirPodsTrayApp(debugMode, hideOnStart, &engine);
+    auto *trayApp = new AirPodsTrayApp(options, &engine);
+    app.setQuitOnLastWindowClosed(!trayApp->trayEnabled());
     engine.rootContext()->setContextProperty("airPodsTrayApp", trayApp);
 
     // Expose PHONE_MAC_ADDRESS environment variable to QML for placeholder in settings
@@ -1075,6 +1082,13 @@ int main(int argc, char *argv[]) {
     if (engine.rootObjects().isEmpty()) {
         LOG_ERROR("The LibrePods window failed to load");
         return 1;
+    }
+
+    if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().first())) {
+        LOG_DEBUG("Tray enabled" << trayApp->trayEnabled() << "Window visible" << window->isVisible());
+        QObject::connect(window, &QWindow::visibleChanged, &app, [](bool visible) {
+            LOG_DEBUG("Window visible" << visible);
+        });
     }
 
     LocalControl::serve(server, [trayApp](const QByteArray &command) {

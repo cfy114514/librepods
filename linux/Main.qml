@@ -11,7 +11,10 @@ ApplicationWindow {
     title: "LibrePods"
     objectName: "mainWindowObject"
 
-    onClosing: mainWindow.visible = false
+    onClosing: {
+        if (airPodsTrayApp.trayEnabled)
+            mainWindow.visible = false
+    }
 
     function reopen(pageToLoad) {
         if (pageToLoad == "settings")
@@ -239,6 +242,7 @@ ApplicationWindow {
                     }
 
                     Switch {
+                        visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Start Hidden (Tray Only)")
                         checked: airPodsTrayApp.startHidden
                         onToggled: airPodsTrayApp.startHidden = checked
@@ -261,12 +265,14 @@ ApplicationWindow {
                     }
 
                     Switch {
+                        visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Enable System Notifications")
                         checked: airPodsTrayApp.notificationsEnabled
                         onToggled: airPodsTrayApp.notificationsEnabled = checked
                     }
 
                     Switch {
+                        visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Use theme color for tray battery")
                         checked: airPodsTrayApp.trayUsesThemeColor
                         onToggled: airPodsTrayApp.trayUsesThemeColor = checked

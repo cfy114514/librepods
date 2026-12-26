@@ -105,6 +105,11 @@ A native Linux application to control your AirPods, with support for:
 
    The Qt tests cover accessory reports, audio routing, conversational volume, retries and local control without Bluetooth hardware or a display. Install `dbus-run-session` before configuring to also test BlueZ battery providers, service discovery and browser playback on a private D-Bus session. Use `cmake -DBUILD_TESTING=OFF ..` for a build without Qt Test.
 
+   To test the actual window, install the Qt Quick Controls, Templates, Window, Layouts
+   and QML WorkerScript runtime modules. Configure with
+   `cmake -DLIBREPODS_TEST_WINDOW=ON ..`, rebuild and run `ctest --output-on-failure`.
+   The optional test uses a temporary profile, offscreen display and private D-Bus session.
+
 2. Run the application:
 
    ```bash
@@ -181,8 +186,25 @@ systemctl --user enable --now mpris-proxy
 
 ## Usage
 
+Run `librepods` to open the Qt client. These options apply when starting a new instance.
+
+| Option | Behavior |
+|---|---|
+| `--hide` or `--start-minimized` | Keep the initial window hidden. |
+| `--no-tray-icon` | Skip the tray and its notifications. Closing the main window exits the app. |
+| `--debug` | Print diagnostic output. |
+| `--help` | Print the available startup options. |
+
+If your desktop panel already shows battery and audio controls, launch
+`librepods --no-tray-icon --hide` and bind `librepods-ctl show` to a panel button
+or a keyboard shortcut. Starting `librepods` again also brings the window forward.
+The saved **Start Hidden (Tray Only)** preference only applies when the tray is
+enabled and available.
+
+### Tray controls
+
 - Left-click the tray icon to view battery status
-- Right-click to access the control menu:
+- Right-click to access the control menu
   - Toggle Conversational Awareness
   - Switch between noise control modes
   - View battery levels
@@ -198,12 +220,13 @@ systemctl --user enable --now mpris-proxy
 librepods-ctl
 ```
 
-Install the desktop app and command-line tool together. Both use a private local socket in the current user’s runtime directory. Starting the app again asks the existing window to reopen. A successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
+Install the desktop app and command-line tool together. Both use a private local socket in the current user’s runtime directory. Starting the app again asks the existing window to reopen. For noise controls, a successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
 
 ### Commands
 
 | Command | Description |
 |---|---|
+| `show` | Bring the window forward even when no earphones are connected |
 | `noise:off` | Disable noise control |
 | `noise:anc` | Enable Active Noise Cancellation |
 | `noise:transparency` | Enable Transparency mode |

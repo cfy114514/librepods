@@ -27,6 +27,24 @@ class LocalControlTest : public QObject
     }
 
 private slots:
+    void showReopensTheWindowWithoutAnAccessory()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        runClient(tmp.path(), "show", 1);
+        QLocalServer server;
+        QCOMPARE(start(server, tmp.filePath("librepods.sock")), Startup::Primary);
+        QList<QByteArray> requests;
+        serve(server, [&](const QByteArray &command) {
+            requests.append(command);
+            return requests.size() == 1;
+        });
+        runClient(tmp.path(), "show", 0);
+        runClient(tmp.path(), "show", 1);
+        runClient(tmp.path(), "show:unknown", 1);
+        QCOMPARE(requests, (QList<QByteArray>{"reopen", "reopen"}));
+    }
+
     void duplicateStartupLeavesOriginalReachableAndHandlesFragmentedCommands()
     {
         QTemporaryDir tmp;
