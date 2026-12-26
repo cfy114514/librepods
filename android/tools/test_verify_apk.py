@@ -5,7 +5,8 @@ from verify_apk import (
     RELEASE_CERTIFICATE, check_app_resources, check_listening_shortcut, check_metadata, check_native_library, check_permissions, check_signer,
 )
 
-PACKAGE = "package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'"
+PACKAGE = ("package: name='me.kavishdevar.librepods' versionCode='200000004' versionName='2.0.0-alpha.4'\n"
+           "minSdkVersion:'33'\ntargetSdkVersion:'37'")
 OTHER_KEY = "ad" * 32
 
 
@@ -15,6 +16,27 @@ def arm64_library(align=16384, offset=0):
 
 
 class PackageChecks(unittest.TestCase):
+    def test_version_code_matches_the_build_stage_and_build_number(self):
+        for name, code in [("2.0.0-alpha.5", 200000005), ("2.1.9-beta.17", 201090117),
+                           ("2.1.9-rc.99", 201090299), ("2.1.9", 201090301), ("2.1.9", 201090399)]:
+            candidate = PACKAGE.replace("2.0.0-alpha.4", name).replace("200000004", str(code))
+            self.assertEqual(name, check_metadata(candidate, "release"))
+        for wrong in [PACKAGE.replace("alpha.4", "alpha.5"), PACKAGE.replace("alpha", "rc"),
+                      PACKAGE.replace("200000004", "200000000"), PACKAGE.replace("200000004", "invalid"),
+                      PACKAGE.replace("200000004", "0200000004"), PACKAGE.replace("alpha.4", "alpha.04"),
+                      PACKAGE.replace("alpha.4", "alpha.100"), PACKAGE.replace("2.0.0-", "2.0.100-"),
+                      PACKAGE.replace("versionCode=", "missing="), PACKAGE.replace("versionName=", "missing="),
+                      PACKAGE.replace("2.0.0-", "20.0.0-"), PACKAGE.replace("2.0.0-", "02.0.0-"),
+                      PACKAGE.replace("2.0.0-alpha.4", "2.0.0"), "", "missing"]:
+            with self.subTest(package=wrong), self.assertRaises(ValueError):
+                check_metadata(wrong, "release")
+
+    def test_foss_keeps_android_13_and_the_expected_target(self):
+        for wrong in [PACKAGE.replace("'33'", "'34'"), PACKAGE.replace("'37'", "'33'"),
+                      PACKAGE.splitlines()[0]]:
+            with self.assertRaisesRegex(ValueError, "SDK"):
+                check_metadata(wrong, "release")
+
     def test_native_alignment_is_checked_inside_the_zip_entry(self):
         check_native_library("arm64-v8a", "valid.so", arm64_library())
         for lib in [b"", arm64_library(4096), arm64_library(24576), arm64_library(offset=1),

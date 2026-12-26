@@ -71,6 +71,7 @@ def check_permissions(metadata):
 
 def check_metadata(metadata, kind):
     lines = metadata.splitlines()
+    require(lines and lines[0].startswith("package: "), "Missing package metadata")
     package = dict(re.findall(r"(\w+)='([^']*)'", lines[0]))
     preview = kind == "preview"
     package_id = "me.kavishdevar.librepods" + (".preview" if preview else "")
@@ -79,10 +80,23 @@ def check_metadata(metadata, kind):
         require("application-label:'LibrePods FOSS Test'" in lines, "Unexpected preview app label")
     debug = kind == "debug"
     require(("application-debuggable" in lines) == debug, "Unexpected debuggable flag")
-    version = package["versionName"]
-    pattern = r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?"
+    version = package.get("versionName", "")
+    pattern = r"(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(?:-(alpha|beta|rc)\.([1-9][0-9]?))?"
     pattern += "-debug" if debug else "-foss-preview" if preview else ""
-    require(re.fullmatch(pattern, version), "Unexpected FOSS version")
+    match = re.fullmatch(pattern, version)
+    require(match, "Unexpected FOSS version")
+    raw = package.get("versionCode", "")
+    require(re.fullmatch(r"[1-9][0-9]{0,9}", raw) and int(raw) <= 2_100_000_000, "Unexpected version code")
+    major, minor, patch = map(int, match.groups()[:3])
+    code = int(raw)
+    if major >= 2 or code >= 200_000_000:
+        # Mirror buildSrc's versioning.gradle.kts. A new display name on an old
+        # build number breaks upgrades and could skip version-gated APK checks.
+        stage = {"alpha": 0, "beta": 1, "rc": 2, None: 3}[match[4]]
+        base = major * 100_000_000 + minor * 1_000_000 + patch * 10_000 + stage * 100
+        require(1 <= code - base <= 99 and (not match[5] or int(match[5]) == code - base),
+                "Version code does not match the FOSS version")
+        require("minSdkVersion:'33'" in lines and "targetSdkVersion:'37'" in lines, "Unexpected FOSS SDK range")
     return version
 
 
