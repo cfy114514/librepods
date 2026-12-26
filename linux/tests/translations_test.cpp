@@ -26,6 +26,7 @@ private slots:
         QVERIFY(!translator.translate("Main", "Start Hidden (Tray Only)").isEmpty());
         QVERIFY(!translator.translate("Main", "Preferred audio codec").isEmpty());
         QVERIFY(!translator.translate("Main", "Share battery level with BlueZ").isEmpty());
+        QVERIFY(!translator.translate("Main", "Use theme color for tray battery").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
         QVERIFY(!translator.translate("AirPodsTrayApp", "AirPods Disconnected").isEmpty());
     }

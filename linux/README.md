@@ -114,6 +114,7 @@ A native Linux application to control your AirPods, with support for:
 ## Qt desktop settings
 
 - **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
+- **Use theme color for tray battery** makes the percentage follow the desktop text color. Turn it on for a light panel. Leave it off for white numbers on a dark panel, even when apps use a light theme.
 - **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 

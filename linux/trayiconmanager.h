@@ -1,3 +1,5 @@
+#pragma once
+
 #include <QObject>
 #include <QSystemTrayIcon>
 
@@ -14,6 +16,7 @@ class TrayIconManager : public QObject
 
 public:
     explicit TrayIconManager(QObject *parent = nullptr);
+    ~TrayIconManager() override;
 
     void updateBatteryStatus(const QString &status, int level);
 
@@ -35,14 +38,16 @@ public:
         }
     }
 
-    void resetTrayIcon()
-    {
-        trayIcon->setIcon(QIcon(":/icons/assets/airpods.png"));
-        trayIcon->setToolTip("");
-    }
+    bool trayUsesThemeColor() const { return m_trayUsesThemeColor; }
+    void setTrayUsesThemeColor(bool enabled);
+    void resetTrayIcon();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
     void notificationsEnabledChanged(bool enabled);
+    void trayUsesThemeColorChanged(bool enabled);
 
 private slots:
     void onTrayIconActivated(QSystemTrayIcon::ActivationReason reason);
@@ -53,8 +58,11 @@ private:
     QAction *caToggleAction;
     QActionGroup *noiseControlGroup;
     bool m_notificationsEnabled = true;
+    bool m_trayUsesThemeColor = false;
+    int m_batteryLevel = -1;
 
     void setupMenuActions();
+    void redrawBatteryIcon();
 
 signals:
     void trayClicked();

@@ -88,6 +88,10 @@
         <translation>啟用系統通知</translation>
     </message>
     <message>
+        <source>Use theme color for tray battery</source>
+        <translation>系統匣電量使用佈景主題文字顏色</translation>
+    </message>
+    <message>
         <source>One Bud ANC Mode</source>
         <translation>單耳 ANC 模式</translation>
     </message>

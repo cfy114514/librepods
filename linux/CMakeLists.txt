@@ -134,6 +134,13 @@ if(BUILD_TESTING)
     bundle_translations(translations-test)
     add_test(NAME translations COMMAND translations-test)
 
+    add_executable(tray-icon-test tests/trayicon_test.cpp trayiconmanager.cpp trayiconmanager.h enums.h)
+    target_include_directories(tray-icon-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(tray-icon-test PRIVATE Qt6::Widgets Qt6::Test)
+    qt_add_resources(tray-icon-test "tray_icons" PREFIX "/icons" FILES assets/airpods.png)
+    add_test(NAME tray-icon COMMAND tray-icon-test)
+    set_tests_properties(tray-icon PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     add_executable(bluetooth-attempt-test tests/bluetoothattempt_test.cpp)
     target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)

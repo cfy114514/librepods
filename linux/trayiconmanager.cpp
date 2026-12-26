@@ -4,7 +4,10 @@
 #include <QMenu>
 #include <QAction>
 #include <QApplication>
+#include <QEvent>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPalette>
 #include <QFont>
 #include <QColor>
 #include <QActionGroup>
@@ -16,6 +19,7 @@ TrayIconManager::TrayIconManager(QObject *parent) : QObject(parent)
     // Initialize tray icon
     trayIcon = new QSystemTrayIcon(QIcon(":/icons/assets/airpods.png"), this);
     trayMenu = new QMenu();
+    trayMenu->installEventFilter(this);
 
     // Setup basic menu actions
     setupMenuActions();
@@ -25,6 +29,32 @@ TrayIconManager::TrayIconManager(QObject *parent) : QObject(parent)
     connect(trayIcon, &QSystemTrayIcon::activated, this, &TrayIconManager::onTrayIconActivated);
 
     trayIcon->show();
+}
+
+TrayIconManager::~TrayIconManager()
+{
+    // QSystemTrayIcon does not own its context menu.
+    trayIcon->setContextMenu(nullptr);
+    delete trayMenu;
+}
+
+bool TrayIconManager::eventFilter(QObject *watched, QEvent *event)
+{
+    // Watch just the menu that receives the desktop palette, not every application event.
+    if (watched == trayMenu &&
+        (event->type() == QEvent::FontChange ||
+         (m_trayUsesThemeColor && event->type() == QEvent::PaletteChange)))
+        redrawBatteryIcon();
+    return QObject::eventFilter(watched, event);
+}
+
+void TrayIconManager::setTrayUsesThemeColor(bool enabled)
+{
+    if (m_trayUsesThemeColor == enabled)
+        return;
+    m_trayUsesThemeColor = enabled;
+    redrawBatteryIcon();
+    emit trayUsesThemeColorChanged(enabled);
 }
 
 void TrayIconManager::showNotification(const QString &title, const QString &message)
@@ -64,13 +94,13 @@ void TrayIconManager::setupMenuActions()
     // Open action
     QAction *openAction = new QAction(tr("Open"), trayMenu);
     trayMenu->addAction(openAction);
-    connect(openAction, &QAction::triggered, qApp, [this](){emit openApp();});
+    connect(openAction, &QAction::triggered, this, &TrayIconManager::openApp);
 
     // Settings Menu
 
     QAction *settingsMenu = new QAction(tr("Settings"), trayMenu);
     trayMenu->addAction(settingsMenu);
-    connect(settingsMenu, &QAction::triggered, qApp, [this](){emit openSettings();});
+    connect(settingsMenu, &QAction::triggered, this, &TrayIconManager::openSettings);
 
     trayMenu->addSeparator();
 
@@ -112,18 +142,54 @@ void TrayIconManager::setupMenuActions()
 
 void TrayIconManager::updateBatteryStatus(const QString &status, int level)
 {
-    if (level < 0) {
+    if (level < 0 || level > 100) {
         resetTrayIcon();
         return;
     }
-    trayIcon->setToolTip(tr("Battery Status: ") + status);
+    const auto tooltip = tr("Battery Status: ") + status;
+    if (trayIcon->toolTip() != tooltip)
+        trayIcon->setToolTip(tooltip);
+    if (m_batteryLevel == level)
+        return;
+    m_batteryLevel = level;
+    redrawBatteryIcon();
+}
 
-    QPixmap pixmap(32, 32);
+void TrayIconManager::resetTrayIcon()
+{
+    if (m_batteryLevel < 0)
+        return;
+    m_batteryLevel = -1;
+    trayIcon->setIcon(QIcon(":/icons/assets/airpods.png"));
+    trayIcon->setToolTip({});
+}
+
+void TrayIconManager::redrawBatteryIcon()
+{
+    if (m_batteryLevel < 0)
+        return;
+
+    // Fit the actual glyph outlines, including overhang. Keep digits tall when 100%
+    // needs condensing to fit a small panel. The tooltip is never a data source.
+    QFont font = trayMenu->font();
+    font.setBold(true);
+    font.setPixelSize(36);
+    QPainterPath glyphs;
+    glyphs.addText(0, 0, font, QString::number(m_batteryLevel) + "%");
+    const QRectF bounds = glyphs.boundingRect();
+    if (bounds.isEmpty())
+        return;
+    const QColor ink = m_trayUsesThemeColor
+        ? trayMenu->palette().color(QPalette::Active, QPalette::WindowText) : QColor(Qt::white);
+    QPixmap pixmap(64, 64);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
-    painter.setPen(Qt::white);
-    painter.setFont(QFont("Arial", 12, QFont::Bold));
-    painter.drawText(pixmap.rect(), Qt::AlignCenter, QString::number(level) + "%");
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(pixmap.width() / 2., pixmap.height() / 2.);
+    painter.scale(qMin(1., (pixmap.width() - 4.) / bounds.width()),
+                  qMin(1., (pixmap.height() - 4.) / bounds.height()));
+    painter.translate(-bounds.center());
+    painter.fillPath(glyphs, ink);
     painter.end();
 
     trayIcon->setIcon(QIcon(pixmap));

@@ -39,6 +39,7 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(bool crossDeviceEnabled READ crossDeviceEnabled WRITE setCrossDeviceEnabled NOTIFY crossDeviceEnabledChanged)
     Q_PROPERTY(AutoStartManager *autoStartManager READ autoStartManager CONSTANT)
     Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled WRITE setNotificationsEnabled NOTIFY notificationsEnabledChanged)
+    Q_PROPERTY(bool trayUsesThemeColor READ trayUsesThemeColor WRITE setTrayUsesThemeColor NOTIFY trayUsesThemeColorChanged)
     Q_PROPERTY(int retryAttempts READ retryAttempts WRITE setRetryAttempts NOTIFY retryAttemptsChanged)
     Q_PROPERTY(bool hideOnStart READ hideOnStart CONSTANT)
     Q_PROPERTY(bool shareBattery READ shareBattery WRITE setShareBattery NOTIFY shareBatteryChanged)
@@ -61,6 +62,7 @@ public:
         // Initialize tray icon and connect signals
         trayManager = new TrayIconManager(this);
         trayManager->setNotificationsEnabled(loadNotificationsEnabled());
+        trayManager->setTrayUsesThemeColor(m_settings->value("tray/useThemeColor", false).toBool());
         connect(trayManager, &TrayIconManager::trayClicked, this, &AirPodsTrayApp::onTrayIconActivated);
         connect(trayManager, &TrayIconManager::openApp, this, &AirPodsTrayApp::onOpenApp);
         connect(trayManager, &TrayIconManager::openSettings, this, &AirPodsTrayApp::onOpenSettings);
@@ -83,6 +85,10 @@ public:
         connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::notificationsEnabledChanged);
+        connect(trayManager, &TrayIconManager::trayUsesThemeColorChanged, this, [this](bool enabled) {
+            m_settings->setValue("tray/useThemeColor", enabled);
+            emit trayUsesThemeColorChanged(enabled);
+        });
 
         // Initialize MediaController and connect signals
         mediaController = new MediaController(this);
@@ -133,6 +139,8 @@ public:
     AutoStartManager *autoStartManager() const { return m_autoStartManager; }
     bool notificationsEnabled() const { return trayManager->notificationsEnabled(); }
     void setNotificationsEnabled(bool enabled) { trayManager->setNotificationsEnabled(enabled); }
+    bool trayUsesThemeColor() const { return trayManager->trayUsesThemeColor(); }
+    void setTrayUsesThemeColor(bool enabled) { trayManager->setTrayUsesThemeColor(enabled); }
     int retryAttempts() const { return m_retryAttempts; }
     bool hideOnStart() const { return m_hideOnStart; }
     bool shareBattery() const { return m_settings->value("battery/shareWithBlueZ", false).toBool(); }
@@ -977,6 +985,7 @@ signals:
     void earDetectionBehaviorChanged(int behavior);
     void crossDeviceEnabledChanged(bool enabled);
     void notificationsEnabledChanged(bool enabled);
+    void trayUsesThemeColorChanged(bool enabled);
     void retryAttemptsChanged(int attempts);
     void oneBudANCModeChanged(bool enabled);
     void phoneMacStatusChanged();

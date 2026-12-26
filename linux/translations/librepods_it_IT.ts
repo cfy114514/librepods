@@ -88,6 +88,10 @@
         <translation>Abilita notifiche di sistema</translation>
     </message>
     <message>
+        <source>Use theme color for tray battery</source>
+        <translation>Colore del tema per la batteria nel vassoio</translation>
+    </message>
+    <message>
         <source>One Bud ANC Mode</source>
         <translation>Modalità ANC singolo auricolare</translation>
     </message>

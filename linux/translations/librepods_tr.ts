@@ -88,6 +88,10 @@
         <translation>Sistem Bildirimlerini Etkinleştir</translation>
     </message>
     <message>
+        <source>Use theme color for tray battery</source>
+        <translation>Pil simgesinde tema rengini kullan</translation>
+    </message>
+    <message>
         <source>One Bud ANC Mode</source>
         <translation>Tek Kulaklık ANC Modu</translation>
     </message>

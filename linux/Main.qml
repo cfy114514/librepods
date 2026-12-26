@@ -263,7 +263,13 @@ ApplicationWindow {
                     Switch {
                         text: qsTr("Enable System Notifications")
                         checked: airPodsTrayApp.notificationsEnabled
-                        onCheckedChanged: airPodsTrayApp.notificationsEnabled = checked
+                        onToggled: airPodsTrayApp.notificationsEnabled = checked
+                    }
+
+                    Switch {
+                        text: qsTr("Use theme color for tray battery")
+                        checked: airPodsTrayApp.trayUsesThemeColor
+                        onToggled: airPodsTrayApp.trayUsesThemeColor = checked
                     }
 
                     Switch {
