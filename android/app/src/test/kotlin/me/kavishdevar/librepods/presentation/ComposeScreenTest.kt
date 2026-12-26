@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
@@ -19,6 +21,7 @@ import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.robolectric.Robolectric
 import org.robolectric.android.controller.ActivityController
@@ -63,4 +66,27 @@ internal fun SemanticsNodeInteraction.saveSnapshot(name: String) {
     } finally {
         bitmap.recycle()
     }
+}
+
+/** Use on a single text node with a solid background, including its surrounding whitespace.
+ * A semantics text match alone cannot catch black text drawn on a nearly black surface. */
+internal fun SemanticsNodeInteraction.assertReadableText(label: String = "Text") {
+    val pixels = captureToImage().toPixelMap()
+    val counts = IntArray(256)
+    for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+        val bin = (pixels[x, y].luminance() * 255).toInt().coerceIn(counts.indices)
+        counts[bin]++
+    }
+    // Ignore single-pixel outliers and sample both the dark and light ends of the text image.
+    fun end(indices: IntProgression): Double {
+        var count = 0
+        val minimum = (pixels.width * pixels.height / 200).coerceAtLeast(1)
+        for (bin in indices) {
+            count += counts[bin]
+            if (count >= minimum) return bin / 255.0
+        }
+        error("No pixels in text capture")
+    }
+    val contrast = (end(counts.indices.reversed()) + 0.05) / (end(counts.indices) + 0.05)
+    assertTrue("$label rendered contrast $contrast", contrast >= 4.5)
 }

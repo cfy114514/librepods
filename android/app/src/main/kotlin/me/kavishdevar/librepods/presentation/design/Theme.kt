@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.presentation.design
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -66,12 +67,13 @@ private val DefaultDarkColorScheme = darkColorScheme(
     onSurface = Color(0xFFFFFFFF),
     surfaceDim = Color(0x40888888),
     primary = Color(0xFF0091FF),
-    onPrimary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF001E38),
     primaryContainer = Color(0xFF003258),
     onPrimaryContainer = Color(0xFFB3D9FF),
     secondaryContainer = Color(0xFF366AA8),
     onSecondaryContainer = Color(0xFFF2F0E8),
     tertiary = Color(0xFFEA7B00),
+    onTertiary = Color(0xFF321500),
     scrim = Color(0x8C000000),
     surfaceContainerLow = Color(0xFF2C2C2E),
     surfaceContainerHigh = Color(0xFF1C1C1E),
@@ -84,13 +86,14 @@ private val DefaultLightColorScheme = lightColorScheme(
     surfaceContainer = Color(0xFFF2F2F7),
     onSurface = Color(0xFF000000),
     surfaceDim = Color(0x40D9D9D9),
-    primary = Color(0xFF0088FF),
+    primary = Color(0xFF0066CC),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFB3D9FF),
     onPrimaryContainer = Color(0xFF003258),
     secondaryContainer = Color(0xFF6BC0FF),
     onSecondaryContainer = Color(0xFF183B56),
-    tertiary = Color(0xFFEA7B00),
+    tertiary = Color(0xFFA94E00),
+    onTertiary = Color.White,
     scrim = Color(0xD9F2F2F7),
     surfaceContainerLow = Color(0xFFE7E7E7),
     surfaceContainerHigh = Color(0xFFFFFFFF),
@@ -177,6 +180,9 @@ fun LibrePodsTheme(
             }
 
             CompositionLocalProvider(
+                // Custom lists and overlays can draw directly on the theme surface without
+                // a Material Surface ancestor. Supply a readable default for Text and Icon.
+                LocalContentColor provides colorScheme.onSurface,
                 LocalHazeBlurStyle provides if (effectsEnabled) hazeBlurStyle
                     else hazeBlurStyle.then { blurEnabled(false) },
             ) {
