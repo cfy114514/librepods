@@ -11,8 +11,18 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,6 +39,38 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [33, 37], qualifiers = "w360dp-h720dp-xhdpi")
 class StyledListStateTest : ComposeScreenTest() {
     private var registry = SaveableStateRegistry(null) { true }
+
+    @Test fun materialRowsOnlyOfferActionsAndSelectionWhenTheyExist() {
+        var opened = 0
+        var chosen by mutableStateOf(false)
+        render(DesignSystem.Material) {
+            Column {
+                StyledListItem(contentText = "About this device")
+                StyledListItem(contentText = "Open", onClick = { opened++ })
+                StyledListItem(contentText = "Busy", onClick = { fail("Disabled") }, enabled = false)
+                StyledListItemContent(
+                    content = { Text("Option") }, index = 0, count = 1,
+                    selected = chosen, onClick = { chosen = true }
+                )
+            }
+        }
+        val noSelection = SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected)
+        compose.onNodeWithText("About this device").assertHasNoClickAction().assertIsEnabled().assert(noSelection)
+        compose.onNodeWithText("Busy").assertIsNotEnabled().assert(noSelection)
+        compose.onNodeWithText("Open").assert(noSelection).performClick()
+        assertEquals(1, opened)
+        compose.onNodeWithText("Option").assertIsNotSelected().performClick().assertIsSelected()
+    }
+
+    @Test fun materialSliderExposesARangeWithoutAnInertClickTarget() {
+        render(DesignSystem.Material) {
+            StyledSlider(value = .5f, onValueChange = {}, valueRange = 0f..1f, description = "Balance")
+        }
+        compose.onNodeWithText("Balance").assertIsDisplayed()
+        compose.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertCountEquals(1)
+    }
 
     @Test fun nonScrollingSectionsDoNotContributeScrollOffsetsToSavedActivityState() {
         render {

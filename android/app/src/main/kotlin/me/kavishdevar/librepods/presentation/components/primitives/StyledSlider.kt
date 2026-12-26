@@ -292,7 +292,6 @@ fun StyledSlider(
                         selectedShape = RoundedCornerShape(24.dp),
                         hoveredShape = RoundedCornerShape(24.dp),
                     ),
-                    onClick = {},
                     enabled = enabled,
                     modifier = Modifier.heightIn(min = 58.dp),
                     content = {

@@ -901,48 +901,47 @@ internal fun StyledListItemContent(
 
                 else -> RoundedCornerShape(8.dp)
             }
+            val shapes = ListItemDefaults.shapes().copy(
+                shape = defaultShape,
+                pressedShape = RoundedCornerShape(24.dp),
+                selectedShape = RoundedCornerShape(24.dp),
+                hoveredShape = RoundedCornerShape(24.dp),
+            )
+            val item = modifier.heightIn(min = 64.dp)
+            val trailing: (@Composable () -> Unit)? = when {
+                trailingContent != null -> trailingContent
+                onClick == null || selected == false -> null
+                selected == true -> ({ Icon(LocalIcons.current.Check, null, Modifier.size(24.dp)) })
+                else -> ({
+                    val inset = supportingContent != null && orientation == StyledListItemOrientation.Horizontal
+                    Icon(LocalIcons.current.ChevronRight, null, Modifier.size(24.dp).padding(start = if (inset) 6.dp else 0.dp))
+                })
+            }
             Column {
-                SegmentedListItem(
-                    modifier = modifier.heightIn(min = 64.dp),
-                    shapes = ListItemDefaults.shapes().copy(
-                        shape = defaultShape,
-                        pressedShape = RoundedCornerShape(24.dp),
-                        selectedShape = RoundedCornerShape(24.dp),
-                        hoveredShape = RoundedCornerShape(24.dp),
-                    ),
-                    onClick = onClick?.let { materialClick(it, enabled) } ?: {},
-                    leadingContent = leadingContent,
-                    trailingContent = {
-                        if (trailingContent == null) {
-                            if (onClick != null) {
-                                if (selected == true) {
-                                    Icon(
-                                        imageVector = LocalIcons.current.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(24.dp),
-                                    )
-                                } else if (selected == null) {
-                                    Icon(
-                                        imageVector = LocalIcons.current.ChevronRight,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .padding(start = if (supportingContent != null && orientation == StyledListItemOrientation.Horizontal) 6.dp else 0.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            trailingContent()
-                        }
-                    },
-                    supportingContent = supportingContent,
-                    content = content,
-                    verticalAlignment = Alignment.CenterVertically,
-                    colors = colors,
-                    enabled = onClick != null && enabled,
-                    selected = selected ?: false,
-                )
+                // Each overload exposes a different accessibility role. A placeholder
+                // onClick or selected=false would turn ordinary rows into radio buttons.
+                when {
+                    onClick == null -> SegmentedListItem(
+                        shapes = shapes, modifier = item, enabled = enabled, colors = colors,
+                        leadingContent = leadingContent, trailingContent = trailing,
+                        supportingContent = supportingContent, content = content,
+                        verticalAlignment = Alignment.CenterVertically
+                    )
+                    selected == null -> SegmentedListItem(
+                        onClick = materialClick(onClick, enabled),
+                        shapes = shapes, modifier = item, enabled = enabled, colors = colors,
+                        leadingContent = leadingContent, trailingContent = trailing,
+                        supportingContent = supportingContent, content = content,
+                        verticalAlignment = Alignment.CenterVertically
+                    )
+                    else -> SegmentedListItem(
+                        selected = selected, onClick = materialClick(onClick, enabled),
+                        shapes = shapes, modifier = item, enabled = enabled, colors = colors,
+                        leadingContent = leadingContent, trailingContent = trailing,
+                        supportingContent = supportingContent, content = content,
+                        verticalAlignment = Alignment.CenterVertically
+                    )
+                }
                 if (index+1 != count) {
                     Spacer(modifier = Modifier.height(2.dp))
                 }
