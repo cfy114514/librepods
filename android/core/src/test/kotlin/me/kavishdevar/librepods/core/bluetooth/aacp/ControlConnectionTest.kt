@@ -1,19 +1,75 @@
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
-import java.io.IOException
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class ControlConnectionTest {
+    @Test fun simultaneousRequestsDoNotQueueAnotherOpenAfterFailure() = runBlocking {
+        val attempts = ControlAttempts()
+        val release = CompletableDeferred<Unit>()
+        var opens = 0
+        val jobs = List(512) {
+            async(start = CoroutineStart.UNDISPATCHED) {
+                attempts.open(7) {
+                    opens++
+                    release.await()
+                    false
+                }
+            }
+        }
+        release.complete(Unit)
+        for (job in jobs) assertFalse(job.await())
+        assertEquals(1, opens)
+        assertTrue(attempts.open(7) { true })
+    }
+
+    @Test fun newGenerationWaitsForTeardownButCancelledAndDuplicateWaitersDoNotOwnIt() = runBlocking {
+        val attempts = ControlAttempts()
+        val closed = CompletableDeferred<Unit>()
+        val events = mutableListOf<Int>()
+        val old = async(start = CoroutineStart.UNDISPATCHED) {
+            attempts.open(1) {
+                events += 1
+                closed.await()
+                events += 2
+                false
+            }
+        }
+        fun reconnect() = async(start = CoroutineStart.UNDISPATCHED) {
+            attempts.open(2) { events += 3; true }
+        }
+        reconnect().cancelAndJoin()
+        val next = reconnect()
+        val duplicate = reconnect()
+        assertEquals(listOf(1), events)
+        closed.complete(Unit)
+        assertFalse(old.await())
+        assertTrue(next.await())
+        assertFalse(duplicate.await())
+        assertEquals(listOf(1, 2, 3), events)
+    }
+
+    @Test fun cancellationReleasesTheSocketClaim() = runBlocking {
+        val attempts = ControlAttempts()
+        val opening = launch(start = CoroutineStart.UNDISPATCHED) {
+            attempts.open(10) { CompletableDeferred<Boolean>().await() }
+        }
+        opening.cancelAndJoin()
+        assertTrue(attempts.open(10) { true })
+    }
+
     @Test fun openedSocketStaysWithCaller() = runBlocking {
         val closed = AtomicInteger()
         assertTrue(connectWithin(abort = { closed.incrementAndGet() }) { true })

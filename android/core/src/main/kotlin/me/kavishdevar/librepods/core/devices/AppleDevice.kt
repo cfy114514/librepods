@@ -1,8 +1,5 @@
 package me.kavishdevar.librepods.core.devices
 
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -17,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlAttempts
+import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
@@ -113,14 +112,14 @@ class AppleDevice(
 
     }
 
-    private val connectionAttempt = Mutex()
+    private val connectionAttempt = ControlAttempts()
 
-    override suspend fun connect(expected: Long): Boolean = connectionAttempt.withLock {
-        if (aacp.sessionId != expected) return false
+    override suspend fun connect(expected: Long): Boolean = connectionAttempt.open(expected) {
+        if (aacp.sessionId != expected) return@open false
         val before = connectionState.value
-        if (before == ConnectionState.CONNECTED) return true
+        if (before == ConnectionState.CONNECTED) return@open true
         if (before == ConnectionState.CONNECTING || before == ConnectionState.DISCONNECTING ||
-            !_connectionState.compareAndSet(before, ConnectionState.CONNECTING)) return false
+            !_connectionState.compareAndSet(before, ConnectionState.CONNECTING)) return@open false
 
         try {
             aacp.connect(expected)
