@@ -91,6 +91,7 @@ For a desktop shortcut, you can also use the absolute path to `librepods-ctl`.
 
 ## Qt desktop settings
 
+- **Auto-Start on Login** creates an entry in your own desktop session only when you enable it. A Nix package with `.librepods-wrapped` and an executable `librepods` launcher in the same directory uses the launcher so Qt can find its modules. If you enabled this option in an earlier release, switch it off and back on to recreate the entry. Existing settings are left alone on startup.
 - **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
 - **Use theme color for tray battery** follows the desktop text color and uses a contrasting green for charging when the palette permits. Leave it off for white numbers on a dark panel. The bolt follows the percentage shown, usually the lower earbud. If both earbuds show the same level, both must be charging. The case is shown only when no earbud or headset reading is available.
 - **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.

@@ -238,7 +238,7 @@ ApplicationWindow {
                     Switch {
                         text: qsTr("Auto-Start on Login")
                         checked: airPodsTrayApp.autoStartManager.autoStartEnabled
-                        onCheckedChanged: airPodsTrayApp.autoStartManager.autoStartEnabled = checked
+                        onToggled: airPodsTrayApp.autoStartManager.autoStartEnabled = checked
                     }
 
                     Switch {

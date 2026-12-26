@@ -128,6 +128,11 @@ install(FILES ${QM_FILES}
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(autostart-test tests/autostart_test.cpp autostartmanager.hpp)
+    target_include_directories(autostart-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(autostart-test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME autostart COMMAND autostart-test)
+
     add_executable(translations-test tests/translations_test.cpp)
     target_include_directories(translations-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(translations-test PRIVATE Qt6::Core Qt6::Test)
