@@ -2,6 +2,8 @@ package me.kavishdevar.librepods.presentation
 
 import android.bluetooth.BluetoothManager
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -27,12 +29,13 @@ abstract class AccessoryScreenTest : ComposeScreenTest() {
         model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3,
         connection: ConnectionState = ConnectionState.CONNECTED,
         state: AppleState = AppleState(),
-        slot: Int = peers.size
+        slot: Int = peers.size,
+        startupDispatcher: CoroutineDispatcher = Dispatchers.IO
     ): AppleDevice {
         val context = RuntimeEnvironment.getApplication()
         val adapter = context.getSystemService(BluetoothManager::class.java).adapter
         val address = "02:00:00:00:00:" + slot.toString(16).uppercase().padStart(2, '0')
-        return AppleDevice(context, adapter, adapter.getRemoteDevice(address), connection).also {
+        return AppleDevice(context, adapter, adapter.getRemoteDevice(address), connection, startupDispatcher).also {
             peers.add(it)
             it.loadInitialState(
                 state, AppleSettings(showBatteryHistory = false),

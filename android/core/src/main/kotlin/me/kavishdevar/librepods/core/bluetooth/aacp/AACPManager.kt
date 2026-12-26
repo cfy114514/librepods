@@ -41,6 +41,7 @@ import android.bluetooth.BluetoothSocket
 import android.os.ParcelUuid
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,7 +88,10 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class AACPManager(private val device: AppleDevice) {
+class AACPManager(
+    private val device: AppleDevice,
+    private val startupDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
     private val TAG = "AACPManager"
     private val diagnostics = ControlDiagnostics()
     val packetTrace = diagnostics.packets
@@ -142,6 +146,7 @@ class AACPManager(private val device: AppleDevice) {
     val batterySessions = session.snapshots
     val sceneResults = session.results
     private val lifecycleLock = Any()
+    private val startup = StartupProfile()
     private val writeLock = Any()
     @Volatile private var uiWrites: SessionWrites? = null
 
@@ -197,18 +202,40 @@ class AACPManager(private val device: AppleDevice) {
         true
     }
 
-    private suspend fun sendDelayedInitPackets(owner: BluetoothSocket) {
-        val steps = listOf<() -> Unit>(
+    private suspend fun sendDelayedInitPackets(owner: BluetoothSocket, retry: Boolean): Boolean {
+        val steps = listOf<() -> Boolean>(
             { connectService4(owner) }, { sendSourceFeatureCapabilities(owner) },
-            { sendNotificationRequest(owner) }, { sendCountryCode(owner) },
+            {
+                val sent = sendNotificationRequest(owner)
+                if (sent && retry) synchronized(lifecycleLock) {
+                    if (socket === owner) startup.retrySubscribed()
+                }
+                sent
+            },
+            { sendCountryCode(owner) },
             { sendRequestMagicKeys(owner, (MagicKeyType.IRK.value + MagicKeyType.ENC_KEY.value).toByte()) }
         )
+        var complete = true
         for ((index, step) in steps.withIndex()) {
             if (index > 0) delay(200.milliseconds)
             synchronized(writeLock) {
-                if (socket !== owner || !owner.isConnected) return
-                step()
+                if (socket !== owner || !owner.isConnected) return false
+                if (!step()) complete = false
             }
+        }
+        return complete
+    }
+
+    private suspend fun initialize(owner: BluetoothSocket) {
+        val first = sendDelayedInitPackets(owner, retry = false)
+        delay(3.seconds)
+        synchronized(lifecycleLock) {
+            if (socket !== owner || !owner.isConnected || !startup.needsRetry(first)) return
+        }
+        val second = sendDelayedInitPackets(owner, retry = true)
+        delay(3.seconds)
+        synchronized(lifecycleLock) {
+            if (socket === owner && owner.isConnected) startup.finishRetry(second)
         }
     }
 
@@ -241,6 +268,7 @@ class AACPManager(private val device: AppleDevice) {
             }
             sessionId = nextControlSession()
             session.open()
+            startup.begin()
             ticket = health.selection()?.let(health::controlOpened)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             connectionScope = scope
@@ -260,11 +288,7 @@ class AACPManager(private val device: AppleDevice) {
             device.connected()
             scope
         }
-        scope.launch {
-            sendDelayedInitPackets(owner)
-            delay(3.seconds)
-            sendDelayedInitPackets(owner)
-        }
+        scope.launch(startupDispatcher) { initialize(owner) }
         scope.launch {
             val buffer = ByteArray(1024)
             try {
@@ -276,6 +300,7 @@ class AACPManager(private val device: AppleDevice) {
                         try {
                             processPacket(buffer.copyOf(count))
                         } catch (e: Exception) {
+                            startup.collecting?.invalid()
                             Log.w(TAG, "Invalid incoming packet (${e.javaClass.simpleName})")
                         }
                     }
@@ -340,8 +365,14 @@ class AACPManager(private val device: AppleDevice) {
     }
 
     private fun processPacket(packet: ByteArray) {
-        if (!isControlMessage(packet)) return
+        val reports = startup.collecting
+        if (!isControlMessage(packet)) {
+            // Service connection acknowledgements have a separate header.
+            if (packet.size < 6 || packet[0] == AACPPacketType.MESSAGE.value) reports?.invalid()
+            return
+        }
         val opcode = packet[4]
+        reports?.opcodes?.add(opcode)
         val message = MessageOpcode.fromByte(opcode)
         when (message) {
             MessageOpcode.BATTERY_INFO, MessageOpcode.CONTROL_COMMAND,
@@ -356,11 +387,14 @@ class AACPManager(private val device: AppleDevice) {
             }
             MessageOpcode.CAPABILITIES -> {
                 val capabilities = parseCapabilitiesResponse(packet)
+                if (capabilities.isEmpty()) reports?.invalid()
+                reports?.let { window -> capabilities.mapTo(window.capabilities) { it.capability } }
                 device.updateState { it.copy(capabilities = capabilities) }
             }
 
             MessageOpcode.BATTERY_INFO -> {
                 val batteryPacket = BatteryInfoPacket.parse(packet).also(::acknowledge)
+                reports?.battery(batteryPacket)
                 session.record(batteryPacket.batteries, complete = batteryPacket.isCompleteReport)
                 val cache = device.settings.value.cacheDisconnectedComponentBattery
                 device.updateState { state ->
@@ -371,6 +405,7 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.CONTROL_COMMAND -> {
                 val controlCommandPacket = ControlCommandPacket.parse(packet).also(::acknowledge)
                 val controlCommand = controlCommandPacket.controlCommand
+                reports?.commands?.add(controlCommand.identifier)
                 controlCommand.value.firstOrNull()?.let { session.report(controlCommand.identifier, it) }
 
                 device.updateState {
@@ -390,7 +425,10 @@ class AACPManager(private val device: AppleDevice) {
             }
 
             MessageOpcode.CONVERSATION_AWARENESS -> {
-                if (packet.size < 10) return
+                if (packet.size < 10) {
+                    reports?.invalid()
+                    return
+                }
                 device.updateState { it.copy(conversationAwarenessState = packet[9].toInt()) }
             }
 
@@ -463,7 +501,10 @@ class AACPManager(private val device: AppleDevice) {
             }
 
             MessageOpcode.SMART_ROUTING_RESPONSE -> {
-                val reply = RoutingReply.parse(packet) ?: return
+                val reply = RoutingReply.parse(packet) ?: run {
+                    reports?.invalid()
+                    return
+                }
                 device.updateState { it.copy(connectedDevices = reply.updateLabels(it.connectedDevices)) }
                 if (reply.release) connectionScope?.launch {
                     device.emitEvent(AppleEvent.OwnershipToFalseRequest(reply.sender.value, reply.reverse))
@@ -475,6 +516,7 @@ class AACPManager(private val device: AppleDevice) {
 
             MessageOpcode.HEADPHONE_ACCOMMODATION -> {
                 if (packet.size != 140) {
+                    reports?.invalid()
                     Log.w(
                         TAG,
                         "Received HEADPHONE_ACCOMMODATION packet of unexpected size: ${packet.size}, expected 140"
@@ -482,6 +524,7 @@ class AACPManager(private val device: AppleDevice) {
                     return
                 }
                 if (packet[6] != 0x84.toByte()) {
+                    reports?.invalid()
                     Log.w(
                         TAG,
                         "Received HEADPHONE_ACCOMMODATION packet with unexpected identifier: ${packet[6].toHexString()}, expected 0x84"
@@ -512,6 +555,7 @@ class AACPManager(private val device: AppleDevice) {
             MessageOpcode.INFORMATION -> {
                 val informationPacket = InformationPacket.parse(packet).also(::acknowledge)
 
+                reports?.identify(informationPacket.metadata)
                 device.updateMetadata(informationPacket::applyTo)
             }
 
@@ -523,6 +567,7 @@ class AACPManager(private val device: AppleDevice) {
 
                     device.updateState { it.copy(customEq = customEq) }
                 } catch (e: Exception) {
+                    reports?.invalid()
                     Log.e(TAG, "Failed to parse custom EQ packet", e)
                 }
             }
@@ -533,6 +578,7 @@ class AACPManager(private val device: AppleDevice) {
                         recordings.frame(frame)
                     }
                 } catch (e: Exception) {
+                    reports?.invalid()
                     Log.e(TAG, "Failed to parse microphoneState packet", e)
                 }
             }
@@ -818,7 +864,7 @@ class AACPManager(private val device: AppleDevice) {
         }
     }
 
-    private fun sendCountryCode(owner: BluetoothSocket) {
+    private fun sendCountryCode(owner: BluetoothSocket): Boolean {
         val payload = byteArrayOf(
             0x00, 0xFF.toByte(),
             0xFF.toByte(), 0xFF.toByte(),
@@ -831,7 +877,7 @@ class AACPManager(private val device: AppleDevice) {
             payload = payload
         )
 
-        sendPacket(packet, owner)
+        return sendPacket(packet, owner)
     }
 
     internal fun disconnect(expected: Long? = null, expectedLink: Long? = null): Boolean = synchronized(lifecycleLock) {
@@ -855,6 +901,7 @@ class AACPManager(private val device: AppleDevice) {
         ticket?.let(health::controlClosed)
         ticket = null
         session.close()
+        startup.close()
         diagnostics.clear()
         recordings.disconnected()
         try {

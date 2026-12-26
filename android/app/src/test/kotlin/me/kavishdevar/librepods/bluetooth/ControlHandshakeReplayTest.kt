@@ -1,0 +1,130 @@
+package me.kavishdevar.librepods.bluetooth
+
+import android.app.Application
+import android.bluetooth.BluetoothSocket
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.withTimeout
+import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatteryStatus
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.presentation.AccessoryScreenTest
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.LinkedBlockingQueue
+
+@RunWith(ControlsTestRunner::class)
+@Config(sdk = [33, 37], application = Application::class, shadows = [ControlHandshakeReplayTest.Link::class])
+class ControlHandshakeReplayTest : AccessoryScreenTest() {
+    @Implements(BluetoothSocket::class)
+    class Link {
+        companion object {
+            lateinit var clock: TestCoroutineScheduler
+            val requests = mutableListOf<Pair<Long, Int>>()
+            var partial = false
+        }
+
+        private var passes = 0
+        @Volatile private var open = false
+        private val frames = LinkedBlockingQueue<ByteArray>()
+        private val source = object : InputStream() {
+            override fun read(): Int = error("Expected a packet read")
+            override fun read(bytes: ByteArray, offset: Int, count: Int): Int {
+                val frame = frames.take()
+                if (frame.isEmpty()) return -1
+                frame.copyInto(bytes, offset)
+                return frame.size
+            }
+        }
+        private val sink = object : OutputStream() {
+            override fun write(b: Int) = error("Expected a packet write")
+            override fun write(bytes: ByteArray, offset: Int, count: Int) {
+                val opcode = bytes[offset + 4].toInt()
+                requests.add(clock.currentTime to opcode)
+                if (opcode == 0x29) {
+                    passes++
+                    val info = listOf("Buds", "A3063", "Apple Inc.", "PAIR", "1", "2", "H", "U", "L", "R", "9A348")
+                    frames.add(byteArrayOf(4, 0, 4, 0, 29, 0) + info.joinToString("\u0000").encodeToByteArray())
+                    frames.add(byteArrayOf(4, 0, 4, 0, 9, 0, 1, 2))
+                    if (partial) frames.add(byteArrayOf(4, 0, 4, 0, 4, 0, 3))
+                    frames.add(byteArrayOf(
+                        4, 0, 4, 0, 4, 0, 3, 4, 1, (72 - passes).toByte(), 2, 1, 2, 1, 65, 2, 1, 8, 1, 59, 2, 1
+                    ))
+                }
+            }
+        }
+        @Implementation fun connect() { open = true }
+        @Implementation fun isConnected(): Boolean = open
+        @Implementation fun getInputStream(): InputStream = source
+        @Implementation fun getOutputStream(): OutputStream = sink
+        @Implementation fun close() {
+            open = false
+            frames.offer(byteArrayOf())
+        }
+    }
+
+    @Test fun learnTwiceSkipOnceRetryMalformed() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Replay", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val wanted = listOf(1, 0x4d, 0x0f, 0x29, 0x30)
+        val counts = mutableListOf<Int>()
+        suspend fun awaitRead(pass: Int) {
+            withTimeout(5_000) {
+                peer.state.first { state ->
+                    state.battery.size == 3 && state.battery.any {
+                        it.component == BatteryComponent.LEFT && it.level == 72 - pass &&
+                            it.status == BatteryStatus.NOT_CHARGING
+                    }
+                }
+            }
+        }
+
+        // The reader runs on real IO. Only the sender's clock advances virtually.
+        for (index in 0..3) {
+            Link.partial = index == 3
+            Link.requests.clear()
+            val start = clock.currentTime
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            clock.advanceTimeBy(801)
+            awaitRead(1)
+            clock.advanceTimeBy(3_800)
+            if (index != 2) awaitRead(2)
+            clock.advanceUntilIdle()
+            val first = wanted.mapIndexed { i, code -> start + i * 200L to code }
+            val retry = first.map { (t, code) -> t + 3_800 to code }
+            assertEquals(if (index == 2) first else first + retry, Link.requests)
+            assertEquals("9A348", peer.metadata.value.version3)
+            counts.add(Link.requests.size)
+            assertTrue(peer.linkLost(peer.aacp.linkId))
+        }
+        assertEquals(listOf(10, 10, 5, 10), counts)
+    }
+
+    @Test fun retirementStopsEveryRemainingInitializationStep() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        Link.partial = false
+        val peer = device("Replay", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        for (cutoff in listOf(0L, 1L, 199L, 201L, 401L, 601L, 801L, 3_799L, 3_801L, 4_201L)) {
+            Link.requests.clear()
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            clock.advanceTimeBy(cutoff)
+            val before = Link.requests.toList()
+            val steps = listOf(0L, 200L, 400L, 600L, 800L, 3_800L, 4_000L, 4_200L, 4_400L, 4_600L)
+            assertEquals("cutoff=$cutoff", steps.count { it < cutoff }, before.size)
+            assertTrue(peer.linkLost(peer.aacp.linkId))
+            clock.advanceUntilIdle()
+            assertEquals("cutoff=$cutoff", before, Link.requests)
+        }
+    }
+}

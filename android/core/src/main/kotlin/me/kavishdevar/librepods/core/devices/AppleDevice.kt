@@ -6,6 +6,8 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +35,8 @@ class AppleDevice(
     override val context: Context,
     override val bluetoothAdapter: BluetoothAdapter,
     override val bluetoothDevice: BluetoothDevice,
-    currentState: ConnectionState
+    currentState: ConnectionState,
+    startupDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : Device<AppleState, AppleSettings, AppleMetadata> {
     override val macAddress = MacAddress(bluetoothDevice.address)
     private val _state = MutableStateFlow(AppleState())
@@ -94,7 +97,7 @@ class AppleDevice(
         _events.emit(event)
     }
 
-    val aacp = AACPManager(this)
+    val aacp = AACPManager(this, startupDispatcher)
     val att = ATTManager(this)
 
 
