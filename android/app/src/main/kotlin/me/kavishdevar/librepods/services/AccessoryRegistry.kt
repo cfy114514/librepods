@@ -14,6 +14,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 
+/** Service discovery can complete the first attachment but is never a new audio connection. */
+internal enum class AccessoryDiscovery(val attached: Boolean) {
+    BONDED(false), PROFILE_CONNECTED(true), SERVICES_WHILE_ATTACHED(true)
+}
+
 /**
  * Main-thread ownership of paired devices. Loading is asynchronous. A removed pair cannot
  * finish publishing from an old Room read, even when immediately paired again.
@@ -44,16 +49,16 @@ internal class AccessoryRegistry<T : Any>(
         _readFailed.value = tracked.values.any { it.phase == Phase.FAILED }
     }
 
-    @MainThread fun discover(address: MacAddress, connected: Boolean, create: () -> T?) {
+    @MainThread fun discover(address: MacAddress, event: AccessoryDiscovery, create: () -> T?) {
         val previous = tracked[address]
         if (previous != null) {
-            if (connected) {
+            if (event == AccessoryDiscovery.PROFILE_CONNECTED) {
                 if (previous.phase == Phase.READY) connect(previous.device)
                 else previous.connectWhenReady = true
             }
             return
         }
-        val entry = Entry(create() ?: return, connected)
+        val entry = Entry(create() ?: return, event.attached)
         tracked[address] = entry
         load(address, entry)
     }

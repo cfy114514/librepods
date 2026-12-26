@@ -83,4 +83,16 @@ class AccessoryServicesTest {
         assertFalse(check(right))
         assertEquals(listOf(left, left, right, left, right), requests)
     }
+
+    @Test fun lateUuidCannotResurrectADetachedPairOrBlockFreshDiscovery() {
+        assertFalse(check())
+        val report = Intent(BluetoothDevice.ACTION_UUID)
+            .putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(aacp))
+        assertFalse(check(attached = false, result = report, cached = arrayOf(aacp)))
+        // Initial inventory of bonded devices still accepts valid cached services.
+        assertTrue(check(right, attached = false, cached = arrayOf(aacp)))
+        assertFalse(check())
+        assertTrue(check(result = report))
+        assertEquals(listOf(left, left), requests)
+    }
 }

@@ -45,8 +45,8 @@ class AccessoryRegistryTest {
     }
 
     @Test fun connectArrivingDuringLoadWaitsUntilAfterPublish() {
-        registry.discover(address, false) { "A" }
-        registry.discover(address, true) { error("duplicate creation") }
+        registry.discover(address, AccessoryDiscovery.BONDED) { "A" }
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { error("duplicate creation") }
         scope.runCurrent()
         assertTrue(registry.loading.value)
         assertEquals(listOf("load A"), events)
@@ -56,24 +56,51 @@ class AccessoryRegistryTest {
         assertFalse(registry.loading.value)
     }
 
-    @Test fun disconnectAndAdapterOffRetractEarlyConnections() {
-        registry.discover(address, true) { "A" }
+    @Test fun delayedServicesCanCompleteInitialDiscoveryButCannotReopenAKnownPair() {
+        // A2DP connected before there was a usable UUID cache.
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { null }
+        registry.discover(address, AccessoryDiscovery.SERVICES_WHILE_ATTACHED) { "A" }
+        available.complete(Unit)
+        scope.runCurrent()
+        repeat(100) {
+            registry.discover(address, AccessoryDiscovery.SERVICES_WHILE_ATTACHED) { error("duplicate") }
+        }
+        assertEquals(listOf("load A", "publish A", "connect A"), events)
         registry.disconnected(address)
-        registry.discover(other, true) { "B" }
+        registry.discover(address, AccessoryDiscovery.BONDED) { error("duplicate") }
+        assertEquals(1, events.count { it == "connect A" })
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { error("duplicate") }
+        assertEquals(2, events.count { it == "connect A" })
+    }
+
+    @Test fun staleServiceResultCannotRestoreCancelledRequestDuringRoomRead() {
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { "A" }
+        scope.runCurrent()
+        registry.disconnected(address)
+        registry.discover(address, AccessoryDiscovery.SERVICES_WHILE_ATTACHED) { error("duplicate") }
+        available.complete(Unit)
+        scope.runCurrent()
+        assertEquals(listOf("load A", "publish A"), events)
+    }
+
+    @Test fun disconnectAndAdapterOffRetractEarlyConnections() {
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { "A" }
+        registry.disconnected(address)
+        registry.discover(other, AccessoryDiscovery.PROFILE_CONNECTED) { "B" }
         registry.adapterOff()
         available.complete(Unit)
         scope.runCurrent()
         assertEquals(setOf("A", "B"), observed.keys)
         assertFalse(events.any { it.startsWith("connect") })
-        registry.discover(other, true) { error("already registered") }
+        registry.discover(other, AccessoryDiscovery.PROFILE_CONNECTED) { error("already registered") }
         assertEquals("connect B", events.last())
     }
 
     @Test fun repairingTheSameAddressDoesNotResurrectAnOldRead() {
-        registry.discover(address, true) { "old" }
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { "old" }
         scope.runCurrent()
         registry.remove(address)
-        registry.discover(address, false) { "new" }
+        registry.discover(address, AccessoryDiscovery.BONDED) { "new" }
         available.complete(Unit)
         scope.runCurrent()
         assertEquals(listOf("load old", "retire old", "load new", "publish new"), events)
@@ -81,7 +108,7 @@ class AccessoryRegistryTest {
 
     @Test fun aFailedReadCanRetryWithoutPublishingDefaultsOrDuplicatingTheDevice() {
         broken = true
-        registry.discover(address, true) { "A" }
+        registry.discover(address, AccessoryDiscovery.PROFILE_CONNECTED) { "A" }
         scope.runCurrent()
         assertTrue(registry.readFailed.value)
         assertTrue(observed.isEmpty())
@@ -96,8 +123,8 @@ class AccessoryRegistryTest {
     }
 
     @Test fun removingOnePairCancelsOnlyItsObservers() {
-        registry.discover(address, false) { "A" }
-        registry.discover(other, false) { "B" }
+        registry.discover(address, AccessoryDiscovery.BONDED) { "A" }
+        registry.discover(other, AccessoryDiscovery.BONDED) { "B" }
         available.complete(Unit)
         scope.runCurrent()
         registry.reconcile(setOf(other))

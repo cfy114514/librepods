@@ -42,6 +42,12 @@ internal class AudioLinks(
 
     fun attached(address: MacAddress): Boolean = states.values.any { it[address] == STATE_CONNECTED }
 
+    fun discovery(address: MacAddress, fromProfile: Boolean) = when {
+        !attached(address) -> AccessoryDiscovery.BONDED
+        fromProfile -> AccessoryDiscovery.PROFILE_CONNECTED
+        else -> AccessoryDiscovery.SERVICES_WHILE_ATTACHED
+    }
+
     private fun clear(address: MacAddress) {
         checks.remove(address)?.timer?.cancel()
     }
@@ -89,12 +95,15 @@ internal class AudioLinks(
 
     fun changed(address: MacAddress, profile: Int, status: Int) {
         val known = states[profile] ?: return
+        val absent = known[address]?.let { it == STATE_DISCONNECTED } ?: (profile in sampled)
         when (status) {
             STATE_CONNECTED, STATE_CONNECTING, STATE_DISCONNECTING -> known[address] = status
             STATE_DISCONNECTED -> if (profile in sampled) known.remove(address) else known[address] = status
             else -> return
         }
-        clear(address)
+        // Only redundant loss broadcasts preserve the deadline. A real transition
+        // (including the first answer for an unknown profile) starts a fresh grace period.
+        if (!absent || status != STATE_DISCONNECTED) clear(address)
         if (status == STATE_DISCONNECTED) session(address)?.let { checkAfterGrace(address, it) }
     }
 

@@ -25,6 +25,9 @@ internal class AccessoryServices(private val now: () -> Long = SystemClock::elap
     ): Boolean {
         if (result != null) {
             forget(address)
+            // Android may finish SDP after another host took the pair. Do not
+            // resurrect it from the delayed result or from the same stale cache.
+            if (!attached) return false
             val reported = IntentCompat.getParcelableArrayExtra(result, BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
             if (reported?.any { it == aacp } == true) return true
         }

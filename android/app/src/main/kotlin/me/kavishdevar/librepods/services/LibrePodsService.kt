@@ -538,12 +538,13 @@ class LibrePodsService: Service() {
 
     private val accessoryServices = AccessoryServices()
 
-    private fun discover(bluetoothDevice: BluetoothDevice, connected: Boolean, result: Intent? = null) {
+    private fun discover(bluetoothDevice: BluetoothDevice, fromProfile: Boolean = false, result: Intent? = null) {
         if (bluetoothDevice.bondState != BluetoothDevice.BOND_BONDED) return
         val address = MacAddress(bluetoothDevice.address)
-        registry.discover(address, connected) create@{
+        val event = audioLinks.discovery(address, fromProfile)
+        registry.discover(address, event) create@{
             val supported = accessoryServices.supportsAacp(
-                address, connected, result, cached = { bluetoothDevice.uuids }, fetch = bluetoothDevice::fetchUuidsWithSdp
+                address, event.attached, result, cached = { bluetoothDevice.uuids }, fetch = bluetoothDevice::fetchUuidsWithSdp
             )
             if (!supported) return@create null
             val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return@create null
@@ -614,7 +615,7 @@ class LibrePodsService: Service() {
 
     private fun discoverFromAudio(pair: BluetoothDevice) {
         try {
-            if (hasBluetoothAccess()) discover(pair, connected = true)
+            if (hasBluetoothAccess()) discover(pair, fromProfile = true)
         } catch (_: SecurityException) {
             stopSelf()
         } catch (_: RuntimeException) {
@@ -631,7 +632,7 @@ class LibrePodsService: Service() {
         audioLinks.start(this, adapter, ::discoverFromAudio)
         for (pair in bonded) {
             try {
-                discover(pair, connected = false)
+                discover(pair)
             } catch (_: SecurityException) {
                 return
             } catch (e: RuntimeException) {
@@ -709,20 +710,17 @@ class LibrePodsService: Service() {
                     }
                     BluetoothDevice.ACTION_ACL_CONNECTED -> {
                         // A profile connection is authoritative. A bare ACL can just be an SDP query.
-                        discover(bluetoothDevice, audioLinks.attached(MacAddress(bluetoothDevice.address)))
+                        discover(bluetoothDevice)
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                         if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO) !=
                             BluetoothDevice.TRANSPORT_LE) onDeviceDisconnected(MacAddress(bluetoothDevice.address))
                     }
-                    BluetoothDevice.ACTION_UUID -> {
-                        val address = MacAddress(bluetoothDevice.address)
-                        discover(bluetoothDevice, audioLinks.attached(address), intent)
-                    }
+                    BluetoothDevice.ACTION_UUID -> discover(bluetoothDevice, result = intent)
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val mac = MacAddress(bluetoothDevice.address)
                         when (bluetoothDevice.bondState) {
-                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice, audioLinks.attached(mac))
+                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice)
                             BluetoothDevice.BOND_NONE -> {
                                 serviceCoroutineScope.launch {
                                     runTimerTask { (application as LibrePodsApplication).sleepTimers.cancel(mac) }

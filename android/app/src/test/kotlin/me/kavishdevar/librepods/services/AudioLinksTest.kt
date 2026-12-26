@@ -23,6 +23,23 @@ class AudioLinksTest {
     private val released = mutableListOf<Pair<MacAddress, Long>>()
     private val links = AudioLinks(scope, active::get) { address, id -> released += address to id }
 
+    @Test fun delayedServiceReportsNeedAudioOnThisExactPair() {
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, listOf(b))
+        assertEquals(AccessoryDiscovery.PROFILE_CONNECTED, links.discovery(a, fromProfile = true))
+        assertEquals(AccessoryDiscovery.SERVICES_WHILE_ATTACHED, links.discovery(a, fromProfile = false))
+        links.forget(a)
+        assertEquals(AccessoryDiscovery.BONDED, links.discovery(a, fromProfile = false))
+        assertEquals(AccessoryDiscovery.BONDED, links.discovery(a, fromProfile = true))
+        assertEquals(AccessoryDiscovery.SERVICES_WHILE_ATTACHED, links.discovery(b, fromProfile = false))
+        links.changed(a, A2DP, STATE_CONNECTING)
+        assertEquals(AccessoryDiscovery.BONDED, links.discovery(a, fromProfile = false))
+        links.changed(a, HEADSET, STATE_CONNECTED)
+        assertEquals(AccessoryDiscovery.SERVICES_WHILE_ATTACHED, links.discovery(a, fromProfile = false))
+        links.reset()
+        assertEquals(AccessoryDiscovery.BONDED, links.discovery(b, fromProfile = false))
+    }
+
     @After fun cleanup() = scope.cancel()
 
     private fun waitFor(ms: Long = 3_000) {
@@ -66,12 +83,52 @@ class AudioLinksTest {
         assertTrue(released.isEmpty())
     }
 
+    @Test fun duplicateProfileLossCannotPostponeReleaseIndefinitely() {
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, emptyList())
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        repeat(29) {
+            waitFor(100)
+            links.changed(a, if (it % 2 == 0) HEADSET else A2DP, STATE_DISCONNECTED)
+        }
+        assertTrue(released.isEmpty())
+        waitFor(100)
+        assertEquals(listOf(a to 10L), released)
+    }
+
+    @Test fun droppingTheSecondProfileGetsItsOwnFullGracePeriod() {
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, listOf(a))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        waitFor(2_999)
+        links.changed(a, HEADSET, STATE_DISCONNECTED)
+        waitFor(2_999)
+        assertTrue(released.isEmpty())
+        waitFor(1)
+        assertEquals(listOf(a to 10L), released)
+    }
+
     @Test fun missingStartupProxyIsNotProofOfDisconnection() {
         links.changed(a, A2DP, STATE_DISCONNECTED)
         waitFor()
         assertTrue(released.isEmpty())
         links.changed(a, HEADSET, STATE_DISCONNECTED)
-        waitFor()
+        waitFor(2_999)
+        assertTrue(released.isEmpty())
+        waitFor(1)
+        assertEquals(listOf(a to 10L), released)
+    }
+
+    @Test fun disconnectingIsNotTheSameAsAlreadyDisconnected() {
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, listOf(a))
+        links.changed(a, HEADSET, STATE_DISCONNECTING)
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        waitFor(2_500)
+        links.changed(a, HEADSET, STATE_DISCONNECTED)
+        waitFor(2_500)
+        assertTrue(released.isEmpty())
+        waitFor(500)
         assertEquals(listOf(a to 10L), released)
     }
 
