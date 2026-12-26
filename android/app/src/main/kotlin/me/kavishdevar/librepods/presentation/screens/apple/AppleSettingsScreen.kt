@@ -67,6 +67,8 @@ import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.format
+import me.kavishdevar.librepods.data.CallAction
+import me.kavishdevar.librepods.data.singleCallPress
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.availableListeningModes
@@ -111,7 +113,7 @@ fun AppleSettingsRoute(
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
-    navigateToCallControlScreen: (action: String) -> Unit,
+    navigateToCallControlScreen: (action: CallAction) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
     timerSummary: String?,
@@ -216,7 +218,7 @@ fun AppleSettingsScreen(
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
-    navigateToCallControlScreen: (action: String) -> Unit,
+    navigateToCallControlScreen: (action: CallAction) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToRecordingScreen: () -> Unit,
     timerSummary: String?,
@@ -477,17 +479,7 @@ fun AppleSettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
             item(key = "call_control") {
-                val bytes =
-                    state.controlStates[ControlCommandIdentifier.CALL_MANAGEMENT_CONFIG]?.take(2)?.toByteArray() ?: byteArrayOf(0x00, 0x00)
-                val flipped = try {
-                    bytes[1] == 0x02.toByte()
-                } catch (_: Exception) {
-                    false
-                }
-                CallControlSettings(
-                    flipped = flipped,
-                    navigateToCallControlScreen = navigateToCallControlScreen
-                )
+                CallControlSettings(state.singleCallPress, navigateToCallControlScreen)
             }
 
             if (metadata.model.supportsCameraRemote()) {

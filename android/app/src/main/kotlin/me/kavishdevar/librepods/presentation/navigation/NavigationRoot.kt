@@ -25,8 +25,8 @@ internal val screenBackStackSaver = Saver<NavBackStack<Screen>, SavedState>(
         try {
             decodeFromSavedState<NavBackStack<Screen>>(saved).takeIf { it.isNotEmpty() }
         } catch (_: IllegalArgumentException) {
-            // Older LongPress entries stored a localized label in place of the side enum.
-            // Return to the normal entry screen instead of guessing which ear to edit.
+            // Older long press and call pages stored localized labels. Never guess
+            // which ear or call action a legacy back stack was editing.
             null
         }
     }

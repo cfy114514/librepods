@@ -7,6 +7,7 @@ import androidx.savedstate.serialization.encodeToSavedState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.data.CallAction
 import me.kavishdevar.librepods.data.StemShortcutSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +18,10 @@ import org.robolectric.annotation.Config
 
 @Serializable
 private sealed interface LegacyScreen : NavKey {
+    @Serializable
+    @SerialName("me.kavishdevar.librepods.presentation.navigation.Screen.CallControl")
+    data class Call(val macAddress: MacAddress, val action: String) : LegacyScreen
+
     @Serializable
     @SerialName("me.kavishdevar.librepods.presentation.navigation.Screen.LongPress")
     data class LongPress(val macAddress: MacAddress, val bud: String) : LegacyScreen
@@ -41,6 +46,17 @@ class NavigationRestoreTest {
     @Test fun currentBackStackRestoresBothTheSelectedDeviceAndSide() {
         for (side in StemShortcutSide.entries) {
             val stack = NavBackStack<Screen>(Screen.DeviceList, Screen.AppleScreen(address), Screen.LongPress(address, side))
+            assertEquals(stack.toList(), screenBackStackSaver.restore(encodeToSavedState(stack))?.toList())
+        }
+    }
+
+    @Test fun localizedCallLabelsCannotTurnMuteIntoHangUpAfterALanguageChange() {
+        for (label in listOf("Mute/Unmute", "Hang Up", "静音与取消静音", "结束通话")) {
+            val legacy = NavBackStack<LegacyScreen>(LegacyScreen.Call(address, label))
+            assertNull(screenBackStackSaver.restore(encodeToSavedState(legacy)))
+        }
+        for (action in CallAction.entries) {
+            val stack = NavBackStack<Screen>(Screen.DeviceList, Screen.CallControl(address, action))
             assertEquals(stack.toList(), screenBackStackSaver.restore(encodeToSavedState(stack))?.toList())
         }
     }

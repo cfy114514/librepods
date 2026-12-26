@@ -219,4 +219,5 @@
     <string name="eq_high">Aigus</string>
     <string name="custom">Personnalisé</string>
     <string name="recommended">Recommandé</string>
+    <string name="mute_unmute_notice">Certaines applis d’appel Android ne prennent pas en charge la commande de sourdine des AirPods. Vérifiez l’état du micro dans l’appli.</string>
 </resources>

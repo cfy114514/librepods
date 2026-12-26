@@ -12,7 +12,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
-import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.StemShortcutSide
@@ -24,7 +23,7 @@ import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
 import me.kavishdevar.librepods.presentation.screens.ReleaseNotice
 import me.kavishdevar.librepods.presentation.screens.apple.AccessibilitySettingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.AppleSettingsRoute
-import me.kavishdevar.librepods.presentation.screens.apple.CallControlScreen
+import me.kavishdevar.librepods.presentation.screens.apple.CallControlRoute
 import me.kavishdevar.librepods.presentation.screens.apple.CameraControlScreen
 import me.kavishdevar.librepods.presentation.screens.apple.DebugRoute
 import me.kavishdevar.librepods.presentation.screens.apple.EqualizerRoute
@@ -413,19 +412,7 @@ private fun RenderDeviceScreen(
             )
         }
 
-        is Screen.CallControl -> {
-            CallControlScreen(
-                viewModel = model(),
-                action = screen.action,
-                navigateBack = navigateBack,
-                onCallControlValueChanged = { flipped ->
-                    device.setControlCommand(
-                        ControlCommandIdentifier.CALL_MANAGEMENT_CONFIG,
-                        if (flipped) byteArrayOf(0x00, 0x02) else byteArrayOf(0x00, 0x03)
-                    )
-                }
-            )
-        }
+        is Screen.CallControl -> CallControlRoute(model(), screen.action, navigateBack)
 
         is Screen.MicrophoneSettings -> {
             MicrophoneSettingsRoute(

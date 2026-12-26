@@ -214,4 +214,5 @@
     <string name="eq_high">Високі</string>
     <string name="custom">Власні</string>
     <string name="recommended">Рекомендовані</string>
+    <string name="mute_unmute_notice">Деякі програми для дзвінків на Android не реагують на вимкнення мікрофона через AirPods. Перевірте стан мікрофона в програмі.</string>
 </resources>

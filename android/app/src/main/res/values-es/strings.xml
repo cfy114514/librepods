@@ -219,4 +219,5 @@
     <string name="eq_high">Agudos</string>
     <string name="custom">Personalizado</string>
     <string name="recommended">Recomendado</string>
+    <string name="mute_unmute_notice">Algunas apps de llamadas de Android no reconocen el control de silencio de los AirPods. Comprueba el estado del micrófono en la app.</string>
 </resources>

@@ -286,4 +286,5 @@
     <string name="eq_low">低音域</string>
     <string name="eq_mid">中音域</string>
     <string name="eq_high">高音域</string>
+    <string name="mute_unmute_notice">Android の通話アプリによっては、AirPods でマイクをミュートできません。通話アプリでマイクの状態を確認してください。</string>
 </resources>

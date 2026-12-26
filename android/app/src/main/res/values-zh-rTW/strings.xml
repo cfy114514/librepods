@@ -392,7 +392,7 @@
     <string name="reset_app_settings">重置應用程式設定</string>
     <string name="reset_app_settings_description">應用程式的外觀、互動、無障礙、動態島等設定都將還原為預設值。</string>
     <string name="reset_island_settings">重置動態島設定</string>
-    <string name="mute_unmute_notice">通話時，AirPods 上的控制項可能無法將麥克風靜音或取消靜音。這是 Android 的已知問題，LibrePods 目前無法解決。</string>
+    <string name="mute_unmute_notice">部分 Android 通話 App 可能不支援透過 AirPods 靜音。請在通話 App 裡確認麥克風狀態。</string>
     <string name="compatibility_check_bypassed">已略過相容性檢查。確定你的裝置相容嗎？</string>
     <string name="not_compatible_update">目前的裝置不相容。請更新系統後再繼續。</string>
     <string name="not_compatible_description">受 Android 系統限制，需要更新系統才能使用 LibrePods。\n• Google Pixel 需安裝 Android 16 三月更新或更新版本，以及最新的 Google Play 系統更新\n• OnePlus 和 OPPO 裝置需執行 Android 16 或更新版本\n• 其他裝置需執行 Android 17 或更新版本（如 One UI 9、MagicOS 11、Nothing OS 5.0）</string>

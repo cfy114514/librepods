@@ -262,4 +262,5 @@
     <string name="eq_high">Höhen</string>
     <string name="custom">Benutzerdefiniert</string>
     <string name="recommended">Empfohlen</string>
+    <string name="mute_unmute_notice">Einige Android-Apps reagieren nicht auf die Stummschaltung der AirPods. Prüfe den Mikrofonstatus in der Anruf-App.</string>
 </resources>

@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.presentation.navigation
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.data.CallAction
 
 @Serializable
 sealed interface Screen: NavKey {
@@ -105,7 +106,7 @@ sealed interface Screen: NavKey {
     @Serializable
     data class CallControl(
         override val macAddress: MacAddress,
-        val action: String
+        val action: CallAction
     ): DeviceScreen
 
     @Serializable

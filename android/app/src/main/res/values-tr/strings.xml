@@ -214,4 +214,5 @@
     <string name="eq_high">Tiz</string>
     <string name="custom">Özel</string>
     <string name="recommended">Önerilen</string>
+    <string name="mute_unmute_notice">Bazı Android arama uygulamaları AirPods ile mikrofonu sessize almayı desteklemez. Mikrofon durumunu arama uygulamasında kontrol edin.</string>
 </resources>

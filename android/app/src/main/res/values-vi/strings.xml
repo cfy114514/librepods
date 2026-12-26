@@ -214,4 +214,5 @@
     <string name="eq_high">Cao</string>
     <string name="custom">Tùy chỉnh</string>
     <string name="recommended">Đề xuất</string>
+    <string name="mute_unmute_notice">Một số ứng dụng gọi điện trên Android không hỗ trợ tắt micrô bằng AirPods. Hãy kiểm tra trạng thái micrô trong ứng dụng gọi điện.</string>
 </resources>
