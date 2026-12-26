@@ -19,6 +19,13 @@ FOSS builds omit the Play billing and in-app review libraries. APK verification 
 
 ### Check a downloaded release
 
+[This fork’s releases](https://github.com/cfy114514/librepods/releases) include signed FOSS APKs and checksum files. For [alpha.5](releases/v2.0.0-alpha.5.md), place the two downloads in the same directory. With `ANDROID_HOME` pointing to an SDK with Build Tools 36.0.0, run the following command from `android/`.
+
+```sh
+python3 tools/verify_apk.py release "$HOME/Downloads/LibrePods-2.0.0-alpha.5-foss-release.apk" \
+  --checksums "$HOME/Downloads/SHA256SUMS.txt"
+```
+
 The release certificate pinned by **this fork** has the following SHA-256 fingerprint.
 
 ```text
@@ -52,8 +59,9 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -e allowEmulatorVolume true \
   me.kavishdevar.librepods.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-The tests exercise the packaged Rust library in the app process and check
-that a disconnected session cannot adjust audio. The explicit
+The tests check the installed language menu, shortcut registration and widget
+layouts in an Android widget host. They also exercise the packaged Rust library
+in the app process and check that a disconnected session cannot adjust audio. The explicit
 `allowEmulatorVolume` argument also tests a real media step in each direction
 on a supported emulator. That test checks the ringtone and voice-call streams
 and restores the initial music volume. Omit the argument to skip volume changes.
@@ -65,7 +73,8 @@ For reproducible UI captures, run the following command in `android/`. The tests
 ```sh
 LIBREPODS_SCREENSHOT_DIR="$PWD/build/ui-snapshots" ./gradlew :app:testFossDebugUnitTest --rerun \
   --tests '*ControlsUiTest*' --tests '*MaterialWidgetTest*' \
-  --tests '*MaterialOverlayTest*' --tests '*StemMediaUiTest*'
+  --tests '*MaterialOverlayTest*' --tests '*StemMediaUiTest*' \
+  --tests '*OnboardingUiTest*' --tests '*DeviceListUiTest*' --tests '*ReleaseNotesUiTest*'
 ```
 
 ## Root Requirement
@@ -90,7 +99,7 @@ If you are using a supported device/OS combination, you can install LibrePods fr
 
 ### GitHub Releases
 
-If you need Xposed because of the [root requirement](#root-requirement), you will have to use the apk/zip from the [GitHub releases](https://github.com/kavishdevar/librepods/releases/latest).
+For the signed Android 2.x FOSS package maintained here, use [this fork’s release list](https://github.com/cfy114514/librepods/releases). Check the [signer](#check-a-downloaded-release) before updating. The [upstream downloads](https://github.com/librepods-org/librepods/releases) include separate builds and module archives. Check the [root requirements](#root-requirement) for your Android version and desired features.
 
 ### As a system app (root module)
 

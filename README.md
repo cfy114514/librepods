@@ -35,6 +35,10 @@ The download count and issue tracker above refer to upstream. The build badges s
 
 ## Android 2.x in this fork
 
+[Download this fork’s signed FOSS APK](https://github.com/cfy114514/librepods/releases) · [What changed in alpha.5](android/releases/v2.0.0-alpha.5.md) · [Verify the download](android/README.md#check-a-downloaded-release)
+
+Android 13 or newer is required. For an in-place update, select the APK from the same publisher as your current installation. This fork’s pre-releases appear in the release list.
+
 The [Android build](android/README.md) uses upstream’s rewritten Apple and Material screens. The [integration notes](docs/android-integration.md) cover device-specific settings, the audio features shared with 1.x, upgrade behavior and testing. See the [中文验收清单](docs/android-verification-zh.md) for hands-on checks.
 
 If you already have an upstream APK, [build the FOSS preview](android/README.md#keep-another-librepods-installation) to keep both installations.
