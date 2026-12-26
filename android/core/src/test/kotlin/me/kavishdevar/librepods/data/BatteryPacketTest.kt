@@ -1,6 +1,8 @@
 package me.kavishdevar.librepods.data
 
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.BatteryInfoPacket
+import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
+import me.kavishdevar.librepods.core.devices.mergeAacpReadings
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -18,8 +20,15 @@ class BatteryPacketTest {
         }
     }
 
-    @Test fun rejectDuplicateSidesAndInvalidLevels() {
-        for ((index, value) in listOf(12 to 4, 9 to 101, 6 to 255)) {
+    @Test fun invalidLevelIsMissingOnlyForItsOwnSide() {
+        val frame = BatteryInfoPacket.parse(packet.copyOf().apply { this[9] = 101 })
+        val available = emptySet<DeviceBattery>()
+            .mergeAacpReadings(frame.batteries, cacheDisconnected = false)
+        assertEquals(listOf(80, 42), available.map { it.level })
+    }
+
+    @Test fun rejectDuplicateSidesAndInvalidCounts() {
+        for ((index, value) in listOf(12 to 4, 6 to 255)) {
             val invalid = packet.copyOf().apply { this[index] = value.toByte() }
             assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(invalid) }
         }

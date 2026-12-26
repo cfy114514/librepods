@@ -37,10 +37,15 @@ fun Set<Battery>.mergeReadings(updates: Set<Battery>): Set<Battery> {
 
 /** Keep omitted components when caching is enabled. A placeholder is never a fresh measurement. */
 internal fun Set<Battery>.mergeAacpReadings(updates: Set<Battery>, cacheDisconnected: Boolean): Set<Battery> {
-    if (!cacheDisconnected) return updates
-    val byComponent = associateByTo(linkedMapOf()) { it.component }
+    if (!cacheDisconnected) {
+        if (updates.all { it.level in 0..100 }) return updates
+        return updates.filterTo(linkedSetOf()) { it.level in 0..100 }
+    }
+    val byComponent = linkedMapOf<BatteryComponent, Battery>()
+    for (old in this) if (old.level in 0..100) byComponent[old.component] = old
     for (reading in updates) {
         val previous = byComponent[reading.component]
+        if (previous == null && reading.level !in 0..100) continue
         byComponent[reading.component] = when {
             previous == null || reading.isUsable() -> reading
             // Disconnected buds can still report a real level. Zero is also used for "unavailable".

@@ -38,10 +38,8 @@ data class BatteryInfoPacket(
                 val level = payload[offset + 2].toInt() and 0xff
                 val status = BatteryStatus.fromAirPodsByte(payload[offset + 3])
                 require(batteries.none { it.component == component }) { "Duplicate battery component" }
-                // A missing level for one component must not discard readings for the others.
-                require(level <= 100 || level == 0x7f || level == 0xff || status == BatteryStatus.DISCONNECTED) {
-                    "Invalid battery level"
-                }
+                // Keep a missing row for the disconnect/session state machine. Do not
+                // discard independent readings, even for undocumented placeholder bytes.
                 batteries.add(Battery(component, if (level <= 100) level else -1, status, BatterySource.AACP, observedAt))
             }
 

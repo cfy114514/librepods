@@ -80,7 +80,7 @@ class BatteryInfoPacketTest {
         assertEquals(single, current.mergeAacpReadings(single, false))
         val missing = BatteryInfoPacket.parse(packet(row(2, 0xff, 2))).batteries
         assertEquals(current, current.mergeAacpReadings(missing, true))
-        assertFalse(current.mergeAacpReadings(missing, false).single().isUsable())
+        assertTrue(current.mergeAacpReadings(missing, false).isEmpty())
     }
 
     @Test fun disconnectedPlaceholderKeepsTheOriginalTimeAndSourceButNotLiveStatus() {
@@ -100,10 +100,57 @@ class BatteryInfoPacketTest {
             assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(full.copyOf(length)) }
         }
         for (broken in listOf(
-            packet(), packet(row(5, 25, 2)), packet(row(1, 101, 1)), packet(row(8, 10, 3)),
+            packet(), packet(row(5, 25, 2)), packet(row(8, 10, 3)),
             packet(row(4, 55, 1), row(4, 50, 2))
         )) {
             assertThrows(IllegalArgumentException::class.java) { BatteryInfoPacket.parse(broken) }
+        }
+    }
+
+    @Test fun caseDisconnectAndRecoveryNeverCreatesAnInvalidReadingOrFreshensAnOldOne() {
+        // librepods-org/librepods#1027: case 91%, 0xff disconnected, then 91% 209 ms later.
+        val previous = case.copy(level = 91, timestamp = 1_000L)
+        val gap = BatteryInfoPacket.parse(packet(row(8, 0xff, 4))).batteries
+        val resumed = previous.copy(source = BatterySource.AACP, timestamp = 1_209L)
+        for (cache in listOf(false, true)) {
+            assertTrue(emptySet<Battery>().mergeAacpReadings(gap, cache).isEmpty())
+            val during = setOf(previous).mergeAacpReadings(gap, cache)
+            if (cache) assertEquals(previous.copy(status = BatteryStatus.DISCONNECTED), during.single())
+            else assertTrue(during.isEmpty())
+            assertEquals(setOf(resumed), during.mergeAacpReadings(setOf(resumed), cache))
+        }
+    }
+
+    @Test fun allLevelBytesAcrossStatusesComponentsAndCacheStatesPreserveValidSiblings() {
+        val parts = mapOf(1 to BatteryComponent.HEADSET, 2 to BatteryComponent.RIGHT,
+            4 to BatteryComponent.LEFT, 8 to BatteryComponent.CASE)
+        for ((part, component) in parts) {
+            val other = if (part == 4) 2 else 4
+            val old = case.copy(component = component, timestamp = 7L)
+            for (status in listOf(0, 1, 2, 4, 5)) for (raw in 0..255) {
+                val rows = BatteryInfoPacket.parse(packet(row(part, raw, status), row(other, 0, 2))).batteries
+                val sibling = rows.single { it.component == parts.getValue(other) }
+                for (cache in listOf(false, true)) {
+                    val cold = emptySet<Battery>().mergeAacpReadings(rows, cache)
+                    val warm = setOf(old).mergeAacpReadings(rows, cache)
+                    assertTrue(cold.contains(sibling))
+                    assertTrue(warm.contains(sibling))
+                    assertTrue(cold.all { it.level in 0..100 })
+                    assertTrue(warm.all { it.level in 0..100 })
+                    if (raw <= 100) {
+                        assertEquals(raw, cold.single { it.component == component }.level)
+                    } else {
+                        assertEquals(setOf(sibling), cold)
+                        val retained = warm.singleOrNull { it.component == component }
+                        val expected = when {
+                            !cache -> null
+                            status == 4 -> old.copy(status = BatteryStatus.DISCONNECTED)
+                            else -> old
+                        }
+                        assertEquals(expected, retained)
+                    }
+                }
+            }
         }
     }
 }
