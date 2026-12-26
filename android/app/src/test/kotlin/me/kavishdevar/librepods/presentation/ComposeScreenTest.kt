@@ -32,14 +32,14 @@ abstract class ComposeScreenTest {
         design: DesignSystem = DesignSystem.Material,
         fontScale: Float? = null,
         content: @Composable () -> Unit
-    ) {
+    ) = renderRaw(fontScale) { LibrePodsTheme(design = Design(system = design), content = content) }
+
+    protected fun renderRaw(fontScale: Float? = null, content: @Composable () -> Unit) {
         host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         host.get().setContent {
             val density = LocalDensity.current
             val override = fontScale?.let { Density(density.density, it) } ?: density
-            CompositionLocalProvider(LocalDensity provides override) {
-                LibrePodsTheme(design = Design(system = design), content = content)
-            }
+            CompositionLocalProvider(LocalDensity provides override, content = content)
         }
         compose.waitForIdle()
     }

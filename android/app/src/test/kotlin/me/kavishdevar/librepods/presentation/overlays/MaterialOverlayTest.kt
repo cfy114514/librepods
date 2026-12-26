@@ -1,8 +1,7 @@
 package me.kavishdevar.librepods.presentation.overlays
 
+import me.kavishdevar.librepods.presentation.saveSnapshot
 import android.app.Application
-import android.graphics.Bitmap
-import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -14,11 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,7 +27,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import java.io.File
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -110,17 +106,7 @@ class MaterialOverlayTest {
         if (::activity.isInitialized) activity.pause().stop().destroy()
     }
 
-    private fun snapshot(name: String) {
-        val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        try {
-            val target = File(folder, "overlay-$name-sdk${Build.VERSION.SDK_INT}.png")
-            target.parentFile?.mkdirs()
-            target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        } finally {
-            bitmap.recycle()
-        }
-    }
+    private fun snapshot(name: String) = compose.onRoot().saveSnapshot("overlay-$name")
 
     @Test fun chargingCaseAndDistinctEarbudLevelsKeepConnectAndDismissActions() {
         render(setOf(battery(BatteryComponent.LEFT, 71), battery(BatteryComponent.RIGHT, 56),

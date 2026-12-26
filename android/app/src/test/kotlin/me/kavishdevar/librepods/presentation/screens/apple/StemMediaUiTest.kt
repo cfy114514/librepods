@@ -1,15 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import android.os.Build
-import android.graphics.Bitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.graphics.asAndroidBitmap
-import java.io.File
 import android.app.Application
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -18,39 +9,31 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.data.RepeatedPresses
-import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressEditor
 import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressSettings
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [33, 37], qualifiers = "w360dp-h800dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class StemMediaUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
-    private lateinit var host: ActivityController<ComponentActivity>
+class StemMediaUiTest : ComposeScreenTest() {
     private val media = listOf(
         R.string.stem_media_play_pause to StemAction.PLAY_PAUSE,
         R.string.stem_media_previous to StemAction.PREVIOUS_TRACK,
@@ -65,14 +48,6 @@ class StemMediaUiTest {
     private val writes = mutableListOf<Pair<String, StemAction>>()
     private var picks = 0
 
-    private fun render(design: DesignSystem, content: @Composable () -> Unit) {
-        host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        host.get().setContent { LibrePodsTheme(design = Design(system = design)) { content() } }
-        compose.waitForIdle()
-    }
-
-    private fun row(label: Int) = compose.onNodeWithText(host.get().getString(label))
-
     private fun press(label: Int, side: Int) =
         compose.onNodeWithText(host.get().getString(label, host.get().getString(side)))
 
@@ -85,10 +60,6 @@ class StemMediaUiTest {
             },
             onPickShortcut = { picks++ }
         )
-    }
-
-    @After fun close() {
-        if (::host.isInitialized) host.pause().stop().destroy()
     }
 
     @Test fun materialRoutesActionsOnlyToTheRequestedEar() = select(DesignSystem.Material)
@@ -194,19 +165,6 @@ class StemMediaUiTest {
     @Test
     @Config(qualifiers = "zh-rCN-w360dp-h800dp-xxhdpi")
     fun appleRoutesActionsOnlyToTheRequestedEar() = select(DesignSystem.Apple)
-
-    private fun snapshot(name: String) {
-        System.getenv("LIBREPODS_SCREENSHOT_DIR")?.let { directory ->
-            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            try {
-                val output = File(directory, "$name-sdk${Build.VERSION.SDK_INT}.png")
-                output.parentFile?.mkdirs()
-                output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            } finally {
-                bitmap.recycle()
-            }
-        }
-    }
 
     private fun select(design: DesignSystem) {
         actions(design)

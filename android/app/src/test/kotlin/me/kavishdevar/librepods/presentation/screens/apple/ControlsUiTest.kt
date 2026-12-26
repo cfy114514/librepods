@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import me.kavishdevar.librepods.presentation.saveSnapshot
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
@@ -56,15 +57,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import org.robolectric.Shadows.shadowOf
 import me.kavishdevar.librepods.services.hasBluetoothAccess
 import me.kavishdevar.librepods.presentation.screens.onboarding.PermissionsPage
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.graphics.asAndroidBitmap
 import org.robolectric.internal.bytecode.InstrumentationConfiguration
 import org.junit.runners.model.FrameworkMethod
 import android.bluetooth.BluetoothManager
-import android.graphics.Bitmap
 import android.os.Build
-import java.io.File
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -229,17 +226,7 @@ class ControlsUiTest {
         }
     }
 
-    private fun snapshot(name: String) {
-        val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        try {
-            val target = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
-            target.parentFile?.mkdirs()
-            target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        } finally {
-            bitmap.recycle()
-        }
-    }
+    private fun snapshot(name: String) = compose.onRoot().saveSnapshot(name)
 
     @Test
     @Config(qualifiers = "zh-rCN-w390dp-h840dp-xxhdpi")

@@ -2,50 +2,27 @@ package me.kavishdevar.librepods.presentation.screens.onboarding
 
 import android.Manifest
 import android.app.Application
-import android.graphics.Bitmap
-import android.os.Build
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import java.io.File
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.data.app.DesignSystem
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import org.junit.After
+import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [33, 37])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class OnboardingUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
-    private lateinit var host: ActivityController<ComponentActivity>
-
-    @After fun close() {
-        if (::host.isInitialized) host.pause().stop().destroy()
-    }
-
+class OnboardingUiTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "zh-rCN-w320dp-h600dp-hdpi")
     fun enlargedWelcomeDoesNotBreakTheProductName() = checkWelcome("large-zh", 1.65f)
 
@@ -59,14 +36,10 @@ class OnboardingUiTest {
     fun wideDarkWelcomeKeepsThePolicyWithinReadingWidth() = checkWelcome("tablet-dark", 1f)
 
     private fun checkWelcome(name: String, fontScale: Float) {
-        host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val activity = host.get()
-        activity.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                OnboardingScreen { fail("Onboarding completed without confirming the policy") }
-            }
+        renderRaw(fontScale) {
+            OnboardingScreen { fail("Onboarding completed without confirming the policy") }
         }
-        compose.waitForIdle()
+        val activity = host.get()
         snapshot("welcome-$name")
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(activity.getString(R.string.app_name)).assertIsDisplayed()
@@ -104,17 +77,9 @@ class OnboardingUiTest {
         val app = shadowOf(RuntimeEnvironment.getApplication())
         app.grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         app.denyPermissions(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_PHONE_STATE)
-        host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val activity = host.get()
         var advanced = 0
-        activity.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                LibrePodsTheme(design = Design(system = DesignSystem.Material)) {
-                    PermissionsPage({ fail("Unexpected back") }) { advanced++ }
-                }
-            }
-        }
-        compose.waitForIdle()
+        render(fontScale = fontScale) { PermissionsPage({ fail("Unexpected back") }) { advanced++ } }
+        val activity = host.get()
         snapshot("permissions-$name")
         val proceed = compose.onNodeWithContentDescription(activity.getString(R.string.permissions_continue))
         proceed.assertIsDisplayed().assertIsEnabled()
@@ -126,18 +91,6 @@ class OnboardingUiTest {
             assertEquals(1, advanced)
             assertNull(shadowOf(activity).lastRequestedPermission)
             assertNull(shadowOf(activity).nextStartedActivity)
-        }
-    }
-
-    private fun snapshot(name: String) {
-        val folder = System.getenv("LIBREPODS_SCREENSHOT_DIR") ?: return
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        try {
-            val file = File(folder, "$name-sdk${Build.VERSION.SDK_INT}.png")
-            file.parentFile?.mkdirs()
-            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        } finally {
-            bitmap.recycle()
         }
     }
 }
