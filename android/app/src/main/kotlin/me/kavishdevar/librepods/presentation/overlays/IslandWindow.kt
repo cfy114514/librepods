@@ -18,10 +18,6 @@
 
 package me.kavishdevar.librepods.presentation.overlays
 
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
-import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.AppleMetadata
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -32,7 +28,9 @@ import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
@@ -48,10 +46,12 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import kotlin.math.roundToInt
 
@@ -77,8 +77,16 @@ class IslandWindow(
     private var composeView: ComposeView? = null
     private var lifecycleOwner: IslandLifecycleOwner? = null
 
-    private var autoCloseHandler: Handler? = null
-    private var autoCloseRunnable: Runnable? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var pinned = false
+    private var touching = false
+    private var presentation by mutableLongStateOf(0L)
+    private val autoClose = Runnable {
+        if (!pinned && !touching && isVisible && islandState != IslandState.CLOSE) {
+            if (appSettings.islandSettings.keepCompactVisible) changeState(IslandState.COMPACT)
+            else close()
+        }
+    }
 
     private var currentAppSettings by mutableStateOf(appSettings)
     private var viewport by mutableStateOf(context.overlayViewport())
@@ -124,13 +132,14 @@ class IslandWindow(
         if (this.context === context) return
         val previous = islandState
         val reopen = composeView != null && previous != IslandState.CLOSE
-        if (composeView != null) cleanupAndRemoveView()
+        if (composeView != null) cleanupAndRemoveView(keepSession = reopen)
         this.context = context
         usingAccessibilityService = context is LibrePodsAccessibilityService
         windowManager = context.getSystemService(WindowManager::class.java)
         if (reopen) {
             islandState = previous
             attachWindow()
+            scheduleTimeout()
         }
     }
 
@@ -140,10 +149,15 @@ class IslandWindow(
             return
         }
 
+        val before = this.appSettings.islandSettings
+        val after = appSettings.islandSettings
         this.appSettings = appSettings
         this.currentAppSettings = appSettings
-
-        updateWindowParams(islandState)
+        if (before.keepCompactVisible != after.keepCompactVisible) scheduleTimeout()
+        if (before.expandedWidth != after.expandedWidth || before.expandedHeight != after.expandedHeight ||
+            before.compactWidth != after.compactWidth || before.compactHeight != after.compactHeight ||
+            before.offsetX != after.offsetX || before.offsetY != after.offsetY
+        ) updateWindowParams(islandState)
     }
 
     fun updateAccessory(session: Long, metadata: AppleMetadata, modes: List<Int>) {
@@ -171,8 +185,10 @@ class IslandWindow(
             return
         }
 
+        if (islandState == state) return
         islandState = state
-        updateWindowParams(state)
+        if (state != IslandState.CLOSE) updateWindowParams(state)
+        scheduleTimeout()
     }
 
     fun show(
@@ -209,6 +225,9 @@ class IslandWindow(
 
         Log.d("IslandWindow", "Showing island window: accessibility = $usingAccessibilityService")
 
+        presentation++
+        pinned = keepOpen
+        touching = false
         this.batteryLevel = batteryLevel
 
         this.name = name
@@ -227,14 +246,14 @@ class IslandWindow(
         this.adaptiveStrength = adaptiveStrength
 
         this.onNoiseControlModeChanged = {
-            if (sourceSession == session) {
+            if (sourceSession == session && islandState != IslandState.CLOSE) {
                 if (session == 0L) this.noiseControlModeValue = it
                 onNoiseControlModeChanged(it)
             }
         }
 
         this.onAdaptiveStrengthChanged = {
-            if (sourceSession == session) {
+            if (sourceSession == session && islandState != IslandState.CLOSE) {
                 if (session == 0L) this.adaptiveStrength = it
                 onAdaptiveStrengthChanged(it)
             }
@@ -242,8 +261,7 @@ class IslandWindow(
 
         islandState = forcedState ?: if (appSettings.islandSettings.enableExpanded) IslandState.EXPANDED else IslandState.COMPACT
         attachWindow()
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        if (!keepOpen && composeView != null) resetTimer()
+        scheduleTimeout()
     }
 
     private fun attachWindow() {
@@ -327,14 +345,17 @@ class IslandWindow(
                         system = currentAppSettings.designSystem,
                         colorStyle = currentAppSettings.colorStyle,
                         overrideMaterialColor = currentAppSettings.overrideMaterialColor,
-                        contrastLevel = currentAppSettings.contrastLevel
+                        contrastLevel = currentAppSettings.contrastLevel,
+                        iconStyle = currentAppSettings.iconStyle
                     ),
                     accessibilitySettings = currentAppSettings.accessibilitySettings,
                     fontSettings = currentAppSettings.fontSettings,
                     darkTheme = darkTheme
                 ) {
                     // A drag that began on another pair must not follow the new callbacks.
-                    key(sourceSession) {
+                    val id = presentation
+                    fun current() = composeView === ownerView && presentation == id
+                    key(id) {
                         IslandContent(
                             name = name,
                             model = model,
@@ -346,15 +367,17 @@ class IslandWindow(
                             islandSettings = viewport.island(currentAppSettings.islandSettings, islandState == IslandState.EXPANDED),
                             islandState = islandState,
 
-                            openApp = { openApp() },
-                            changeState = { state, updateBefore ->
-                                if (updateBefore) updateWindowParams(state)
-                                Log.d("Island", "Changing state: $islandState -> $state")
-                                islandState = state
-                                if (!updateBefore) updateWindowParams(state)
+                            openApp = { if (current() && islandState != IslandState.CLOSE) openApp() },
+                            changeState = { state ->
+                                if (current() && islandState != IslandState.CLOSE) changeState(state)
                             },
-                            onClosed = { if (composeView === ownerView && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
-                            resetTimer = { resetTimer() },
+                            onClosed = { if (current() && islandState == IslandState.CLOSE) cleanupAndRemoveView() },
+                            onTouch = { down ->
+                                if (current()) {
+                                    touching = down
+                                    scheduleTimeout()
+                                }
+                            },
 
                             supportsListening = supportsListening,
                             supportsAdaptive = supportsAdaptive,
@@ -370,18 +393,12 @@ class IslandWindow(
         }
     }
 
-    private fun resetTimer() {
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        autoCloseHandler = Handler(Looper.getMainLooper())
-        autoCloseRunnable = Runnable {
-            if (appSettings.islandSettings.keepCompactVisible) {
-                islandState = IslandState.COMPACT
-                updateWindowParams(islandState)
-            } else {
-                close()
-            }
-        }
-        autoCloseHandler?.postDelayed(autoCloseRunnable!!, 4500)
+    private fun scheduleTimeout() {
+        handler.removeCallbacks(autoClose)
+        if (pinned || touching || !isVisible || islandState == IslandState.CLOSE ||
+            (islandState == IslandState.COMPACT && appSettings.islandSettings.keepCompactVisible)
+        ) return
+        handler.postDelayed(autoClose, 4_500L)
     }
 
     fun close() {
@@ -390,12 +407,10 @@ class IslandWindow(
             return
         }
 
-        autoCloseRunnable?.let { autoCloseHandler?.removeCallbacks(it) }
-        islandState = IslandState.CLOSE
-        updateWindowParams(islandState)
+        changeState(IslandState.CLOSE)
     }
 
-    private fun cleanupAndRemoveView() {
+    private fun cleanupAndRemoveView(keepSession: Boolean = false) {
         try {
             composeView?.let { view ->
                 if (view.parent != null) {
@@ -408,6 +423,14 @@ class IslandWindow(
             composeView = null
             lifecycleOwner?.stop()
             lifecycleOwner = null
+            handler.removeCallbacks(autoClose)
+            touching = false
+            if (!keepSession) {
+                sourceSession = 0L
+                openApp = {}
+                onNoiseControlModeChanged = {}
+                onAdaptiveStrengthChanged = {}
+            }
             islandState = IslandState.CLOSE
         }
     }
