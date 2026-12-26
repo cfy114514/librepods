@@ -21,6 +21,28 @@ class BatteryInfoPacketTest {
     private val case = left.copy(component = BatteryComponent.CASE, level = 33, source = BatterySource.CASE_ADVERT)
     private val current = setOf(left, right, case)
 
+    @Test fun everyUnsignedCountAndTruncationBoundaryPreservesTheNextReport() {
+        val full = packet(row(2, 75, 2), row(4, 76, 2), row(8, 58, 1))
+        val extended = full + row(1, 41, 2) + ByteArray(5)
+        for (count in 0..255) {
+            extended[6] = count.toByte()
+            for (length in 0..extended.size) {
+                val message = "count=$count, length=$length"
+                val data = extended.copyOf(length)
+                if (count in 1..4 && length >= 7 + 5 * count) {
+                    val parsed = BatteryInfoPacket.parse(data)
+                    assertEquals(message, count, parsed.batteries.size)
+                    assertArrayEquals(message, data.copyOfRange(6, length), parsed.payload)
+                } else {
+                    assertThrows(message, IllegalArgumentException::class.java) { BatteryInfoPacket.parse(data) }
+                }
+            }
+            val recovered = BatteryInfoPacket.parse(full)
+            assertTrue(recovered.isCompleteReport)
+            assertEquals(setOf(75, 76, 58), recovered.batteries.map { it.level }.toSet())
+        }
+    }
+
     @Test fun maxUsbCReportHasOneBatteryAndNoEarbudsOrCase() {
         // Single-row A3184 report documented in librepods-org/librepods#767.
         val frame = byteArrayOf(4, 0, 4, 0, 4, 0, 1, 1, 1, 0x64, 2, 1)

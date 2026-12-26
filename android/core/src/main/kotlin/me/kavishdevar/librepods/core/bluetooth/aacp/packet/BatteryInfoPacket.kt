@@ -21,19 +21,23 @@ data class BatteryInfoPacket(
     override val opcode: Opcode = MessageOpcode.BATTERY_INFO
 
     companion object {
+        private const val ENTRY_BYTES = 5
+
         fun parse(
             packet: ByteArray,
         ): BatteryInfoPacket {
             require(packet.size >= 7) { "Missing battery count" }
+            val count = packet[6].toInt() and 0xff
+            val expected = 1 + ENTRY_BYTES * count
+            require(count in 1..BatteryComponent.entries.size && packet.size - 6 >= expected) {
+                "Invalid battery frame length"
+            }
             val payload = packet.copyOfRange(6, packet.size)
-
-            val count = payload[0].toInt() and 0xff
-            require(count in 1..4 && payload.size >= 1 + 5 * count) { "Invalid battery frame length" }
 
             val observedAt = System.currentTimeMillis()
             val batteries = mutableSetOf<Battery>()
             repeat(count) { index ->
-                val offset = 1 + 5 * index
+                val offset = 1 + ENTRY_BYTES * index
                 val component = BatteryComponent.fromAirPodsByte(payload[offset])
                 val level = payload[offset + 2].toInt() and 0xff
                 val status = BatteryStatus.fromAirPodsByte(payload[offset + 3])
@@ -46,7 +50,7 @@ data class BatteryInfoPacket(
             // A session sample must be a complete, unextended report from one device.
             // A partial earbud/case update still belongs in the normal battery display.
             val headset = batteries.any { it.component == BatteryComponent.HEADSET }
-            val complete = packet[5].toInt() == 0 && payload.size == 1 + 5 * count &&
+            val complete = packet[5].toInt() == 0 && payload.size == expected &&
                 (if (headset) count == 1 else count == 3)
             return BatteryInfoPacket(batteries, payload, complete)
         }
