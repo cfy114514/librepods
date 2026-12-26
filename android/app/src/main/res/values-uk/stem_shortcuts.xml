@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Розблокуйте телефон і спробуйте швидку дію ще раз.</string>
     <string name="stem_shortcut_assistant_unavailable">Не вдалося відкрити цифрового асистента. Виберіть його в розділі «Програми за замовчуванням» у налаштуваннях телефону та спробуйте ще раз.</string>
     <string name="stem_shortcut_fallback_requested">Швидка дія недоступна. Надіслано запит на відкриття типового асистента; відкриття не підтверджено.</string>
+    <string name="stem_picker_help">Якщо ціль недоступна, викликається асистент</string>
+    <string name="stem_picker_gone">Ця ціль більше недоступна. Попередній вибір не змінено.</string>
+    <string name="stem_picker_checking">Перевірка доступності…</string>
 </resources>

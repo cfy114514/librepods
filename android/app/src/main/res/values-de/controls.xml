@@ -1,4 +1,5 @@
 <resources>
     <string name="conversation_only_both">Nur mit beiden Ohrhörern</string>
     <string name="conversation_only_both_description">Wenn du nur einen Ohrhörer trägst und sprichst, lässt LibrePods die Musik in gleicher Lautstärke weiterlaufen.</string>
+    <string name="clear_text">Text löschen</string>
 </resources>

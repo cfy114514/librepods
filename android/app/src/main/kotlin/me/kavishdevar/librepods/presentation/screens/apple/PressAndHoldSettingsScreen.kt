@@ -38,6 +38,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.kavishdevar.librepods.data.AndroidStemShortcuts
+import me.kavishdevar.librepods.data.StemShortcutCodec
+import me.kavishdevar.librepods.data.StemShortcutDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,15 +94,20 @@ fun LongPress(
     val longPressAction = if (left) settings.leftLongPressAction else settings.rightLongPressAction
 
     val scrollState = rememberScrollState()
-    val picker = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-
+    var picker by rememberSaveable(bud) { mutableStateOf(false) }
     val selectedTarget = if (left) settings.leftShortcut else settings.rightShortcut
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val description by androidx.compose.runtime.produceState<String?>(null, selectedTarget) {
-        val target = me.kavishdevar.librepods.data.StemShortcutCodec.decode(selectedTarget)
-        value = if (target == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            me.kavishdevar.librepods.data.AndroidStemShortcuts(context).describe(target).label
+    val target = remember(selectedTarget) { StemShortcutCodec.decode(selectedTarget) }
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val description by produceState<StemShortcutDescription?>(null, context, target, lifecycle) {
+        value = null
+        if (target != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            value = withContext(Dispatchers.IO) { AndroidStemShortcuts(context).describe(target) }
         }
+    }
+    val shortcutLabel = description?.let {
+        if (it.available) it.label
+        else it.label + "\n" + stringResource(R.string.stem_shortcut_target_unavailable)
     }
     StyledScaffold(
         title = name,
@@ -108,20 +127,20 @@ fun LongPress(
                 model = uiState.metadata.model,
                 action = longPressAction,
                 premium = uiState.isPremium,
-                shortcutLabel = description,
+                shortcutLabel = shortcutLabel,
                 onChoose = viewModel::setLongPressAction,
-                onPickShortcut = { picker.value = true }
+                onPickShortcut = { picker = true }
             )
 
-            if (picker.value && uiState.isPremium) {
-                ShortcutPicker({ picker.value = false }) { target ->
-                    val value = me.kavishdevar.librepods.data.StemShortcutCodec.encode(target)
-                    if (value != null) {
+            if (picker && uiState.isPremium) {
+                ShortcutPicker(target, { picker = false }) { choice ->
+                    val value = StemShortcutCodec.encode(choice)
+                    if (picker && value != null && viewModel.billingManager.provider.isPremium.value) {
                         viewModel.updateSettings {
                             if (left) it.copy(leftLongPressAction = StemAction.CUSTOM_SHORTCUT, leftShortcut = value)
                             else it.copy(rightLongPressAction = StemAction.CUSTOM_SHORTCUT, rightShortcut = value)
                         }
-                        picker.value = false
+                        picker = false
                     }
                 }
             }

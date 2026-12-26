@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Entsperre dein Smartphone und versuche den Kurzbefehl erneut.</string>
     <string name="stem_shortcut_assistant_unavailable">Ein digitaler Assistent konnte nicht geöffnet werden. Wähle in den Telefoneinstellungen unter „Standard-Apps“ einen aus und versuche es erneut.</string>
     <string name="stem_shortcut_fallback_requested">Kurzbefehl nicht verfügbar. Der Standardassistent wurde angefordert; das Öffnen ist nicht bestätigt.</string>
+    <string name="stem_picker_help">Bei fehlendem Ziel öffnet sich der Assistent</string>
+    <string name="stem_picker_gone">Dieses Ziel ist nicht mehr verfügbar. Die bisherige Auswahl bleibt erhalten.</string>
+    <string name="stem_picker_checking">Verfügbarkeit wird geprüft…</string>
 </resources>

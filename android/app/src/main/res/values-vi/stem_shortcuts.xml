@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Mở khóa điện thoại rồi thử lại phím tắt.</string>
     <string name="stem_shortcut_assistant_unavailable">Không mở được trợ lý kỹ thuật số. Hãy chọn trợ lý trong phần Ứng dụng mặc định của cài đặt điện thoại rồi thử lại.</string>
     <string name="stem_shortcut_fallback_requested">Phím tắt không khả dụng. Đã yêu cầu mở trợ lý mặc định; chưa xác nhận trợ lý đã mở.</string>
+    <string name="stem_picker_help">Nếu lối tắt không dùng được, trợ lý sẽ được yêu cầu</string>
+    <string name="stem_picker_gone">Mục này không còn khả dụng. Lựa chọn trước được giữ nguyên.</string>
+    <string name="stem_picker_checking">Đang kiểm tra…</string>
 </resources>

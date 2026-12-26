@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Telefonunuzun kilidini açıp kısayolu tekrar deneyin.</string>
     <string name="stem_shortcut_assistant_unavailable">Dijital asistan açılamadı. Telefonunuzun Varsayılan uygulamalar ayarlarından bir asistan seçip tekrar deneyin.</string>
     <string name="stem_shortcut_fallback_requested">Kısayol kullanılamıyor. Varsayılan asistanın açılması istendi; açıldığı doğrulanmadı.</string>
+    <string name="stem_picker_help">Hedef kullanılamıyorsa asistan çağrılır</string>
+    <string name="stem_picker_gone">Bu hedef artık kullanılamıyor. Önceki seçiminiz değişmedi.</string>
+    <string name="stem_picker_checking">Kullanılabilirlik kontrol ediliyor…</string>
 </resources>

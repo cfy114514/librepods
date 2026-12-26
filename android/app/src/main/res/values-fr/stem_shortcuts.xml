@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Déverrouillez votre téléphone, puis réessayez le raccourci.</string>
     <string name="stem_shortcut_assistant_unavailable">Impossible d’ouvrir un assistant numérique. Choisissez-en un dans les réglages « Applications par défaut » du téléphone, puis réessayez.</string>
     <string name="stem_shortcut_fallback_requested">Raccourci indisponible. L’ouverture de l’assistant par défaut a été demandée ; elle n’est pas confirmée.</string>
+    <string name="stem_picker_help">Si la cible manque, l’assistant prend le relais</string>
+    <string name="stem_picker_gone">Cette cible n’est plus disponible. Votre choix précédent reste inchangé.</string>
+    <string name="stem_picker_checking">Vérification de la disponibilité…</string>
 </resources>

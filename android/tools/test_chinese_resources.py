@@ -55,7 +55,8 @@ class ChineseResources(unittest.TestCase):
 class LocalizedControls(unittest.TestCase):
     def test_stem_widget_and_overlay_controls(self):
         root = ANDROID / "app/src/main/res"
-        files = ("overlay_style.xml", "widget_style.xml", "stem_modes.xml", "stem_media.xml", "listening_shortcut.xml")
+        files = ("overlay_style.xml", "widget_style.xml", "stem_modes.xml", "stem_media.xml", "listening_shortcut.xml",
+                 "stem_shortcuts.xml")
         controls = {
             ("string", item.attrib["name"]): item
             for file in files

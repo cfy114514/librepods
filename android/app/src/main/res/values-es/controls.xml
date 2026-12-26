@@ -1,4 +1,5 @@
 <resources>
     <string name="conversation_only_both">Solo con los dos auriculares puestos</string>
     <string name="conversation_only_both_description">Si llevas un solo auricular, LibrePods no pausará la música ni bajará el volumen cuando hables.</string>
+    <string name="clear_text">Borrar texto</string>
 </resources>

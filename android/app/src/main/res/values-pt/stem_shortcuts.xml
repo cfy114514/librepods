@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Desbloqueie o celular e tente usar o atalho novamente.</string>
     <string name="stem_shortcut_assistant_unavailable">Não foi possível abrir um assistente digital. Escolha um nas configurações de Aplicativos padrão do celular e tente novamente.</string>
     <string name="stem_shortcut_fallback_requested">Atalho indisponível. O assistente padrão foi solicitado; a abertura não foi confirmada.</string>
+    <string name="stem_picker_help">Se o atalho falhar, o assistente será solicitado</string>
+    <string name="stem_picker_gone">O destino não está mais disponível. A escolha anterior foi mantida.</string>
+    <string name="stem_picker_checking">Verificando disponibilidade…</string>
 </resources>

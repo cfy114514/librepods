@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">Desbloquea el teléfono y vuelve a probar el atajo.</string>
     <string name="stem_shortcut_assistant_unavailable">No se pudo abrir un asistente digital. Elige uno en los ajustes de Aplicaciones predeterminadas del teléfono e inténtalo de nuevo.</string>
     <string name="stem_shortcut_fallback_requested">Atajo no disponible. Se ha solicitado el asistente predeterminado; no se ha confirmado que se haya abierto.</string>
+    <string name="stem_picker_help">Si el acceso falla, se solicita el asistente</string>
+    <string name="stem_picker_gone">El destino ya no está disponible. Se mantiene la selección anterior.</string>
+    <string name="stem_picker_checking">Comprobando disponibilidad…</string>
 </resources>

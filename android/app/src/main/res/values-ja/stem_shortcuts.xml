@@ -1,0 +1,34 @@
+<resources>
+    <string name="stem_shortcuts_title">ステムのショートカット</string>
+    <string name="stem_shortcut_custom">アプリまたはショートカット</string>
+    <string name="stem_shortcut_choose">アプリまたはショートカットを選択</string>
+    <string name="stem_shortcut_search">アプリや操作を検索</string>
+    <string name="stem_shortcut_supported">インストール済みのアプリか、以下の Android の操作を選択します。アプリ固有のランチャーショートカットは選べません。対象を開けない場合はデフォルトのアシスタントを呼び出します。</string>
+    <string name="stem_shortcut_behavior">対象を開けない場合、LibrePods はデフォルトのデジタルアシスタントを呼び出します。LibrePods がバックグラウンドで動作中の場合は、通知を有効にし、スマートフォンのロックを解除してショートカットの通知をタップしてください。Android や呼び出し先の制限により、起動しない場合や音声モードにならない場合があります。</string>
+    <string name="stem_shortcut_assistant_behavior">デフォルトのデジタルアシスタントを呼び出します。LibrePods がバックグラウンドで動作中の場合は、通知を有効にし、スマートフォンのロックを解除してショートカットの通知をタップしてください。アシスタントの利用可否はスマートフォンの設定によります。音声モードにならない場合があります。</string>
+    <string name="stem_shortcut_android_action">Android の操作</string>
+    <string name="stem_shortcut_camera">カメラを開く</string>
+    <string name="stem_shortcut_alarms">アラームを表示</string>
+    <string name="stem_shortcut_none">保存済みの対象がありません。デフォルトのアシスタントを呼び出します。</string>
+    <string name="stem_shortcut_target_unavailable">利用できません。デフォルトのアシスタントを呼び出します。</string>
+    <string name="stem_shortcut_change">タップして変更</string>
+    <string name="stem_shortcut_try">ショートカットを試す</string>
+    <string name="stem_shortcut_loading">利用可能なアプリや操作を読み込み中…</string>
+    <string name="stem_shortcut_load_failed">利用可能なアプリや操作を読み込めませんでした。もう一度お試しください。</string>
+    <string name="stem_shortcut_save_failed">対象を保存できませんでした。もう一度お試しください。</string>
+    <string name="stem_shortcut_no_matches">一致するアプリや操作はありません。</string>
+    <string name="stem_shortcut_retry">再試行</string>
+    <string name="stem_shortcut_cancel">キャンセル</string>
+    <string name="stem_shortcut_left_notification">左ステムのショートカット</string>
+    <string name="stem_shortcut_right_notification">右ステムのショートカット</string>
+    <string name="stem_shortcut_tap_notification">スマートフォンのロックを解除し、タップして続けてください。</string>
+    <string name="stem_shortcut_notifications_unavailable">LibrePods を開いてショートカットを実行するか、スマートフォンの設定でステムのショートカットの通知を有効にしてください。</string>
+    <string name="stem_shortcut_preparing">ショートカットをリクエスト中…</string>
+    <string name="stem_shortcut_expired">ショートカットの要求の期限が切れたか、設定が変更されました。もう一度ステムを押してください。</string>
+    <string name="stem_shortcut_unlock">スマートフォンのロックを解除してからもう一度お試しください。</string>
+    <string name="stem_shortcut_assistant_unavailable">デジタルアシスタントを起動できませんでした。スマートフォンのデフォルトのアプリ設定でアシスタントを選択し、もう一度お試しください。</string>
+    <string name="stem_shortcut_fallback_requested">ショートカットを利用できないため、デフォルトのアシスタントを呼び出しました。起動は未確認です。</string>
+    <string name="stem_picker_help">利用できない場合はアシスタントを呼び出します</string>
+    <string name="stem_picker_gone">この項目は利用できなくなりました。以前の選択を保持しています。</string>
+    <string name="stem_picker_checking">利用できるか確認中…</string>
+</resources>

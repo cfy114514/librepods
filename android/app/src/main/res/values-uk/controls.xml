@@ -1,4 +1,5 @@
 <resources>
     <string name="conversation_only_both">Лише з обома навушниками</string>
     <string name="conversation_only_both_description">Якщо ви носите один навушник, LibrePods не призупиняє музику й не зменшує гучність, коли ви говорите.</string>
+    <string name="clear_text">Очистити текст</string>
 </resources>

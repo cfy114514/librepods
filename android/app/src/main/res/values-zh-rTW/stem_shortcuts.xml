@@ -29,4 +29,7 @@
     <string name="stem_shortcut_unlock">請解鎖手機後重試快捷操作。</string>
     <string name="stem_shortcut_assistant_unavailable">無法開啟數位助理。請在手機的「預設應用程式」設定中選擇數位助理後重試。</string>
     <string name="stem_shortcut_fallback_requested">快捷操作無法使用，已請求預設數位助理，但尚未確認是否開啟。</string>
+    <string name="stem_picker_help">目標無法使用時會呼叫預設助理</string>
+    <string name="stem_picker_gone">此目標已無法使用，原本的選擇未變更。</string>
+    <string name="stem_picker_checking">正在檢查是否可用…</string>
 </resources>

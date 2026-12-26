@@ -32,4 +32,7 @@
     <style name="Theme.StemShortcutDispatch" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:windowDisablePreview">true</item>
     </style>
+    <string name="stem_picker_help">Unavailable shortcuts use your assistant</string>
+    <string name="stem_picker_gone">This target is no longer available. Your previous choice is unchanged.</string>
+    <string name="stem_picker_checking">Checking availability…</string>
 </resources>
