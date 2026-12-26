@@ -188,6 +188,16 @@ fun AppSettingsScreen(
             LiveAudioLinks(navigateToLiveListen, navigateToLiveTranslation)
             Spacer(modifier = Modifier.height(16.dp))
 
+            StyledListItem(
+                contentText = stringResource(R.string.ble_settings),
+                supportingText = stringResource(
+                    if (state.settings.blePauseWhenScreenOff) R.string.ble_pause_summary else R.string.ble_standby_summary
+                ),
+                orientation = StyledListItemOrientation.Vertical,
+                onClick = navigateToBleSettingsScreen
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
             if (state.state.hasConnectedToAACP) {
                 StyledListItem(
                     contentText = stringResource(R.string.appearance),
@@ -311,12 +321,6 @@ fun AppSettingsScreen(
                             it.copy(debugMode = checked)
                         }
                     }
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.ble_settings),
-                    orientation = StyledListItemOrientation.Vertical,
-                    onClick = navigateToBleSettingsScreen
                 )
             }
 

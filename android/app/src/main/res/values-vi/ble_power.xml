@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Tạm dừng quét khi tắt màn hình</string>
+    <string name="ble_pause_display_off_help">Tai nghe đã kết nối vẫn hoạt động. Khi màn hình bật lại, ứng dụng tiếp tục tìm thiết bị ở gần và tự chuyển cho cuộc gọi hoặc nội dung nghe nhìn.</string>
+    <string name="ble_immediate_reports">Nhận kết quả ngay</string>
+    <string name="ble_immediate_reports_help">Khi màn hình bật, kết quả được gửi riêng lẻ. Các thiết bị ở gần có thể cập nhật thường xuyên hơn.</string>
+    <string name="ble_restore_defaults">Khôi phục mặc định BLE</string>
+    <string name="ble_pause_summary">Tạm dừng quét thiết bị ở gần khi tắt màn hình</string>
+    <string name="ble_standby_summary">Quét tiết kiệm pin khi tắt màn hình</string>
+    <string name="ble_settings">Cài đặt BLE</string>
+    <string name="scanMode">Chế độ quét</string>
+    <string name="low_power">Tiết kiệm pin</string>
+    <string name="ble_scan_mode_low_power_description">Dùng ít năng lượng nhất</string>
+    <string name="balanced">Cân bằng</string>
+    <string name="ble_scan_mode_balanced_description">Cân bằng tần suất quét và mức tiêu thụ năng lượng</string>
+    <string name="low_latency">Độ trễ thấp</string>
+    <string name="ble_scan_mode_low_latency_description">Tần suất quét cao nhất</string>
+    <string name="ble_report_delay">Độ trễ báo cáo (ms)</string>
+</resources>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Ekran kapalıyken taramayı duraklat</string>
+    <string name="ble_pause_display_off_help">Bağlı kulaklıklar çalışmaya devam eder. Yakındaki aygıtları algılama ve arama veya medya için otomatik geçiş ekran açıldığında sürer.</string>
+    <string name="ble_immediate_reports">Sonuçları hemen al</string>
+    <string name="ble_immediate_reports_help">Ekran açıkken sonuçlar toplu iletilmez. Yakındaki aygıtlar daha sık güncellemeye neden olabilir.</string>
+    <string name="ble_restore_defaults">BLE ayarlarını sıfırla</string>
+    <string name="ble_pause_summary">Ekran kapalıyken tarama duraklatılır</string>
+    <string name="ble_standby_summary">Ekran kapalıyken düşük güçte tarama yapılır</string>
+    <string name="ble_settings">BLE ayarları</string>
+    <string name="scanMode">Tarama modu</string>
+    <string name="low_power">Düşük güç</string>
+    <string name="ble_scan_mode_low_power_description">En az enerji tüketir</string>
+    <string name="balanced">Dengeli</string>
+    <string name="ble_scan_mode_balanced_description">Tarama sıklığı ve güç tüketimini dengeler</string>
+    <string name="low_latency">Düşük gecikme</string>
+    <string name="ble_scan_mode_low_latency_description">En sık tarama yapılır</string>
+    <string name="ble_report_delay">Bildirim gecikmesi (ms)</string>
+</resources>

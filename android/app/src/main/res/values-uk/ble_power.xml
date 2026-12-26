@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Зупиняти пошук, коли екран вимкнено</string>
+    <string name="ble_pause_display_off_help">Підключені навушники продовжують працювати. Виявлення пристроїв поблизу й автоматичне перемикання для викликів і медіа відновляться, коли ввімкнеться екран.</string>
+    <string name="ble_immediate_reports">Отримувати результати відразу</string>
+    <string name="ble_immediate_reports_help">Коли екран увімкнено, результати не групуються. Пристрої поблизу можуть частіше надсилати оновлення.</string>
+    <string name="ble_restore_defaults">Скинути налаштування BLE</string>
+    <string name="ble_pause_summary">Пошук призупинено, коли екран вимкнено</string>
+    <string name="ble_standby_summary">Енергоощадний пошук, коли екран вимкнено</string>
+    <string name="ble_settings">Налаштування BLE</string>
+    <string name="scanMode">Режим пошуку</string>
+    <string name="low_power">Енергоощадний</string>
+    <string name="ble_scan_mode_low_power_description">Найменше споживання енергії</string>
+    <string name="balanced">Збалансований</string>
+    <string name="ble_scan_mode_balanced_description">Баланс між частотою пошуку та енергоспоживанням</string>
+    <string name="low_latency">Мала затримка</string>
+    <string name="ble_scan_mode_low_latency_description">Найвища частота пошуку</string>
+    <string name="ble_report_delay">Затримка звіту (мс)</string>
+</resources>

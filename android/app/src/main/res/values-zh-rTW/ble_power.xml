@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">螢幕關閉時暫停掃描</string>
+    <string name="ble_pause_display_off_help">已連線的耳機仍可使用。螢幕關閉時無法偵測附近的耳機，也無法在來電或播放媒體時根據距離自動切換。</string>
+    <string name="ble_immediate_reports">立即回報</string>
+    <string name="ble_immediate_reports_help">螢幕開啟時不再批次回報。附近有裝置時，更新可能更頻繁。</string>
+    <string name="ble_restore_defaults">還原 BLE 預設值</string>
+    <string name="ble_pause_summary">螢幕關閉時暫停掃描附近裝置</string>
+    <string name="ble_standby_summary">螢幕關閉時以低耗電模式掃描</string>
+</resources>

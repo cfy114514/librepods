@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Suspendre la recherche quand l’écran est éteint</string>
+    <string name="ble_pause_display_off_help">Les écouteurs connectés restent actifs. La détection à proximité et le basculement automatique pour les appels ou les médias reprennent au réveil de l’écran.</string>
+    <string name="ble_immediate_reports">Résultats immédiats</string>
+    <string name="ble_immediate_reports_help">Quand l’écran est allumé, les résultats sont transmis séparément. Les appareils à proximité peuvent générer plus de mises à jour.</string>
+    <string name="ble_restore_defaults">Réinitialiser les réglages BLE</string>
+    <string name="ble_pause_summary">Recherche suspendue quand l’écran est éteint</string>
+    <string name="ble_standby_summary">Recherche à faible consommation quand l’écran est éteint</string>
+    <string name="ble_settings">Réglages BLE</string>
+    <string name="scanMode">Mode de recherche</string>
+    <string name="low_power">Économie d’énergie</string>
+    <string name="ble_scan_mode_low_power_description">Consommation minimale</string>
+    <string name="balanced">Équilibré</string>
+    <string name="ble_scan_mode_balanced_description">Équilibre entre fréquence de recherche et consommation</string>
+    <string name="low_latency">Faible latence</string>
+    <string name="ble_scan_mode_low_latency_description">Fréquence de recherche maximale</string>
+    <string name="ble_report_delay">Délai de transmission (ms)</string>
+</resources>

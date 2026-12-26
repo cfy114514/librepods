@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">画面消灯中はスキャンを一時停止</string>
+    <string name="ble_pause_display_off_help">接続中のイヤホンはそのまま使えます。近くの機器の検出と、着信やメディア再生時の自動切り替えは画面点灯時に再開します。</string>
+    <string name="ble_immediate_reports">結果をすぐに受け取る</string>
+    <string name="ble_immediate_reports_help">画面点灯中は結果をまとめずに受け取ります。近くに機器があると更新頻度が上がる場合があります。</string>
+    <string name="ble_restore_defaults">BLE の設定を初期化</string>
+    <string name="ble_pause_summary">画面消灯中はスキャンを一時停止</string>
+    <string name="ble_standby_summary">画面消灯中は低消費電力でスキャン</string>
+    <string name="ble_settings">BLE 設定</string>
+    <string name="scanMode">スキャンモード</string>
+    <string name="low_power">省電力</string>
+    <string name="ble_scan_mode_low_power_description">消費電力が最も少なくなります</string>
+    <string name="balanced">バランス</string>
+    <string name="ble_scan_mode_balanced_description">スキャン頻度と消費電力のバランスをとります</string>
+    <string name="low_latency">低遅延</string>
+    <string name="ble_scan_mode_low_latency_description">最も高い頻度でスキャンします</string>
+    <string name="ble_report_delay">報告の遅延（ミリ秒）</string>
+</resources>

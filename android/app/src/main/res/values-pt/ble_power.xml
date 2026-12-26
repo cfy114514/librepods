@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Pausar a busca com a tela apagada</string>
+    <string name="ble_pause_display_off_help">Os fones conectados continuam funcionando. A detecção por proximidade e a troca automática para chamadas ou mídia voltam quando a tela acende.</string>
+    <string name="ble_immediate_reports">Receber resultados imediatamente</string>
+    <string name="ble_immediate_reports_help">Com a tela acesa, os resultados são enviados sem agrupamento. Dispositivos próximos podem gerar atualizações mais frequentes.</string>
+    <string name="ble_restore_defaults">Restaurar padrões de BLE</string>
+    <string name="ble_pause_summary">Busca pausada com a tela apagada</string>
+    <string name="ble_standby_summary">Busca de baixo consumo com a tela apagada</string>
+    <string name="ble_settings">Configurações de BLE</string>
+    <string name="scanMode">Modo de busca</string>
+    <string name="low_power">Baixo consumo</string>
+    <string name="ble_scan_mode_low_power_description">Usa o mínimo de energia</string>
+    <string name="balanced">Equilibrado</string>
+    <string name="ble_scan_mode_balanced_description">Equilibra a frequência de busca e o consumo de energia</string>
+    <string name="low_latency">Baixa latência</string>
+    <string name="ble_scan_mode_low_latency_description">A maior frequência de busca</string>
+    <string name="ble_report_delay">Atraso no envio (ms)</string>
+</resources>

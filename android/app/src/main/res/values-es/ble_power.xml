@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Pausar la búsqueda con la pantalla apagada</string>
+    <string name="ble_pause_display_off_help">Los auriculares conectados siguen funcionando. La detección de proximidad y el cambio automático para llamadas o contenido multimedia esperan a que se encienda la pantalla.</string>
+    <string name="ble_immediate_reports">Recibir resultados al instante</string>
+    <string name="ble_immediate_reports_help">Con la pantalla encendida, los resultados se envían sin agrupar. Puede haber más avisos si hay dispositivos cerca.</string>
+    <string name="ble_restore_defaults">Restablecer ajustes de BLE</string>
+    <string name="ble_pause_summary">Búsqueda en pausa con la pantalla apagada</string>
+    <string name="ble_standby_summary">Búsqueda de bajo consumo con la pantalla apagada</string>
+    <string name="ble_settings">Ajustes de BLE</string>
+    <string name="scanMode">Modo de búsqueda</string>
+    <string name="low_power">Bajo consumo</string>
+    <string name="ble_scan_mode_low_power_description">Consume la menor cantidad de energía</string>
+    <string name="balanced">Equilibrado</string>
+    <string name="ble_scan_mode_balanced_description">Equilibrio entre frecuencia de búsqueda y consumo</string>
+    <string name="low_latency">Baja latencia</string>
+    <string name="ble_scan_mode_low_latency_description">La búsqueda más frecuente</string>
+    <string name="ble_report_delay">Retardo de entrega (ms)</string>
+</resources>

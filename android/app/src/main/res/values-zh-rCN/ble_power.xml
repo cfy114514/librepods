@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">熄屏时暂停扫描</string>
+    <string name="ble_pause_display_off_help">已连接的耳机仍可使用。熄屏期间无法检测附近的耳机，来电或播放媒体时也无法根据距离自动切换。</string>
+    <string name="ble_immediate_reports">立即上报</string>
+    <string name="ble_immediate_reports_help">亮屏时不再批量上报。附近有设备时，更新可能更频繁。</string>
+    <string name="ble_restore_defaults">恢复 BLE 默认设置</string>
+    <string name="ble_pause_summary">熄屏时暂停扫描附近设备</string>
+    <string name="ble_standby_summary">熄屏时以低功耗扫描附近设备</string>
+</resources>

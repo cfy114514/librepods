@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import com.materialkolor.PaletteStyle
+import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -62,8 +63,12 @@ class PreferenceSlidersTest : ComposeScreenTest() {
     private fun showDelay(system: DesignSystem = DesignSystem.Material) {
         render(system) {
             if (shown) BLESettingsScreen(
-                scanMode = 0, onScanModeChanged = { fail("Mode changed") }, reportDelay = delay,
-                onReportDelayChanged = { changes.add(it) }
+                options = BLEManager.Options(mode = 0, reportDelay = delay),
+                onChange = {
+                    assertEquals(0, it.mode)
+                    assertFalse(it.pauseWhenScreenOff)
+                    changes.add(it.reportDelay)
+                }
             )
         }
     }

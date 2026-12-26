@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">화면이 꺼지면 검색 일시 중지</string>
+    <string name="ble_pause_display_off_help">연결된 이어폰은 계속 작동합니다. 주변 기기 감지와 통화 또는 미디어 재생 시 자동 전환은 화면을 켜면 다시 시작됩니다.</string>
+    <string name="ble_immediate_reports">결과 즉시 받기</string>
+    <string name="ble_immediate_reports_help">화면이 켜져 있으면 결과를 묶지 않고 받습니다. 주변 기기가 있을 때 업데이트가 잦아질 수 있습니다.</string>
+    <string name="ble_restore_defaults">BLE 설정 초기화</string>
+    <string name="ble_pause_summary">화면이 꺼지면 주변 기기 검색 중지</string>
+    <string name="ble_standby_summary">화면이 꺼지면 저전력으로 주변 기기 검색</string>
+    <string name="ble_settings">BLE 설정</string>
+    <string name="scanMode">검색 모드</string>
+    <string name="low_power">저전력</string>
+    <string name="ble_scan_mode_low_power_description">전력 소모가 가장 적습니다</string>
+    <string name="balanced">균형</string>
+    <string name="ble_scan_mode_balanced_description">검색 빈도와 전력 소모의 균형을 맞춥니다</string>
+    <string name="low_latency">저지연</string>
+    <string name="ble_scan_mode_low_latency_description">가장 자주 검색합니다</string>
+    <string name="ble_report_delay">보고 지연 시간(ms)</string>
+</resources>

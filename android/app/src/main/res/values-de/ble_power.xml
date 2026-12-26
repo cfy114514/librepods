@@ -1,0 +1,18 @@
+<resources>
+    <string name="ble_pause_display_off">Scan bei ausgeschaltetem Display pausieren</string>
+    <string name="ble_pause_display_off_help">Verbundene Ohrhörer bleiben aktiv. Die Erkennung in der Nähe und der automatische Wechsel bei Anrufen oder Medien warten, bis das Display wieder an ist.</string>
+    <string name="ble_immediate_reports">Ergebnisse sofort melden</string>
+    <string name="ble_immediate_reports_help">Bei aktivem Display werden Ergebnisse einzeln gemeldet. Geräte in der Nähe können häufigere Updates auslösen.</string>
+    <string name="ble_restore_defaults">BLE-Einstellungen zurücksetzen</string>
+    <string name="ble_pause_summary">Bei ausgeschaltetem Display pausiert der Scan</string>
+    <string name="ble_standby_summary">Bei ausgeschaltetem Display läuft der Scan im Energiesparmodus</string>
+    <string name="ble_settings">BLE-Einstellungen</string>
+    <string name="scanMode">Scanmodus</string>
+    <string name="low_power">Energiesparend</string>
+    <string name="ble_scan_mode_low_power_description">Niedrigster Energieverbrauch</string>
+    <string name="balanced">Ausgewogen</string>
+    <string name="ble_scan_mode_balanced_description">Kompromiss zwischen Häufigkeit und Energieverbrauch</string>
+    <string name="low_latency">Geringe Latenz</string>
+    <string name="ble_scan_mode_low_latency_description">Höchste Scanfrequenz</string>
+    <string name="ble_report_delay">Meldeverzögerung (ms)</string>
+</resources>

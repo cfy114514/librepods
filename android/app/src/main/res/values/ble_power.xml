@@ -1,0 +1,9 @@
+<resources>
+    <string name="ble_pause_display_off">Pause scans with the screen off</string>
+    <string name="ble_pause_display_off_help">Connected earbuds keep working. Nearby detection and automatic switching for calls or media wait until the screen wakes.</string>
+    <string name="ble_immediate_reports">Deliver results immediately</string>
+    <string name="ble_immediate_reports_help">Skip batching while the screen is on. Nearby devices may send more frequent updates.</string>
+    <string name="ble_restore_defaults">Restore BLE defaults</string>
+    <string name="ble_pause_summary">Nearby scanning pauses when the screen is off</string>
+    <string name="ble_standby_summary">Low-power scanning when the screen is off</string>
+</resources>

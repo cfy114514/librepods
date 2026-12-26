@@ -668,7 +668,9 @@ fun StyledListScope.styledListItem(
                         Text(
                             text = supportingText,
                             style = if (design.system == DesignSystem.Apple && orientation == StyledListItemOrientation.Horizontal) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                            color = if (design.system == DesignSystem.Material) LocalContentColor.current.copy(0.7f) else MaterialTheme.colorScheme.onSurface.copy(0.7f), // TODO: move to color scheme
+                            // Keep the contrast provided by the selected Material surface.
+                            color = if (design.system == DesignSystem.Material) LocalContentColor.current
+                                else MaterialTheme.colorScheme.onSurface.copy(0.7f),
                         )
                     }
                 } else null,
