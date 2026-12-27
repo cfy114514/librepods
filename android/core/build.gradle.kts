@@ -62,6 +62,7 @@ dependencies {
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 val nativeTestDir = rootProject.layout.projectDirectory.dir("app/build/rust/host/libraries")

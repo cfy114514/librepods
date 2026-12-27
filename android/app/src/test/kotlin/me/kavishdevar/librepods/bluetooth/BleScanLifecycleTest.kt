@@ -14,10 +14,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbyReadings
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -239,13 +242,56 @@ class BleScanLifecycleTest {
 
     @Suppress("DEPRECATION")
     private fun result(
-        data: ByteArray, time: Long = SystemClock.elapsedRealtimeNanos(), owner: AppleDevice = device
+        data: ByteArray, time: Long = SystemClock.elapsedRealtimeNanos(), owner: AppleDevice = device,
+        rssi: Int = -47
     ): ScanResult {
         val advertisement = byteArrayOf((data.size + 3).toByte(), -1, 0x4C, 0) + data
         // Robolectric provides the real platform parser, hidden from the public SDK.
         val record = ScanRecord::class.java.getMethod("parseFromBytes", ByteArray::class.java)
             .invoke(null, advertisement) as ScanRecord
-        return ScanResult(owner.bluetoothDevice, record, -47, time)
+        return ScanResult(owner.bluetoothDevice, record, rssi, time)
+    }
+
+    @Test fun finderUsesOnlyFreshMatchedReportsWithoutChangingTheScanOrConnecting() {
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val seen = mutableListOf<NearbyReadings>()
+        val before = result(buds(), rssi = -12)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(500))
+        val visible = scope.launch { device.nearbyReadings.toList(seen) }
+        scope.runCurrent()
+        callback.onScanResult(0, before)
+        callback.onScanResult(0, result(buds().copyOf(6), rssi = -21))
+        scope.runCurrent()
+        assertEquals(listOf(NearbyReadings()), seen)
+
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 40, 4 to 33, 5 to 99)
+        callback.onScanResult(0, result(case, rssi = -82))
+        scope.runCurrent()
+        assertEquals(-82, seen.last().case?.dbm)
+        assertNull(seen.last().earbuds)
+        callback.onScanResult(0, result(buds(), rssi = -51))
+        scope.runCurrent()
+        assertEquals(-51, seen.last().earbuds?.dbm)
+        assertEquals(-82, seen.last().case?.dbm)
+        assertEquals(ConnectionState.AVAILABLE, device.connectionState.value)
+        assertSame(callback, scanner.scanCallbacks.single())
+
+        visible.cancel()
+        scope.runCurrent()
+        val count = seen.size
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        callback.onScanResult(0, result(buds(), rssi = -32))
+        val next = mutableListOf<NearbyReadings>()
+        scope.launch { device.nearbyReadings.toList(next) }
+        scope.runCurrent()
+        assertEquals(count, seen.size)
+        assertEquals(listOf(NearbyReadings()), next)
+        assertSame(callback, scanner.scanCallbacks.single())
+        manager.forget(device.macAddress)
+        callback.onScanResult(0, result(buds(), rssi = -18))
+        scope.runCurrent()
+        assertEquals(listOf(NearbyReadings()), next)
     }
 
     @Test fun unprovisionedAndForgottenDevicesDoNotHoldTheRadio() {

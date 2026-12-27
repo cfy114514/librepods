@@ -529,7 +529,7 @@ class BLEManager(
 
         // A case is matched against the saved keys independently of the buds' rotating address.
         if (data[2].toInt() == 0x06) {
-            handleAppleCaseAdvertisement(data, received, observedAt)
+            handleAppleCaseAdvertisement(data, received, observedAt, result.rssi)
             return
         }
 
@@ -537,7 +537,7 @@ class BLEManager(
         if (macAddress in rejectedRandomMac) return
         val publicMac = resolveDeviceMac(macAddress) ?: return
         if (received <= (lastSeenMap[publicMac] ?: -1L)) return
-        handleResolvedAppleBudsAdvertisement(publicMac, data, received, observedAt)
+        handleResolvedAppleBudsAdvertisement(publicMac, data, received, observedAt, result.rssi)
     }
 
     private fun resolveDeviceMac(bleMac: MacAddress): MacAddress? {
@@ -582,12 +582,14 @@ class BLEManager(
         publicMac: MacAddress,
         data: ByteArray,
         received: Long,
-        observedAt: Long
+        observedAt: Long,
+        rssi: Int
     ) {
         val device = getDevices()[publicMac] as? AppleDevice ?: return
         val key = encKeyMap[publicMac] ?: return
         val plaintext = decrypt(data, 11, key) ?: return
         markSeen(publicMac, received)
+        device.recordSignal(rssi, received, chargingCase = false)
 
         val status = data[5].toInt() and 0xFF
         val lid = data[8].toInt() and 0xFF
@@ -644,12 +646,13 @@ class BLEManager(
         device.markAvailable()
     }
 
-    private fun handleAppleCaseAdvertisement(data: ByteArray, received: Long, observedAt: Long) {
+    private fun handleAppleCaseAdvertisement(data: ByteArray, received: Long, observedAt: Long, rssi: Int) {
         val devices = getDevices()
         for ((publicMac, key) in encKeyMap) {
             val device = devices[publicMac] as? AppleDevice ?: continue
             val plaintext = decrypt(data, 3, key) ?: continue
             if (!isValidCasePlaintext(plaintext)) continue
+            device.recordSignal(rssi, received, chargingCase = true)
             val batteries = plaintext.readBleBatteries(
                 BatterySource.CASE_ADVERT, observedAt, case = 3, left = 4, right = 5
             )

@@ -21,6 +21,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTManager
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbySignals
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.core.utils.GestureDetector
@@ -53,6 +54,14 @@ class AppleDevice(
 
     private val _events = MutableSharedFlow<AppleEvent>()
     val events = _events.asSharedFlow()
+
+    private val signals = lazy { NearbySignals() }
+    val nearbyReadings get() = signals.value.readings
+
+    internal fun recordSignal(dbm: Int, timeNanos: Long, chargingCase: Boolean) {
+        if (!signals.isInitialized()) return
+        if (chargingCase) signals.value.case(dbm, timeNanos) else signals.value.earbuds(dbm, timeNanos)
+    }
 
     private val _connectionNumber = MutableStateFlow(0)
     override val audioProfiles = AudioProfiles(this)
