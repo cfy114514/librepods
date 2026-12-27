@@ -74,7 +74,7 @@ private fun RowScope.DeviceTitle(name: String, status: String, size: Float = 16f
 @Composable
 internal fun RowScope.MaterialIslandSummary(
     name: String, status: String, iconName: String?, expanded: Boolean, titleSize: Float,
-    level: Int, batteryStyle: OverlayBatteryStyle, showBadge: Boolean
+    level: Int?, batteryStyle: OverlayBatteryStyle, showBadge: Boolean
 ) {
     val colors = MaterialTheme.colorScheme
     if (expanded) {
@@ -86,24 +86,23 @@ internal fun RowScope.MaterialIslandSummary(
             tint = colors.onSurface, modifier = Modifier.weight(1f).fillMaxHeight())
     }
     if (batteryStyle == OverlayBatteryStyle.NONE) return
-    val available = level in 0..100
-    val label = if (available) "$level%" else stringResource(R.string.widget_unknown)
-    val color = if (level in 0..20) colors.error else colors.primary
+    val label = level?.let { "$it%" } ?: stringResource(R.string.widget_unknown)
+    val color = if (level != null && level <= 20) colors.error else colors.primary
     BoxWithConstraints(
         (if (expanded) Modifier else Modifier.weight(1f, fill = false))
             .heightIn(max = 44.dp).fillMaxHeight().aspectRatio(1f)
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        if (available && batteryStyle != OverlayBatteryStyle.TEXT) {
+        if (level != null && batteryStyle != OverlayBatteryStyle.TEXT) {
             CircularProgressIndicator(
                 progress = { level / 100f }, color = color, trackColor = colors.onSurface.copy(alpha = 0.14f),
                 strokeWidth = maxHeight / 12f, modifier = Modifier.fillMaxSize()
             )
         }
-        if (!available || batteryStyle != OverlayBatteryStyle.CIRCLE) {
+        if (level == null || batteryStyle != OverlayBatteryStyle.CIRCLE) {
             val textSize = with(LocalDensity.current) { (maxHeight * if (expanded) 0.25f else 0.38f).toSp() }
-            Text(if (!available) "—" else if (expanded) label else level.toString(),
+            Text(if (level == null) "—" else if (expanded) label else level.toString(),
                 color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = textSize, lineHeight = textSize)
         }
     }

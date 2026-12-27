@@ -73,7 +73,7 @@ fun IslandContent(
     name: String,
     model: AirPodsModel,
     type: IslandType,
-    batteryLevel: Int,
+    batteryLevel: Int?,
     reversed: Boolean,
     otherDeviceName: String?,
 
@@ -186,7 +186,8 @@ fun IslandContent(
         IslandState.CLOSE -> R.string.hide_island
     })
     val switch = { changeState(alternate) }
-    val chargeLabel = if (batteryLevel in 0..100) "$batteryLevel%" else stringResource(R.string.widget_unknown)
+    val level = batteryLevel?.takeIf { it in 0..100 }
+    val chargeLabel = level?.let { "$it%" } ?: stringResource(R.string.widget_unknown)
 
     Box(
         modifier = Modifier
@@ -238,7 +239,7 @@ fun IslandContent(
                     MaterialIslandSummary(
                         name, typeText, spec.genericIconName.takeUnless { model == AirPodsModel.UNKNOWN },
                         expanded = islandState == IslandState.EXPANDED, titleSize = titleSize,
-                        level = batteryLevel, batteryStyle = currentBatteryStyle, showBadge = showBadge
+                        level = level, batteryStyle = currentBatteryStyle, showBadge = showBadge
                     )
                     return@Row
                 }
@@ -306,10 +307,7 @@ fun IslandContent(
                     }
                 }
 
-                val showRing = currentBatteryStyle == OverlayBatteryStyle.CIRCLE || currentBatteryStyle == OverlayBatteryStyle.CIRCLE_TEXT
-                val showText = currentBatteryStyle == OverlayBatteryStyle.TEXT || currentBatteryStyle == OverlayBatteryStyle.CIRCLE_TEXT
-
-                if (showRing || showText) BoxWithConstraints(
+                if (currentBatteryStyle != OverlayBatteryStyle.NONE) BoxWithConstraints(
                     modifier = Modifier
                         .clearAndSetSemantics { contentDescription = chargeLabel }
                         .heightIn(max = symbol)
@@ -318,18 +316,20 @@ fun IslandContent(
                     contentAlignment = Alignment.Center
                 ) {
                     val isDarkTheme = backgroundColor.luminance() < 0.5f
-                    val batteryColor =
-                        if (batteryLevel > 25) if (isDarkTheme) Color(0xFF2ED158) else Color(0xFF35C759)
-                        else if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
+                    val batteryColor = when {
+                        level == null -> textColor
+                        level > 25 -> if (isDarkTheme) Color(0xFF2ED158) else Color(0xFF35C759)
+                        else -> if (isDarkTheme) Color(0xFFFC4244) else Color(0xFFfe373C)
+                    }
 
                     this@Row.AnimatedVisibility(
-                        visible = showRing,
+                        visible = level != null && currentBatteryStyle != OverlayBatteryStyle.TEXT,
                         enter = fadeIn(animationSpec = tween(180, delayMillis = 80)),
                         exit = fadeOut(animationSpec = tween(100)),
                     ) {
                         val strokeWidthPx = with(LocalDensity.current) { (maxHeight / 10f).toPx() }
 
-                        val progress = batteryLevel.coerceIn(0, 100) / 100f
+                        val progress = (level ?: 0) / 100f
 
                         Canvas(
                             modifier = Modifier.fillMaxSize()
@@ -355,7 +355,7 @@ fun IslandContent(
                         }
                     }
                     this@Row.AnimatedVisibility(
-                        visible = showText,
+                        visible = level == null || currentBatteryStyle != OverlayBatteryStyle.CIRCLE,
                         enter = fadeIn(animationSpec = tween(180, delayMillis = 80)),
                         exit = fadeOut(animationSpec = tween(100)),
                     ) {
@@ -363,7 +363,7 @@ fun IslandContent(
                             (maxHeight / 2.5f).toSp()
                         }
                         Text(
-                            text = batteryLevel.toString(),
+                            text = level?.toString() ?: "—",
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = fontSize,
                                 fontWeight = FontWeight.SemiBold

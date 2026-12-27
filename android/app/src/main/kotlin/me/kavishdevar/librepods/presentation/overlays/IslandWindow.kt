@@ -50,7 +50,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import me.kavishdevar.librepods.core.devices.AirPodsModel
-import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.data.ListeningTarget
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
@@ -98,7 +98,7 @@ class IslandWindow(
     private var model by mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
     private var sourceSession by mutableLongStateOf(0L)
     private var type by mutableStateOf(IslandType.CONNECTED)
-    private var batteryLevel by mutableIntStateOf(70)
+    private var batteryLevel by mutableStateOf<Int?>(null)
     private var reversed by mutableStateOf(false)
     private var otherDeviceName by mutableStateOf(null as String?)
 
@@ -166,25 +166,18 @@ class IslandWindow(
         ) updateWindowParams(islandState)
     }
 
-    fun updateAccessory(session: Long, metadata: AppleMetadata, modes: List<Int>) {
-        if (sourceSession != session) return
-        name = metadata.name
-        model = metadata.model
-        val resize = supportsListening != modes.isNotEmpty()
-        supportsListening = modes.isNotEmpty()
-        supportsAdaptive = 4 in modes
-        showOffListeningMode = 1 in modes
+    internal fun updateAccessory(target: ListeningTarget, currentModel: AirPodsModel, level: Int?, strength: Int) {
+        if (sourceSession != target.sessionId || islandState == IslandState.CLOSE) return
+        name = target.name
+        model = currentModel
+        batteryLevel = level
+        noiseControlModeValue = target.current ?: 0
+        adaptiveStrength = strength
+        val resize = supportsListening != target.modes.isNotEmpty()
+        supportsListening = target.modes.isNotEmpty()
+        supportsAdaptive = 4 in target.modes
+        showOffListeningMode = 1 in target.modes
         if (resize && islandState == IslandState.EXPANDED) updateWindowParams(islandState)
-    }
-
-    fun updateBattery(batteryPercentage: Int) {
-        this.batteryLevel = batteryPercentage
-    }
-
-    fun updateNoiseControl(mode: Int, strength: Int, showOff: Boolean = showOffListeningMode) {
-        this.noiseControlModeValue = mode
-        this.adaptiveStrength = strength
-        this.showOffListeningMode = showOff
     }
 
     fun changeState(state: IslandState) {
@@ -201,7 +194,7 @@ class IslandWindow(
 
     fun show(
         name: String = this.name,
-        batteryLevel: Int = this.batteryLevel,
+        batteryLevel: Int? = null,
         type: IslandType = IslandType.CONNECTED,
         reversed: Boolean = this.reversed,
         otherDeviceName: String? = this.otherDeviceName,
