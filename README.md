@@ -76,6 +76,8 @@ If you already have an upstream APK, [build the FOSS preview](android/README.md#
 
 ## Find My
 
+On Android, this fork has a local **Find nearby** tool for paired headphones. Open the device list and tap **Find nearby** under the pair you want. The button appears once LibrePods can recognize that device’s broadcasts. Move slowly and watch for stronger signals from the headphones or case. The [Android guide](docs/android-integration.md#nearby-search) explains when readings may disappear.
+
 The following features related to Find My are planned, but require further RE and might need root on Android:
 
 - Add your AirPods to the Find My network
