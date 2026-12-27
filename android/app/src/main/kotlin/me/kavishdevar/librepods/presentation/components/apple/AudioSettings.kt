@@ -16,8 +16,6 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package me.kavishdevar.librepods.presentation.components.apple
 
 import android.os.Build
@@ -27,16 +25,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import me.kavishdevar.librepods.core.devices.AppleSettings
-import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
-import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AppleSettings
+import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Composable
 fun AudioSettings(
@@ -133,19 +130,32 @@ internal fun ConversationControls(
                 checked = pause,
                 onCheckedChange = { enabled -> update { it.copy(conversationAwarenessPauseMusicEnabled = enabled) } }
             )
-            if (!pause) {
-                styledToggle(
-                    label = stringResource(R.string.relative_conversation_awareness_volume),
-                    description = stringResource(R.string.relative_conversation_awareness_volume_description),
-                    checked = settings.relativeConversationAwarenessVolumeEnabled,
-                    onCheckedChange = { enabled -> update { it.copy(relativeConversationAwarenessVolumeEnabled = enabled) } }
-                )
-            }
         }
         if (!pause) {
+            val relative = settings.relativeConversationAwarenessVolumeEnabled
+            StyledList(
+                title = stringResource(R.string.conversation_volume_basis),
+                description = stringResource(
+                    R.string.conversation_disable_hint,
+                    stringResource(R.string.conversation_awareness),
+                    stringResource(R.string.audio)
+                )
+            ) {
+                styledListItem(
+                    contentText = stringResource(R.string.conversation_volume_before),
+                    selected = relative,
+                    onClick = { if (!relative) update { it.copy(relativeConversationAwarenessVolumeEnabled = true) } }
+                )
+                styledListItem(
+                    contentText = stringResource(R.string.conversation_volume_maximum),
+                    selected = !relative,
+                    onClick = { if (relative) update { it.copy(relativeConversationAwarenessVolumeEnabled = false) } }
+                )
+            }
             StyledSlider(
                 independent = true,
                 label = stringResource(R.string.conversation_initial, normal),
+                description = if (normal == 0) stringResource(R.string.conversation_restore_hint) else null,
                 value = normal.toFloat(),
                 valueRange = 0f..100f,
                 onValueChange = { value ->

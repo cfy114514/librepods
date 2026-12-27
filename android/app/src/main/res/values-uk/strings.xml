@@ -31,8 +31,10 @@
     <string name="airpods_not_connected">AirPods не підключені</string>
     <string name="back">Назад</string>
     <string name="customizations">Персоналізація</string>
-    <string name="relative_conversation_awareness_volume">Відносна гучність</string>
-    <string name="relative_conversation_awareness_volume_description">Зменшує до відсотка від поточної гучності, а не від максимальної.</string>
+    <string name="conversation_volume_basis">Основа для розрахунку відсотків</string>
+    <string name="conversation_volume_before">Гучність до початку розмови</string>
+    <string name="conversation_volume_maximum">Максимальна гучність</string>
+    <string name="conversation_disable_hint">Щоб гучність не змінювалася автоматично, вимкніть «%1$s» у розділі «%2$s».</string>
     <string name="conversation_awareness_pause_music">Призупинити Музику</string>
     <string name="conversation_awareness_pause_music_description">Коли ви почнете говорити, музику буде призупинено.</string>
     <string name="listening_mode_widget_description">Керуйте режимом шумоконтролю прямо з головного екрана.</string>

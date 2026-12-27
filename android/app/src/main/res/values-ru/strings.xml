@@ -33,8 +33,10 @@
     <string name="airpods_not_connected">AirPods не подключены</string>
     <string name="back">Назад</string>
     <string name="customizations">Персонализация</string>
-    <string name="relative_conversation_awareness_volume">Относительная громкость</string>
-    <string name="relative_conversation_awareness_volume_description">Заданный процент рассчитывается от текущей громкости вместо максимальной.</string>
+    <string name="conversation_volume_basis">За основу расчёта взять</string>
+    <string name="conversation_volume_before">Громкость до начала разговора</string>
+    <string name="conversation_volume_maximum">Максимальная громкость</string>
+    <string name="conversation_disable_hint">Чтобы громкость не менялась автоматически, выключите «%1$s» в разделе «%2$s».</string>
     <string name="conversation_awareness_pause_music">Приостанавливать музыку</string>
     <string name="conversation_awareness_pause_music_description">Когда вы начнёте говорить, музыка встанет на паузу.</string>
     <string name="listening_mode_widget_description">Переключайте режимы прослушивания прямо с главного экрана.</string>

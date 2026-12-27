@@ -31,8 +31,10 @@
     <string name="airpods_not_connected">AirPods chưa được kết nối</string>
     <string name="back">Quay lại</string>
     <string name="customizations">Tùy chỉnh</string>
-    <string name="relative_conversation_awareness_volume">Âm lượng tương đối</string>
-    <string name="relative_conversation_awareness_volume_description">Giảm xuống phần trăm của âm lượng hiện tại thay vì âm lượng tối đa.</string>
+    <string name="conversation_volume_basis">Tính phần trăm dựa trên</string>
+    <string name="conversation_volume_before">Âm lượng trước khi nói</string>
+    <string name="conversation_volume_maximum">Âm lượng tối đa</string>
+    <string name="conversation_disable_hint">Để ngừng tự động điều chỉnh âm lượng, hãy tắt “%1$s” trong mục “%2$s”.</string>
     <string name="conversation_awareness_pause_music">Tạm dừng nhạc</string>
     <string name="conversation_awareness_pause_music_description">Khi bạn nói, nhạc sẽ bị tạm dừng.</string>
     <string name="listening_mode_widget_description">Điều khiển chế độ chống ồn trực tiếp từ màn hình chính.</string>

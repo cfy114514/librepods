@@ -74,6 +74,12 @@ If **Pause music** is on, the app pauses the track instead of changing volume.
 If you hear no change, check the current media output and any two-earbud
 requirement first. The headphones also need to report speech.
 
+Choose what the two percentages mean under **Base percentages on**. For
+example, with your music at 10 out of 20 and the first slider at 50%,
+**Volume before speaking** lowers it to 5. **Maximum volume** keeps it at
+10. Neither choice raises quiet audio. To disable automatic changes, turn
+off **Conversation Awareness** in **Audio**.
+
 LibrePods checks the media volume after each step. A slow Bluetooth update has up
 to 240 ms to appear. If the phone still reports the previous level, the app stops
 the adjustment and shows a hint under Conversation Awareness. The hint clears

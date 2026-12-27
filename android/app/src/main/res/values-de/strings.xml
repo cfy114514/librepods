@@ -31,8 +31,10 @@
     <string name="airpods_not_connected">AirPods nicht verbunden</string>
     <string name="back">Zurück</string>
     <string name="customizations">Anpassungen</string>
-    <string name="relative_conversation_awareness_volume">Relative Lautstärke</string>
-    <string name="relative_conversation_awareness_volume_description">Reduziert auf einen Prozentsatz der aktuellen Lautstärke statt auf die maximale.</string>
+    <string name="conversation_volume_basis">Bezugswert für die Prozentangaben</string>
+    <string name="conversation_volume_before">Lautstärke vor dem Sprechen</string>
+    <string name="conversation_volume_maximum">Maximale Lautstärke</string>
+    <string name="conversation_disable_hint">Deaktiviere „%1$s“ unter „%2$s“, um automatische Lautstärkeänderungen zu stoppen.</string>
     <string name="conversation_awareness_pause_music">Musik pausieren</string>
     <string name="conversation_awareness_pause_music_description">Sobald du anfängst zu sprechen, wird die Musik pausiert.</string>
     <string name="listening_mode_widget_description">Steuere den Hörmodus direkt vom Homescreen.</string>

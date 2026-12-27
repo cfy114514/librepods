@@ -33,8 +33,10 @@
     <string name="airpods_not_connected">AirPods कनेक्ट नहीं हैं</string>
     <string name="back">वापस</string>
     <string name="customizations">कस्टम सेटिंग</string>
-    <string name="relative_conversation_awareness_volume">मौजूदा आवाज़ के अनुपात में</string>
-    <string name="relative_conversation_awareness_volume_description">आवाज़ को अधिकतम स्तर की जगह मौजूदा स्तर के प्रतिशत तक घटाता है।</string>
+    <string name="conversation_volume_basis">प्रतिशत का आधार</string>
+    <string name="conversation_volume_before">बोलने से पहले का वॉल्यूम</string>
+    <string name="conversation_volume_maximum">अधिकतम वॉल्यूम</string>
+    <string name="conversation_disable_hint">वॉल्यूम अपने आप बदलने से रोकने के लिए “%2$s” में “%1$s” बंद करें।</string>
     <string name="conversation_awareness_pause_music">संगीत रोकें</string>
     <string name="conversation_awareness_pause_music_description">आपके बोलना शुरू करते ही संगीत रुक जाएगा।</string>
     <string name="listening_mode_widget_description">होम स्क्रीन से सीधे शोर नियंत्रण मोड बदलें।</string>

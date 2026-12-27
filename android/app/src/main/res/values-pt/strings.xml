@@ -31,8 +31,10 @@
     <string name="airpods_not_connected">AirPods não conectados</string>
     <string name="back">Voltar</string>
     <string name="customizations">Personalizações</string>
-    <string name="relative_conversation_awareness_volume">Volume relativo</string>
-    <string name="relative_conversation_awareness_volume_description">Reduz para uma porcentagem do volume atual em vez do volume máximo.</string>
+    <string name="conversation_volume_basis">Calcular as porcentagens com base no</string>
+    <string name="conversation_volume_before">Volume antes de falar</string>
+    <string name="conversation_volume_maximum">Volume máximo</string>
+    <string name="conversation_disable_hint">Para interromper os ajustes automáticos de volume, desative “%1$s” em “%2$s”.</string>
     <string name="conversation_awareness_pause_music">Pausar Música</string>
     <string name="conversation_awareness_pause_music_description">Quando você começar a falar, a música será pausada.</string>
     <string name="listening_mode_widget_description">Controle o Modo de Controle de Ruído diretamente da sua Tela Inicial.</string>

@@ -949,7 +949,10 @@ class ControlsUiTest {
         render(system) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val restore: (() -> Unit)? = if (canRestore.value) {
-                    { restores++; canRestore.value = false }
+                    {
+                        restores++
+                        canRestore.value = false
+                    }
                 } else null
                 ConversationControls(settings.value, AirPodsSpecs.getSpec(model.value).hasSeparateEarbuds,
                     warning.value, restore) {
@@ -966,6 +969,28 @@ class ControlsUiTest {
             assertFalse(loaded.conversationAwarenessPauseMusicEnabled)
         }
         snapshot("conversation-$system")
+        val before = activity.getString(R.string.conversation_volume_before)
+        val maximum = activity.getString(R.string.conversation_volume_maximum)
+        val disable = activity.getString(
+            R.string.conversation_disable_hint,
+            activity.getString(R.string.conversation_awareness),
+            activity.getString(R.string.audio)
+        )
+        compose.onNodeWithText(before).performScrollTo().assertIsSelected()
+        compose.onNodeWithText(maximum).performScrollTo().assertIsNotSelected().performClick()
+        compose.onNodeWithText(before).assertIsNotSelected()
+        compose.onNodeWithText(maximum).assertIsSelected()
+        compose.onNodeWithText(disable).performScrollTo().assertIsDisplayed()
+        compose.runOnIdle {
+            val saved = Converters.bytesToAppleSettings(Converters.appleSettingsToBytes(settings.value))
+            assertFalse(saved.relativeConversationAwarenessVolumeEnabled)
+            assertEquals(43f, saved.conversationAwarenessVolume)
+            assertEquals(20f, saved.conversationAwarenessReducedVolume)
+            settings.value = saved
+        }
+        snapshot("conversation-maximum-$system")
+        compose.onNodeWithText(before).performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertTrue(settings.value.relativeConversationAwarenessVolumeEnabled) }
         val hint = activity.getString(if (Build.VERSION.SDK_INT >= 37) R.string.conversation_volume_background
             else R.string.conversation_volume_unconfirmed)
         compose.onNodeWithText(hint).assertDoesNotExist()
@@ -989,6 +1014,9 @@ class ControlsUiTest {
             .performScrollTo().performClick()
         compose.runOnIdle { assertTrue(settings.value.conversationAwarenessPauseMusicEnabled) }
         compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.onNodeWithText(before).assertDoesNotExist()
+        compose.onNodeWithText(maximum).assertDoesNotExist()
+        compose.onNodeWithText(disable).assertDoesNotExist()
         compose.onNodeWithText(label).assertDoesNotExist()
         compose.onNodeWithText(both).performScrollTo().assertIsDisplayed()
         compose.runOnIdle { model.value = AirPodsModel.AIRPODS_MAX_2 }

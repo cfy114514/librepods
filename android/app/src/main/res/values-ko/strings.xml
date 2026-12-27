@@ -31,8 +31,10 @@
     <string name="airpods_not_connected">AirPods 연결 안 됨</string>
     <string name="back">뒤로</string>
     <string name="customizations">앱 맞춤 설정</string>
-    <string name="relative_conversation_awareness_volume">현재 음량 기준으로 줄이기</string>
-    <string name="relative_conversation_awareness_volume_description">대화 중 음량을 현재 음량의 설정된 비율로 낮춥니다. 끄면 최대 음량을 기준으로 계산합니다.</string>
+    <string name="conversation_volume_basis">비율 계산 기준</string>
+    <string name="conversation_volume_before">말하기 전 음량</string>
+    <string name="conversation_volume_maximum">최대 음량</string>
+    <string name="conversation_disable_hint">음량이 자동으로 바뀌지 않게 하려면 ‘%2$s’에서 ‘%1$s’ 기능을 끄세요.</string>
     <string name="conversation_awareness_pause_music">음악 일시 정지</string>
     <string name="conversation_awareness_pause_music_description">말을 시작하면 음악을 일시 정지합니다.</string>
     <string name="listening_mode_widget_description">홈 화면에서 소음 제어 모드를 바로 조절합니다.</string>
