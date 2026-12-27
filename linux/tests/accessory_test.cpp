@@ -27,6 +27,36 @@ class AccessoryTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void onlyCurrentReportsSelectANoiseControl()
+    {
+        DeviceInfo device;
+        const auto address = QStringLiteral("02:00:00:00:00:01");
+        device.prepareConnection(address);
+        QSignalSpy reports(&device, &DeviceInfo::reportedNoiseModeChanged);
+        QCOMPARE(device.reportedNoiseModeIndex(), -1);
+        device.setNoiseControlMode(NoiseControlMode::Adaptive);
+        QVERIFY(!device.adaptiveModeActive());
+        QCOMPARE(device.reportedNoiseModeIndex(), -1);
+        QCOMPARE(reports.count(), 0);
+
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        QCOMPARE(device.reportedNoiseModeIndex(), int(NoiseControlMode::Adaptive));
+        QVERIFY(device.adaptiveModeActive());
+        QCOMPARE(reports.count(), 1);
+        device.prepareConnection(address);
+        QVERIFY(!device.adaptiveModeActive());
+        QCOMPARE(device.reportedNoiseModeIndex(), -1);
+        QCOMPARE(reports.count(), 2);
+
+        device.receiveNoiseControlMode(NoiseControlMode::Off);
+        QCOMPARE(device.reportedNoiseModeIndex(), 0);
+        device.resetConnection();
+        device.resetConnection();
+        QCOMPARE(device.reportedNoiseModeIndex(), -1);
+        QCOMPARE(reports.count(), 4);
+    }
+
     void cycleUsesReportsFromTheCurrentConnectionOnly()
     {
         DeviceInfo device;

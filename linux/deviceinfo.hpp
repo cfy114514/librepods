@@ -26,7 +26,8 @@ class DeviceInfo : public QObject
     Q_PROPERTY(bool supportsAdaptiveAudio READ supportsAdaptiveAudio NOTIFY modelChanged)
     Q_PROPERTY(bool supportsHearingAid READ supportsHearingAid NOTIFY modelChanged)
     Q_PROPERTY(bool supportsOneBudAnc READ supportsOneBudAnc NOTIFY modelChanged)
-    Q_PROPERTY(bool adaptiveModeActive READ adaptiveModeActive NOTIFY noiseControlModeChangedInt)
+    Q_PROPERTY(int reportedNoiseModeIndex READ reportedNoiseModeIndex NOTIFY reportedNoiseModeChanged)
+    Q_PROPERTY(bool adaptiveModeActive READ adaptiveModeActive NOTIFY reportedNoiseModeChanged)
     Q_PROPERTY(QString podIcon READ podIcon NOTIFY modelChanged)
     Q_PROPERTY(QString caseIcon READ caseIcon NOTIFY modelChanged)
     Q_PROPERTY(bool leftPodInEar READ isLeftPodInEar NOTIFY primaryChanged)
@@ -54,10 +55,14 @@ public:
     NoiseControlMode noiseControlMode() const { return m_noiseControlMode; }
     // The displayed default and any local UI write are not accessory reports.
     std::optional<NoiseControlMode> reportedNoiseMode() const { return m_reportedNoiseMode; }
+    int reportedNoiseModeIndex() const { return m_reportedNoiseMode ? int(*m_reportedNoiseMode) : -1; }
     void receiveNoiseControlMode(NoiseControlMode mode)
     {
+        const bool changed = m_reportedNoiseMode != mode;
         m_reportedNoiseMode = mode;
         setNoiseControlMode(mode);
+        if (changed)
+            emit reportedNoiseModeChanged();
     }
 
     void setNoiseControlMode(NoiseControlMode mode)
@@ -205,7 +210,7 @@ public:
 
     bool supportsOneBudAnc() const { return supportsNoiseControl() && !isModelHeadset(m_model); }
 
-    bool adaptiveModeActive() const { return noiseControlMode() == NoiseControlMode::Adaptive; }
+    bool adaptiveModeActive() const { return m_reportedNoiseMode == NoiseControlMode::Adaptive; }
 
     EarDetection *getEarDetection() const { return m_earDetection; }
 
@@ -213,7 +218,7 @@ public:
     // Keep its address until BlueZ disconnects so retries can be cancelled.
     void clearReports()
     {
-        m_reportedNoiseMode.reset();
+        clearReportedNoiseMode();
         m_battery->reset();
         setNoiseControlMode(NoiseControlMode::Off);
         setAdaptiveNoiseLevel(defaultAdaptiveLevel);
@@ -232,7 +237,7 @@ public:
     void prepareConnection(const QString &address)
     {
         // A retry with the same address still has a new control socket.
-        m_reportedNoiseMode.reset();
+        clearReportedNoiseMode();
         // Disconnects keep the paired model and keys for its BLE broadcasts.
         // Never apply a previous accessory's readings or keys to a new one.
         if (address != m_lastAddress) {
@@ -291,6 +296,7 @@ signals:
     void batteryStatusChanged(const QString &status);
     void noiseControlModeChanged(NoiseControlMode mode);
     void noiseControlModeChangedInt(int mode);
+    void reportedNoiseModeChanged();
     void conversationalAwarenessChanged(bool enabled);
     void hearingAidEnabledChanged(bool enabled);
     void adaptiveNoiseLevelChanged(int level);
@@ -303,6 +309,14 @@ signals:
     void lastAddressChanged(const QString &address);
 
 private:
+    void clearReportedNoiseMode()
+    {
+        if (!m_reportedNoiseMode)
+            return;
+        m_reportedNoiseMode.reset();
+        emit reportedNoiseModeChanged();
+    }
+
     void setLastAddress(const QString &address)
     {
         if (address != m_lastAddress) {

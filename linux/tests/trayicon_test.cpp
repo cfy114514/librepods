@@ -50,6 +50,29 @@ class TrayIconTest : public QObject
 private slots:
     void cleanup() { QApplication::setPalette(initialPalette); }
 
+    void switchingDevicesClearsTheNoiseSelection()
+    {
+        using AirpodsTrayApp::Enums::NoiseControlMode;
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray && tray->contextMenu());
+        const auto actions = tray->contextMenu()->actions();
+        auto checkedModes = [&actions] {
+            QList<int> result;
+            for (const auto *action : actions)
+                if (action->isChecked() && action->data().isValid())
+                    result.append(action->data().toInt());
+            return result;
+        };
+
+        manager.updateNoiseControlState(NoiseControlMode::Adaptive);
+        QCOMPARE(checkedModes(), QList<int>({3}));
+        manager.updateNoiseControlState(std::nullopt);
+        QVERIFY(checkedModes().isEmpty());
+        manager.updateNoiseControlState(NoiseControlMode::Off);
+        QCOMPARE(checkedModes(), QList<int>({0}));
+    }
+
     void themeIsOptInAndRedrawsWithoutAnotherBatteryPacket()
     {
         TrayIconManager manager;

@@ -174,9 +174,13 @@ private:
         connect(trayManager, &TrayIconManager::trayClicked, this, &AirPodsTrayApp::onTrayIconActivated);
         connect(trayManager, &TrayIconManager::openApp, this, &AirPodsTrayApp::onOpenApp);
         connect(trayManager, &TrayIconManager::openSettings, this, &AirPodsTrayApp::onOpenSettings);
-        connect(trayManager, &TrayIconManager::noiseControlChanged, this, [this](NoiseControlMode mode) {
+        const auto syncNoiseSelection = [this]() {
+            trayManager->updateNoiseControlState(m_deviceInfo->reportedNoiseMode());
+        };
+        connect(trayManager, &TrayIconManager::noiseControlChanged, this, [this, syncNoiseSelection](NoiseControlMode mode) {
             setNoiseControlMode(mode);
-            trayManager->updateNoiseControlState(m_deviceInfo->noiseControlMode());
+            // QAction toggles before the device responds. Keep showing its last report.
+            syncNoiseSelection();
         });
         const auto updateControls = [this]() {
             trayManager->updateAvailableControls(areAirpodsConnected(), m_deviceInfo->supportsNoiseControl(),
@@ -187,7 +191,8 @@ private:
         updateControls();
         connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
         connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager, &TrayIconManager::updateBatteryStatus);
-        connect(m_deviceInfo, &DeviceInfo::noiseControlModeChanged, trayManager, &TrayIconManager::updateNoiseControlState);
+        connect(m_deviceInfo, &DeviceInfo::reportedNoiseModeChanged, this, syncNoiseSelection);
+        syncNoiseSelection();
         connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::notificationsEnabledChanged);

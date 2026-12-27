@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QSystemTrayIcon>
+#include <optional>
 
 #include "enums.h"
 
@@ -22,7 +23,7 @@ public:
 
     void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio);
 
-    void updateNoiseControlState(AirpodsTrayApp::Enums::NoiseControlMode);
+    void updateNoiseControlState(std::optional<AirpodsTrayApp::Enums::NoiseControlMode> mode);
 
     void updateConversationalAwareness(bool enabled);
 

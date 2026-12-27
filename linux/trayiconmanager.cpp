@@ -101,13 +101,11 @@ void TrayIconManager::updateAvailableControls(bool connected, bool noiseControl,
     }
 }
 
-void TrayIconManager::updateNoiseControlState(NoiseControlMode mode)
+void TrayIconManager::updateNoiseControlState(std::optional<NoiseControlMode> mode)
 {
-    QList<QAction *> actions = noiseControlGroup->actions();
-    for (QAction *action : actions)
-    {
-        action->setChecked(action->data().toInt() == (int)mode);
-    }
+    const auto actions = noiseControlGroup->actions();
+    for (auto *action : actions)
+        action->setChecked(mode && action->data().toInt() == int(*mode));
 }
 
 void TrayIconManager::updateConversationalAwareness(bool enabled)
