@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,9 +45,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.kavishdevar.librepods.R
@@ -160,6 +165,19 @@ fun ProximityCardContent(
     }
 }
 
+/** Avoid splitting a short name mid-word at large text sizes. Keep full-size
+ * text when a modest reduction would still need both lines. */
+private data class CardTitleSize(val preferred: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        if (text.any(Char::isWhitespace)) return preferred
+        val original = performLayout(constraints, text, preferred)
+        if (original.lineCount < 2 || original.hasVisualOverflow) return preferred
+        val smaller = preferred * 0.85f
+        val fitted = performLayout(constraints, text, smaller)
+        return if (fitted.lineCount == 1 && !fitted.hasVisualOverflow) smaller else preferred
+    }
+}
+
 @Composable
 private fun AppleProximitySummary(
     name: String,
@@ -195,9 +213,11 @@ private fun AppleProximitySummary(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                val type = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall
                 Text(
                     text = name,
-                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    style = type,
+                    autoSize = CardTitleSize(type.fontSize),
                     fontWeight = FontWeight.SemiBold, color = textColor,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,

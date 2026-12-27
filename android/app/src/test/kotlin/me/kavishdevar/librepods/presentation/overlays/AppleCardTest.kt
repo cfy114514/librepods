@@ -9,12 +9,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsModel
@@ -27,6 +31,7 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,7 +50,7 @@ class AppleCardTest : ComposeScreenTest() {
 
     private fun card(
         settings: ProximityCardSettings = ProximityCardSettings(), scale: Float = 1f,
-        model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3, connected: Boolean = false
+        model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3, connected: Boolean = false, name: String? = null
     ) {
         val spec = AirPodsSpecs.getSpec(model)
         render(DesignSystem.Apple, scale) {
@@ -53,7 +58,7 @@ class AppleCardTest : ComposeScreenTest() {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.BottomCenter) {
                 Box(Modifier.size(with(density) { settings.width.toDp() }, with(density) { settings.height.toDp() })) {
                     ProximityCardContent(
-                        name = spec.displayName, batteries = levels, settings = settings, spec = spec,
+                        name = name ?: spec.displayName, batteries = levels, settings = settings, spec = spec,
                         cardState = ProximityCardState.VISIBLE, onConnect = { connects++ }, onClosed = { closes++ },
                         airPodsConnected = connected
                     )
@@ -64,6 +69,20 @@ class AppleCardTest : ComposeScreenTest() {
 
     private fun dismissButton() = compose.onNodeWithContentDescription(host.get().getString(R.string.hide_prox_card))
     private fun reading(percent: Int) = compose.onNode(hasContentDescription("$percent%", substring = true))
+
+    @Test
+    @Config(qualifiers = "de-rDE-w320dp-h640dp-xhdpi")
+    fun shortTitleCanFitAtDoubleScaleWithoutAOneLetterLine() {
+        card(ProximityCardSettings(showConnectButton = false), scale = 2f, name = "Kopfhörer")
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Kopfhörer")
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val title = layouts.single()
+        assertEquals(1, title.lineCount)
+        assertFalse(title.isLineEllipsized(0))
+        assertFalse(title.hasVisualOverflow)
+        dismissButton().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
 
     @Test fun defaultCardKeepsEveryCellVisibleWithAFullSizeDismissButton() {
         card()
