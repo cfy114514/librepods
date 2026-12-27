@@ -8,6 +8,8 @@ import android.content.Intent
 import android.os.Looper
 import android.os.ParcelUuid
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -76,7 +78,7 @@ class ConnectedServiceReadTest {
     private val peer = Shadow.extract<Peer>(pair)
     private val control = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
     private val media = ParcelUuid.fromString("0000110b-0000-1000-8000-00805f9b34fb")
-    private val services = AccessoryServices()
+    private val services = AccessoryServices(CoroutineScope(Dispatchers.Unconfined))
 
     @Before fun setup() {
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
@@ -152,5 +154,19 @@ class ConnectedServiceReadTest {
         shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         assertEquals(ControlReport.UNKNOWN, inspect(true))
         assertEquals(0, peer.fetchUuidsWithSdpCount)
+    }
+
+    @Test fun automaticDiscoveryRunsItsSubmissionOnIOAndChecksBeforeAndAfterTheBondRead() = runBlocking {
+        var guards = 0
+        assertFalse(app.requestAccessoryServices(pair) { ++guards == 1 })
+        assertEquals(1, peer.bondReads)
+        assertEquals(0, peer.fetchUuidsWithSdpCount)
+        assertFalse(services.supportsAacp(address, true, null, { null }) {
+            app.requestAccessoryServices(pair, it)
+        })
+        withTimeout(5_000) { peer.sent.await() }
+        assertEquals(2, peer.bondReads)
+        assertEquals(1, peer.fetchUuidsWithSdpCount)
+        services.reset()
     }
 }

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Parcel
 import android.os.ParcelUuid
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,7 +26,7 @@ class AccessoryServicesTest {
     private val aacp = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
     private val audio = ParcelUuid.fromString("0000110b-0000-1000-8000-00805f9b34fb")
     private var now = 0L
-    private val services = AccessoryServices { now }
+    private val services = AccessoryServices(CoroutineScope(Dispatchers.Unconfined)) { now }
     private val requests = mutableListOf<MacAddress>()
 
     private fun check(
@@ -76,6 +78,17 @@ class AccessoryServicesTest {
         assertEquals(listOf(left), requests)
     }
 
+    @Test fun anAutomaticQueryAnsweredBeforeBinderReturnsLeavesTheNextConnectionFree() {
+        val answer = Intent(BluetoothDevice.ACTION_UUID)
+            .putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(aacp))
+        assertFalse(services.supportsAacp(left, true, null, { null }) {
+            assertTrue(check(result = answer))
+            true
+        })
+        assertFalse(check())
+        assertEquals(listOf(left), requests)
+    }
+
     @Test fun manualCheckCanRefreshAPartialCacheWithoutStartingAPassiveLoop() = runTest {
         assertFalse(check(cached = arrayOf(audio)))
         assertTrue(requests.isEmpty())
@@ -90,6 +103,56 @@ class AccessoryServicesTest {
         assertEquals(ControlReport.AVAILABLE, first.await())
         assertEquals(ControlReport.AVAILABLE, second.await())
         assertEquals(listOf(left), requests)
+    }
+
+    @Test fun manualCheckSharesAPendingSubmissionAndItsLateFailureCannotClearASuccessor() = runTest {
+        val directory = AccessoryServices(backgroundScope) { now }
+        val binder = CompletableDeferred<Boolean>()
+        lateinit var eligible: () -> Boolean
+        assertFalse(directory.supportsAacp(left, true, null, { null }) {
+            eligible = it
+            binder.await()
+        })
+        val waiting = async { directory.recheck(left) { error("Duplicate SDP") } }
+        runCurrent()
+        assertTrue(eligible())
+        val answer = Intent(BluetoothDevice.ACTION_UUID).putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(aacp))
+        assertTrue(directory.supportsAacp(left, true, answer, { error("No cache needed") }) { error("Retry") })
+        assertFalse(eligible())
+        assertEquals(ControlReport.AVAILABLE, waiting.await())
+        var requests = 0
+        fun request() = directory.supportsAacp(left, true, null, { null }) { requests++; true }
+        assertFalse(request())
+        binder.complete(false)
+        runCurrent()
+        assertFalse(request())
+        runCurrent()
+        assertEquals(1, requests)
+    }
+
+    @Test fun queuedAutomaticRequestsRespectForgetResetFailureAndOriginalDeadline() = runTest {
+        val directory = AccessoryServices(backgroundScope) { now }
+        var attempts = 0
+        fun request() = directory.supportsAacp(left, true, null, { null }) {
+            attempts++
+            if (attempts == 1) throw SecurityException("revoked")
+            true
+        }
+        request()
+        directory.forget(left)
+        runCurrent()
+        request()
+        directory.reset()
+        runCurrent()
+        request()
+        now += 15_000
+        runCurrent()
+        assertEquals(0, attempts)
+        request()
+        runCurrent()
+        request()
+        runCurrent()
+        assertEquals(2, attempts)
     }
 
     @Test fun manualCheckSharesAnAutomaticLookupAndItsOriginalDeadline() = runTest {

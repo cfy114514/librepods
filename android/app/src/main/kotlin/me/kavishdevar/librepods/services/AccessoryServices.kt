@@ -8,8 +8,12 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import androidx.annotation.MainThread
 import androidx.core.content.IntentCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -17,7 +21,10 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 internal enum class ControlReport { AVAILABLE, NOT_LISTED, UNKNOWN }
 
 /** Resolve only bonded accessories. A Bluetooth name or an audio profile alone is insufficient. */
-internal class AccessoryServices(private val now: () -> Long = SystemClock::elapsedRealtime) {
+internal class AccessoryServices(
+    private val main: CoroutineScope,
+    private val now: () -> Long = SystemClock::elapsedRealtime
+) {
     private class Query(val started: Long) {
         val answered = CompletableDeferred<ControlReport>()
     }
@@ -34,7 +41,7 @@ internal class AccessoryServices(private val now: () -> Long = SystemClock::elap
         attached: Boolean,
         result: Intent?,
         cached: () -> Array<ParcelUuid>?,
-        fetch: () -> Boolean
+        fetch: suspend (current: () -> Boolean) -> Boolean
     ): Boolean {
         if (result != null) {
             // Android may finish SDP after another host took the pair. Do not
@@ -60,7 +67,27 @@ internal class AccessoryServices(private val now: () -> Long = SystemClock::elap
         if (services.isNullOrEmpty() && attached) {
             // Use the next connection event to recover from lost broadcasts, without a timer.
             val time = now()
-            if (active(address, time) == null && fetch()) pending[address] = Query(time)
+            if (main.isActive && active(address, time) == null) {
+                // Android can broadcast a result before the Binder call returns.
+                // Let a manual recheck share that result even during submission.
+                val query = Query(time)
+                pending[address] = query
+                main.launch {
+                    var accepted = false
+                    try {
+                        val current = {
+                            isActive && !query.answered.isCompleted && now() - time in 0L until SDP_TIMEOUT_MS
+                        }
+                        if (current()) accepted = fetch(current)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: RuntimeException) {
+                        // The stack or permission may disappear during submission.
+                    } finally {
+                        if (!accepted && pending[address] === query) forget(address)
+                    }
+                }
+            }
         }
         return false
     }
@@ -89,12 +116,7 @@ internal class AccessoryServices(private val now: () -> Long = SystemClock::elap
             onCached()
             return ControlReport.AVAILABLE
         }
-        return recheck(MacAddress(pair.address)) {
-            withContext(Dispatchers.IO) {
-                context.hasBluetoothAccess() && pair.bondState == BluetoothDevice.BOND_BONDED &&
-                    current() && pair.fetchUuidsWithSdp()
-            }
-        }
+        return recheck(MacAddress(pair.address)) { context.requestAccessoryServices(pair, current) }
     }
 
     /**
@@ -133,3 +155,10 @@ internal class AccessoryServices(private val now: () -> Long = SystemClock::elap
         const val SDP_TIMEOUT_MS = 15_000L
     }
 }
+
+@SuppressLint("MissingPermission")
+internal suspend fun Context.requestAccessoryServices(pair: BluetoothDevice, current: () -> Boolean) =
+    withContext(Dispatchers.IO) {
+        current() && hasBluetoothAccess() && pair.bondState == BluetoothDevice.BOND_BONDED &&
+            current() && pair.fetchUuidsWithSdp()
+    }

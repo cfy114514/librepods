@@ -642,6 +642,7 @@ class LibrePodsService: Service() {
         if (started) media.close()
         reconnects.reset()
         audioLinks.reset()
+        accessoryServices.reset()
         registry.close()
         serviceCoroutineScope.cancel("Service stopped")
         super.onDestroy()
@@ -671,7 +672,7 @@ class LibrePodsService: Service() {
     internal val deviceReadFailed get() = registry.readFailed
     internal fun retryDeviceLoad() = registry.retry()
 
-    private val accessoryServices = AccessoryServices()
+    private val accessoryServices = AccessoryServices(mainScope)
     internal val audioCheck get() = audioLinks.deviceCheck.status
 
     /** Empty list only. Recheck paired audio without starting a scan or connecting a new profile. */
@@ -697,8 +698,8 @@ class LibrePodsService: Service() {
         val event = audioLinks.discovery(address, fromProfile)
         registry.discover(address, event) create@{
             val supported = accessoryServices.supportsAacp(
-                address, event.attached, result, cached = { bluetoothDevice.uuids }, fetch = bluetoothDevice::fetchUuidsWithSdp
-            )
+                address, event.attached, result, cached = { bluetoothDevice.uuids }
+            ) { current -> requestAccessoryServices(bluetoothDevice, current) }
             if (!supported) return@create null
             val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return@create null
             AppleDevice(this, adapter, bluetoothDevice, ConnectionState.DISCONNECTED)
