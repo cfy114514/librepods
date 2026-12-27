@@ -171,6 +171,39 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
     }
 
+    @Test fun aRetiredStreamCannotHoldTheReplacementCommandQueue() = withQuietControls { retry ->
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        val output = LinkedBlockingQueue<ByteArray>()
+        val id = ControlCommandIdentifier.CHIME_VOLUME
+        Link.capture = output
+        try {
+            Link.onOutput = {
+                Link.onOutput = null
+                started.countDown()
+                // Some Bluetooth stacks can return from close before the old
+                // stream returns to the caller. The new session is already live.
+                release.await(7, TimeUnit.SECONDS)
+                returned.countDown()
+            }
+            aacp.queueControl(id, byteArrayOf(92), retry.session)
+            assertTrue(started.await(4, TimeUnit.SECONDS))
+            assertNotNull(recoverControls(retry) { true })
+            aacp.queueControl(id, byteArrayOf(21), aacp.sessionId)
+            assertEquals(21, output.poll(3, TimeUnit.SECONDS)?.get(7)?.toInt())
+            assertEquals(1L, returned.count)
+            release.countDown()
+            assertTrue(returned.await(4, TimeUnit.SECONDS))
+            aacp.queueControl(id, byteArrayOf(32), aacp.sessionId)
+            assertEquals(32, output.poll(3, TimeUnit.SECONDS)?.get(7)?.toInt())
+            assertTrue(output.isEmpty())
+        } finally {
+            release.countDown()
+            Link.capture = null
+        }
+    }
+
     @Test fun multipleConfirmationsOpenOneFreshControlSession() = withQuietControls { retry ->
         val old = aacp.linkId
         val previous = Link.incoming

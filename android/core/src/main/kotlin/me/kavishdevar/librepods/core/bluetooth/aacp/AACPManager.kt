@@ -156,7 +156,7 @@ class AACPManager(
                     (choice == null || device.state.value.canSelectMicrophone(expected, previous, choice))
                 if (!valid()) return@synchronized false
                 val accepted = updateCheck.request(scope, expected, target) { begin ->
-                    synchronized(writeLock) {
+                    withWriter(false) {
                         val beforeWrite = { valid() && begin() }
                         when {
                             !valid() -> false
@@ -195,7 +195,6 @@ class AACPManager(
     val sceneResults = session.results
     private val lifecycleLock = Any()
     private val startup = StartupProfile()
-    private val writeLock = Any()
     @Volatile private var uiWrites: SessionWrites? = null
 
     fun applyScene(id: me.kavishdevar.librepods.data.ScenePresetId, premium: () -> Boolean) {
@@ -203,7 +202,7 @@ class AACPManager(
             val owner = socket ?: return
             val sceneSession = sessionId
             session.apply(id, premium) { identifier, value ->
-                synchronized(writeLock) scene@{
+                withWriter(false) scene@{
                     if (owner !== socket) return@scene false
                     // Scenes display their own per-setting confirmation.
                     if (identifier == ControlCommandIdentifier.LISTENING_MODE) modeChanges.clearFor(sceneSession)
@@ -215,9 +214,21 @@ class AACPManager(
 
     // BluetoothSocket.close() needs its own monitor to interrupt a blocked write.
     // Serialize packets on a private object scoped to one socket instead.
-    private class Transport(val socket: BluetoothSocket)
+    private class Transport(val socket: BluetoothSocket) {
+        val commands = Any()
+    }
     @Volatile private var transport: Transport? = null
     private val socket get() = transport?.socket
+
+    // Commands can involve several packets and state checks. Keep their ordering
+    // on this connection even if a retired Bluetooth writer has yet to unwind.
+    private inline fun <T> withWriter(stale: T, action: (BluetoothSocket) -> T): T {
+        val channel = transport ?: return stale
+        return synchronized(channel.commands) {
+            if (channel !== transport || device.connectionState.value != ConnectionState.CONNECTED) stale
+            else action(channel.socket)
+        }
+    }
 
     @Volatile private var rtBuddyManager: RTBuddyManager? = null
     private var connectionScope: CoroutineScope? = null
@@ -273,10 +284,11 @@ class AACPManager(
         var complete = true
         for ((index, step) in steps.withIndex()) {
             if (index > 0) delay(200.milliseconds)
-            synchronized(writeLock) {
-                if (socket !== owner || !owner.isConnected) return false
-                if (!step()) complete = false
+            val sent = withWriter(false) { current ->
+                if (current !== owner || !owner.isConnected) return false
+                step()
             }
+            if (!sent) complete = false
         }
         return complete
     }
@@ -678,8 +690,7 @@ class AACPManager(
     private fun sendListeningMode(
         mode: Int, session: Long, cycleFrom: Int?, stillRequested: () -> Boolean,
         queued: ListeningChanges.Request?
-    ): Boolean = synchronized(writeLock) {
-        val owner = socket ?: return false
+    ): Boolean = withWriter(false) { owner ->
         fun valid(): Boolean {
             if (sessionId != session || device.connectionState.value != ConnectionState.CONNECTED) return false
             val target = listeningTarget(device.macAddress, session, device.metadata.value, device.state.value)
@@ -700,8 +711,7 @@ class AACPManager(
     private fun enqueue(expected: Long, slider: Any? = null, send: (BluetoothSocket) -> Unit) {
         val queue = uiWrites ?: return
         val accepted = queue.offer(expected, slider) {
-            synchronized(writeLock) {
-                val owner = socket ?: return@synchronized
+            withWriter(Unit) { owner ->
                 if (sessionId == expected && device.connectionState.value == ConnectionState.CONNECTED) send(owner)
             }
         }
@@ -766,24 +776,22 @@ class AACPManager(
     suspend fun repairSharedModes(
         expected: Long, baseline: SharedListeningModes, choice: Int
     ): Boolean = withContext(Dispatchers.IO) {
-        synchronized(writeLock) {
-            val owner = socket ?: return@synchronized false
+        withWriter(false) { owner ->
             val metadata = device.metadata.value
             if (sessionId != expected || device.connectionState.value != ConnectionState.CONNECTED ||
-                metadata.model == AirPodsModel.UNKNOWN) return@synchronized false
+                metadata.model == AirPodsModel.UNKNOWN) return@withWriter false
             val id = ControlCommandIdentifier.LISTENING_MODE_CONFIGS
             val state = device.state.value
             val target = listeningTarget(device.macAddress, expected, metadata, state)
             val actual = SharedListeningModes.read(state.controlStates[id], target.modes)
-            val replacement = actual?.replacement(baseline, choice) ?: return@synchronized false
+            val replacement = actual?.replacement(baseline, choice) ?: return@withWriter false
             session.supersede(id)
             // Keep the observed value intact. Only an incoming report can confirm a repair.
             sendPacket(ControlCommandPacket.create(ControlCommand(id, byteArrayOf(replacement.toByte()))), owner)
         }
     }
 
-    fun setHearingEnabled(enabled: Boolean, expected: Long, permitted: () -> Boolean): Boolean = synchronized(writeLock) {
-        val owner = socket ?: return false
+    fun setHearingEnabled(enabled: Boolean, expected: Long, permitted: () -> Boolean): Boolean = withWriter(false) { owner ->
         if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED || !permitted()) return false
         val value: Byte = if (enabled) 1 else 2
         val aid = ControlCommandIdentifier.HEARING_AID
@@ -793,13 +801,14 @@ class AACPManager(
         writeControl(aid, byteArrayOf(1, value), owner) && writeControl(assist, byteArrayOf(value), owner)
     }
 
-    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean = synchronized(writeLock) {
+    fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean {
         val id = ControlCommandIdentifier.fromByte(identifier) ?: return false
         if (id == ControlCommandIdentifier.LISTENING_MODE)
             return selectListeningMode(value.singleOrNull()?.toInt() ?: return false, sessionId)
-        val owner = socket ?: return false
-        session.supersede(id)
-        writeControl(id, value.copyOf(), owner)
+        return withWriter(false) { owner ->
+            session.supersede(id)
+            writeControl(id, value.copyOf(), owner)
+        }
     }
 
     private fun writeControl(
@@ -870,7 +879,7 @@ class AACPManager(
 
     private var heartRateService: SensorServiceType? = null
 
-    fun setHeartRateMonitoring(enabled: Boolean, expected: Long): Boolean = synchronized(writeLock) {
+    fun setHeartRateMonitoring(enabled: Boolean, expected: Long): Boolean = withWriter(false) {
         val sensors: RTBuddyManager
         val service: SensorServiceType
         synchronized(lifecycleLock) {
@@ -903,8 +912,7 @@ class AACPManager(
         device.updateState { it.expireHeartRate(sample) }
     }
 
-    fun sendRename(name: String, expected: Long): Boolean = synchronized(writeLock) {
-        val owner = socket ?: return false
+    fun sendRename(name: String, expected: Long): Boolean = withWriter(false) { owner ->
         if (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED ||
             renameProblem(name) != null) return false
         val packet = RenamePacket.create(name)
@@ -955,8 +963,7 @@ class AACPManager(
         gestures: RawGestures,
         expected: Long,
         stillRequested: () -> Boolean
-    ): Boolean = synchronized(writeLock) {
-        val owner = socket ?: return false
+    ): Boolean = withWriter(false) { owner ->
         if (sessionId != expected || device.connectionState.value != ConnectionState.CONNECTED ||
             !stillRequested()) return false
         val id = ControlCommandIdentifier.RAW_GESTURES_CONFIG
@@ -1131,11 +1138,10 @@ class AACPManager(
     }
     val recordingInputs get() = recordings.inputs
 
-    fun startRecording(output: Recording, expected: Long): Boolean = synchronized(writeLock) {
-        val (owner, input) = synchronized(lifecycleLock) {
-            if (device.connectionState.value != ConnectionState.CONNECTED || sessionId != expected) return false
-            val current = socket ?: return false
-            current to (recordings.reserve(output, expected) ?: return false)
+    fun startRecording(output: Recording, expected: Long): Boolean = withWriter(false) { owner ->
+        val input = synchronized(lifecycleLock) {
+            if (socket !== owner || sessionId != expected) return false
+            recordings.reserve(output, expected) ?: return false
         }
         val started = requestMicrophoneStream(owner)
         val accepted = synchronized(lifecycleLock) {
@@ -1147,15 +1153,15 @@ class AACPManager(
 
     fun recordingProgress(input: RecordingInput, state: MicrophoneState) = recordings.progress(input, state)
 
-    fun stopRecording(id: String, expected: Long): Unit = synchronized(writeLock) {
-        val owner = socket ?: return
+    fun stopRecording(id: String, expected: Long): Unit = withWriter(Unit) { owner ->
         if (expected != sessionId) return
         val input = recordings.stop(id, expected) ?: return
         if (!endMicrophoneStream(owner)) input.error = RecordingError.STOP
         if (socket === owner && sessionId == expected) device.reconnectA2dp()
     }
 
-    fun recordingFinished(input: RecordingInput, error: RecordingError?) = synchronized(writeLock) {
+    fun recordingFinished(input: RecordingInput, error: RecordingError?) = withWriter(Unit) {
+        if (input.session != sessionId) return@withWriter
         // A failed decoder, timeout or full queue must also release the microphone.
         stopRecording(input.recording.uuid.toString(), input.session)
         recordings.complete(input, error)
