@@ -111,6 +111,39 @@ class HearingEditorTest : ComposeScreenTest() {
         ), writes.single())
     }
 
+    @Test fun sharedGainReportsItsActualLimitsAndPreservesBalanceAtTheCeiling() {
+        show(DesignSystem.Material)
+        option(R.string.att_both_ears).performClick()
+        val gain = host.get().getString(R.string.amplification)
+        val limit = compose.onNodeWithContentDescription(gain)
+            .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range
+        assertEquals(-0.35f, limit.start, 1e-6f)
+        assertEquals(0.35f, limit.endInclusive, 1e-6f)
+        adjust(gain, 1f)
+        tap(R.string.att_review)
+        compose.onNodeWithText("-50% → -30%", substring = true).assertExists()
+        compose.onNodeWithText("80% → 100%", substring = true).assertExists()
+        tap(R.string.att_apply)
+        val result = writes.single()
+        assertEquals(profile.balance, result.balance, 1e-6f)
+        assertEquals(-0.3f, result.left.amplification, 1e-6f)
+        assertEquals(1f, result.right.amplification, 1e-6f)
+    }
+
+    @Test fun oppositeExtremesRequireAnExplicitBalanceChangeBeforeSharedGainCanMove() {
+        show(DesignSystem.Apple)
+        option(R.string.att_both_ears).performClick()
+        val gain = compose.onNodeWithContentDescription(host.get().getString(R.string.amplification))
+        val balance = host.get().getString(R.string.balance)
+        adjust(balance, 2f)
+        gain.assertIsNotEnabled()
+        adjust(balance, 0f)
+        gain.assertIsEnabled()
+        tap(R.string.att_undo)
+        action(R.string.att_review).assertIsNotEnabled()
+        assertTrue(writes.isEmpty())
+    }
+
     @Test fun transparencyBandEditsStayWithTheSelectedEarAndCanBeDiscarded() {
         show(DesignSystem.Material, custom = true)
         option(R.string.right).performClick()

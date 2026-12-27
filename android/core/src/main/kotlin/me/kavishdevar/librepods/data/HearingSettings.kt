@@ -18,6 +18,7 @@
 
 package me.kavishdevar.librepods.data
 
+import kotlin.math.abs
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 
 data class HearingChannel(
@@ -35,11 +36,13 @@ data class HearingChannel(
             conversationBoost == other.conversationBoost && noiseReduction == other.noiseReduction)
 
     override fun hashCode(): Int {
+        // The scalar comparisons above consider either sign of zero equal.
+        fun Float.scalarHash() = if (this == 0f) 0 else hashCode()
         var hash = eq.contentHashCode()
-        hash = hash * 31 + amplification.hashCode()
-        hash = hash * 31 + tone.hashCode()
+        hash = hash * 31 + amplification.scalarHash()
+        hash = hash * 31 + tone.scalarHash()
         hash = hash * 31 + conversationBoost.hashCode()
-        return hash * 31 + noiseReduction.hashCode()
+        return hash * 31 + noiseReduction.scalarHash()
     }
 }
 
@@ -48,7 +51,8 @@ data class HearingSettings(
     val enabled: Boolean = false, val ownVoiceAmplification: Float? = null
 ) {
     val netAmplification get() = ((left.amplification + right.amplification) / 2).coerceIn(-1f, 1f)
-    val balance get() = (right.amplification - left.amplification).coerceIn(-1f, 1f)
+    val balance get() = (right.amplification - left.amplification).coerceIn(-2f, 2f)
+    val sharedGainLimit get() = 1f - abs(balance) / 2f
 }
 
 private fun HearingChannel.valid(): Boolean =
@@ -103,8 +107,12 @@ fun encodeHearingSettings(handle: ATTHandle, original: ByteArray, settings: Hear
 }
 
 fun HearingSettings.withLevels(gain: Float = netAmplification, pan: Float = balance): HearingSettings {
-    val center = gain.coerceIn(-1f, 1f)
-    val half = pan.coerceIn(-1f, 1f) / 2f
+    if (!gain.isFinite() || !pan.isFinite() || (gain == netAmplification && pan == balance)) return this
+    // Moving the shared gain must not collapse the separation between ears.
+    // Limit the center before applying the offset, even at a channel's ceiling.
+    val half = pan.coerceIn(-2f, 2f) / 2f
+    val room = 1f - abs(half)
+    val center = gain.coerceIn(-room, room)
     return copy(
         left = left.copy(amplification = (center - half).coerceIn(-1f, 1f)),
         right = right.copy(amplification = (center + half).coerceIn(-1f, 1f))

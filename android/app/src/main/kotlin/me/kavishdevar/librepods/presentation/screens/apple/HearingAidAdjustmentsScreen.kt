@@ -240,8 +240,11 @@ private fun HearingSliders(draft: HearingSettings, custom: Boolean, edit: (Heari
     // Reset in-progress drags when switching ears.
     key(target) {
         val channel = target.channel(draft)
+        val limit = if (shared) draft.sharedGainLimit else 1f
         StyledSlider(
-            label = stringResource(R.string.amplification), independent = true, valueRange = -1f..1f,
+            label = stringResource(R.string.amplification), independent = true,
+            valueRange = if (limit > 0f) -limit..limit else -1f..1f,
+            enabled = limit > 0f,
             value = if (shared) draft.netAmplification else channel.amplification,
             onValueChange = { gain ->
                 edit(if (shared) draft.withLevels(gain = gain)
@@ -250,9 +253,9 @@ private fun HearingSliders(draft: HearingSettings, custom: Boolean, edit: (Heari
             startImageVector = LocalIcons.current.SpeakerMin, endImageVector = LocalIcons.current.SpeakerMax
         )
         if (shared) StyledSlider(
-            label = stringResource(R.string.balance), independent = true, valueRange = -1f..1f,
+            label = stringResource(R.string.balance), independent = true, valueRange = -2f..2f,
             value = draft.balance, onValueChange = { edit(draft.withLevels(pan = it)) },
-            snapPoints = listOf(-1f, 0f, 1f),
+            snapPoints = listOf(-2f, 0f, 2f),
             startLabel = stringResource(R.string.left), endLabel = stringResource(R.string.right)
         )
         StyledSlider(

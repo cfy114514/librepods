@@ -39,6 +39,7 @@ internal fun Resources.describeHearingChanges(
         isGroupingUsed = false
     }
     val percent = NumberFormat.getPercentInstance(locale).precise()
+    val shortPercent = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 }
     val decimal = NumberFormat.getNumberInstance(locale).precise()
     fun number(value: Float, control: Boolean = false): String {
         val digits = value.toString().toBigDecimal()
@@ -54,7 +55,11 @@ internal fun Resources.describeHearingChanges(
     fun ear(side: String, before: HearingChannel, after: HearingChannel) {
         fun label(id: Int) = "$side · ${getString(id)}"
         fun level(id: Int, from: Float, to: Float) {
-            if (from != to) line(label(id), number(from, true), number(to, true))
+            if (from == to) return
+            val old = shortPercent.format(from)
+            val next = shortPercent.format(to)
+            if (old != next) line(label(id), old, next)
+            else line(label(id), number(from, true), number(to, true))
         }
         level(R.string.amplification, before.amplification, after.amplification)
         level(R.string.tone, before.tone, after.tone)
