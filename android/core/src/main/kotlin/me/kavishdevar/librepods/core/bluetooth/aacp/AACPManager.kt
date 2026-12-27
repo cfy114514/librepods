@@ -212,7 +212,11 @@ class AACPManager(
         }
     }
 
-    @Volatile private var socket: BluetoothSocket? = null
+    // BluetoothSocket.close() needs its own monitor to interrupt a blocked write.
+    // Serialize packets on a private object scoped to one socket instead.
+    private class Transport(val socket: BluetoothSocket)
+    @Volatile private var transport: Transport? = null
+    private val socket get() = transport?.socket
 
     @Volatile private var rtBuddyManager: RTBuddyManager? = null
     private var connectionScope: CoroutineScope? = null
@@ -303,7 +307,7 @@ class AACPManager(
                 runCatching { owner.close() }
                 return false
             }
-            socket = owner
+            transport = Transport(owner)
         }
         if (!connectWithin(abort = { retire(owner) }) {
                 owner.connect()
@@ -403,8 +407,9 @@ class AACPManager(
                 return false
             }
 
+            val channel = transport?.takeIf { it.socket === socket } ?: return false
             if (socket.isConnected) {
-                synchronized(socket) {
+                synchronized(channel) {
                     if (this.socket !== socket) return false
                     val output = socket.outputStream
                     // The stream or a previous writer can block past a request's deadline.
@@ -1022,7 +1027,7 @@ class AACPManager(
             return false
         }
         val previous = socket
-        socket = null
+        transport = null
         _sessions.value = nextControlSession()
         linkId = sessionId
         device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)

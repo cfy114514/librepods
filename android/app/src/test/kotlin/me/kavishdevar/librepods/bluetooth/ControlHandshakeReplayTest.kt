@@ -28,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
@@ -45,9 +46,11 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             var partial = false
             lateinit var incoming: LinkedBlockingQueue<ByteArray>
             @Volatile var onOutput: (() -> Unit)? = null
+            @Volatile var onClose: (() -> Unit)? = null
             @Volatile var capture: LinkedBlockingQueue<ByteArray>? = null
         }
 
+        @RealObject private lateinit var socket: BluetoothSocket
         private var passes = 0
         @Volatile private var open = false
         private val frames = LinkedBlockingQueue<ByteArray>()
@@ -89,8 +92,46 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             return sink
         }
         @Implementation fun close() {
-            open = false
-            frames.offer(byteArrayOf())
+            // Android can take the socket's own monitor to start closing it.
+            synchronized(socket) {
+                open = false
+                onClose?.invoke()
+                frames.offer(byteArrayOf())
+            }
+        }
+    }
+
+    @Test fun closingTheSocketCanInterruptAStuckWriter() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Blocked", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val entered = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val interrupted = LinkedBlockingQueue<Boolean>()
+        val output = LinkedBlockingQueue<ByteArray>()
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            Link.onOutput = {
+                Link.onOutput = null
+                entered.countDown()
+                interrupted.add(closed.await(3, TimeUnit.SECONDS))
+            }
+            Link.onClose = { closed.countDown() }
+            assertTrue(peer.aacp.requestControlUpdates(peer.aacp.sessionId))
+            assertTrue(entered.await(4, TimeUnit.SECONDS))
+            assertTrue(peer.linkLost(peer.aacp.linkId))
+            assertEquals(true, interrupted.poll(4, TimeUnit.SECONDS))
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            peer.aacp.queueControl(ControlCommandIdentifier.CHIME_VOLUME, byteArrayOf(42), peer.aacp.sessionId)
+            assertEquals(42, output.poll(4, TimeUnit.SECONDS)?.get(7)?.toInt())
+            assertTrue(output.isEmpty())
+        } finally {
+            closed.countDown()
+            Link.onOutput = null
+            Link.onClose = null
+            peer.linkLost(peer.aacp.linkId)
+            Link.capture = null
         }
     }
 
