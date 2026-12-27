@@ -184,7 +184,7 @@
     <string name="microphone_waiting">正在等待耳机确认“%1$s”…</string>
     <string name="microphone_unconfirmed">耳机尚未确认“%1$s”。可以重新读取耳机设置来核对。</string>
     <string name="firmware_build">固件版本</string>
-    <string name="firmware_decoded">由耳机报告值换算而来。</string>
+    <string name="firmware_decoded">根据耳机报告值换算</string>
     <string name="firmware_unrecognized">耳机尚未报告可识别的固件版本。</string>
     <string name="firmware_notes">在 Apple 支持中查看固件说明</string>
     <string name="firmware_report">耳机报告的原始值</string>

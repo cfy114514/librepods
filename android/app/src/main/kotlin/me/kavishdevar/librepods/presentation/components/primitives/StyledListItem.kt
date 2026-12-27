@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,8 +49,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
@@ -694,6 +696,14 @@ enum class StyledListItemOrientation{
 }
 
 @Composable
+private fun AppleRowDivider(leading: IntState?, trailing: IntState?) {
+    val inset = with(LocalDensity.current) {
+        Modifier.padding(start = (leading?.intValue ?: 0).toDp(), end = (trailing?.intValue ?: 0).toDp())
+    }
+    HorizontalDivider(thickness = 1.dp, color = Color(0x40888888), modifier = inset)
+}
+
+@Composable
 internal fun StyledListItemContent(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?,
@@ -783,8 +793,11 @@ internal fun StyledListItemContent(
                 }
             }
 
-            val leadingContentWidth = remember { mutableStateOf(0.dp) }
-            val trailingContentWidth = remember { mutableStateOf(0.dp) }
+            // Only the divider needs measured widths. Margins follow the slots
+            // immediately, even when content is added or removed from a reused row.
+            val divider = index + 1 != count
+            val leadingWidth = if (divider && leadingContent != null) remember { mutableIntStateOf(0) } else null
+            val trailingWidth = if (divider && trailingContent != null) remember { mutableIntStateOf(0) } else null
 
             Column (
                 modifier = modifier
@@ -820,9 +833,9 @@ internal fun StyledListItemContent(
                     )
                     .then(rowAction)
                     .heightIn(min = height)
-                    .padding(start = if (leadingContentWidth.value == 0.dp) 16.dp else 8.dp, end = if (trailingContentWidth.value == 0.dp) 16.dp else 8.dp)
+                    .padding(start = if (leadingContent == null) 16.dp else 8.dp,
+                        end = if (trailingContent == null) 16.dp else 8.dp)
             ) {
-                val density = LocalDensity.current
                 Row(
                     modifier = Modifier
                         .heightIn(min = height)
@@ -832,52 +845,48 @@ internal fun StyledListItemContent(
                     if (leadingContent != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.onGloballyPositioned { coordinates ->
-                                with(density) {
-                                    leadingContentWidth.value = coordinates.size.width.toDp()
-                                }
-                            }
+                            modifier = if (leadingWidth == null) Modifier
+                                else Modifier.onSizeChanged { leadingWidth.intValue = it.width }
                         ) {
                             leadingContent()
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                     }
-                    Column(
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        content()
-                        supportingContent?.let {
-                            if (orientation == StyledListItemOrientation.Vertical) {
+                    if (orientation == StyledListItemOrientation.Horizontal && supportingContent != null) {
+                        // Reserve the actual accessory widths first. Two unweighted
+                        // groups keep their natural widths or flow onto separate lines.
+                        FlowRow(
+                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.padding(end = 12.dp)) { content() }
+                            Box { supportingContent() }
+                        }
+                    } else {
+                        Column(
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            content()
+                            if (supportingContent != null) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                it()
+                                supportingContent()
                             }
                         }
                     }
 
-                    supportingContent?.let {
-                        if (orientation == StyledListItemOrientation.Horizontal) {
-                            it()
+                    if (trailingContent != null || onClick != null) {
+                        Box(
+                            modifier = if (trailingWidth == null) Modifier
+                                else Modifier.onSizeChanged { trailingWidth.intValue = it.width }
+                        ) {
+                            trailingContentDefault()
                         }
                     }
-
-                    Box(
-                        modifier = Modifier.onGloballyPositioned { coordinates ->
-                            with (density) {
-                                if (trailingContent != null) trailingContentWidth.value = coordinates.size.width.toDp()
-                            }
-                        }
-                    ) {
-                        trailingContentDefault()
-                    }
                 }
-                if (index+1 != count) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = Color(0x40888888),
-                        modifier = Modifier.padding(start = leadingContentWidth.value, end = trailingContentWidth.value)
-                    )
-                }
+                if (divider) AppleRowDivider(leadingWidth, trailingWidth)
             }
         }
 
