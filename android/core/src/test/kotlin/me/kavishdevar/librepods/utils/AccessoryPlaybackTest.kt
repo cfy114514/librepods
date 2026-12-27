@@ -15,8 +15,10 @@ class AccessoryPlaybackTest {
     private var level = 10
     private var maximum = 15
     private val writes = mutableListOf<Int>()
+    private val feedback = mutableListOf<Pair<AudioOwner, Boolean>>()
     private val keys = mutableListOf<String>()
     private var allow = true
+    private var applyImmediately = true
 
     private val audio = AccessoryPlayback(object : MediaOutput {
         override fun routedTo(owner: AudioOwner) = route == owner
@@ -33,9 +35,12 @@ class AccessoryPlaybackTest {
         }
         override fun volume() = level
         override fun maximum() = maximum
+        override fun volumeReadback(owner: AudioOwner, confirmed: Boolean) {
+            feedback += owner to confirmed
+        }
         override fun adjust(level: Int): Boolean {
             if (!allow) return false
-            this@AccessoryPlaybackTest.level = level
+            if (applyImmediately) this@AccessoryPlaybackTest.level = level
             writes += level
             return true
         }
@@ -47,6 +52,127 @@ class AccessoryPlaybackTest {
             audio.tick()
         }
         fail("fade did not settle")
+    }
+
+    @Test fun delayedVolumeReadbackWaitsWithoutReissuingTheStep() {
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        repeat(4) {
+            now += 40
+            audio.tick()
+            assertEquals(listOf(9), writes)
+        }
+        level = 9
+        applyImmediately = true
+        now += 40
+        drain()
+        assertEquals(listOf(9, 8, 7, 6, 5), writes)
+        assertEquals(List(5) { buds to true }, feedback)
+        audio.finish(buds)
+        drain()
+        assertEquals(10, level)
+    }
+
+    @Test fun aShortPhraseCanEndBeforeTheFirstVolumeChangeBecomesVisible() {
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        audio.conversation(buds, 2, settings)
+        audio.conversation(buds, 3, settings)
+        now += 80
+        audio.tick()
+        assertEquals(listOf(9), writes)
+        applyImmediately = true
+        level = 9
+        drain()
+        assertEquals(listOf(9, 10), writes)
+        assertEquals(listOf(buds to true, buds to true), feedback)
+        assertEquals(10, level)
+    }
+
+    @Test fun pendingReadbackCannotClaimTheSpeakerOrAnotherPair() {
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        route = other
+        level = 9
+        drain()
+        route = buds
+        audio.finish(buds)
+        drain()
+        assertEquals(listOf(9), writes)
+        assertTrue(feedback.isEmpty())
+    }
+
+    @Test fun singleStepWaitsForConfirmationToo() {
+        applyImmediately = false
+        level = 2
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        assertTrue(audio.ramping)
+        now += 320
+        audio.tick()
+        assertFalse(audio.ramping)
+        audio.finish(buds)
+        assertEquals(listOf(1), writes)
+        assertEquals(2, level)
+        assertEquals(listOf(buds to false), feedback)
+    }
+
+    @Test fun anIgnoredChangeIsNotRetriedUntilAnotherConversation() {
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        now += 239
+        audio.tick()
+        assertTrue(feedback.isEmpty())
+        now++
+        audio.tick()
+        audio.conversation(buds, 2, settings)
+        drain()
+        audio.finish(buds)
+        drain()
+        assertEquals(listOf(9), writes)
+        assertEquals(listOf(buds to false), feedback)
+        applyImmediately = true
+        audio.conversation(buds, 1, settings)
+        drain()
+        assertEquals(5, level)
+        assertEquals(buds to true, feedback.last())
+    }
+
+    @Test fun manualInputIsNeverReportedAsAnIgnoredChange() {
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        level = 12
+        now += 250
+        drain()
+        audio.finish(buds)
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        audio.volumeSelected(buds)
+        now += 250
+        drain()
+        assertTrue(feedback.isEmpty())
+        assertEquals(listOf(9, 11), writes)
+    }
+
+    @Test fun ignoredRestoreDoesNotReissueOrIncreaseTheVolume() {
+        audio.conversation(buds, 1, settings)
+        drain()
+        assertEquals(5, level)
+        applyImmediately = false
+        audio.finish(buds)
+        audio.tick()
+        now += 500
+        drain()
+        audio.finish(buds)
+        drain()
+        assertEquals(5, level)
+        assertEquals(listOf(9, 8, 7, 6, 5, 6), writes)
+        assertEquals(buds to false, feedback.last())
     }
 
     @Test fun stoppedSpeakingCanBeTheLastReportWithoutAnyNoiseControlChange() {

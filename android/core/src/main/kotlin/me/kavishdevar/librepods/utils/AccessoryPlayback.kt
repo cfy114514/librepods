@@ -5,8 +5,9 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import kotlin.math.abs
 
-// At 40 ms per step, keep even 150-level Android streams within half a second.
+// At 40 ms per step, even a 150-level stream normally settles within half a second.
 private const val MAX_FADE_STEPS = 12
+private const val READBACK_WINDOW_MS = 240L
 
 data class AudioOwner(val address: MacAddress, val session: Long)
 
@@ -19,6 +20,7 @@ interface MediaOutput {
     fun volume(): Int
     fun maximum(): Int
     fun adjust(level: Int): Boolean
+    fun volumeReadback(owner: AudioOwner, confirmed: Boolean) {}
 }
 
 /**
@@ -38,18 +40,21 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         val base: Int,
         var expected: Int,
         val target: Int,
-        val restoring: Boolean = false
+        val restoring: Boolean = false,
+        var pendingFrom: Int = -1,
+        var sentAt: Long = 0L
     ) {
         // Both endpoints are non-negative. Round the stride up, then clamp the last
         // step instead of overshooting or extending the animation on fine scales.
         private val stride = 1 + (abs(target - expected) - 1) / MAX_FADE_STEPS
+        val awaitingChange get() = pendingFrom >= 0
         fun next() = expected + (target - expected).coerceIn(-stride, stride)
     }
 
     private var pause: Pause? = null
     private var fade: Fade? = null
     private var overridden: AudioOwner? = null
-    val ramping: Boolean get() = fade?.run { target != expected } == true
+    val ramping: Boolean get() = fade?.run { target != expected || awaitingChange } == true
     val awaitingRoute: AudioOwner? get() = pause?.takeIf { !it.forSpeech && it.waiting != null }?.owner
 
     fun playbackStarted() {
@@ -130,13 +135,15 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         val maximum = output.maximum()
         if (maximum <= 0 || current !in 0..maximum) return
         val old = fade
-        if (old != null && current != old.expected) return manualOverride(owner)
+        if (old != null && (old.expected > maximum || !acceptsVolume(old, current))) return manualOverride(owner)
         val normal = settings.conversationAwarenessVolume.toInt().coerceIn(0, 100)
         val percent = if (phase == 2) settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
             else normal
-        val plan = VolumeRampPlan(NativeConversationVolume.lower(current, maximum, old?.base ?: -1,
+        val plan = VolumeRampPlan(NativeConversationVolume.lower(old?.expected ?: current, maximum, old?.base ?: -1,
             percent, settings.relativeConversationAwarenessVolumeEnabled, old?.restoring == true))
-        fade = Fade(owner, old?.base ?: plan.start, plan.start, plan.target)
+        // A second phase can change the goal while the first write is still in flight.
+        fade = old?.copy(target = plan.target, restoring = false)
+            ?: Fade(owner, plan.start, plan.start, plan.target)
     }
 
     fun finish(owner: AudioOwner) {
@@ -154,7 +161,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             }
         }
         val current = fade?.takeIf { it.owner == owner && !it.restoring } ?: return
-        if (!output.routedTo(owner) || output.volume() != current.expected) {
+        if (!output.routedTo(owner) || !acceptsVolume(current, output.volume())) {
             fade = null
             return
         }
@@ -164,7 +171,25 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             return
         }
         val plan = VolumeRampPlan(NativeConversationVolume.restore(current.expected, maximum, current.base))
-        fade = if (current.expected == plan.target) null else current.copy(target = plan.target, restoring = true)
+        fade = if (current.expected == plan.target && !current.awaitingChange) null
+            else current.copy(target = plan.target, restoring = true)
+    }
+
+    // setStreamVolume has no success result and can be ignored in the background.
+    // Only the previous value is a candidate for a delayed update. An unrelated
+    // change belongs to the user. Never retry a write or infer why it failed.
+    private fun acceptsVolume(current: Fade, level: Int): Boolean {
+        if (!current.awaitingChange) return level == current.expected
+        if (level == current.expected) {
+            current.pendingFrom = -1
+            output.volumeReadback(current.owner, true)
+            return true
+        }
+        if (level == current.pendingFrom) {
+            if (now() - current.sentAt in 0L until READBACK_WINDOW_MS) return true
+            output.volumeReadback(current.owner, false)
+        }
+        return false
     }
 
     fun tick() {
@@ -173,12 +198,20 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             fade = null
             return
         }
-        if (current.expected != output.volume()) return manualOverride(current.owner)
-        if (!ramping) return
+        if (!acceptsVolume(current, output.volume())) return manualOverride(current.owner)
+        if (current.awaitingChange) return
+        if (current.expected == current.target) {
+            if (current.restoring) fade = null
+            return
+        }
         val next = current.next()
-        if (!output.adjust(next)) return manualOverride(current.owner)
+        if (!output.adjust(next)) {
+            output.volumeReadback(current.owner, false)
+            return manualOverride(current.owner)
+        }
+        current.pendingFrom = current.expected
+        current.sentAt = now()
         current.expected = next
-        if (current.restoring && !ramping) fade = null
     }
 
     private fun manualOverride(owner: AudioOwner) {
