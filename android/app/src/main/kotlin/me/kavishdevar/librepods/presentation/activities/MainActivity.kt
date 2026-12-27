@@ -21,11 +21,9 @@ package me.kavishdevar.librepods.presentation.activities
 import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -33,7 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,23 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.flow.StateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.data.updates.completeOnboarding
 import me.kavishdevar.librepods.data.updates.currentRelease
 import me.kavishdevar.librepods.data.updates.hasUnseenRelease
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
-import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.services.LibrePodsService
@@ -98,61 +89,11 @@ internal fun Main(appDataRepository: AppDataRepository, activeService: StateFlow
 
     val settings by appDataRepository.settings.collectAsState()
 
-    val systemDarkTheme = isSystemInDarkTheme()
-
-    val darkTheme = when (settings.nightMode) {
-        NightTheme.Dark -> true
-        NightTheme.Light -> false
-        NightTheme.System -> systemDarkTheme
-    }
-
-    val view = LocalView.current
-    val window = LocalActivity.current?.window
-
-    if (window != null) {
-        LaunchedEffect(window, darkTheme) {
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
-                isAppearanceLightNavigationBars = !darkTheme
-            }
-        }
-
-        LaunchedEffect(window, settings.useHighestRefreshRate) {
-            val preferred = if (settings.useHighestRefreshRate) {
-                view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
-            } else 0f
-            if (window.attributes.preferredRefreshRate != preferred) {
-                window.attributes = window.attributes.apply { preferredRefreshRate = preferred }
-            }
-        }
-    }
-
-    CompositionLocalProvider(
-        LocalDebugMode provides settings.debugMode
-    ) {
-        LibrePodsTheme(
-            design = Design(
-                system = settings.designSystem,
-                iconStyle = settings.iconStyle,
-                blurTopBarInMaterial = settings.blurTopBarInMaterial,
-                progressiveBlurEnabled = settings.progressiveBlurTopBar,
-                hazePerformanceMode = settings.hazePerformanceMode,
-                hazeBlurStyle = settings.hazeBlurStyle,
-                colorStyle = settings.colorStyle,
-                paletteStyle = settings.paletteStyle,
-                overrideMaterialColor = settings.overrideMaterialColor,
-                contrastLevel = settings.contrastLevel,
-                amoledMode = settings.amoledMode
-            ),
-            accessibilitySettings = settings.accessibilitySettings,
-            fontSettings = settings.fontSettings,
-            darkTheme = darkTheme
-        ) {
-            if (status == LoadStatus.READY) {
-                ReadyContent(appDataRepository, activeService)
-            } else {
-                RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
-            }
+    AppWindowTheme(settings) {
+        if (status == LoadStatus.READY) {
+            ReadyContent(appDataRepository, activeService)
+        } else {
+            RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
         }
     }
 }

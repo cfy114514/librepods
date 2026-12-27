@@ -109,7 +109,7 @@ fun NavigationRoot(
 ) {
     DeviceNavigation(
         showOnboarding, devicesReady, devicesState,
-        setup = { SetupWindow { OnboardingScreen(onboardingComplete) } }
+        setup = { SinglePaneWindow { OnboardingScreen(onboardingComplete) } }
     ) { backStack, connected ->
         AppNavGraph(
             backStack = backStack,

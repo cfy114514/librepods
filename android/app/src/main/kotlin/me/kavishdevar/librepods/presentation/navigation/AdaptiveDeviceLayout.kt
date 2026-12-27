@@ -87,11 +87,11 @@ internal fun NavBackStack<Screen>.selectSection(
     }
 }
 
-/** Setup uses the same unobstructed pane without allocating a device panel or edit session. */
+/** Setup and public documents need an unobstructed pane without device navigation. */
 @Composable
-internal fun SetupWindow(gap: FoldGap? = separatingFold(), content: @Composable () -> Unit) {
+internal fun SinglePaneWindow(gap: FoldGap? = separatingFold(), content: @Composable () -> Unit) {
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = AbsoluteAlignment.TopLeft
     ) {
         val window = deviceWindow(maxWidth, maxHeight, allowNavigation = false, gap = gap)

@@ -30,6 +30,7 @@ import me.kavishdevar.librepods.presentation.screens.settings.issueForm
 import me.kavishdevar.librepods.presentation.screens.settings.openContactIntent
 import me.kavishdevar.librepods.utils.androidSdkLabel
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
+import me.kavishdevar.librepods.presentation.screens.onboarding.scrollPolicyTo
 import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import me.kavishdevar.librepods.core.utils.PostureTracker
 import me.kavishdevar.librepods.core.utils.HeadTracking
@@ -585,7 +586,7 @@ class ControlsUiTest {
         for (systemBack in listOf(false, true)) {
             assertFalse(hasCompatibilityOverride(preferences))
             if (!needsOverride || !systemBack) {
-                text(R.string.i_agree).performScrollTo().assertIsDisplayed().performClick()
+                compose.scrollPolicyTo(activity.getString(R.string.i_agree)).assertIsDisplayed().performClick()
             }
             if (needsOverride) {
                 text(R.string.bypass_compatibility_check).performScrollTo().assertIsDisplayed().performClick()
@@ -597,7 +598,7 @@ class ControlsUiTest {
             if (needsOverride) {
                 text(R.string.bypass_compatibility_check).performScrollTo().assertIsDisplayed()
             } else {
-                text(R.string.i_agree).performScrollTo().assertIsDisplayed()
+                compose.scrollPolicyTo(activity.getString(R.string.i_agree)).assertIsDisplayed()
             }
             assertFalse(hasCompatibilityOverride(preferences))
         }
@@ -610,7 +611,7 @@ class ControlsUiTest {
         val activity = controller.get()
         compose.onNodeWithContentDescription(activity.getString(R.string.onboarding_read_privacy))
             .performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithText(activity.getString(R.string.i_agree)).performScrollTo().assertIsDisplayed()
+        compose.scrollPolicyTo(activity.getString(R.string.i_agree)).assertIsDisplayed()
     }
 
     @Test fun onboardingOnlyWarnsAboutCompatibilityWhenPairing() {

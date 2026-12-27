@@ -7,13 +7,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
+import me.kavishdevar.librepods.presentation.screens.onboarding.scrollPolicyTo
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -30,7 +30,7 @@ class OnboardingEntryTest : ComposeScreenTest() {
     fun setupMovesOffTheHingeWithoutLosingTheOpenPolicy() {
         val gap = mutableStateOf<FoldGap?>(FoldGap(true, 470.dp, 515.dp))
         render {
-            SetupWindow(gap.value) { OnboardingScreen { fail("Setup finished without confirmation") } }
+            SinglePaneWindow(gap.value) { OnboardingScreen { fail("Setup finished without confirmation") } }
         }
         val read = compose.onNodeWithContentDescription(host.get().getString(R.string.onboarding_read_privacy))
         assertTrue(read.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.left >= 515f)
@@ -43,7 +43,7 @@ class OnboardingEntryTest : ComposeScreenTest() {
         snapshot("policy-tabletop")
         compose.runOnIdle { gap.value = null }
         row(R.string.privacy_policy).assertIsDisplayed()
-        row(R.string.i_agree).performScrollTo().assertIsDisplayed()
+        compose.scrollPolicyTo(host.get().getString(R.string.i_agree)).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "fr-w360dp-h661dp-hdpi")
@@ -74,7 +74,7 @@ class OnboardingEntryTest : ComposeScreenTest() {
         compose.waitForIdle()
         compose.runOnIdle { visible.value = true }
         row(R.string.privacy_policy).assertIsDisplayed()
-        row(R.string.i_agree).performScrollTo().assertIsDisplayed()
+        compose.scrollPolicyTo(host.get().getString(R.string.i_agree)).assertIsDisplayed()
         compose.runOnIdle { host.get().onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription(readPolicy).assertIsDisplayed()
     }

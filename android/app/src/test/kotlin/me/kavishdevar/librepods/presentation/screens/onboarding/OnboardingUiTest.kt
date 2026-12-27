@@ -27,7 +27,7 @@ class OnboardingUiTest : ComposeScreenTest() {
     fun compatiblePhoneNeverShowsAWrongWarningBetweenPrivacyAndPermissions() {
         render { OnboardingScreen { fail("Setup continued without confirmation") } }
         compose.onNodeWithContentDescription(host.get().getString(R.string.onboarding_read_privacy)).performClick()
-        val consent = row(R.string.i_agree).performScrollTo().assertIsDisplayed()
+        val consent = compose.scrollPolicyTo(host.get().getString(R.string.i_agree)).assertIsDisplayed()
         val warning = row(R.string.not_supported)
 
         fun checkTransition() {
@@ -133,7 +133,7 @@ class OnboardingUiTest : ComposeScreenTest() {
         title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(heading)) }
         assertFalse("Policy heading is clipped", heading.single().hasVisualOverflow)
         assertTrue("Reading column is too wide", title.getUnclippedBoundsInRoot().width <= 660.dp)
-        compose.onNodeWithText(activity.getString(R.string.i_agree)).performScrollTo().assertIsDisplayed()
+        compose.scrollPolicyTo(activity.getString(R.string.i_agree)).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = "zh-rCN-w320dp-h536dp-hdpi")

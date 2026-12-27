@@ -64,6 +64,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeInput
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.activities.PrivacyPolicyActivity
 import me.kavishdevar.librepods.presentation.components.AppLanguagePreference
 import me.kavishdevar.librepods.presentation.components.common.AppInfoCard
 import me.kavishdevar.librepods.presentation.components.common.DeviceInfoCard
@@ -367,10 +368,7 @@ fun AppSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            StyledListItem(
-                contentText =  stringResource(R.string.open_source_licenses),
-                onClick = navigateToOpenSourceLicenses,
-            )
+            PolicyAndLicenses(navigateToOpenSourceLicenses)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -513,5 +511,20 @@ fun AppSettingsScreen(
                forceApple = true
            )
         }
+    }
+}
+
+@Composable
+internal fun PolicyAndLicenses(openLicenses: () -> Unit) {
+    val context = LocalContext.current
+    StyledList {
+        styledListItem(
+            contentText = stringResource(R.string.privacy_policy),
+            onClick = { context.startActivity(Intent(context, PrivacyPolicyActivity::class.java)) }
+        )
+        styledListItem(
+            contentText = stringResource(R.string.open_source_licenses),
+            onClick = openLicenses
+        )
     }
 }
