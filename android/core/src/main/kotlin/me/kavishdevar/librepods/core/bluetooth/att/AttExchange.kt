@@ -1,6 +1,8 @@
 package me.kavishdevar.librepods.core.bluetooth.att
 
 import java.io.Closeable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +58,18 @@ internal interface AttChannel : Closeable {
  * handle, so a timed out channel is never reused. Closing it also interrupts blocking Android I/O.
  */
 internal class AttExchange(private val open: () -> AttChannel) {
-    private val active = AtomicReference<AttChannel?>()
+    private class Session(private val delegate: AttChannel) : AttChannel by delegate {
+        private val closed = CountDownLatch(1)
+
+        fun awaitReadback(ms: Long) = !closed.await(ms, TimeUnit.MILLISECONDS)
+
+        override fun close() {
+            closed.countDown()
+            delegate.close()
+        }
+    }
+
+    private val active = AtomicReference<Session?>()
 
     fun disconnect() {
         active.getAndSet(null)?.let { runCatching { it.close() } }
@@ -77,7 +90,7 @@ internal class AttExchange(private val open: () -> AttChannel) {
             withContext(Dispatchers.IO) {
                 suspendCancellableCoroutine { continuation ->
                     val channel = try {
-                        if (valid()) open() else null
+                        if (valid()) Session(open()) else null
                     } catch (_: Exception) { null }
                     if (channel == null || !active.compareAndSet(null, channel)) {
                         runCatching { channel?.close() }
@@ -104,7 +117,7 @@ internal class AttExchange(private val open: () -> AttChannel) {
     }
 
     private fun transfer(
-        channel: AttChannel,
+        channel: Session,
         handle: ATTHandle,
         baseline: ByteArray?,
         update: ByteArray?,
@@ -136,7 +149,17 @@ internal class AttExchange(private val open: () -> AttChannel) {
         if (!before.contentEquals(baseline)) return AttReading(AttStatus.CHANGED)
         if (before.contentEquals(update)) return AttReading(AttStatus.READY, before)
         request(update) ?: return null
-        val verified = request(null) ?: return null
+        // Some hearing profiles are published after the acknowledgement, one
+        // ear at a time. Repeat only valid reads, never the write. The original
+        // transaction deadline covers all waits and the exact frame must match.
+        var verified = request(null) ?: return null
+        if (handle == ATTHandle.HEARING_AID) {
+            for (waitMs in longArrayOf(250, 500, 1_000)) {
+                if (verified.contentEquals(update)) break
+                if (!valid() || !channel.awaitReadback(waitMs)) return null
+                verified = request(null) ?: return null
+            }
+        }
         if (!verified.contentEquals(update)) return null
         return AttReading(AttStatus.READY, verified, verifiedWrite = true)
     }

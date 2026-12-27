@@ -137,6 +137,80 @@ class AttExchangeTest {
 
     private fun aidFrame() = byteArrayOf(2, 2, 0x64, 0) + ByteArray(100) + byteArrayOf(22, 33)
 
+    private fun ByteArray.thresholds(left: Float, right: Float): ByteArray =
+        copyOf().also {
+            val values = ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN)
+            values.putFloat(4, left)
+            values.putFloat(52, right)
+        }
+
+    private fun reply(value: ByteArray) = byteArrayOf(0x0b) + value
+
+    @Test fun anAcknowledgedAudiogramCanAppearOneEarAtATimeWithoutASecondWrite() = runBlocking {
+        val original = aidFrame()
+        val edited = original.thresholds(10f, 25f)
+        val channel = Fake(
+            reply(original), byteArrayOf(0x13), reply(original),
+            reply(original.thresholds(10f, 0f)), reply(edited)
+        )
+        val result = AttExchange { channel }.exchange(aid, original, edited) { true }
+        assertTrue(result.verifiedWrite)
+        assertArrayEquals(edited, result.bytes())
+        assertEquals(listOf(10, 18, 10, 10, 10), channel.writes.map { it.first().toInt() })
+        assertArrayEquals(byteArrayOf(18, 42, 0) + edited, channel.writes[1])
+        assertEquals(1, channel.closes)
+    }
+
+    @Test fun anAudiogramReadbackMustAlsoMatchUntouchedFieldsAndHasABoundedBudget() = runBlocking {
+        val original = aidFrame()
+        val edited = original.thresholds(10f, 25f)
+        val different = edited.copyOf().apply { this[lastIndex] = 11 }
+        val channel = Fake(reply(original), byteArrayOf(0x13), *Array(10) { reply(different) })
+        val result = AttExchange { channel }.exchange(aid, original, edited) { true }
+        assertEquals(AttStatus.UNVERIFIED, result.status)
+        assertNull(result.bytes())
+        assertFalse(result.verifiedWrite)
+        assertEquals(1, channel.writes.count { it.first().toInt() == 18 })
+        assertTrue(channel.writes.size in 3..6)
+        assertEquals(1, channel.closes)
+    }
+
+    @Test fun aReadbackTimeoutOrInvalidFrameCannotCauseAnotherWrite() = runBlocking {
+        val original = aidFrame()
+        val edited = original.thresholds(10f, 25f)
+        for (bad in listOf(reply(original), reply(original.copyOf(77)), byteArrayOf(1, 10, 42, 0, 5))) {
+            val channel = Fake(reply(original), byteArrayOf(0x13), bad, reply(edited))
+            val deadline = if (bad.contentEquals(reply(original))) 200L else 4_000L
+            val result = AttExchange { channel }.exchange(aid, original, edited, deadline) { true }
+            assertEquals(AttStatus.UNVERIFIED, result.status)
+            assertEquals(listOf(10, 18, 10), channel.writes.map { it.first().toInt() })
+            assertEquals(1, channel.closes)
+        }
+    }
+
+    @Test fun aNewSessionCannotFinishOrReceiveThePreviousWrite() = runBlocking {
+        val original = aidFrame()
+        val edited = original.thresholds(10f, 25f)
+        val rechecking = CountDownLatch(1)
+        val old = object : Fake(reply(original), byteArrayOf(0x13), reply(original), reply(edited)) {
+            override fun receive(buffer: ByteArray): Int = super.receive(buffer).also {
+                if (writes.size == 3) rechecking.countDown()
+            }
+        }
+        val fresh = Fake(reply(edited))
+        val channels = ArrayDeque(listOf(old, fresh))
+        val transport = AttExchange { channels.removeFirst() }
+        val result = async(Dispatchers.Default) { transport.exchange(aid, original, edited) { true } }
+        assertTrue(rechecking.await(2, TimeUnit.SECONDS))
+        transport.disconnect()
+        assertEquals(AttStatus.READY, transport.exchange(aid, null, null) { true }.status)
+        assertEquals(AttStatus.UNVERIFIED, result.await().status)
+        assertEquals(listOf(10, 18, 10), old.writes.map { it.first().toInt() })
+        assertEquals(listOf(10), fresh.writes.map { it.first().toInt() })
+        assertEquals(1, old.closes)
+        assertEquals(1, fresh.closes)
+    }
+
     @Test fun editingOneValueLeavesAllOtherWordsAndFirmwareBytesIntact() {
         for (handle in listOf(aid, custom)) {
             val raw = if (handle == aid) aidFrame() else ByteArray(109)
