@@ -48,6 +48,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.LidReport
 import me.kavishdevar.librepods.core.devices.hasSameState
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
+import me.kavishdevar.librepods.presentation.components.apple.modelTitle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
@@ -188,7 +189,7 @@ private fun CasePopupSettings(
             onCheckedChange = onCardChanged
         )
     }
-    val model = if (ui.model == AirPodsModel.UNKNOWN) stringResource(R.string.headphones) else spec.name
+    val model = if (ui.model == AirPodsModel.UNKNOWN) stringResource(R.string.headphones) else ui.model.modelTitle()
     val viewport = rememberOverlayViewport()
     PreviewSurface(Modifier.fillMaxWidth().height(232.dp)) {
         CardSample(viewport, viewport.card(settings.proximityCardSettings), spec, ui.batteries, connected, model)

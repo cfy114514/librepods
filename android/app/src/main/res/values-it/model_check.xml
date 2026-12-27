@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Connessione attuale</string>
+    <string name="model_report_saved">%1$s · Salvato</string>
+    <string name="model_report_missing">Nessun numero di modello ricevuto</string>
+    <string name="model_check">Controlla il modello</string>
+    <string name="model_lookup_detail">Cerca il numero che inizia per A su un auricolare o nel padiglione. La custodia ha un numero diverso. La verifica non modifica le impostazioni.</string>
+    <string name="model_printed">Numero stampato</string>
+    <string name="model_format">Inserisci la A e quattro cifre o solo le quattro cifre.</string>
+    <string name="model_unlisted">Questo numero non è nella lista dei modelli dell’app.</string>
+    <string name="model_agrees">Stesso numero di modello</string>
+    <string name="model_related">Entrambi i numeri corrispondono allo stesso modello.</string>
+    <string name="model_differs">I numeri corrispondono a modelli diversi. Controlla il dispositivo connesso e il numero stampato.</string>
+    <string name="reveal_serials">Mostra numeri di serie</string>
+    <string name="model_wireless_case">AirPods 5 con custodia di ricarica wireless</string>
+    <string name="model_magsafe_case">AirPods Pro 2 con custodia di ricarica MagSafe (%1$s)</string>
+</resources>

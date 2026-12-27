@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Mevcut bağlantı</string>
+    <string name="model_report_saved">%1$s · Kayıtlı</string>
+    <string name="model_report_missing">Model numarası alınmadı</string>
+    <string name="model_check">Model numarasını kontrol et</string>
+    <string name="model_lookup_detail">Kulaklıkta veya kulaklığın iç kısmında A ile başlayan numarayı bulun. Şarj kutusunun numarası ayrıdır. Bu kontrol ayarları değiştirmez.</string>
+    <string name="model_printed">Basılı numara</string>
+    <string name="model_format">A ve dört rakam veya yalnızca dört rakam girin.</string>
+    <string name="model_unlisted">Bu numara uygulamanın model listesinde yok.</string>
+    <string name="model_agrees">Model numarası aynı</string>
+    <string name="model_related">İki numara da aynı modele ait.</string>
+    <string name="model_differs">Numaralar farklı modellere ait. Bağlı cihazı ve üzerindeki numarayı kontrol edin.</string>
+    <string name="reveal_serials">Seri numaralarını göster</string>
+    <string name="model_wireless_case">Kablosuz Şarj Kutulu AirPods 5</string>
+    <string name="model_magsafe_case">MagSafe Şarj Kutulu AirPods Pro 2 (%1$s)</string>
+</resources>

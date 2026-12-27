@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Текущее подключение</string>
+    <string name="model_report_saved">%1$s · Сохранён</string>
+    <string name="model_report_missing">Номер модели не получен</string>
+    <string name="model_check">Проверить модель</string>
+    <string name="model_lookup_detail">Найдите номер с буквой A на наушнике или внутри чашки. У футляра свой номер. Проверка не меняет настройки.</string>
+    <string name="model_printed">Номер на корпусе</string>
+    <string name="model_format">Введите A и четыре цифры или только четыре цифры.</string>
+    <string name="model_unlisted">В списке моделей приложения нет такого номера.</string>
+    <string name="model_agrees">Номер модели совпадает</string>
+    <string name="model_related">Оба номера относятся к одной модели.</string>
+    <string name="model_differs">Номера относятся к разным моделям. Проверьте подключённое устройство и надпись на корпусе.</string>
+    <string name="reveal_serials">Показать серийные номера</string>
+    <string name="model_wireless_case">AirPods 5 с беспроводным зарядным футляром</string>
+    <string name="model_magsafe_case">AirPods Pro 2 с зарядным футляром MagSafe (%1$s)</string>
+</resources>

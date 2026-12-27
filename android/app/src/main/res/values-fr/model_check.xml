@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Connexion actuelle</string>
+    <string name="model_report_saved">%1$s · Enregistré</string>
+    <string name="model_report_missing">Aucun numéro de modèle reçu</string>
+    <string name="model_check">Vérifier le modèle</string>
+    <string name="model_lookup_detail">Cherchez le numéro commençant par A sur un écouteur ou dans l’oreillette. Le boîtier a son propre numéro. Cette vérification ne modifie aucun réglage.</string>
+    <string name="model_printed">Numéro imprimé</string>
+    <string name="model_format">Saisissez A et quatre chiffres, ou seulement les quatre chiffres.</string>
+    <string name="model_unlisted">Ce numéro ne figure pas dans la liste des modèles de l’application.</string>
+    <string name="model_agrees">Même numéro de modèle</string>
+    <string name="model_related">Les deux numéros correspondent au même modèle.</string>
+    <string name="model_differs">Les numéros correspondent à des modèles différents. Vérifiez l’appareil connecté et le numéro imprimé.</string>
+    <string name="reveal_serials">Afficher les numéros de série</string>
+    <string name="model_wireless_case">AirPods 5 avec boîtier de charge sans fil</string>
+    <string name="model_magsafe_case">AirPods Pro 2 avec boîtier de charge MagSafe (%1$s)</string>
+</resources>

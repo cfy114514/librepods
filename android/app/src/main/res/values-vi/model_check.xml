@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Kết nối hiện tại</string>
+    <string name="model_report_saved">%1$s · Đã lưu</string>
+    <string name="model_report_missing">Chưa nhận được số kiểu máy</string>
+    <string name="model_check">Kiểm tra kiểu máy</string>
+    <string name="model_lookup_detail">Tìm số bắt đầu bằng A trên tai nghe hoặc bên trong chụp tai. Hộp sạc có số riêng. Việc kiểm tra không thay đổi cài đặt.</string>
+    <string name="model_printed">Số in trên tai nghe</string>
+    <string name="model_format">Nhập A và bốn chữ số hoặc chỉ nhập bốn chữ số.</string>
+    <string name="model_unlisted">Số này không có trong danh sách kiểu máy của ứng dụng.</string>
+    <string name="model_agrees">Trùng số kiểu máy</string>
+    <string name="model_related">Cả hai số đều thuộc cùng một kiểu máy.</string>
+    <string name="model_differs">Hai số thuộc hai kiểu máy khác nhau. Hãy kiểm tra thiết bị đã kết nối và số in trên tai nghe.</string>
+    <string name="reveal_serials">Hiện số sê-ri</string>
+    <string name="model_wireless_case">AirPods 5 với hộp sạc không dây</string>
+    <string name="model_magsafe_case">AirPods Pro 2 với hộp sạc MagSafe (%1$s)</string>
+</resources>

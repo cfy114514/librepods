@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Поточне з’єднання</string>
+    <string name="model_report_saved">%1$s · Збережено</string>
+    <string name="model_report_missing">Номер моделі не отримано</string>
+    <string name="model_check">Перевірити модель</string>
+    <string name="model_lookup_detail">Знайдіть номер із літерою A на навушнику або всередині чашки. Футляр має власний номер. Перевірка не змінює налаштувань.</string>
+    <string name="model_printed">Номер на корпусі</string>
+    <string name="model_format">Введіть A та чотири цифри або лише чотири цифри.</string>
+    <string name="model_unlisted">Цього номера немає в списку моделей застосунку.</string>
+    <string name="model_agrees">Номер моделі збігається</string>
+    <string name="model_related">Обидва номери належать одній моделі.</string>
+    <string name="model_differs">Номери належать різним моделям. Перевірте під’єднаний пристрій і номер на корпусі.</string>
+    <string name="reveal_serials">Показати серійні номери</string>
+    <string name="model_wireless_case">AirPods 5 з футляром для бездротового заряджання</string>
+    <string name="model_magsafe_case">AirPods Pro 2 із зарядним футляром MagSafe (%1$s)</string>
+</resources>

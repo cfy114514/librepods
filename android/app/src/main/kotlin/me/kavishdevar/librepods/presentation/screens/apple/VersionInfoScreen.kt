@@ -45,7 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.presentation.components.apple.aboutModel
+import me.kavishdevar.librepods.presentation.components.apple.modelTitle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -62,6 +65,7 @@ fun VersionScreen(viewModel: AppleViewModel, navigateBack: (() -> Unit)?) {
 
 @Composable
 internal fun FirmwareScreen(metadata: AppleMetadata, navigateBack: (() -> Unit)?) {
+    val family = remember(metadata) { metadata.aboutModel(null, null).family }
     val build = metadata.firmwareVersion
     val decoded = build != null && build != metadata.version3.trim()
     val uriHandler = LocalUriHandler.current
@@ -75,8 +79,8 @@ internal fun FirmwareScreen(metadata: AppleMetadata, navigateBack: (() -> Unit)?
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (metadata.modelName.isNotBlank()) {
-                    Text(metadata.modelName, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                if (family != AirPodsModel.UNKNOWN) {
+                    Text(family.modelTitle(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 }
                 if (build != null) {
                     SelectionContainer {

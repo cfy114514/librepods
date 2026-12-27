@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · This connection</string>
+    <string name="model_report_saved">%1$s · Saved</string>
+    <string name="model_report_missing">No model number received</string>
+    <string name="model_check">Check model number</string>
+    <string name="model_lookup_detail">Find the A-number on an earbud or inside the ear cup. The charging case has a separate number. Checking here won’t change any settings.</string>
+    <string name="model_printed">Printed number</string>
+    <string name="model_format">Enter A and four digits, or just the four digits.</string>
+    <string name="model_unlisted">This number isn’t in the app’s model list.</string>
+    <string name="model_agrees">Same model number</string>
+    <string name="model_related">Both numbers belong to the same model.</string>
+    <string name="model_differs">The numbers belong to different models. Check the connected device and the marking.</string>
+    <string name="reveal_serials">Show serial numbers</string>
+    <string name="model_wireless_case">AirPods 5 with Wireless Charging Case</string>
+    <string name="model_magsafe_case">AirPods Pro 2 with MagSafe Charging Case (%1$s)</string>
+</resources>

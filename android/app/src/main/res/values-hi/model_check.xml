@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · मौजूदा कनेक्शन</string>
+    <string name="model_report_saved">%1$s · सेव किया गया</string>
+    <string name="model_report_missing">मॉडल नंबर नहीं मिला</string>
+    <string name="model_check">मॉडल नंबर जाँचें</string>
+    <string name="model_lookup_detail">ईयरबड पर या ईयर कप के अंदर A से शुरू होने वाला नंबर देखें। चार्जिंग केस का नंबर अलग होता है। जाँच करने से सेटिंग नहीं बदलेगी।</string>
+    <string name="model_printed">छपा हुआ नंबर</string>
+    <string name="model_format">A और चार अंक या सिर्फ़ चार अंक डालें।</string>
+    <string name="model_unlisted">यह नंबर ऐप की मॉडल सूची में नहीं है।</string>
+    <string name="model_agrees">मॉडल नंबर एक ही है</string>
+    <string name="model_related">दोनों नंबर एक ही मॉडल के हैं।</string>
+    <string name="model_differs">नंबर अलग-अलग मॉडल के हैं। कनेक्ट किया गया डिवाइस और उस पर छपा नंबर जाँचें।</string>
+    <string name="reveal_serials">सीरियल नंबर दिखाएँ</string>
+    <string name="model_wireless_case">वायरलेस चार्जिंग केस वाले AirPods 5</string>
+    <string name="model_magsafe_case">MagSafe चार्जिंग केस (%1$s) वाले AirPods Pro 2</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · 本次连接上报</string>
+    <string name="model_report_saved">%1$s · 已保存</string>
+    <string name="model_report_missing">暂未收到型号编号</string>
+    <string name="model_check">核对型号</string>
+    <string name="model_lookup_detail">查看耳机机身或耳罩内侧以 A 开头的编号。充电盒有单独的编号。核对不会更改设备设置。</string>
+    <string name="model_printed">机身编号</string>
+    <string name="model_format">请输入 A 和四位数字，也可以只输四位数字。</string>
+    <string name="model_unlisted">应用的型号列表中没有这个编号。</string>
+    <string name="model_agrees">型号编号相同</string>
+    <string name="model_related">两个编号属于同一款耳机。</string>
+    <string name="model_differs">两个编号对应不同型号，请核对当前连接的耳机和机身编号。</string>
+    <string name="reveal_serials">查看序列号</string>
+    <string name="model_wireless_case">AirPods 5（配无线充电盒）</string>
+    <string name="model_magsafe_case">AirPods Pro 2（配 MagSafe 充电盒，%1$s）</string>
+</resources>

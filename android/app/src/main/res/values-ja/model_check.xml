@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · 今回の接続</string>
+    <string name="model_report_saved">%1$s · 保存済み</string>
+    <string name="model_report_missing">モデル番号をまだ受信していません</string>
+    <string name="model_check">モデル番号を確認</string>
+    <string name="model_lookup_detail">イヤホン本体またはイヤーカップの内側で、A から始まる番号を探してください。充電ケースには別の番号があります。確認しても設定は変わりません。</string>
+    <string name="model_printed">本体の印字</string>
+    <string name="model_format">A と 4 桁の数字、または数字 4 桁だけを入力してください。</string>
+    <string name="model_unlisted">アプリのモデル一覧にこの番号はありません。</string>
+    <string name="model_agrees">モデル番号が一致しました</string>
+    <string name="model_related">どちらの番号も同じモデルです。</string>
+    <string name="model_differs">異なるモデルの番号です。接続中の機器と本体の印字を確認してください。</string>
+    <string name="reveal_serials">シリアル番号を表示</string>
+    <string name="model_wireless_case">AirPods 5（ワイヤレス充電ケース付き）</string>
+    <string name="model_magsafe_case">AirPods Pro 2（MagSafe 充電ケース付き・%1$s）</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Conexão atual</string>
+    <string name="model_report_saved">%1$s · Salvo</string>
+    <string name="model_report_missing">Nenhum número de modelo recebido</string>
+    <string name="model_check">Verificar modelo</string>
+    <string name="model_lookup_detail">Procure o número que começa com A no fone ou dentro da concha. O estojo tem outro número. A verificação não altera os ajustes.</string>
+    <string name="model_printed">Número impresso</string>
+    <string name="model_format">Digite A e quatro dígitos ou apenas os quatro dígitos.</string>
+    <string name="model_unlisted">Este número não está na lista de modelos do app.</string>
+    <string name="model_agrees">Mesmo número de modelo</string>
+    <string name="model_related">Os dois números são do mesmo modelo.</string>
+    <string name="model_differs">Os números são de modelos diferentes. Confira o dispositivo conectado e o número impresso.</string>
+    <string name="reveal_serials">Mostrar números de série</string>
+    <string name="model_wireless_case">AirPods 5 com estojo de recarga sem fio</string>
+    <string name="model_magsafe_case">AirPods Pro 2 com estojo de recarga MagSafe (%1$s)</string>
+</resources>

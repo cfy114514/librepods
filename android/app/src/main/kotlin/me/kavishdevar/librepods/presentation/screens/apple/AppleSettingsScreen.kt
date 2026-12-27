@@ -687,10 +687,9 @@ fun AppleSettingsScreen(
             item(key = "spacer_about") { Spacer(modifier = Modifier.height(32.dp)) }
             item(key = "about") {
                 AboutCard(
-                    modelName = metadata.modelName,
-                    actualModel = metadata.modelNumber,
-                    serialNumbers = listOf(metadata.serialNumber, metadata.leftSerialNumber, metadata.rightSerialNumber),
-                    version = metadata.firmwareVersion ?: metadata.version3.ifBlank { null },
+                    metadata = metadata,
+                    report = state.modelReport,
+                    session = controlSession,
                     navigateToVersion = navigateToVersion
                 )
             }

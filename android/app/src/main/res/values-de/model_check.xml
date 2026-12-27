@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_report_live">%1$s · Aktuelle Verbindung</string>
+    <string name="model_report_saved">%1$s · Gespeichert</string>
+    <string name="model_report_missing">Keine Modellnummer empfangen</string>
+    <string name="model_check">Modellnummer prüfen</string>
+    <string name="model_lookup_detail">Die A-Nummer steht auf einem Ohrhörer oder innen in der Ohrmuschel. Das Ladecase hat eine eigene Nummer. Die Prüfung ändert keine Einstellungen.</string>
+    <string name="model_printed">Aufdruck</string>
+    <string name="model_format">Gib A und vier Ziffern oder nur die vier Ziffern ein.</string>
+    <string name="model_unlisted">Diese Nummer ist der App nicht bekannt.</string>
+    <string name="model_agrees">Gleiche Modellnummer</string>
+    <string name="model_related">Beide Nummern gehören zum selben Modell.</string>
+    <string name="model_differs">Die Nummern gehören zu verschiedenen Modellen. Prüfe das verbundene Gerät und den Aufdruck.</string>
+    <string name="reveal_serials">Seriennummern anzeigen</string>
+    <string name="model_wireless_case">AirPods 5 mit kabellosem Ladecase</string>
+    <string name="model_magsafe_case">AirPods Pro 2 mit MagSafe Ladecase (%1$s)</string>
+</resources>
