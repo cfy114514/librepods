@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <package android:name="me.kavishdevar.librepods" />
+        <package android:name="me.kavishdevar.librepods.preview" />
+    </queries>
+    <!-- Test-only process with no stored state. Results go to the adb caller. -->
+    <application
+        android:allowBackup="false"
+        android:icon="@android:drawable/ic_menu_recent_history"
+        android:label="LibrePods startup test"
+        android:testOnly="true"
+        tools:ignore="DataExtractionRules" />
+    <instrumentation
+        android:name=".ColdStartProbe"
+        android:targetPackage="${applicationId}" />
+</manifest>

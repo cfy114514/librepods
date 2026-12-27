@@ -6,6 +6,7 @@ The verified environment uses JDK 25, SDK 37.0, NDK 30.0.14904198, CMake 3.22.1 
 
 ```sh
 ./gradlew :app:assembleFossDebug :core:testDebugUnitTest :app:testFossDebugUnitTest :app:compilePlayDebugKotlin :app:lintFossDebug
+./gradlew :startup-test:assembleDebug :startup-test:lintDebug
 python3 -m unittest discover -s tools
 python3 tools/verify_apk.py debug app/build/outputs/apk/foss/debug/app-foss-debug.apk
 (cd ../android-legacy/app/src/main/rust && cargo test --locked)
@@ -65,6 +66,9 @@ in the app process and check that a disconnected session cannot adjust audio. Th
 `allowEmulatorVolume` argument also tests a real media step in each direction
 on a supported emulator. That test checks the ringtone and voice-call streams
 and restores the initial music volume. Omit the argument to skip volume changes.
+
+To check a [cold start and the privacy page](../docs/android-startup.md) on an
+installed FOSS release, run the separate `startup-test` helper on a disposable emulator.
 
 ### Capture the UI
 
