@@ -11,6 +11,28 @@ class ProximityConnectionTest {
     private val callStates = listOf(AccessoryState.Call, AccessoryState.Ringing, AccessoryState.HangingUp)
     private val defaults = AppleSettings()
 
+    @Test fun singleAndDualHostCallsRemainProtectedWithoutTreatingUnknownFlagsAsPlayback() {
+        val reports = mapOf(
+            0x00 to AccessoryState.Disconnected,
+            0x04 to AccessoryState.Idle,
+            0x05 to AccessoryState.Music,
+            0x06 to AccessoryState.Call,
+            0x07 to AccessoryState.Ringing,
+            0x09 to AccessoryState.HangingUp,
+            0x0a to AccessoryState.Call,
+            0x0b to AccessoryState.Ringing
+        )
+        for (raw in 0..255) {
+            val state = AccessoryState.fromProximity(raw.toByte())
+            assertEquals("status $raw", reports[raw] ?: AccessoryState.Unknown, state)
+            if (raw >= 8) {
+                for (trigger in ProximityTrigger.entries) {
+                    assertFalse("status $raw, $trigger", defaults.allowsProximityConnection(trigger, state))
+                }
+            }
+        }
+    }
+
     @Test fun defaultPolicyKeepsExistingPhoneAndMediaRules() {
         for (state in AccessoryState.entries) {
             val phone = state in setOf(AccessoryState.Disconnected, AccessoryState.Idle, AccessoryState.Music)

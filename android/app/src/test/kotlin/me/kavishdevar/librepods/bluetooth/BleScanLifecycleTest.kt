@@ -36,6 +36,7 @@ import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
 import me.kavishdevar.librepods.core.devices.ProximityTrigger
 import me.kavishdevar.librepods.core.devices.allowsProximityConnection
+import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.After
@@ -845,6 +846,27 @@ class BleScanLifecycleTest {
         assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
         assertEquals(BLEManager.ScanStatus.STOPPED, session.scanStatus())
         assertEquals(BLEManager.ScanStatus.STOPPED, session.scanState.value)
+    }
+
+    @Test fun twoHostCallsBlockGesturesUntilAFreshIdleReportOrPresenceExpiry() {
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        fun report(value: Int) {
+            elapse(100)
+            callback.onScanResult(0, result(buds(value)))
+        }
+        report(0x0b)
+        assertTrue(device.state.value.hasActiveCall())
+        assertEquals(AccessoryState.Ringing, device.state.value.state)
+        report(0x0a)
+        assertTrue(device.state.value.hasActiveCall())
+        assertEquals(AccessoryState.Call, device.state.value.state)
+        report(0x04)
+        assertFalse(device.state.value.hasActiveCall())
+        report(0x0a)
+        assertTrue(device.state.value.hasActiveCall())
+        elapse(5_000L)
+        assertFalse(device.state.value.hasActiveCall())
     }
 
     @Test fun expiryUsesRadioTimestampsAndDoesNotRefreshFromStaleOrCaseReports() {
