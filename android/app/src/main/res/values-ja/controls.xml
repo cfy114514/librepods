@@ -121,4 +121,9 @@
     <string name="prox_call_phone">通話中でも別の着信時に切り替える</string>
     <string name="prox_call_media">通話中でもメディアの再生開始時に切り替える</string>
     <string name="prox_call_warning">もう一方のデバイスの通話や着信音が途切れる場合があります。</string>
+    <string name="att_both_ears">両耳</string>
+    <string name="att_review">変更内容を確認</string>
+    <string name="att_verified">保存した設定がヘッドフォンと一致しました。</string>
+    <string name="att_band_number">バンド %1$d</string>
+    <string name="att_both_description">ここでの変更は両耳に適用されます。</string>
 </resources>

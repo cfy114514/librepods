@@ -119,4 +119,9 @@
     <string name="prox_call_phone">Chuyển khi có cuộc gọi đến ngay cả khi đang gọi</string>
     <string name="prox_call_media">Chuyển khi bắt đầu phát nội dung ngay cả khi đang gọi</string>
     <string name="prox_call_warning">Thao tác này có thể ngắt cuộc gọi hoặc nhạc chuông trên thiết bị kia.</string>
+    <string name="att_both_ears">Cả hai tai</string>
+    <string name="att_review">Xem lại thay đổi</string>
+    <string name="att_verified">Tai nghe đã xác nhận các cài đặt đã lưu.</string>
+    <string name="att_band_number">Dải tần %1$d</string>
+    <string name="att_both_description">Các thay đổi ở đây áp dụng cho cả hai tai.</string>
 </resources>

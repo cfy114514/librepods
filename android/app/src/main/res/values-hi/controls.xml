@@ -158,4 +158,9 @@
     <string name="conversation_only_both_description">एक ईयरबड पहने होने पर आपके बोलते समय LibrePods संगीत नहीं रोकेगा और आवाज़ कम नहीं करेगा।</string>
     <string name="delay_milliseconds">%1$d मि.से.</string>
     <string name="threshold_bpm">%1$d धड़कन/मिनट</string>
+    <string name="att_both_ears">दोनों कान</string>
+    <string name="att_review">बदलाव देखें</string>
+    <string name="att_verified">हेडफ़ोन ने सेव की गई सेटिंग की पुष्टि की है।</string>
+    <string name="att_band_number">बैंड %1$d</string>
+    <string name="att_both_description">यहाँ किए गए बदलाव दोनों कानों पर लागू होते हैं।</string>
 </resources>

@@ -164,4 +164,9 @@
     <string name="conversation_only_both_description">Если надет только один наушник, LibrePods не будет приостанавливать музыку или снижать громкость, когда вы говорите.</string>
     <string name="delay_milliseconds">%1$d мс</string>
     <string name="threshold_bpm">%1$d уд/мин</string>
+    <string name="att_both_ears">Оба уха</string>
+    <string name="att_review">Проверить изменения</string>
+    <string name="att_verified">Наушники подтвердили сохранённые настройки.</string>
+    <string name="att_band_number">Полоса %1$d</string>
+    <string name="att_both_description">Изменения применяются к обоим ушам.</string>
 </resources>

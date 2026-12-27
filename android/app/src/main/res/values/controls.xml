@@ -158,4 +158,9 @@
     <string name="conversation_only_both_description">With one earbud in, LibrePods won’t pause or lower your music when you speak.</string>
     <string name="delay_milliseconds">%1$d ms</string>
     <string name="threshold_bpm">%1$d bpm</string>
+    <string name="att_both_ears">Both ears</string>
+    <string name="att_review">Review changes</string>
+    <string name="att_verified">The headphones confirmed the saved settings.</string>
+    <string name="att_band_number">Band %1$d</string>
+    <string name="att_both_description">Changes here apply to both ears.</string>
 </resources>

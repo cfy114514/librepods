@@ -18,18 +18,10 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.data.HearingSettings
@@ -42,23 +34,16 @@ fun TransparencySettingsScreen(viewModel: AppleViewModel, navigateBack: (() -> U
 }
 
 @Composable
-internal fun TransparencyBands(draft: HearingSettings, edit: (HearingSettings) -> Unit) {
+internal fun TransparencyBands(draft: HearingSettings, target: HearingTarget, edit: (HearingSettings) -> Unit) {
     Text(stringResource(R.string.equalizer), style = MaterialTheme.typography.titleMedium)
-    var right by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = !right, onClick = { right = false }, label = { Text(stringResource(R.string.left)) })
-        FilterChip(selected = right, onClick = { right = true }, label = { Text(stringResource(R.string.right)) })
-    }
-    val ear = if (right) draft.right else draft.left
-    ear.eq.forEachIndexed { band, value ->
+    target.channel(draft).eq.forEachIndexed { band, value ->
         StyledSlider(
             label = stringResource(R.string.att_band, band + 1, value),
             independent = true,
             value = value.coerceIn(0f, 100f),
             valueRange = 0f..100f,
             onValueChange = { gain ->
-                val adjusted = ear.copy(eq = ear.eq.copyOf().apply { set(band, gain) })
-                edit(if (right) draft.copy(right = adjusted) else draft.copy(left = adjusted))
+                edit(target.edit(draft) { ear -> ear.copy(eq = ear.eq.copyOf().apply { set(band, gain) }) })
             }
         )
     }

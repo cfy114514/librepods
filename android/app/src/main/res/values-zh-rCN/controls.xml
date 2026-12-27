@@ -155,4 +155,9 @@
     <string name="conversation_only_both_description">只戴一只耳机时，说话不会让 LibrePods 暂停音乐或降低音量。</string>
     <string name="delay_milliseconds">%1$d 毫秒</string>
     <string name="threshold_bpm">每分钟 %1$d 次</string>
+    <string name="att_both_ears">双耳</string>
+    <string name="att_review">核对更改</string>
+    <string name="att_verified">已从耳机回读，设置与保存的内容一致。</string>
+    <string name="att_band_number">频段 %1$d</string>
+    <string name="att_both_description">此处的更改会同时应用到左右耳。</string>
 </resources>

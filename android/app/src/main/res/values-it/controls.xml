@@ -161,4 +161,9 @@
     <string name="conversation_only_both_description">Se indossi un solo auricolare, LibrePods non mette in pausa la musica né abbassa il volume quando parli.</string>
     <string name="delay_milliseconds">%1$d ms</string>
     <string name="threshold_bpm">%1$d bpm</string>
+    <string name="att_both_ears">Entrambe le orecchie</string>
+    <string name="att_review">Rivedi modifiche</string>
+    <string name="att_verified">Gli auricolari hanno confermato le impostazioni salvate.</string>
+    <string name="att_band_number">Banda %1$d</string>
+    <string name="att_both_description">Le modifiche si applicano a entrambe le orecchie.</string>
 </resources>

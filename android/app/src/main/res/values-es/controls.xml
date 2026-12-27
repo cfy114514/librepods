@@ -123,4 +123,9 @@
     <string name="prox_call_phone">Cambiar al recibir una llamada incluso si hay otra en curso</string>
     <string name="prox_call_media">Cambiar al iniciarse la reproducción incluso durante una llamada</string>
     <string name="prox_call_warning">Esto puede interrumpir una llamada o el timbre del otro dispositivo.</string>
+    <string name="att_both_ears">Ambos oídos</string>
+    <string name="att_review">Revisar cambios</string>
+    <string name="att_verified">Los auriculares confirmaron los ajustes guardados.</string>
+    <string name="att_band_number">Banda %1$d</string>
+    <string name="att_both_description">Estos cambios se aplican a ambos oídos.</string>
 </resources>

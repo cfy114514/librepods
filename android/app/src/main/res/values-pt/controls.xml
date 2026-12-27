@@ -123,4 +123,9 @@
     <string name="prox_call_phone">Alternar ao receber uma chamada mesmo durante outra ligação</string>
     <string name="prox_call_media">Alternar ao iniciar a reprodução mesmo durante outra ligação</string>
     <string name="prox_call_warning">Isso pode interromper a ligação ou o toque no outro dispositivo.</string>
+    <string name="att_both_ears">Ambos os ouvidos</string>
+    <string name="att_review">Revisar alterações</string>
+    <string name="att_verified">Os fones confirmaram os ajustes salvos.</string>
+    <string name="att_band_number">Banda %1$d</string>
+    <string name="att_both_description">Estas alterações se aplicam aos dois ouvidos.</string>
 </resources>

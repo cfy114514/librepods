@@ -121,4 +121,9 @@
     <string name="prox_call_phone">Bei eingehendem Anruf auch während eines anderen Gesprächs wechseln</string>
     <string name="prox_call_media">Bei Medienstart auch während eines anderen Gesprächs wechseln</string>
     <string name="prox_call_warning">Dies kann ein Gespräch oder das Klingeln auf dem anderen Gerät unterbrechen.</string>
+    <string name="att_both_ears">Beide Ohren</string>
+    <string name="att_review">Änderungen prüfen</string>
+    <string name="att_verified">Die Kopfhörer haben die gespeicherten Einstellungen bestätigt.</string>
+    <string name="att_band_number">Band %1$d</string>
+    <string name="att_both_description">Änderungen hier gelten für beide Ohren.</string>
 </resources>

@@ -163,11 +163,16 @@ class AppleViewModel(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean) =
         setControlCommand(identifier, if (value) 1 else 2)
 
+    private fun canAdjustHearingAid() = canAccess(ATTHandle.HEARING_AID) &&
+        ATTHandle.HEARING_AID.supportedBy(device.metadata.value.model)
+
     suspend fun setHearingEnabled(enabled: Boolean, expected: Long) = withContext(Dispatchers.IO) {
-        controls.setHearingEnabled(enabled, expected) {
-            canAccess(ATTHandle.HEARING_AID) && ATTHandle.HEARING_AID.supportedBy(device.metadata.value.model)
-        }
+        controls.setHearingEnabled(enabled, expected, ::canAdjustHearingAid)
     }
+
+    fun setHearingSwipe(enabled: Boolean, expected: Long) = controls.queueControl(
+        ControlCommandIdentifier.HPS_GAIN_SWIPE, byteArrayOf(if (enabled) 1 else 2), expected, ::canAdjustHearingAid
+    )
 
     fun readCharacteristic(handle: ATTHandle) {
         val previous = device.state.value.characteristics[handle]

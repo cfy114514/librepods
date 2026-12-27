@@ -125,4 +125,9 @@
     <string name="prox_call_phone">Перемикатися за вхідного виклику навіть під час іншої розмови</string>
     <string name="prox_call_media">Перемикатися на початку відтворення навіть під час іншого виклику</string>
     <string name="prox_call_warning">Це може перервати розмову або сигнал дзвінка на іншому пристрої.</string>
+    <string name="att_both_ears">Обидва вуха</string>
+    <string name="att_review">Перевірити зміни</string>
+    <string name="att_verified">Навушники підтвердили збережені налаштування.</string>
+    <string name="att_band_number">Смуга %1$d</string>
+    <string name="att_both_description">Ці зміни застосовуються до обох вух.</string>
 </resources>

@@ -121,4 +121,9 @@
     <string name="prox_call_phone">Başka bir görüşme sürerken de gelen aramaya geç</string>
     <string name="prox_call_media">Başka bir görüşme sürerken de medya başladığında geç</string>
     <string name="prox_call_warning">Bu işlem diğer cihazdaki aramayı veya zil sesini kesebilir.</string>
+    <string name="att_both_ears">Her iki kulak</string>
+    <string name="att_review">Değişiklikleri gözden geçir</string>
+    <string name="att_verified">Kulaklık, kaydedilen ayarları doğruladı.</string>
+    <string name="att_band_number">Bant %1$d</string>
+    <string name="att_both_description">Buradaki değişiklikler her iki kulağa da uygulanır.</string>
 </resources>

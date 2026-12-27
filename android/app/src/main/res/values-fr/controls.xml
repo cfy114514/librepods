@@ -123,4 +123,9 @@
     <string name="prox_call_phone">Basculer à l’arrivée d’un appel même pendant un autre appel</string>
     <string name="prox_call_media">Basculer au début de la lecture même pendant un autre appel</string>
     <string name="prox_call_warning">Cela peut interrompre un appel ou la sonnerie sur l’autre appareil.</string>
+    <string name="att_both_ears">Deux oreilles</string>
+    <string name="att_review">Vérifier les modifications</string>
+    <string name="att_verified">Les écouteurs ont confirmé les réglages enregistrés.</string>
+    <string name="att_band_number">Bande %1$d</string>
+    <string name="att_both_description">Ces modifications s’appliquent aux deux oreilles.</string>
 </resources>
