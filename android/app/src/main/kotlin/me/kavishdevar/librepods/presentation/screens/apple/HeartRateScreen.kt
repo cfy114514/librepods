@@ -3,16 +3,10 @@ package me.kavishdevar.librepods.presentation.screens.apple
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,18 +23,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
+import me.kavishdevar.librepods.core.data.heartrate.liveHeartRate
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
@@ -65,8 +61,8 @@ fun HeartRateRoute(
     viewModel: AppleViewModel,
     navigateBack: (() -> Unit)?
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val history by viewModel.heartRateHistory.collectAsState(initial = emptyList())
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val history by viewModel.heartRateHistory.collectAsStateWithLifecycle(initialValue = emptyList())
 
     HeartRateScreen(
         uiState = uiState,
@@ -161,114 +157,17 @@ fun HeartRateScreen(
 
             val healthPermissions = rememberHealthWritePermission()
 
-            val defaultSpatialSpecFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-
-            val fastSpatialSpecFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-            val fastSpatialSpecIntOffset = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
-
-            AnimatedContent(
-                targetState = state.hrmState,
-                transitionSpec = { fadeIn(defaultSpatialSpecFloat) togetherWith fadeOut(defaultSpatialSpecFloat) },
-                label = "hrm_state"
-            ) { buddyState ->
-                when (buddyState) {
-                    BuddyState.INACTIVE -> {}
-                    BuddyState.WAITING -> {
-                        Text(
-                            text = stringResource(R.string.waiting_ellipsis),
-                            style = MaterialTheme.typography.labelSmallEmphasized,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-
-                    BuddyState.ACTIVE -> {
-                        StyledListItem(
-                            onClick = null,
-                            content = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val bpm = state.currentHeartRate?.bpm ?: 0
-
-                                    // make this reusable
-                                    bpm.toString().forEachIndexed { index, digit ->
-                                        AnimatedContent(
-                                            targetState = digit,
-                                            transitionSpec = {
-                                                (
-                                                    slideInVertically(
-                                                        animationSpec = fastSpatialSpecIntOffset,
-                                                        initialOffsetY = { it }
-                                                    ) + fadeIn(fastSpatialSpecFloat)
-                                                ) togetherWith
-                                                 (
-                                                     slideOutVertically(
-                                                        animationSpec = fastSpatialSpecIntOffset,
-                                                        targetOffsetY = { -it }
-                                                    ) + fadeOut(fastSpatialSpecFloat)
-                                                 )
-                                            },
-                                            label = "bpm_digit_$index"
-                                        ) { value ->
-                                            Text(
-                                                text = value.toString(),
-                                                style = MaterialTheme.typography.headlineMediumEmphasized
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = " bpm",
-                                        style = MaterialTheme.typography.headlineMediumEmphasized
-                                    )
-                                }
-                            },
-                            supportingContent = {
-                                val locale = LocalLocale.current.platformLocale
-                                val timePattern = DateFormat.getBestDateTimePattern(
-                                    locale,
-                                    "jms"
-                                )
-                                val formatter = DateTimeFormatter.ofPattern(timePattern, locale)
-
-                                val timeString = formatter.format(
-                                    Instant.ofEpochMilli(
-                                        state.currentHeartRate?.timestamp?.toEpochMilliseconds()
-                                            ?: 0
-                                    )
-                                        .atZone(ZoneId.systemDefault())
-                                )
-
-                                Text(
-                                    text = timeString,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            },
-                            leadingContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.primaryContainer,
-                                            MaterialShapes.SoftBurst.normalized()
-                                                .toShape()
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = LocalIcons.current.VitalSigns,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            },
-                            orientation = StyledListItemOrientation.Vertical
-                        )
-                    }
-                }
+            val sample = state.liveHeartRate
+            if (sample != null) {
+                LiveHeartRate(sample)
+            } else if (state.hrmState != BuddyState.INACTIVE) {
+                Text(
+                    text = stringResource(R.string.waiting_ellipsis),
+                    style = MaterialTheme.typography.labelSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
             }
 
             AnimatedVisibility(visible = healthPermissions.available && !healthPermissions.granted) {
@@ -355,4 +254,47 @@ fun HeartRateScreen(
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+}
+
+@Composable
+private fun LiveHeartRate(sample: HeartRateSample) {
+    val locale = LocalLocale.current.platformLocale
+    val zone = ZoneId.systemDefault()
+    val use24 = DateFormat.is24HourFormat(LocalContext.current)
+    val formatter = remember(locale, zone, use24) {
+        val pattern = DateFormat.getBestDateTimePattern(locale, if (use24) "Hms" else "hms")
+        DateTimeFormatter.ofPattern(pattern, locale).withZone(zone)
+    }
+    val time = remember(formatter, sample.timestamp) {
+        formatter.format(Instant.ofEpochMilli(sample.timestamp.toEpochMilliseconds()))
+    }
+
+    StyledListItem(
+        onClick = null,
+        content = {
+            // Keep digits and the local unit in one text node. A partial animation
+            // could combine digits from two samples or keep a stopped value visible.
+            Text(
+                text = stringResource(R.string.threshold_bpm, sample.bpm),
+                style = MaterialTheme.typography.headlineMediumEmphasized
+            )
+        },
+        supportingContent = { Text(time, style = MaterialTheme.typography.bodySmall) },
+        leadingContent = {
+            Box(
+                modifier = Modifier.size(48.dp).background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialShapes.SoftBurst.normalized().toShape()
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = LocalIcons.current.VitalSigns,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        },
+        orientation = StyledListItemOrientation.Vertical
+    )
 }

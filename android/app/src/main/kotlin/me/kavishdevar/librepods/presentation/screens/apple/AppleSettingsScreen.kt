@@ -63,6 +63,7 @@ import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
 import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.data.heartrate.liveHeartRate
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
@@ -441,7 +442,7 @@ fun AppleSettingsScreen(
             }
 
             if (metadata.model.supportsHeartRate()) {
-                val showAlertDisabledMessage = state.hrmState != BuddyState.ACTIVE && settings.hrmAlertEnabled
+                val showAlertDisabledMessage = state.hrmState == BuddyState.INACTIVE && settings.hrmAlertEnabled
                 item(key = "spacer_heart_rate") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -449,7 +450,12 @@ fun AppleSettingsScreen(
                     StyledListItem(
                         contentText = stringResource(R.string.heart_rate),
                         onClick = navigateToHeartRateScreen,
-                        supportingText = if (showAlertDisabledMessage) stringResource(R.string.heart_rate_alerts_disabled_warning) else state.currentHeartRate?.let { "${it.bpm} bpm" },
+                        supportingText = when {
+                            showAlertDisabledMessage -> stringResource(R.string.heart_rate_alerts_disabled_warning)
+                            state.hrmState == BuddyState.INACTIVE -> null
+                            else -> state.liveHeartRate?.let { stringResource(R.string.threshold_bpm, it.bpm) }
+                                ?: stringResource(R.string.waiting_ellipsis)
+                        },
                         orientation = if (showAlertDisabledMessage) StyledListItemOrientation.Vertical else StyledListItemOrientation.Horizontal
                     )
                 }

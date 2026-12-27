@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
+import me.kavishdevar.librepods.core.data.heartrate.liveHeartRate
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.Battery
 
@@ -31,7 +32,7 @@ internal fun AppleState.deviceRowState(): DeviceRowState {
         mode = first(ControlCommandIdentifier.LISTENING_MODE) ?: 0,
         adaptiveStrength = first(ControlCommandIdentifier.AUTO_ANC_STRENGTH)?.coerceIn(0, 100) ?: 50,
         conversationEnabled = first(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG) == 1,
-        bpm = currentHeartRate?.bpm,
+        bpm = liveHeartRate?.bpm,
         canFind = canFindNearby
     )
 }

@@ -20,6 +20,19 @@ class HeartRateMonitoringTest {
         assertTrue(AirPodsModel.AIRPODS_PRO_3.supportsHeartRate())
     }
 
+    @Test fun alertsAndLiveDisplaysRequireTheSameActiveReading() {
+        for (value in 0..255) {
+            val reading = HeartRateSample(value, now)
+            for (mode in BuddyState.entries) {
+                val current = AppleState(hrmState = mode, currentHeartRate = reading)
+                val live = mode == BuddyState.ACTIVE && value in 1..254
+                assertEquals(live, current.liveHeartRate != null)
+                assertEquals(live && value > 150, current.alertSample(settings, true) != null)
+                assertNull(current.alertSample(settings, false))
+            }
+        }
+    }
+
     @Test fun lateSamplesCannotReactivateMonitoring() {
         val stopped = AppleState()
         assertSame(stopped, stopped.withHeartRateReport(payload(155), now))

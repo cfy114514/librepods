@@ -13,10 +13,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import kotlin.time.Instant
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
+import me.kavishdevar.librepods.core.data.apple.BuddyState
+import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleState
@@ -94,6 +97,22 @@ class DeviceListUiTest : AccessoryScreenTest() {
     }
 
     private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
+
+    @Test @Config(qualifiers = "zh-rCN-w390dp-h860dp-hdpi")
+    fun deviceCardUsesTheLocalHeartRateFormatOnlyUntilTheReadingExpires() {
+        val sample = HeartRateSample(123, Instant.fromEpochMilliseconds(1_700_000_000_000))
+        val live = AppleState(hrmState = BuddyState.ACTIVE, currentHeartRate = sample)
+        val pair = device("Buds", state = live)
+        show(DesignSystem.Apple, pair)
+        val label = compose.onNodeWithText("每分钟 123 次")
+        label.assertIsDisplayed()
+        compose.runOnIdle {
+            pair.loadInitialState(live.copy(hrmState = BuddyState.WAITING, currentHeartRate = null),
+                pair.settings.value, pair.metadata.value)
+        }
+        label.assertDoesNotExist()
+        row(R.string.heart_rate).assertIsDisplayed()
+    }
 
     @Test @Config(qualifiers = "zh-rCN-w360dp-h720dp-hdpi")
     fun findWorksOfflineWithoutConnectingAndDisappearsIfPairingDataIsLost() {

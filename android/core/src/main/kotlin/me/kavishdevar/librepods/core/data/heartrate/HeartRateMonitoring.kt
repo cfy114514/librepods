@@ -11,10 +11,15 @@ import me.kavishdevar.librepods.core.devices.BaseCapability
 fun AirPodsModel.supportsHeartRate() = this != AirPodsModel.UNKNOWN &&
     BaseCapability.HRM in AirPodsSpecs.getSpec(this).baseCapabilities
 
+private val validBpm = 1..254
+
+val AppleState.liveHeartRate: HeartRateSample?
+    get() = currentHeartRate?.takeIf { hrmState == BuddyState.ACTIVE && it.bpm in validBpm }
+
 internal fun AppleState.withHeartRateReport(payload: ByteArray, now: Instant): AppleState {
     if (hrmState == BuddyState.INACTIVE || payload.size != 18 || payload[17].toInt() != 0) return this
     val bpm = payload[1].toInt() and 0xff
-    if (bpm == 0 || bpm == 0xff) return this
+    if (bpm !in validBpm) return this
     return copy(hrmState = BuddyState.ACTIVE, currentHeartRate = HeartRateSample(bpm, now))
 }
 
@@ -24,7 +29,7 @@ internal fun AppleState.expireHeartRate(expected: HeartRateSample): AppleState =
     } else this
 
 fun AppleState.alertSample(settings: AppleSettings, connected: Boolean): HeartRateSample? =
-    currentHeartRate?.takeIf { sample ->
-        connected && hrmState == BuddyState.ACTIVE && settings.hrmAlertEnabled &&
+    liveHeartRate?.takeIf { sample ->
+        connected && settings.hrmAlertEnabled &&
             sample.bpm > settings.hrmAlertThreshold.coerceIn(120, 200)
     }

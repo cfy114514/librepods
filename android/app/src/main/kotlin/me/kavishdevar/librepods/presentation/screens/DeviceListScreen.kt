@@ -338,7 +338,7 @@ private fun DeviceQuickControls(
         if (heartRate) {
             styledListItem(
                 contentText = stringResource(R.string.heart_rate),
-                supportingText = row.bpm?.let { "$it bpm" },
+                supportingText = row.bpm?.let { stringResource(R.string.threshold_bpm, it) },
                 onClick = { navigateToHeartRateScreen(device.macAddress) }
             )
         }

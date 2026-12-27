@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleState
@@ -18,6 +19,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceRowStateTest {
+    @Test fun theSummaryRequiresAnActiveValidHeartRate() {
+        val sample = HeartRateSample(123, Instant.fromEpochMilliseconds(1_700_000_000_000))
+        val state = AppleState(currentHeartRate = sample)
+        assertEquals(null, state.deviceRowState().bpm)
+        assertEquals(null, state.copy(hrmState = BuddyState.WAITING).deviceRowState().bpm)
+        val live = state.copy(hrmState = BuddyState.ACTIVE)
+        assertEquals(123, live.deviceRowState().bpm)
+        for (invalid in listOf(0, 255)) {
+            assertEquals(null, live.copy(currentHeartRate = sample.copy(bpm = invalid)).deviceRowState().bpm)
+        }
+    }
+
     @Test fun onlyChangesThatCanBeDisplayedReachTheDeviceList() = runBlocking {
         val battery = Battery(BatteryComponent.HEADSET, 84, BatteryStatus.CHARGING, BatterySource.AACP, 4L)
         val values = flow {
@@ -32,6 +45,7 @@ class DeviceRowStateTest {
                 if (index == 4_000) state = state.copy(controlStates = state.controlStates +
                     (ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG to byteArrayOf(1)))
                 if (index >= 6_000) state = state.copy(
+                    hrmState = BuddyState.ACTIVE,
                     currentHeartRate = HeartRateSample(63, Instant.fromEpochMilliseconds(index.toLong()))
                 )
                 emit(state.copy(microphoneState = MicrophoneState(packetsReceived = index.toLong())))
