@@ -17,6 +17,7 @@ import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
+import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland.Event
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -41,7 +42,8 @@ class ConnectionIslandTest : ComposeScreenTest() {
     private val sent = mutableListOf<Pair<Long, Int>>()
 
     private fun report(
-        address: MacAddress = a, session: Long = 1, charge: Int? = 76, mode: Int? = null, allowOpen: Boolean = true
+        address: MacAddress = a, session: Long = 1, charge: Int? = 76, mode: Int? = null,
+        event: Event = Event.CONNECTION
     ) {
         val name = if (address == a) "Studio" else "Commuter"
         val metadata = AppleMetadata(name, AirPodsModel.AIRPODS_PRO_2_USBC)
@@ -50,7 +52,7 @@ class ConnectionIslandTest : ComposeScreenTest() {
         val case = Battery(BatteryComponent.CASE, 94, BatteryStatus.CHARGING, BatterySource.AACP, 1)
         val state = AppleState(battery = setOf(bud, case), controlStates = if (mode == null) emptyMap()
             else mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf(mode.toByte())))
-        announcements.refresh(address, session, metadata, state, allowOpen) { _, value -> sent += session to value }
+        announcements.refresh(address, session, metadata, state, event) { _, value -> sent += session to value }
     }
 
     private fun charge(value: String) = compose.onNodeWithContentDescription(value, useUnmergedTree = true)
@@ -61,7 +63,7 @@ class ConnectionIslandTest : ComposeScreenTest() {
         renderRaw {}
         compose.mainClock.autoAdvance = false
         report(charge = null)
-        report(allowOpen = false)
+        report(event = Event.UPDATE)
         allowed = false
         report()
         assertEquals(0, accesses)
@@ -126,6 +128,50 @@ class ConnectionIslandTest : ComposeScreenTest() {
         mode(R.string.noise_cancellation).assertIsSelected()
         mode(R.string.transparency).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(listOf(2L to 3), sent)
+    }
+
+    @Test fun onlyAnAutomaticallyHiddenPersistentIslandReturnsWhenWornAgain() {
+        renderRaw {}
+        compose.mainClock.autoAdvance = false
+        window.updateSettings(AppSettingsEntity(islandSettings = defaults.copy(keepCompactVisible = true)))
+        report()
+        advanceUiBy(600)
+        window.changeState(IslandState.COMPACT)
+        advanceUiBy(500)
+        announcements.removed(a)
+        report(charge = 67)
+        advanceUiBy(600)
+        assertFalse(window.isVisible)
+        report(charge = 43, event = Event.INSERTED)
+        advanceUiBy(500)
+        assertEquals(IslandState.COMPACT, window.islandState)
+        charge("43%").assertIsDisplayed()
+
+        window.close()
+        announcements.removed(a)
+        report(event = Event.INSERTED)
+        advanceUiBy(700)
+        assertFalse(window.isVisible)
+    }
+
+    @Test fun reinsertionDoesNotReplaceAnotherPairOrUndoASettingsChange() {
+        renderRaw {}
+        compose.mainClock.autoAdvance = false
+        window.updateSettings(AppSettingsEntity(islandSettings = defaults.copy(keepCompactVisible = true)))
+        report()
+        advanceUiBy(600)
+        announcements.removed(a)
+        report(b, 2, charge = 51)
+        advanceUiBy(600)
+        report(event = Event.INSERTED)
+        advanceUiBy(600)
+        compose.onNodeWithText("Commuter").assertIsDisplayed()
+        charge("51%").assertIsDisplayed()
+        announcements.removed(b)
+        window.updateSettings(AppSettingsEntity(islandSettings = defaults))
+        report(b, 2, event = Event.INSERTED)
+        advanceUiBy(600)
+        assertFalse(window.isVisible)
     }
 
     @Test fun bothStylesDisplayADashForUnavailablePower() {

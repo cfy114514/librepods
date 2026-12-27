@@ -104,6 +104,7 @@ import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland
+import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland.Event as IslandEvent
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
 import me.kavishdevar.librepods.presentation.overlays.ServiceOverlays
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
@@ -1056,7 +1057,7 @@ class LibrePodsService: Service() {
                 if (batteryChanged) widgetRefresh.request()
                 if (batteryChanged || state.controlStates != previousState.controlStates) {
                     withContext(Dispatchers.Main.immediate) {
-                        refreshIsland(device, allowOpen = batteryChanged)
+                        refreshIsland(device, if (batteryChanged) IslandEvent.CONNECTION else IslandEvent.UPDATE)
                         if (batteryChanged) {
                             activeCard?.takeIf { it.owner === device }?.session?.updateBatteries(device.state.value.battery)
                         }
@@ -1102,7 +1103,7 @@ class LibrePodsService: Service() {
                     Log.i(TAG, "metadata changed for device ${device.macAddress.toRedactedString()}")
 
                     setAppleBluetoothMetadata(device)
-                    withContext(Dispatchers.Main.immediate) { refreshIsland(device, allowOpen = false) }
+                    withContext(Dispatchers.Main.immediate) { refreshIsland(device, IslandEvent.UPDATE) }
 
                     val notificationManager = getSystemService(NotificationManager::class.java)
                     val channel =
@@ -1133,7 +1134,7 @@ class LibrePodsService: Service() {
         }
     }
 
-    private fun refreshIsland(device: AppleDevice, allowOpen: Boolean = true) {
+    private fun refreshIsland(device: AppleDevice, event: IslandEvent = IslandEvent.CONNECTION) {
         val address = device.macAddress
         if (devices.value[address] !== device) return
         val session = device.aacp.sessionId
@@ -1141,7 +1142,7 @@ class LibrePodsService: Service() {
             connectionIsland.dismiss(address)
             return
         }
-        connectionIsland.refresh(address, session, device.metadata.value, device.state.value, allowOpen) { id, value ->
+        connectionIsland.refresh(address, session, device.metadata.value, device.state.value, event) { id, value ->
             device.aacp.queueControl(id, byteArrayOf(value.toByte()), session) {
                 devices.value[address] === device && device.settings.value.showIslandPopup && serviceCoroutineScope.isActive
             }
@@ -1405,15 +1406,13 @@ class LibrePodsService: Service() {
     ) {
         when {
             old == EarPresence.NONE -> {
-                refreshIsland(device)
+                refreshIsland(device, IslandEvent.INSERTED)
                 device.enableAudio()
                 device.connectA2dp()
                 if (localPlayback) media.inserted(owner)
             }
             new == EarPresence.NONE -> {
-                if (appDataRepository.settings.value.islandSettings.keepCompactVisible) {
-                    connectionIsland.dismiss(device.macAddress)
-                }
+                connectionIsland.removed(device.macAddress)
                 if (localPlayback) media.removed(owner)
                 if (disconnectWhenNotWearing) {
                     audioLinks.park(device.macAddress, link)

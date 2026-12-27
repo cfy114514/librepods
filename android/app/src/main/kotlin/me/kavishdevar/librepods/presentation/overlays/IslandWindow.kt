@@ -126,6 +126,8 @@ class IslandWindow(
     val isVisible: Boolean
         get() = composeView?.parent != null && composeView?.visibility == View.VISIBLE
 
+    internal val keepCompactVisible get() = appSettings.islandSettings.keepCompactVisible
+
     fun updateContext(context: Context) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             Handler(Looper.getMainLooper()).post { updateContext(context) }
