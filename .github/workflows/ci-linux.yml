@@ -56,11 +56,23 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build/linux --no-tests=error --output-on-failure --timeout 90
 
+      - name: Check installation and collect desktop panel examples
+        run: |
+          cmake --install build/linux --prefix "$PWD/build/stage"
+          test -x build/stage/bin/librepods
+          test -x build/stage/bin/librepods-ctl
+          cmp linux/examples/LibrePods.qml build/stage/share/librepods/examples/LibrePods.qml
+          cmp linux/examples/waybar.jsonc build/stage/share/librepods/examples/waybar.jsonc
+          # window-test launches both installed executables from its own directory.
+          cp build/linux/window-test build/stage/bin/
+          LIBREPODS_PRIVATE_TEST_BUS=1 dbus-run-session -- build/stage/bin/window-test
+          mkdir -p build/artifact
+          cp build/stage/bin/librepods build/stage/bin/librepods-ctl build/artifact/
+          cp -R build/stage/share/librepods/examples build/artifact/
+
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: librepods-linux
           if-no-files-found: error
-          path: |
-            build/linux/librepods
-            build/linux/librepods-ctl
+          path: build/artifact/
