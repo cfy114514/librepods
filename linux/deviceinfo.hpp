@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QByteArray>
 #include <QSettings>
+#include <QTimer>
 #include <optional>
 #include "battery.hpp"
 #include "enums.h"
@@ -17,7 +18,9 @@ class DeviceInfo : public QObject
     Q_PROPERTY(int noiseControlMode READ noiseControlModeInt WRITE setNoiseControlModeInt NOTIFY noiseControlModeChangedInt)
     Q_PROPERTY(bool conversationalAwareness READ conversationalAwareness WRITE setConversationalAwareness NOTIFY conversationalAwarenessChanged)
     Q_PROPERTY(bool hearingAidEnabled READ hearingAidEnabled WRITE setHearingAidEnabled NOTIFY hearingAidEnabledChanged)
-    Q_PROPERTY(int adaptiveNoiseLevel READ adaptiveNoiseLevel WRITE setAdaptiveNoiseLevel NOTIFY adaptiveNoiseLevelChanged)
+    Q_PROPERTY(int adaptiveNoiseLevel READ adaptiveNoiseLevel NOTIFY adaptiveNoiseLevelChanged)
+    Q_PROPERTY(bool hasAdaptiveLevel READ hasAdaptiveLevel NOTIFY adaptiveNoiseLevelChanged)
+    Q_PROPERTY(bool adaptiveLevelPending READ adaptiveLevelPending NOTIFY adaptiveNoiseLevelChanged)
     Q_PROPERTY(QString deviceName READ deviceName WRITE setDeviceName NOTIFY deviceNameChanged)
     Q_PROPERTY(Battery *battery READ getBattery CONSTANT)
     Q_PROPERTY(bool oneBudANCMode READ oneBudANCMode WRITE setOneBudANCMode NOTIFY oneBudANCModeChanged)
@@ -41,6 +44,9 @@ public:
         connect(getEarDetection(), &EarDetection::statusChanged, this, &DeviceInfo::primaryChanged);
         connect(m_battery, &Battery::primaryChanged, this, &DeviceInfo::primaryChanged);
         connect(m_battery, &Battery::batteryStatusChanged, this, &DeviceInfo::updateBatteryStatus);
+        m_levelTimeout.setSingleShot(true);
+        m_levelTimeout.setInterval(3500);
+        connect(&m_levelTimeout, &QTimer::timeout, this, &DeviceInfo::cancelLevelRequest);
     }
 
     QString batteryStatus() const { return m_batteryStatus; }
@@ -61,6 +67,8 @@ public:
     {
         const bool changed = m_reportedNoiseMode != mode;
         m_reportedNoiseMode = mode;
+        if (!adaptiveModeActive())
+            cancelLevelRequest();
         setNoiseControlMode(mode);
         if (changed)
             emit reportedNoiseModeChanged();
@@ -98,14 +106,39 @@ public:
         }
     }
 
-    int adaptiveNoiseLevel() const { return m_adaptiveNoiseLevel; }
-    void setAdaptiveNoiseLevel(int level)
+    // The midpoint is only a starting position for the slider. It must never
+    // suppress the user's first request or count as an accessory report.
+    int adaptiveNoiseLevel() const { return m_requestedLevel.value_or(m_reportedLevel.value_or(50)); }
+    bool hasAdaptiveLevel() const { return m_reportedLevel.has_value(); }
+    bool adaptiveLevelPending() const { return m_requestedLevel.has_value(); }
+
+    bool canRequestAdaptiveLevel(int level) const
     {
-        if (m_adaptiveNoiseLevel != level)
-        {
-            m_adaptiveNoiseLevel = level;
-            emit adaptiveNoiseLevelChanged(level);
+        return level >= 0 && level <= 100 && adaptiveModeActive() && supportsAdaptiveAudio() &&
+               (m_requestedLevel ? *m_requestedLevel != level : m_reportedLevel != level);
+    }
+
+    void adaptiveLevelQueued(int level)
+    {
+        if (!canRequestAdaptiveLevel(level))
+            return;
+        m_requestedLevel = level;
+        m_levelTimeout.start();
+        emit adaptiveNoiseLevelChanged();
+    }
+
+    void receiveAdaptiveLevel(int level)
+    {
+        if (level < 0 || level > 100 || (m_reportedLevel == level && m_requestedLevel != level))
+            return;
+        m_reportedLevel = level;
+        // An echo of an earlier write must not move the thumb back over a
+        // newer request. Keep the latest report for the timeout fallback.
+        if (m_requestedLevel == level) {
+            m_requestedLevel.reset();
+            m_levelTimeout.stop();
         }
+        emit adaptiveNoiseLevelChanged();
     }
 
     QString deviceName() const { return m_deviceName; }
@@ -238,7 +271,6 @@ public:
         clearNoiseReports();
         m_battery->reset();
         setNoiseControlMode(NoiseControlMode::Off);
-        setAdaptiveNoiseLevel(defaultAdaptiveLevel);
         getEarDetection()->reset();
         setConversationalAwareness(false);
         setHearingAidEnabled(false);
@@ -317,7 +349,7 @@ signals:
     void offAllowedChanged();
     void conversationalAwarenessChanged(bool enabled);
     void hearingAidEnabledChanged(bool enabled);
-    void adaptiveNoiseLevelChanged(int level);
+    void adaptiveNoiseLevelChanged();
     void deviceNameChanged(const QString &name);
     void primaryChanged();
     void oneBudANCModeChanged(bool enabled);
@@ -327,6 +359,15 @@ signals:
     void lastAddressChanged(const QString &address);
 
 private:
+    void cancelLevelRequest()
+    {
+        if (!m_requestedLevel)
+            return;
+        m_levelTimeout.stop();
+        m_requestedLevel.reset();
+        emit adaptiveNoiseLevelChanged();
+    }
+
     void clearNoiseReports()
     {
         if (m_reportedNoiseMode) {
@@ -335,6 +376,12 @@ private:
         }
         // Only an explicit restriction on the current socket removes Off.
         setOffAllowed(true);
+        if (m_requestedLevel || m_reportedLevel) {
+            m_levelTimeout.stop();
+            m_requestedLevel.reset();
+            m_reportedLevel.reset();
+            emit adaptiveNoiseLevelChanged();
+        }
     }
 
     void setLastAddress(const QString &address)
@@ -351,8 +398,9 @@ private:
     bool m_offAllowed = true;
     bool m_conversationalAwareness = false;
     bool m_hearingAidEnabled = false;
-    static constexpr int defaultAdaptiveLevel = 50;
-    int m_adaptiveNoiseLevel = defaultAdaptiveLevel;
+    std::optional<int> m_reportedLevel;
+    std::optional<int> m_requestedLevel;
+    QTimer m_levelTimeout;
     QString m_deviceName;
     Battery *m_battery;
     QByteArray m_magicAccIRK;

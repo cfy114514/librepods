@@ -355,13 +355,11 @@ public slots:
 
     void setAdaptiveNoiseLevel(int level)
     {
-        level = qBound(0, level, 100);
-        if (m_deviceInfo->adaptiveNoiseLevel() != level && m_deviceInfo->adaptiveModeActive())
-        {
-            QByteArray packet = AirPodsPackets::AdaptiveNoise::getPacket(level);
-            if (writePacketToSocket(packet, "Adaptive noise level packet written: "))
-                m_deviceInfo->setAdaptiveNoiseLevel(level);
-        }
+        if (!m_deviceInfo->canRequestAdaptiveLevel(level))
+            return;
+        const auto packet = AirPodsPackets::AdaptiveNoise::getPacket(level);
+        if (writePacketToSocket(packet, "Adaptive noise level packet written: "))
+            m_deviceInfo->adaptiveLevelQueued(level);
     }
 
     void renameAirPods(const QString &newName)
@@ -809,6 +807,11 @@ private slots:
             if (auto allowed = AirPodsPackets::AllowOffOption::parseState(data))
                 m_deviceInfo->setOffAllowed(*allowed);
         }
+        else if (data.startsWith(AirPodsPackets::AdaptiveNoise::HEADER))
+        {
+            if (const auto level = AirPodsPackets::AdaptiveNoise::parseLevel(data))
+                m_deviceInfo->receiveAdaptiveLevel(*level);
+        }
         // Noise Control Mode
         else if (data.startsWith(AirPodsPackets::NoiseControl::HEADER))
         {
@@ -1041,7 +1044,6 @@ signals:
     void earDetectionStatusChanged(const QString &status);
     void batteryStatusChanged(const QString &status);
     void conversationalAwarenessChanged(bool enabled);
-    void adaptiveNoiseLevelChanged(int level);
     void deviceNameChanged(const QString &name);
     void modelChanged();
     void airPodsStatusChanged();

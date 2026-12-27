@@ -145,6 +145,14 @@
         <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
         <translation>Bu bilgisayarda her parça için yalnızca son pil düzeyi ve bildirim saati saklanır. Silmek için bu seçeneği kapatın.</translation>
     </message>
+    <message>
+        <source>Waiting for the headphones to confirm the level</source>
+        <translation>Kulaklığın düzeyi onaylaması bekleniyor</translation>
+    </message>
+    <message>
+        <source>No level reported yet</source>
+        <translation>Henüz düzey bildirilmedi</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

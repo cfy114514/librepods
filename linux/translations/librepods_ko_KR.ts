@@ -145,6 +145,14 @@
         <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
         <translation>이 컴퓨터에는 각 부품의 마지막 배터리 잔량과 수신 시간만 저장됩니다. 이 옵션을 끄면 기록이 삭제됩니다.</translation>
     </message>
+    <message>
+        <source>Waiting for the headphones to confirm the level</source>
+        <translation>헤드폰에서 강도를 확인하는 중</translation>
+    </message>
+    <message>
+        <source>No level reported yet</source>
+        <translation>아직 수신한 강도가 없습니다</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

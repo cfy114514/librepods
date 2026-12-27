@@ -302,6 +302,12 @@ request. LibrePods checks this preference again on each connection.
 A cycle requires at least two available modes and a mode report on the current
 connection. Pressing the key again before a new report requests the same mode.
 
+In Adaptive mode the level slider starts at the midpoint until the headphones
+report a value. A dash means the level is unknown. Drag and release, click the
+midpoint, or use the arrow keys. An ellipsis after the number means LibrePods
+has sent a request. If the headphones do not confirm it within a few seconds,
+the last reported level returns. Reconnecting clears both values.
+
 ## Hearing Aid
 
 On supported devices, the main app lets you turn the feature on or off.

@@ -51,9 +51,11 @@ public:
     Q_INVOKABLE void setAdaptiveNoiseLevel(int value)
     {
         levels.append(value);
-        device.setAdaptiveNoiseLevel(value);
+        if (writeSucceeds)
+            device.adaptiveLevelQueued(value);
     }
 
+    bool writeSucceeds = true;
     DeviceInfo &device;
     QList<int> selected;
     QList<int> levels;
@@ -457,7 +459,7 @@ private slots:
         QTest::keyClick(d.window, Qt::Key_4);
         QTest::keyClick(d.window, Qt::Key_End);
         QCOMPARE(d.app.selected, QList<int>({2, 0, 3}));
-        d.device.setAdaptiveNoiseLevel(39);
+        d.device.receiveAdaptiveLevel(39);
         d.disconnect();
         QCOMPARE(d.app.levels.size(), 1);
         QCOMPARE(d.app.selected.size(), 3);
@@ -560,10 +562,87 @@ private slots:
         QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
     }
 
+    void midpointIsSelectableBeforeTheHeadphonesReportALevel()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        auto *label = d.item("adaptiveLevelValue");
+        QVERIFY(label);
+        QCOMPARE(label->property("text").toString(), QStringLiteral("—"));
+        d.click("noiseLevel");
+        QCOMPARE(d.app.levels, QList<int>{50});
+        QCOMPARE(label->property("text").toString(), QStringLiteral("50…"));
+        d.click("noiseLevel");
+        QCOMPARE(d.app.levels, QList<int>{50});
+        d.device.receiveAdaptiveLevel(50);
+        QCOMPARE(label->property("text").toString(), QStringLiteral("50"));
+        d.click("noiseLevel");
+        QCOMPARE(d.app.levels, QList<int>{50});
+        d.device.prepareConnection(d.device.bluetoothAddress());
+        d.device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        QTRY_COMPARE(label->property("text").toString(), QStringLiteral("—"));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void reportedLevelChangesNeverTriggerWritesAndFailedWritesRevert()
+    {
+        Desktop d;
+        d.report();
+        d.device.receiveAdaptiveLevel(17);
+        d.app.writeSucceeds = false;
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        auto *slider = d.item("noiseLevel");
+        auto *label = d.item("adaptiveLevelValue");
+        QVERIFY(slider && label);
+        QCOMPARE(slider->property("value").toReal(), 17.);
+        d.device.receiveAdaptiveLevel(0);
+        QCOMPARE(label->property("text").toString(), QStringLiteral("0"));
+        d.device.receiveAdaptiveLevel(100);
+        QCOMPARE(slider->property("value").toReal(), 100.);
+        QVERIFY(d.app.levels.isEmpty());
+        slider->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Left);
+        QCOMPARE(d.app.levels, QList<int>{99});
+        QCOMPARE(slider->property("value").toReal(), 100.);
+        QCOMPARE(label->property("text").toString(), QStringLiteral("100"));
+        d.device.receiveAdaptiveLevel(35);
+        QCOMPARE(slider->property("value").toReal(), 35.);
+        QCOMPARE(d.app.levels, QList<int>{99});
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void switchingModesMidDragCancelsThePreviousGesture()
+    {
+        Desktop d;
+        d.report();
+        d.device.receiveAdaptiveLevel(50);
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        const auto strip = d.bounds("noiseLevel");
+        const auto start = strip.center().toPoint();
+        const auto end = start + QPoint(qRound(strip.width() * .3), 0);
+        QTest::mousePress(d.window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(d.window, end);
+        QVERIFY(d.item("noiseLevel")->property("value").toReal() > 70);
+        d.device.receiveNoiseControlMode(NoiseControlMode::Transparency);
+        QVERIFY(!d.visible("noiseLevel"));
+        d.device.receiveAdaptiveLevel(24);
+        d.device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        QTest::mouseRelease(d.window, Qt::LeftButton, Qt::NoModifier, end);
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        QCOMPARE(d.item("noiseLevel")->property("value").toReal(), 24.);
+        QVERIFY(d.app.levels.isEmpty());
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
     void dragCommitsOnceAndDisconnectCancels()
     {
         Desktop d;
         d.report();
+        d.device.receiveAdaptiveLevel(50);
         QVERIFY(d.open());
         QTRY_VERIFY(d.onScreen("noiseLevel"));
         const auto slider = d.bounds("noiseLevel");
@@ -574,9 +653,14 @@ private slots:
         QTest::mousePress(d.window, Qt::LeftButton, Qt::NoModifier, center);
         QTest::mouseMove(d.window, eightTenths);
         QVERIFY(d.item("noiseLevel")->property("value").toReal() > 70);
+        d.device.receiveAdaptiveLevel(28);
+        QVERIFY(d.item("noiseLevel")->property("value").toReal() > 70);
         QVERIFY(d.app.levels.isEmpty());
         QTest::mouseRelease(d.window, Qt::LeftButton, Qt::NoModifier, eightTenths);
         QCOMPARE(d.app.levels.size(), 1);
+        QVERIFY(d.app.levels.first() > 70);
+        QVERIFY(d.device.adaptiveLevelPending());
+        d.device.receiveAdaptiveLevel(d.app.levels.first());
         QCOMPARE(d.item("adaptiveLevelValue")->property("text").toString().toInt(), d.app.levels.first());
 
         QTest::mousePress(d.window, Qt::LeftButton, Qt::NoModifier, eightTenths);

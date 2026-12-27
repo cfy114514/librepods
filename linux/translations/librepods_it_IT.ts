@@ -145,6 +145,14 @@
         <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
         <translation>Questo computer salva solo l’ultimo livello e l’ora di rilevamento di ciascun componente. Disattiva l’opzione per cancellarli.</translation>
     </message>
+    <message>
+        <source>Waiting for the headphones to confirm the level</source>
+        <translation>In attesa della conferma del livello dalle cuffie</translation>
+    </message>
+    <message>
+        <source>No level reported yet</source>
+        <translation>Livello non ancora ricevuto</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

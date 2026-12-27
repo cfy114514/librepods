@@ -203,12 +203,101 @@ private slots:
         QCOMPARE(tray.size(), 1);
     }
 
+    void adaptiveLevelChecksEveryWireValueAndLength()
+    {
+        using namespace AirPodsPackets::AdaptiveNoise;
+        QCOMPARE(HEADER, QByteArray::fromHex("0400040009002e"));
+        QVERIFY(!parseLevel(AirPodsPackets::NoiseControl::OFF));
+        QVERIFY(getPacket(-1).isEmpty());
+        for (int level = 0; level <= 255; ++level) {
+            const QByteArray packet = ControlCommand::createCommand(0x2E, level);
+            QCOMPARE(getPacket(level), level <= 100 ? packet : QByteArray{});
+            for (int n = 0; n <= 12; ++n) {
+                const auto result = parseLevel((packet + 'x').left(n));
+                QCOMPARE(result.has_value(), (n == 8 || n == 11) && level <= 100);
+                if (result)
+                    QCOMPARE(*result, level);
+            }
+        }
+    }
+
+    void adaptiveRequestsWaitForMatchingConfirmation()
+    {
+        DeviceInfo device;
+        device.prepareConnection("02:00:00:00:00:01");
+        QSignalSpy changes(&device, &DeviceInfo::adaptiveNoiseLevelChanged);
+        QVERIFY(!device.canRequestAdaptiveLevel(50));
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.receiveAdaptiveLevel(-1);
+        device.receiveAdaptiveLevel(101);
+        QVERIFY(!device.hasAdaptiveLevel());
+        QVERIFY(!device.canRequestAdaptiveLevel(-1));
+        QVERIFY(!device.canRequestAdaptiveLevel(101));
+        QVERIFY(device.canRequestAdaptiveLevel(50));
+        device.adaptiveLevelQueued(50);
+        QVERIFY(device.adaptiveLevelPending() && !device.hasAdaptiveLevel());
+        QVERIFY(!device.canRequestAdaptiveLevel(50));
+        device.adaptiveLevelQueued(50);
+        QCOMPARE(changes.count(), 1);
+        device.adaptiveLevelQueued(73);
+        device.receiveAdaptiveLevel(50);
+        QVERIFY(device.adaptiveLevelPending() && device.hasAdaptiveLevel());
+        QCOMPARE(device.adaptiveNoiseLevel(), 73);
+        device.receiveAdaptiveLevel(73);
+        QVERIFY(!device.adaptiveLevelPending());
+        QVERIFY(!device.canRequestAdaptiveLevel(73));
+        device.receiveAdaptiveLevel(73);
+        QCOMPARE(changes.count(), 4);
+        device.adaptiveLevelQueued(24);
+        QVERIFY(device.canRequestAdaptiveLevel(73));
+        device.adaptiveLevelQueued(73);
+        device.receiveAdaptiveLevel(73);
+        QVERIFY(!device.adaptiveLevelPending());
+        device.adaptiveLevelQueued(3);
+        device.receiveNoiseControlMode(NoiseControlMode::Transparency);
+        QVERIFY(!device.adaptiveLevelPending());
+        QCOMPARE(device.adaptiveNoiseLevel(), 73);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.adaptiveLevelQueued(54);
+        device.prepareConnection(device.bluetoothAddress());
+        QVERIFY(!device.hasAdaptiveLevel() && !device.adaptiveLevelPending());
+        device.setModel(AirPodsModel::AirPodsPro);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        QVERIFY(!device.canRequestAdaptiveLevel(50));
+    }
+
+    void unconfirmedLevelRevertsToLatestReportAndCanBeRetried()
+    {
+        DeviceInfo device;
+        device.receiveAdaptiveLevel(13);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.adaptiveLevelQueued(0);
+        device.receiveAdaptiveLevel(100);
+        QVERIFY(device.adaptiveLevelPending());
+        QCOMPARE(device.adaptiveNoiseLevel(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!device.adaptiveLevelPending(), 5000);
+        QCOMPARE(device.adaptiveNoiseLevel(), 100);
+        QVERIFY(device.canRequestAdaptiveLevel(0));
+    }
+
+    void reconnectingTheSameAccessoryCannotInheritTheAdaptiveLevel()
+    {
+        DeviceInfo device;
+        const int initial = device.adaptiveNoiseLevel();
+        const auto address = QStringLiteral("02:00:00:00:00:01");
+        device.prepareConnection(address);
+        device.receiveAdaptiveLevel(23);
+        device.prepareConnection(address);
+        QCOMPARE(device.adaptiveNoiseLevel(), initial);
+        QVERIFY(!device.hasAdaptiveLevel());
+    }
+
     void newAccessoryCannotInheritTheAdaptiveLevel()
     {
         DeviceInfo device;
         const int defaultLevel = device.adaptiveNoiseLevel();
         device.prepareConnection("02:00:00:00:00:01");
-        device.setAdaptiveNoiseLevel(17);
+        device.receiveAdaptiveLevel(17);
         device.prepareConnection("02:00:00:00:00:02");
         QCOMPARE(device.adaptiveNoiseLevel(), defaultLevel);
     }

@@ -331,25 +331,63 @@ ApplicationWindow {
                             }
                             Label {
                                 objectName: "adaptiveLevelValue"
-                                text: Math.round(noiseLevel.value)
+                                text: {
+                                    const level = Math.round(noiseLevel.value).toString()
+                                    if (noiseLevel.editing)
+                                        return level
+                                    if (noiseLevel.device.adaptiveLevelPending)
+                                        return level + "…"
+                                    return noiseLevel.device.hasAdaptiveLevel ? level : "—"
+                                }
                                 font.weight: Font.DemiBold
                             }
                         }
                         Slider {
                             id: noiseLevel
                             objectName: "noiseLevel"
+                            readonly property var device: airPodsTrayApp.deviceInfo
+                            property bool editing: false
                             width: parent.width
                             from: 0
                             to: 100
                             stepSize: 1
-                            value: airPodsTrayApp.deviceInfo.adaptiveNoiseLevel
                             Accessible.name: levelLabel.text
-                            function commitLevel() {
-                                if (!pressed && visible && value !== airPodsTrayApp.deviceInfo.adaptiveNoiseLevel)
-                                    airPodsTrayApp.setAdaptiveNoiseLevel(value)
+                            Accessible.description: device.adaptiveLevelPending
+                                ? qsTr("Waiting for the headphones to confirm the level")
+                                : !device.hasAdaptiveLevel ? qsTr("No level reported yet") : ""
+                            ToolTip.visible: hovered && !pressed && Accessible.description.length > 0
+                            ToolTip.text: Accessible.description
+                            Binding on value {
+                                when: !noiseLevel.editing
+                                value: noiseLevel.device.adaptiveNoiseLevel
+                                restoreMode: Binding.RestoreNone
                             }
-                            onPressedChanged: commitLevel()
-                            onMoved: commitLevel()
+                            function commitLevel() {
+                                if (!visible || !home.connected || !device.adaptiveModeActive)
+                                    return
+                                const target = Math.round(value)
+                                if (target !== device.adaptiveNoiseLevel
+                                    || (!device.hasAdaptiveLevel && !device.adaptiveLevelPending))
+                                    airPodsTrayApp.setAdaptiveNoiseLevel(target)
+                                // A failed write leaves the previous value authoritative.
+                                value = device.adaptiveNoiseLevel
+                            }
+                            onVisibleChanged: {
+                                if (!visible)
+                                    editing = false
+                            }
+                            onPressedChanged: {
+                                if (pressed) {
+                                    editing = visible
+                                } else if (editing) {
+                                    commitLevel()
+                                    editing = false
+                                }
+                            }
+                            onMoved: {
+                                if (!pressed && !editing)
+                                    commitLevel()
+                            }
                         }
                     }
 

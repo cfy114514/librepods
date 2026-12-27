@@ -145,6 +145,14 @@
         <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
         <translation>這台電腦只會儲存各部件最近一次的電量和回報時間。關閉此選項即可清除紀錄。</translation>
     </message>
+    <message>
+        <source>Waiting for the headphones to confirm the level</source>
+        <translation>正在等候耳機確認強度</translation>
+    </message>
+    <message>
+        <source>No level reported yet</source>
+        <translation>尚未收到強度回報</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

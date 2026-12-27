@@ -173,11 +173,20 @@ namespace AirPodsPackets
     // Adaptive Noise Packets
     namespace AdaptiveNoise
     {
-        const QByteArray HEADER = QByteArray::fromHex("0400040009002E");
+        using Type = BasicControlCommand<0x2E>;
+        static const QByteArray HEADER = Type::HEADER;
+
+        inline std::optional<int> parseLevel(const QByteArray &data)
+        {
+            const auto level = Type::getValue(data);
+            if (!level || *level > 100)
+                return std::nullopt;
+            return *level;
+        }
 
         inline QByteArray getPacket(int level)
         {
-            return HEADER + static_cast<char>(level) + QByteArray::fromHex("000000");
+            return level >= 0 && level <= 100 ? Type::create(quint8(level)) : QByteArray{};
         }
     }
 
