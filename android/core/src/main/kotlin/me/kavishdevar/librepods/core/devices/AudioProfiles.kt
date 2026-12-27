@@ -1,15 +1,19 @@
 package me.kavishdevar.librepods.core.devices
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.A2DP
 import android.bluetooth.BluetoothProfile.HEADSET
 import android.content.pm.PackageManager
-import android.os.SystemClock
-import android.util.Log
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import me.kavishdevar.librepods.services.PendingProfileRequests
+import java.lang.ref.WeakReference
 
 /** Android may accept getProfileProxy and never call either listener method. */
 class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
@@ -43,6 +47,7 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var reconnect: Runnable? = null
+    private var a2dpChange = 0L
 
     @Synchronized internal fun close() {
         pending.close()
@@ -50,6 +55,7 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     }
 
     private fun cancelReconnect() {
+        a2dpChange++
         reconnect?.let(handler::removeCallbacks)
         reconnect = null
     }
@@ -57,11 +63,14 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     @Synchronized internal fun reconnectA2dp() {
         cancelReconnect()
         val session = device.connectionNumber.value
+        val change = a2dpChange
         submit(A2DP, Purpose.CONNECTION) { proxy ->
             proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java)
                 .invoke(proxy, device.bluetoothDevice)
             synchronized(this) {
-                if (pending.isClosed) return@synchronized
+                // A later explicit route change can arrive while the system
+                // disconnect call is blocked. It supersedes this delayed reconnect.
+                if (pending.isClosed || change != a2dpChange) return@synchronized
                 val task = object : Runnable {
                     override fun run() {
                         synchronized(this@AudioProfiles) {
@@ -91,35 +100,71 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     }
 
     private fun acquire(ticket: PendingProfileRequests.Ticket<Int>) {
-        val listener = object : BluetoothProfile.ServiceListener {
-            override fun onServiceDisconnected(profile: Int) = pending.rejected(ticket)
+        io.execute {
+            if (!pending.contains(ticket)) return@execute
+            try {
+                val listener = Listener(this, adapter, ticket)
+                if (!adapter.getProfileProxy(device.context.applicationContext, listener, ticket.profile)) {
+                    pending.rejected(ticket)
+                }
+            } catch (e: Exception) {
+                pending.rejected(ticket)
+                Log.w("AudioProfiles", "Profile unavailable", e)
+            }
+        }
+    }
 
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                val requests = pending.take(ticket)
+    // The framework can outlive this device. Keep the actions only in its
+    // queue, and still close an orphan proxy if the owning device goes away.
+    private class Listener(
+        owner: AudioProfiles,
+        private val adapter: BluetoothAdapter,
+        private val ticket: PendingProfileRequests.Ticket<Int>
+    ) : BluetoothProfile.ServiceListener {
+        private val recipient = WeakReference(owner)
+        private val delivered = mutableListOf<WeakReference<BluetoothProfile>>()
+
+        override fun onServiceDisconnected(profile: Int) {
+            recipient.get()?.pending?.rejected(ticket)
+        }
+
+        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            val first = synchronized(this) {
+                if (delivered.any { it.get() === proxy }) return
+                delivered.add(WeakReference(proxy))
+                delivered.size == 1
+            }
+            val owner = if (first) recipient.get() else null
+            val requests = owner?.pending?.take(ticket)
+            // A cancelled device must not cancel the framework's proxy release.
+            io.execute {
                 try {
-                    if (profile != ticket.profile || requests == null) return
-                    for (request in requests) {
-                        if (pending.isClosed) break
-                        try {
-                            request.deliver(
-                                proxy, device.connectionState.value, device.connectionNumber.value,
-                                SystemClock.elapsedRealtime()
-                            )
-                        } catch (e: Exception) {
-                            Log.w("AudioProfiles", "Profile operation failed", e)
-                        }
+                    if (profile == ticket.profile && owner != null && requests != null) {
+                        owner.applyRequests(proxy, requests)
                     }
                 } finally {
                     runCatching { adapter.closeProfileProxy(profile, proxy) }
-                    if (requests != null) pending.finished(ticket)?.let(::acquire)
+                    if (owner != null && requests != null) owner.pending.finished(ticket)?.let(owner::acquire)
                 }
             }
         }
-        try {
-            if (!adapter.getProfileProxy(device.context, listener, ticket.profile)) pending.rejected(ticket)
-        } catch (e: Exception) {
-            pending.rejected(ticket)
-            Log.w("AudioProfiles", "Profile unavailable", e)
+    }
+
+    private fun applyRequests(proxy: BluetoothProfile, requests: List<Request<BluetoothProfile>>) {
+        for (request in requests) {
+            if (pending.isClosed) return
+            try {
+                request.deliver(
+                    proxy, device.connectionState.value, device.connectionNumber.value,
+                    SystemClock.elapsedRealtime()
+                )
+            } catch (e: Exception) {
+                Log.w("AudioProfiles", "Profile operation failed", e)
+            }
         }
+    }
+
+    private companion object {
+        val io = Dispatchers.IO.asExecutor()
     }
 }
