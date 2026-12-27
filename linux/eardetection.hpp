@@ -20,16 +20,11 @@ public:
     };
     Q_ENUM(EarDetectionStatus)
 
-    explicit EarDetection(QObject *parent = nullptr) : QObject(parent)
-    {
-        reset();
-    }
+    explicit EarDetection(QObject *parent = nullptr) : QObject(parent) {}
 
     void reset()
     {
-        primaryStatus = EarDetectionStatus::Disconnected;
-        secondaryStatus = EarDetectionStatus::Disconnected;
-        emit statusChanged();
+        update(EarDetectionStatus::Disconnected, EarDetectionStatus::Disconnected);
     }
 
     bool parseData(const QByteArray &data)
@@ -39,21 +34,14 @@ public:
             return false;
         }
 
-        auto [newprimaryStatus, newsecondaryStatus] = parseStatusBytes(data);
-
-        primaryStatus = newprimaryStatus;
-        secondaryStatus = newsecondaryStatus;
-        LOG_DEBUG("Parsed Ear Detection Status: Primary - " << primaryStatus
-                  << ", Secondary - " << secondaryStatus);
-        emit statusChanged();
-
+        const auto [primary, secondary] = parseStatusBytes(data);
+        update(primary, secondary);
         return true;
     }
     void overrideEarDetectionStatus(bool primaryInEar, bool secondaryInEar)
     {
-        primaryStatus = primaryInEar ? EarDetectionStatus::InEar : EarDetectionStatus::NotInEar;
-        secondaryStatus = secondaryInEar ? EarDetectionStatus::InEar : EarDetectionStatus::NotInEar;
-        emit statusChanged();
+        update(primaryInEar ? EarDetectionStatus::InEar : EarDetectionStatus::NotInEar,
+               secondaryInEar ? EarDetectionStatus::InEar : EarDetectionStatus::NotInEar);
     }
 
     bool isPrimaryInEar() const { return primaryStatus == EarDetectionStatus::InEar; }
@@ -68,6 +56,17 @@ signals:
     void statusChanged();
 
 private:
+    void update(EarDetectionStatus primary, EarDetectionStatus secondary)
+    {
+        if (primaryStatus == primary && secondaryStatus == secondary)
+            return;
+        primaryStatus = primary;
+        secondaryStatus = secondary;
+        LOG_DEBUG("Ear Detection Status: Primary - " << primaryStatus
+                  << ", Secondary - " << secondaryStatus);
+        emit statusChanged();
+    }
+
     QPair<EarDetectionStatus, EarDetectionStatus> parseStatusBytes(const QByteArray &data) const
     {
         quint8 primaryByte = static_cast<quint8>(data[6]);

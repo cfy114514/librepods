@@ -357,6 +357,24 @@ private slots:
         QCOMPARE(battery.getPrimaryPod(), Battery::Component::Right);
     }
 
+    void unchangedEarReportsDoNotInvalidateBothBudColumns()
+    {
+        DeviceInfo device;
+        auto *ears = device.getEarDetection();
+        QSignalSpy changes(&device, &DeviceInfo::primaryChanged);
+        for (int i = 0; i < 1000; ++i)
+            ears->overrideEarDetectionStatus(true, false);
+        QCOMPARE(changes.size(), 1);
+        const auto report = AirPodsPackets::Parse::EAR_DETECTION + QByteArray::fromHex("0001");
+        QVERIFY(ears->parseData(report));
+        QCOMPARE(changes.size(), 1);
+        ears->overrideEarDetectionStatus(false, true);
+        QCOMPARE(changes.size(), 2);
+        ears->reset();
+        ears->reset();
+        QCOMPARE(changes.size(), 3);
+    }
+
     void earDetectionRequiresTheFullPacket()
     {
         EarDetection detection;
