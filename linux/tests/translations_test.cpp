@@ -49,6 +49,10 @@ private slots:
         QVERIFY(!translator.translate("Main", "Use theme color for tray battery").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Charging").isEmpty());
+        for (const auto *part : {"Headset: %1%", "Left: %1%", "Right: %1%", "Case: %1%"}) {
+            const auto formatted = translator.translate("DeviceInfo", part).arg(42);
+            QVERIFY(formatted.contains("42%") || formatted.contains("%42"));
+        }
         QVERIFY(!translator.translate("AirPodsTrayApp", "AirPods Disconnected").isEmpty());
     }
 

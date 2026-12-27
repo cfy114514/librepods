@@ -245,4 +245,23 @@
         <translation>Chiudi</translation>
     </message>
 </context>
+<context>
+    <name>DeviceInfo</name>
+    <message>
+        <source>Headset: %1%</source>
+        <translation>Cuffie: %1%</translation>
+    </message>
+    <message>
+        <source>Left: %1%</source>
+        <translation>Sinistro: %1%</translation>
+    </message>
+    <message>
+        <source>Right: %1%</source>
+        <translation>Destro: %1%</translation>
+    </message>
+    <message>
+        <source>Case: %1%</source>
+        <translation>Custodia: %1%</translation>
+    </message>
+</context>
 </TS>

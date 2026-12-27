@@ -245,4 +245,23 @@
         <translation>닫기</translation>
     </message>
 </context>
+<context>
+    <name>DeviceInfo</name>
+    <message>
+        <source>Headset: %1%</source>
+        <translation>헤드폰 %1%</translation>
+    </message>
+    <message>
+        <source>Left: %1%</source>
+        <translation>왼쪽 %1%</translation>
+    </message>
+    <message>
+        <source>Right: %1%</source>
+        <translation>오른쪽 %1%</translation>
+    </message>
+    <message>
+        <source>Case: %1%</source>
+        <translation>충전 케이스 %1%</translation>
+    </message>
+</context>
 </TS>

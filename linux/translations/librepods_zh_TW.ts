@@ -245,4 +245,23 @@
         <translation>關閉</translation>
     </message>
 </context>
+<context>
+    <name>DeviceInfo</name>
+    <message>
+        <source>Headset: %1%</source>
+        <translation>耳機 %1%</translation>
+    </message>
+    <message>
+        <source>Left: %1%</source>
+        <translation>左耳 %1%</translation>
+    </message>
+    <message>
+        <source>Right: %1%</source>
+        <translation>右耳 %1%</translation>
+    </message>
+    <message>
+        <source>Case: %1%</source>
+        <translation>充電盒 %1%</translation>
+    </message>
+</context>
 </TS>

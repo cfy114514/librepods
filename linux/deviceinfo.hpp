@@ -279,13 +279,13 @@ public:
     {
         QStringList parts;
         if (m_battery->isHeadsetAvailable())
-            parts << QString("Headset: %1%").arg(m_battery->getHeadsetLevel());
+            parts << tr("Headset: %1%").arg(m_battery->getHeadsetLevel());
         if (m_battery->isLeftPodAvailable())
-            parts << QString("Left: %1%").arg(m_battery->getLeftPodLevel());
+            parts << tr("Left: %1%").arg(m_battery->getLeftPodLevel());
         if (m_battery->isRightPodAvailable())
-            parts << QString("Right: %1%").arg(m_battery->getRightPodLevel());
+            parts << tr("Right: %1%").arg(m_battery->getRightPodLevel());
         if (m_battery->isCaseAvailable())
-            parts << QString("Case: %1%").arg(m_battery->getCaseLevel());
+            parts << tr("Case: %1%").arg(m_battery->getCaseLevel());
         setBatteryStatus(parts.join(", "));
         const auto displayed = m_battery->displayReading();
         emit trayBatteryChanged(m_batteryStatus, displayed.level, displayed.charging);

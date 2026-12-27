@@ -348,6 +348,15 @@ private slots:
         QVERIFY(QCoreApplication::installTranslator(&translator));
         Desktop d;
         d.report();
+        const auto status = d.device.batteryStatus();
+        QVERIFY2(!status.contains("Left:") && !status.contains("Right:") && !status.contains("Case:"),
+                 qPrintable(status));
+        QCOMPARE(status.count('%'), 3);
+        QVERIFY(status.contains("100") && status.contains("72"));
+        if (locale.language() == QLocale::Turkish)
+            QCOMPARE(status, QStringLiteral("Sol: %0, Sağ: %72, Kutu: %100"));
+        if (language == "zh_CN")
+            QCOMPARE(status, QStringLiteral("左耳 0%, 右耳 72%, 充电盒 100%"));
         d.device.setDeviceName("<b>Studio</b> & a very long device name");
         QVERIFY(d.open());
         d.window->resize(320, 300);

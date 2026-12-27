@@ -245,4 +245,23 @@
         <translation>Kapat</translation>
     </message>
 </context>
+<context>
+    <name>DeviceInfo</name>
+    <message>
+        <source>Headset: %1%</source>
+        <translation>Kulaklık: %%1</translation>
+    </message>
+    <message>
+        <source>Left: %1%</source>
+        <translation>Sol: %%1</translation>
+    </message>
+    <message>
+        <source>Right: %1%</source>
+        <translation>Sağ: %%1</translation>
+    </message>
+    <message>
+        <source>Case: %1%</source>
+        <translation>Kutu: %%1</translation>
+    </message>
+</context>
 </TS>
