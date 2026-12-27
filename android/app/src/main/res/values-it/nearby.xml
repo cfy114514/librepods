@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Fai vibrare il telefono quando il segnale aumenta</string>
     <string name="find_nearby">Cerca nelle vicinanze</string>
     <string name="nearby_guidance">Muoviti lentamente e osserva le barre. Se il segnale aumenta, potresti essere più vicino al dispositivo. Anche i muri e il tuo corpo influiscono sul segnale.</string>
     <string name="nearby_quiet">Il dispositivo potrebbe essere vicino anche in assenza di segnale. Alcuni modelli trasmettono solo per pochi istanti o quando apri la custodia.</string>

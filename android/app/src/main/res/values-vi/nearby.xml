@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Rung điện thoại khi tín hiệu mạnh hơn</string>
     <string name="find_nearby">Tìm ở gần</string>
     <string name="nearby_guidance">Di chuyển chậm và quan sát các vạch. Tín hiệu mạnh hơn có thể cho thấy bạn đang đến gần. Tường và cơ thể bạn cũng ảnh hưởng đến tín hiệu.</string>
     <string name="nearby_quiet">Thiết bị vẫn có thể ở gần dù không có tín hiệu. Một số mẫu chỉ phát tín hiệu trong chốc lát hoặc khi bạn mở hộp sạc.</string>

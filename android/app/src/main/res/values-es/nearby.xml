@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Vibrar en el teléfono si la señal se intensifica</string>
     <string name="find_nearby">Buscar cerca</string>
     <string name="nearby_guidance">Muévete despacio y observa las barras. Si la señal aumenta, puede que te estés acercando. Las paredes y tu cuerpo también afectan a la señal.</string>
     <string name="nearby_quiet">Puede que el dispositivo esté cerca aunque no haya señal. Algunos modelos solo emiten durante unos instantes o al abrir el estuche.</string>

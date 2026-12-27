@@ -65,6 +65,8 @@ Walk a few steps and pause. More bars and a less negative reading mean a stronge
 
 The earbuds and a compatible case can broadcast independently. AirPods Max have one meter. After five seconds without a fresh report from a component, its meter goes back to waiting. Some models go quiet when asleep or only broadcast briefly. Android may also delay reports.
 
+To follow one meter by touch, choose the buds, headphones or case under **Vibrate the phone when the signal gets stronger**. Your phone gives a short tap when the selected signal strengthens. During a steady rise, another tap needs a further 5 dB gain. Taps are at least 1.5 seconds apart and follow Android’s touch feedback settings. The option starts off and resets when you leave the finder or the app pauses.
+
 The finder uses the existing scan and only listens for readings while its page is active. It leaves the scan settings and audio connection alone. Signal history stays in memory and clears when you leave. The feature does not require a location permission, Apple account or network connection. It cannot ring the case.
 
 ## Verification

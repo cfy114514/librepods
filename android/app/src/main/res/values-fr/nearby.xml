@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Faire vibrer le téléphone si le signal se renforce</string>
     <string name="find_nearby">Rechercher à proximité</string>
     <string name="nearby_guidance">Déplacez-vous lentement et observez les barres. Un signal plus fort peut indiquer que vous vous rapprochez. Les murs et votre corps influencent aussi le signal.</string>
     <string name="nearby_quiet">Même sans signal, l’appareil peut être tout près. Certains modèles n’émettent que brièvement ou à l’ouverture du boîtier.</string>

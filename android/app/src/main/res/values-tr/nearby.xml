@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Sinyal güçlendiğinde telefonu titret</string>
     <string name="find_nearby">Yakında ara</string>
     <string name="nearby_guidance">Yavaşça hareket ederek çubukları izleyin. Sinyal güçleniyorsa cihaza yaklaşıyor olabilirsiniz. Duvarlar ve vücudunuz da sinyali etkiler.</string>
     <string name="nearby_quiet">Sinyal olmasa bile cihaz yakında olabilir. Bazı modeller yalnızca kısa süreliğine veya kutuyu açtığınızda sinyal gönderir.</string>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Vibrate the phone when the signal gets stronger</string>
     <string name="find_nearby">Find nearby</string>
     <string name="nearby_guidance">Move slowly and watch the bars. A stronger signal may mean you’re getting closer. Walls and your body can affect the signal.</string>
     <string name="nearby_quiet">No signal doesn’t mean the device is far away. Some models only broadcast briefly or when you open the case.</string>

@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Bei stärkerem Signal das Smartphone vibrieren lassen</string>
     <string name="find_nearby">Gerät suchen</string>
     <string name="nearby_guidance">Bewege dich langsam und beobachte die Balken. Ein stärkeres Signal kann bedeuten, dass du näher kommst. Auch Wände und dein Körper beeinflussen das Signal.</string>
     <string name="nearby_quiet">Auch Geräte in der Nähe können ohne Signal bleiben. Manche Modelle senden nur kurz oder nur bei geöffnetem Ladecase.</string>

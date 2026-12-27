@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">Vibrar o celular quando o sinal ficar mais forte</string>
     <string name="find_nearby">Buscar por perto</string>
     <string name="nearby_guidance">Mova-se devagar e observe as barras. Um sinal mais forte pode indicar que você está se aproximando. As paredes e seu corpo também afetam o sinal.</string>
     <string name="nearby_quiet">Mesmo sem sinal, o dispositivo pode estar perto. Alguns modelos só transmitem por alguns instantes ou ao abrir o estojo.</string>

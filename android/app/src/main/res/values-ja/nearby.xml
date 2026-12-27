@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">信号が強くなったらスマートフォンを振動させる</string>
     <string name="find_nearby">近くを探す</string>
     <string name="nearby_guidance">バーを見ながらゆっくり移動してください。電波が強くなれば、近づいている可能性があります。壁や体も電波の強さに影響します。</string>
     <string name="nearby_quiet">電波が届かなくても、近くにある場合があります。機種によっては、短時間だけ、またはケースを開けたときだけ電波を発信します。</string>

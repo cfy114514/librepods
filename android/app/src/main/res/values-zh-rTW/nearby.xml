@@ -1,4 +1,5 @@
 <resources>
+    <string name="nearby_vibration">訊號變強時讓手機輕震</string>
     <string name="find_nearby">在附近尋找</string>
     <string name="nearby_guidance">慢慢移動並觀察訊號格數。訊號變強時，你可能更靠近裝置了。牆壁和身體也會影響訊號。</string>
     <string name="nearby_quiet">沒有訊號不代表裝置在遠處。部分機型只會短暫廣播，或僅在打開充電盒時廣播。</string>
