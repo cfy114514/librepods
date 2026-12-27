@@ -32,7 +32,7 @@ class NoiseControlWidget : DeviceWidget() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val service = (context.applicationContext as LibrePodsApplication).activeService.value
         if (service != null) service.updateWidgets()
-        else ids.forEach { manager.updateAppWidget(it, views(context, it, null)) }
+        else if (ids.isNotEmpty()) manager.updateAppWidget(ids, offline(context))
     }
 
     companion object {
@@ -59,6 +59,9 @@ class NoiseControlWidget : DeviceWidget() {
                 context, widget, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
+
+        internal fun offline(context: Context) =
+            views(context, AppWidgetManager.INVALID_APPWIDGET_ID, null)
 
         internal fun views(
             context: Context, widget: Int, target: ListeningTarget?,

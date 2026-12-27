@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.presentation.widgets
 import androidx.core.content.edit
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
@@ -91,7 +92,7 @@ class BatteryWidget : DeviceWidget() {
         internal fun setMaterial(context: Context, enabled: Boolean) {
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
                 .edit { putBoolean(MATERIAL_WIDGETS, enabled) }
-            (context.applicationContext as? LibrePodsApplication)?.activeService?.value?.updateWidgets()
+            refresh(context.applicationContext)
         }
 
         fun phoneEnabled(context: Context): Boolean =
@@ -100,7 +101,23 @@ class BatteryWidget : DeviceWidget() {
         fun showPhone(context: Context, visible: Boolean) {
             context.getSharedPreferences("settings", Context.MODE_PRIVATE)
                 .edit { putBoolean(PHONE_BATTERY, visible) }
-            (context.applicationContext as? LibrePodsApplication)?.activeService?.value?.updateWidgets()
+            refresh(context.applicationContext)
+        }
+
+        private fun refresh(app: Context) {
+            val active = (app as? LibrePodsApplication)?.activeService?.value
+            if (active != null) active.updateWidgets() else showOffline(app)
+        }
+
+        /** A launcher can retain RemoteViews long after the service has stopped. */
+        internal fun showOffline(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidget::class.java))
+            if (ids.isNotEmpty()) manager.updateAppWidget(ids, batteryViews(context, emptyList(), null))
+            val controls = manager.getAppWidgetIds(ComponentName(context, NoiseControlWidget::class.java))
+            if (controls.isNotEmpty()) {
+                manager.updateAppWidget(controls, NoiseControlWidget.offline(context))
+            }
         }
 
         fun openApp(context: Context) = android.app.PendingIntent.getActivity(
