@@ -38,6 +38,14 @@ public:
         return !m_battery.path.isEmpty() && path == m_battery.path && source == m_battery.source();
     }
 
+    void serviceLost()
+    {
+        // Don't send UnregisterBatteryProvider to a replacement daemon.
+        m_failedDevice.clear();
+        if (!m_battery.path.isEmpty())
+            unexport();
+    }
+
     void clear()
     {
         m_failedDevice.clear();

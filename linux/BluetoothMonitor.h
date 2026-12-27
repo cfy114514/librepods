@@ -60,6 +60,7 @@ private:
     int m_batteryLevel = -1;
     bool m_waitingForBatterySnapshot = false;
     QSet<QString> m_pending;
+    quint64 m_serviceGeneration = 0;
     bool m_refreshing = false;
     bool m_refreshRequested = false;
     bool m_announceConnected = false;

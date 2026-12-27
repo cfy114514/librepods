@@ -41,6 +41,25 @@ BluetoothMonitor::BluetoothMonitor(QObject *parent, const QDBusConnection &bus)
     if (!m_dbus.connect(bluez, "/", objectManager, "InterfacesRemoved",
                         this, SLOT(onInterfacesRemoved(QDBusObjectPath, QStringList))))
         LOG_WARN("Failed to subscribe to BlueZ device removal");
+
+    auto *owner = new QDBusServiceWatcher(bluez, m_dbus, QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(owner, &QDBusServiceWatcher::serviceOwnerChanged, this,
+            [this](const QString &, const QString &previous, const QString &current) {
+        if (!previous.isEmpty()) {
+            // BlueZ can disappear without sending any Device1 removals.
+            // Nothing in flight still refers to the new service's objects.
+            ++m_serviceGeneration;
+            m_pending.clear();
+            m_refreshing = m_refreshRequested = m_announceConnected = false;
+            m_batteryAddress.clear();
+            m_batteryLevel = -1;
+            if (m_provider)
+                m_provider->serviceLost();
+            applyDevices({}, false);
+        }
+        if (!current.isEmpty() && !m_refreshing)
+            refresh();
+    });
 }
 
 void BluetoothMonitor::checkAlreadyConnectedDevices()
@@ -60,9 +79,12 @@ void BluetoothMonitor::refresh(bool announceConnected)
     m_refreshing = true;
     const auto query = QDBusMessage::createMethodCall(bluez, "/", objectManager, "GetManagedObjects");
     auto *watcher = new QDBusPendingCallWatcher(m_dbus.asyncCall(query), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, generation = m_serviceGeneration](QDBusPendingCallWatcher *call) {
         QDBusPendingReply<ManagedObjectList> reply = *call;
         call->deleteLater();
+        if (generation != m_serviceGeneration)
+            return;
         m_refreshing = false;
         if (m_refreshRequested) {
             m_refreshRequested = false;
@@ -138,9 +160,12 @@ bool BluetoothMonitor::requestConnection(const QString &address, bool connected)
                                                          connected ? "Connect" : "Disconnect");
     m_pending.insert(address);
     auto *watcher = new QDBusPendingCallWatcher(m_dbus.asyncCall(command), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, address](QDBusPendingCallWatcher *call) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, address, generation = m_serviceGeneration](QDBusPendingCallWatcher *call) {
         QDBusPendingReply<> reply = *call;
         call->deleteLater();
+        if (generation != m_serviceGeneration)
+            return;
         m_pending.remove(address);
         if (reply.isError())
             LOG_WARN("Bluetooth connection request failed: " << reply.error().message());

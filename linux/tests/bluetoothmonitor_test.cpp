@@ -11,17 +11,23 @@ const QString uuid = "74ec2172-0bad-4d01-8f77-997b2be0722a";
 const QString deviceInterface = "org.bluez.Device1";
 }
 
-class FakeBluez : public QObject
+class FakeBluez : public QObject, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.DBus.ObjectManager")
 public:
     int queries = 0;
+    bool delayQuery = false;
+    QDBusMessage delayed;
     ManagedObjectList devices;
 public slots:
     ManagedObjectList GetManagedObjects()
     {
         ++queries;
+        if (delayQuery) {
+            setDelayedReply(true);
+            delayed = message();
+        }
         return devices;
     }
 signals:
@@ -234,6 +240,63 @@ private slots:
         QTRY_COMPARE(devices.value(address).systemBattery, 41);
         QCOMPARE(devices.size(), 1);
         QCOMPARE(connected.size(), 2);
+    }
+
+    void daemonRestartDropsStaleReportsAndRechecksAlreadyConnectedDevices()
+    {
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "test-bluez");
+        QVERIFY(bus.isConnected());
+        auto client = QDBusConnection::sessionBus();
+        BluetoothMonitor monitor(nullptr, client);
+        QSignalSpy connected(&monitor, &BluetoothMonitor::deviceConnected);
+        QSignalSpy disconnected(&monitor, &BluetoothMonitor::deviceDisconnected);
+        FakeBluez bluez;
+        FakeBatteryManager manager;
+        const QDBusObjectPath adapter("/org/bluez/hci1");
+        const QDBusObjectPath path(devicePath);
+        bluez.devices[adapter]["org.bluez.BatteryProviderManager1"] = {};
+        bluez.devices[path][deviceInterface] = {
+            {"Address", address}, {"Name", "Before"}, {"Connected", true}, {"UUIDs", QStringList{uuid}}
+        };
+        QVERIFY(bus.registerObject("/", &bluez, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        QVERIFY(bus.registerObject(adapter.path(), &manager, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService("org.bluez"));
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(connected.size(), 1);
+        monitor.setBatteryLevel(address, 62);
+        QTRY_COMPARE(manager.registered.size(), 1);
+        const auto root = manager.registered.constFirst();
+        QVERIFY(client.objectRegisteredAt(root));
+        const auto previous = bluez.devices;
+
+        // No Device1 disconnect is emitted when the daemon dies. Keep a
+        // request in flight to check that its reply cannot resurrect the pair.
+        bluez.delayQuery = true;
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(bluez.delayed.type(), QDBusMessage::MethodCallMessage);
+        QVERIFY(bus.unregisterService("org.bluez"));
+        QTRY_COMPARE_WITH_TIMEOUT(disconnected.size(), 1, 1200);
+        QVERIFY(monitor.connectedAccessories().isEmpty());
+        QVERIFY(!client.objectRegisteredAt(root));
+        QVERIFY(!monitor.requestConnection(address, true));
+
+        bluez.delayQuery = false;
+        bluez.devices[path][deviceInterface]["Name"] = "After";
+        bluez.devices[path]["org.bluez.Battery1"] = {{"Percentage", QVariant::fromValue<uchar>(37)}};
+        QVERIFY(bus.registerService("org.bluez"));
+        QTRY_COMPARE(connected.size(), 2);
+        QCOMPARE(monitor.connectedAccessories().value(address).name, "After");
+        QCOMPARE(monitor.connectedAccessories().value(address).systemBattery, 37);
+
+        QVERIFY(bus.send(bluez.delayed.createReply(QVariant::fromValue(previous))));
+        auto change = QDBusMessage::createSignal(devicePath, "org.freedesktop.DBus.Properties", "PropertiesChanged");
+        change << QString("org.bluez.Battery1") << QVariantMap{{"Percentage", QVariant::fromValue<uchar>(38)}}
+               << QStringList{};
+        QVERIFY(bus.send(change));
+        QTRY_COMPARE(monitor.connectedAccessories().value(address).systemBattery, 38);
+        QCOMPARE(monitor.connectedAccessories().value(address).name, "After");
+        QCOMPARE(connected.size(), 2);
+        QCOMPARE(manager.registered.size(), 1);
     }
 
     void batteryProviderRespectsNativeReadingsAndPermissionErrors()
