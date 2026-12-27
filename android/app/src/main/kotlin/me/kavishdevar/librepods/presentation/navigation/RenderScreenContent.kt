@@ -31,6 +31,7 @@ import me.kavishdevar.librepods.presentation.screens.apple.CallControlRoute
 import me.kavishdevar.librepods.presentation.screens.apple.CameraControlScreen
 import me.kavishdevar.librepods.presentation.screens.apple.DebugRoute
 import me.kavishdevar.librepods.presentation.screens.apple.EqualizerRoute
+import me.kavishdevar.librepods.presentation.screens.apple.MediaEqRoute
 import me.kavishdevar.librepods.presentation.screens.apple.HeadTrackingScreen
 import me.kavishdevar.librepods.presentation.screens.apple.HearingAidAdjustmentsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.HearingAidScreen
@@ -282,6 +283,7 @@ private fun RenderDeviceScreen(
                 navigateToRightLongPress = { navigate(Screen.LongPress(screen.macAddress, StemShortcutSide.RIGHT)) },
                 navigateToPurchase = ::navigateToPurchase,
                 navigateToEqualizer = { navigate(Screen.Equalizer(screen.macAddress)) },
+                navigateToMediaEqualizer = { navigate(Screen.MediaEqualizer(screen.macAddress)) },
                 navigateToHeadTracking = { navigate(Screen.HeadTracking(screen.macAddress)) },
                 navigateToAccessibility = { navigate(Screen.Accessibility(screen.macAddress)) },
                 navigateToVersion = { navigate(Screen.VersionInfo(screen.macAddress)) },
@@ -371,6 +373,7 @@ private fun RenderDeviceScreen(
             )
         }
 
+        is Screen.MediaEqualizer -> MediaEqRoute(device, model(), navigateBack)
         is Screen.Equalizer -> {
             EqualizerRoute(
                 viewModel = model(),

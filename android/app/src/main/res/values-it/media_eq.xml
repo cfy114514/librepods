@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Equalizzatore multimediale</string>
+    <string name="media_eq_summary">Bilanciamento e regolazioni per orecchio su questo telefono</string>
+    <string name="media_eq_apply">Usa fino alla disconnessione</string>
+    <string name="media_eq_safety">Tieni basso il volume. Disattivando l’equalizzatore o cambiando uscita, l’audio può diventare più forte.</string>
+    <string name="media_eq_flat">Nessuna modifica. Regola una banda o il bilanciamento.</string>
+    <string name="media_eq_waiting">In attesa di musica o video</string>
+    <string name="media_eq_route">Scegli queste cuffie come unica uscita multimediale.</string>
+    <string name="media_eq_suspended">In pausa durante chiamate o altri suoni</string>
+    <string name="media_eq_player">Chiudi gli altri lettori e riapri un’app compatibile per la musica o i video.</string>
+    <string name="media_eq_active">Attivo per questo lettore</string>
+    <string name="media_eq_unavailable">Impossibile applicare l’equalizzatore. Prova un altro lettore o disattiva e riattiva l’equalizzatore.</string>
+    <string name="media_eq_preview">Dopo il bilanciamento</string>
+    <string name="media_eq_band">Scegli una frequenza da regolare</string>
+    <string name="media_eq_center">Centra bilanciamento</string>
+    <string name="media_eq_match_left">Copia tutte le bande da sinistra a destra</string>
+    <string name="media_eq_match_right">Copia tutte le bande da destra a sinistra</string>
+    <string name="media_eq_reset">Ripristina bande e bilanciamento</string>
+    <string name="media_eq_strength">Intensità della curva importata</string>
+    <string name="media_eq_flat_action">Cancella curva e regolazioni</string>
+    <string name="media_eq_import">Importa profilo uditivo</string>
+    <string name="media_eq_import_message">Leggere il test uditivo di queste cuffie e sostituire le modifiche con una curva relativa? Il test resterà invariato. Solo per musica e video.</string>
+    <string name="media_eq_import_off">Disattiva l’equalizzatore prima di importare.</string>
+    <string name="media_eq_save">Salva su questo telefono</string>
+    <string name="media_eq_saved">Salvata su questo telefono</string>
+    <string name="media_eq_unsaved">Modifiche non salvate</string>
+    <string name="media_eq_store">Le modifiche non salvate durano fino alla disconnessione. Il salvataggio conserva una curva cifrata per queste cuffie su questo telefono.</string>
+    <string name="media_eq_delete">Elimina curva salvata</string>
+    <string name="media_eq_delete_message">Eliminare la curva di queste cuffie, annullare le modifiche e disattivare l’equalizzatore multimediale?</string>
+    <string name="media_eq_delete_error">Impossibile eliminare la curva salvata. Riprova.</string>
+    <string name="media_eq_loading">Caricamento curva…</string>
+    <string name="media_eq_saving">Salvataggio curva…</string>
+    <string name="media_eq_deleting">Eliminazione curva…</string>
+    <string name="media_eq_erase">Elimina tutte le curve multimediali salvate</string>
+    <string name="media_eq_erase_message">Eliminare da questo telefono le copie per tutte le cuffie? L’equalizzatore attivo e le modifiche non salvate resteranno fino alla disconnessione.</string>
+    <string name="media_eq_erased">Curve multimediali salvate eliminate</string>
+    <string name="media_eq_erase_error">Impossibile eliminare alcune curve. Riprova.</string>
+    <string name="media_eq_privacy">L’equalizzatore controlla sessioni di riproduzione e uscite senza registrare l’audio. Quando importi un test uditivo, LibrePods calcola livelli relativi su questo telefono. Conserva solo le curve che scegli di salvare, cifrate ed escluse dai backup. Puoi eliminarle nelle impostazioni.</string>
+    <string name="media_eq_import_changed">La curva o la riproduzione è cambiata. Disattiva l’equalizzatore e ripeti l’importazione.</string>
+    <string name="media_eq_player_reset">Reimposta rilevamento lettore</string>
+</resources>

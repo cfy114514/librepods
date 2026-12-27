@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Medien-EQ</string>
+    <string name="media_eq_summary">Balance und Einstellungen für jedes Ohr auf diesem Smartphone</string>
+    <string name="media_eq_apply">Bis zur Trennung verwenden</string>
+    <string name="media_eq_safety">Lass die Lautstärke niedrig. Wenn du den EQ ausschaltest oder die Ausgabe wechselst, kann der Ton lauter werden.</string>
+    <string name="media_eq_flat">Noch keine Änderung. Passe ein Band oder die Balance an.</string>
+    <string name="media_eq_waiting">Warten auf Musik oder Video</string>
+    <string name="media_eq_route">Wähle diese Kopfhörer als einzige Medienausgabe.</string>
+    <string name="media_eq_suspended">Bei Anrufen oder anderem Ton pausiert</string>
+    <string name="media_eq_player">Schließe andere Player und öffne eine kompatible Musik- oder Video-App erneut.</string>
+    <string name="media_eq_active">Für diesen Player aktiv</string>
+    <string name="media_eq_unavailable">EQ nicht verfügbar. Versuche einen anderen Player oder schalte den EQ aus und wieder ein.</string>
+    <string name="media_eq_preview">Pegel mit Balance</string>
+    <string name="media_eq_band">Frequenz zum Anpassen auswählen</string>
+    <string name="media_eq_center">Balance zentrieren</string>
+    <string name="media_eq_match_left">Alle Bänder von links nach rechts kopieren</string>
+    <string name="media_eq_match_right">Alle Bänder von rechts nach links kopieren</string>
+    <string name="media_eq_reset">Bänder und Balance zurücksetzen</string>
+    <string name="media_eq_strength">Stärke der importierten Kurve</string>
+    <string name="media_eq_flat_action">Kurve und Anpassungen entfernen</string>
+    <string name="media_eq_import">Hörprofil importieren</string>
+    <string name="media_eq_import_message">Hörtest dieser Kopfhörer lesen und deine Änderungen durch eine relative Kurve ersetzen? Der Test bleibt unverändert. Nur für Musik und Videos.</string>
+    <string name="media_eq_import_off">Schalte den EQ vor dem Import aus.</string>
+    <string name="media_eq_save">Auf diesem Smartphone speichern</string>
+    <string name="media_eq_saved">Auf diesem Smartphone gespeichert</string>
+    <string name="media_eq_unsaved">Ungespeicherte Änderungen</string>
+    <string name="media_eq_store">Ungespeicherte Änderungen gelten bis zur Trennung. Beim Speichern wird die Kurve für diese Kopfhörer auf diesem Smartphone verschlüsselt abgelegt.</string>
+    <string name="media_eq_delete">Gespeicherte Kurve löschen</string>
+    <string name="media_eq_delete_message">Kurve dieser Kopfhörer löschen, Änderungen verwerfen und Medien-EQ ausschalten?</string>
+    <string name="media_eq_delete_error">Gespeicherte Kurve konnte nicht gelöscht werden. Erneut versuchen.</string>
+    <string name="media_eq_loading">Kurve wird geladen…</string>
+    <string name="media_eq_saving">Kurve wird gespeichert…</string>
+    <string name="media_eq_deleting">Kurve wird gelöscht…</string>
+    <string name="media_eq_erase">Alle gespeicherten Medien-EQ-Kurven löschen</string>
+    <string name="media_eq_erase_message">Kopien auf diesem Smartphone für alle Kopfhörer löschen? Aktiver EQ und ungespeicherte Änderungen bleiben bis zur Trennung erhalten.</string>
+    <string name="media_eq_erased">Gespeicherte Medien-EQ-Kurven gelöscht</string>
+    <string name="media_eq_erase_error">Einige Kurven konnten nicht gelöscht werden. Erneut versuchen.</string>
+    <string name="media_eq_privacy">Der Medien-EQ prüft Wiedergabesitzungen und Ausgänge, ohne Ton aufzuzeichnen. Beim Import eines Hörtests berechnet LibrePods relative Pegel auf diesem Smartphone. Nur ausdrücklich gespeicherte Kurven werden verschlüsselt und ohne Sicherungskopie aufbewahrt. Du kannst sie in den Einstellungen löschen.</string>
+    <string name="media_eq_import_changed">Kurve oder Wiedergabe hat sich geändert. Schalte den EQ aus und importiere erneut.</string>
+    <string name="media_eq_player_reset">Player-Erkennung zurücksetzen</string>
+</resources>

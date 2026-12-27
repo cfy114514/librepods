@@ -96,6 +96,11 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
+    data class MediaEqualizer(
+        override val macAddress: MacAddress
+    ): DeviceScreen
+
+    @Serializable
     data class LongPress(
         override val macAddress: MacAddress,
         val bud: me.kavishdevar.librepods.data.StemShortcutSide

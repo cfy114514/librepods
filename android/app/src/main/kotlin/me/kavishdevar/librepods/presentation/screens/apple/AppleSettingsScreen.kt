@@ -117,6 +117,7 @@ fun AppleSettingsRoute(
     navigateToRightLongPress: () -> Unit,
     navigateToPurchase: () -> Unit,
     navigateToEqualizer: () -> Unit,
+    navigateToMediaEqualizer: () -> Unit,
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
@@ -174,6 +175,7 @@ fun AppleSettingsRoute(
         navigateToRightLongPress = navigateToRightLongPress,
         navigateToPurchase = navigateToPurchase,
         navigateToEqualizer = navigateToEqualizer,
+        navigateToMediaEqualizer = navigateToMediaEqualizer.takeIf { session != null },
         navigateToHeadTracking = navigateToHeadTracking,
         navigateToAccessibility = navigateToAccessibility,
         navigateToVersion = navigateToVersion,
@@ -229,6 +231,7 @@ fun AppleSettingsScreen(
     navigateToRightLongPress: () -> Unit,
     navigateToPurchase: () -> Unit,
     navigateToEqualizer: () -> Unit,
+    navigateToMediaEqualizer: (() -> Unit)? = null,
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
@@ -566,6 +569,7 @@ fun AppleSettingsScreen(
                         if (reading != null) saveCharacteristic(handle, reading, byteArrayOf(if (checked) 1 else 0))
                     },
                     navigateToEqualizer = navigateToEqualizer,
+                    navigateToMediaEqualizer = navigateToMediaEqualizer,
                     vendorIdHook = uiState.vendorIdHook,
                     isPremium = uiState.isPremium
                 )

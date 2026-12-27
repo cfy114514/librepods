@@ -48,6 +48,7 @@ internal fun PrivacyPolicyPage(onForward: (() -> Unit)? = null) {
         section(R.string.privacy_audio_title)
         paragraph(R.string.privacy_audio_content)
         paragraph(R.string.privacy_recording_copy)
+        paragraph(R.string.media_eq_privacy)
         section(R.string.privacy_local_title)
         paragraph(R.string.privacy_local_content)
 

@@ -142,6 +142,19 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         assertEquals(Screen.DeviceList, stack.single())
     }
 
+    @Test fun mediaEqRestoresTheChosenDeviceAndLeavesWithItsConnection() {
+        val pair = device("Home")
+        devices.value = mapOf(pair.macAddress to pair)
+        show()
+        val equalizer = Screen.MediaEqualizer(pair.macAddress)
+        update { stack.add(equalizer) }
+        update { visible.value = false }
+        update { visible.value = true }
+        assertEquals(equalizer, stack.last())
+        update { pair.adapterOff() }
+        assertEquals(Screen.DeviceList, stack.single())
+    }
+
     @Test fun restoreWaitsForServiceAndRejectsAStaleCameraRoute() {
         val first = device("Studio", AirPodsModel.AIRPODS_MAX_USBC)
         ready.value = false

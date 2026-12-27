@@ -22,7 +22,7 @@ internal interface MediaStore {
 }
 
 /** Device-bound, private local storage excluded from Android backup. No raw audiograms. */
-internal class CurveStore(context: Context) : MediaStore {
+internal class CurveStore(context: Context) : MediaStore, CurveFiles {
     private val root by lazy { File(context.noBackupFilesDir, "media-eq") }
     private val alias = context.packageName + ".mediaTone.v1"
     private val keys by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
@@ -81,5 +81,19 @@ internal class CurveStore(context: Context) : MediaStore {
         val target = file(address)
         target.delete()
         check(!target.baseFile.exists())
+    }
+
+    private fun copies(): List<File> {
+        if (!root.exists()) return emptyList()
+        val owned = Regex("""tone-[0-9a-f]{64}(?:\.(?:new|bak))?""")
+        return checkNotNull(root.listFiles()).filter { it.isFile && owned.matches(it.name) }
+    }
+
+    override fun hasCopies() = copies().isNotEmpty()
+
+    override fun deleteCopies() {
+        var complete = true
+        for (file in copies()) if (!file.delete() && file.exists()) complete = false
+        check(complete)
     }
 }

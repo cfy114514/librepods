@@ -1,6 +1,9 @@
 package me.kavishdevar.librepods.media
 
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -109,6 +112,78 @@ internal class MediaControlTest : MediaStore, MediaProcessor {
         runCurrent()
         assertTrue(control.profiles.value.isEmpty())
         assertEquals(listOf("start 7", "stop", "start 8", "stop", "start 7", "refresh", "stop", "close"), audio)
+    }
+
+    @Test fun confirmedChangesSurviveServiceShutdownAndOldCallbacksCannotRepublishTheProfile() = runTest {
+        val io = StandardTestDispatcher(testScheduler)
+        val curve = MediaCurve.flat.setLevel(4, -8)
+        repeat(2) { round ->
+            val service = CoroutineScope(SupervisorJob() + io)
+            val control = MediaControl(
+                service, connected::contains, this@MediaControlTest, this@MediaControlTest, io,
+                committed = this@runTest
+            )
+            control.open(a)
+            runCurrent()
+            if (round == 0) {
+                control.edit(a) { curve }
+                control.save(a)
+            } else {
+                control.delete(a)
+            }
+            control.close()
+            service.cancel()
+            runCurrent()
+            assertTrue(control.profiles.value.isEmpty())
+            assertEquals(if (round == 0) curve else null, files[a.address.value])
+        }
+    }
+
+    @Test fun clearingCopiesInSettingsRetainsLiveSoundAndDraftsButDropsIdleSavedCurves() = runTest {
+        val control = controls()
+        val old = MediaCurve.flat.setBalance(3)
+        files[a.address.value] = old
+        files[b.address.value] = old
+        control.open(a)
+        control.open(b)
+        runCurrent()
+        control.enable(a, true)
+        files.clear()
+        control.savedCopiesChanged()
+        runCurrent()
+        fun state(owner: AudioOwner) = control.profiles.value.getValue(owner)
+        assertNull(state(a).saved)
+        assertTrue(state(a).enabled)
+        assertTrue(state(a).changed)
+        assertEquals(old, state(a).curve)
+        assertEquals(MediaCurve.flat, state(b).curve)
+        assertNull(state(b).saved)
+        control.edit(b) { it.setLevel(8, -8) }
+        control.savedCopiesChanged()
+        runCurrent()
+        assertEquals(-8, state(b).curve.level(8))
+        assertEquals(listOf("start 7"), audio)
+        assertEquals(0, writes)
+    }
+
+    @Test fun discardingAFailedSaveClearsTheErrorWithoutTouchingDiskOrStoppingPlayback() = runTest {
+        val control = controls()
+        val old = MediaCurve.flat.setBalance(3)
+        files[a.address.value] = old
+        control.open(a)
+        runCurrent()
+        control.enable(a, true)
+        control.edit(a) { it.setBalance(7) }
+        storageFailure = true
+        control.save(a)
+        runCurrent()
+        assertEquals(MediaStorage.SAVE_ERROR, control.profiles.value.getValue(a).storage)
+        control.edit(a) { old }
+        val restored = control.profiles.value.getValue(a)
+        assertFalse(restored.changed)
+        assertTrue(restored.enabled)
+        assertEquals(MediaStorage.READY, restored.storage)
+        assertEquals(old, files[a.address.value])
     }
 
     @Test fun aKeystoreFailureCannotOverwriteTheOriginalOrDiscardTheDraftSilently() = runTest {

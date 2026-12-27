@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Bộ chỉnh âm đa phương tiện</string>
+    <string name="media_eq_summary">Cân bằng và chỉnh riêng từng tai trên điện thoại này</string>
+    <string name="media_eq_apply">Dùng đến khi ngắt kết nối</string>
+    <string name="media_eq_safety">Giữ âm lượng thấp. Tắt bộ chỉnh âm hoặc chuyển đầu ra có thể làm âm thanh to hơn.</string>
+    <string name="media_eq_flat">Chưa có thay đổi. Hãy chỉnh một dải tần hoặc cân bằng.</string>
+    <string name="media_eq_waiting">Đang chờ nhạc hoặc video</string>
+    <string name="media_eq_route">Chỉ chọn tai nghe này làm đầu ra đa phương tiện.</string>
+    <string name="media_eq_suspended">Tạm dừng khi có cuộc gọi hoặc âm thanh khác</string>
+    <string name="media_eq_player">Đóng các trình phát khác rồi mở lại ứng dụng nhạc hoặc video tương thích.</string>
+    <string name="media_eq_active">Đang áp dụng cho trình phát này</string>
+    <string name="media_eq_unavailable">Không thể áp dụng. Hãy thử trình phát khác hoặc tắt rồi bật lại bộ chỉnh âm.</string>
+    <string name="media_eq_preview">Sau khi cân bằng</string>
+    <string name="media_eq_band">Chọn tần số cần chỉnh</string>
+    <string name="media_eq_center">Đưa cân bằng về giữa</string>
+    <string name="media_eq_match_left">Sao chép mọi dải từ trái sang phải</string>
+    <string name="media_eq_match_right">Sao chép mọi dải từ phải sang trái</string>
+    <string name="media_eq_reset">Đặt lại dải tần và cân bằng</string>
+    <string name="media_eq_strength">Cường độ đường cong đã nhập</string>
+    <string name="media_eq_flat_action">Xóa đường cong và điều chỉnh</string>
+    <string name="media_eq_import">Nhập hồ sơ thính lực</string>
+    <string name="media_eq_import_message">Đọc kết quả kiểm tra thính lực trên tai nghe này và thay các chỉnh sửa bằng một đường cong tương đối? Kết quả vẫn giữ nguyên. Chỉ dùng cho nhạc và video.</string>
+    <string name="media_eq_import_off">Tắt bộ chỉnh âm trước khi nhập.</string>
+    <string name="media_eq_save">Lưu trên điện thoại này</string>
+    <string name="media_eq_saved">Đã lưu trên điện thoại này</string>
+    <string name="media_eq_unsaved">Có thay đổi chưa lưu</string>
+    <string name="media_eq_store">Các thay đổi chưa lưu chỉ có hiệu lực đến khi ngắt kết nối. Nếu lưu, đường cong cho tai nghe này được mã hóa trên điện thoại.</string>
+    <string name="media_eq_delete">Xóa đường cong đã lưu</string>
+    <string name="media_eq_delete_message">Xóa đường cong của tai nghe này, bỏ các thay đổi và tắt bộ chỉnh âm đa phương tiện?</string>
+    <string name="media_eq_delete_error">Không thể xóa đường cong đã lưu. Hãy thử lại.</string>
+    <string name="media_eq_loading">Đang tải đường cong…</string>
+    <string name="media_eq_saving">Đang lưu đường cong…</string>
+    <string name="media_eq_deleting">Đang xóa đường cong…</string>
+    <string name="media_eq_erase">Xóa mọi đường cong chỉnh âm đã lưu</string>
+    <string name="media_eq_erase_message">Xóa các bản lưu cho mọi tai nghe trên điện thoại này? Bộ chỉnh âm đang bật và các thay đổi chưa lưu sẽ còn hiệu lực đến khi ngắt kết nối.</string>
+    <string name="media_eq_erased">Đã xóa các đường cong chỉnh âm đã lưu</string>
+    <string name="media_eq_erase_error">Không thể xóa một số đường cong. Hãy thử lại.</string>
+    <string name="media_eq_privacy">Bộ chỉnh âm kiểm tra phiên phát và đầu ra mà không ghi âm. Nếu bạn nhập kết quả kiểm tra thính lực, LibrePods tính mức tương đối trên điện thoại này. Chỉ các đường cong bạn chọn lưu mới được giữ lại, được mã hóa và không đưa vào bản sao lưu. Bạn có thể xóa chúng trong Cài đặt.</string>
+    <string name="media_eq_import_changed">Đường cong hoặc trạng thái phát đã thay đổi. Hãy tắt bộ chỉnh âm và nhập lại.</string>
+    <string name="media_eq_player_reset">Đặt lại nhận diện trình phát</string>
+</resources>

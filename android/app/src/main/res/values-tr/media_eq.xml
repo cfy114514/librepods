@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Medya ekolayzırı</string>
+    <string name="media_eq_summary">Bu telefonda denge ve her kulak için ayrı ayar</string>
+    <string name="media_eq_apply">Bağlantı kesilene kadar kullan</string>
+    <string name="media_eq_safety">Sesi düşük tutun. Ekolayzırı kapatmak veya çıkışı değiştirmek sesi yükseltebilir.</string>
+    <string name="media_eq_flat">Henüz değişiklik yok. Bir bandı veya dengeyi ayarlayın.</string>
+    <string name="media_eq_waiting">Müzik veya video bekleniyor</string>
+    <string name="media_eq_route">Medya çıkışı olarak yalnızca bu kulaklığı seçin.</string>
+    <string name="media_eq_suspended">Aramalarda veya diğer seslerde duraklatılır</string>
+    <string name="media_eq_player">Diğer oynatıcıları kapatıp uyumlu bir müzik veya video uygulamasını yeniden açın.</string>
+    <string name="media_eq_active">Bu oynatıcı için etkin</string>
+    <string name="media_eq_unavailable">Ayar uygulanamadı. Başka bir oynatıcı deneyin veya ekolayzırı kapatıp açın.</string>
+    <string name="media_eq_preview">Denge sonrası</string>
+    <string name="media_eq_band">Ayarlanacak frekansı seçin</string>
+    <string name="media_eq_center">Dengeyi ortala</string>
+    <string name="media_eq_match_left">Tüm bantları soldan sağa kopyala</string>
+    <string name="media_eq_match_right">Tüm bantları sağdan sola kopyala</string>
+    <string name="media_eq_reset">Bantları ve dengeyi sıfırla</string>
+    <string name="media_eq_strength">İçe aktarılan eğrinin gücü</string>
+    <string name="media_eq_flat_action">Eğriyi ve ayarları temizle</string>
+    <string name="media_eq_import">İşitme profilini içe aktar</string>
+    <string name="media_eq_import_message">Kulaklıktaki işitme testi okunup düzenlemeleriniz göreli bir eğriyle değiştirilsin mi? Test değişmez. Yalnızca müzik ve video içindir.</string>
+    <string name="media_eq_import_off">İçe aktarmadan önce ekolayzırı kapatın.</string>
+    <string name="media_eq_save">Bu telefona kaydet</string>
+    <string name="media_eq_saved">Bu telefona kaydedildi</string>
+    <string name="media_eq_unsaved">Kaydedilmemiş değişiklikler</string>
+    <string name="media_eq_store">Kaydedilmeyen değişiklikler bağlantı kesilene kadar geçerlidir. Bu kulaklığın eğrisi bu telefona şifreli olarak kaydedilir.</string>
+    <string name="media_eq_delete">Kayıtlı eğriyi sil</string>
+    <string name="media_eq_delete_message">Bu kulaklığın eğrisi ve değişiklikler silinip medya ekolayzırı kapatılsın mı?</string>
+    <string name="media_eq_delete_error">Kayıtlı eğri silinemedi. Tekrar deneyin.</string>
+    <string name="media_eq_loading">Eğri yükleniyor…</string>
+    <string name="media_eq_saving">Eğri kaydediliyor…</string>
+    <string name="media_eq_deleting">Eğri siliniyor…</string>
+    <string name="media_eq_erase">Kayıtlı tüm medya ekolayzırı eğrilerini sil</string>
+    <string name="media_eq_erase_message">Tüm kulaklıklar için bu telefondaki kopyalar silinsin mi? Etkin ekolayzır ve kaydedilmemiş değişiklikler bağlantı kesilene kadar kalır.</string>
+    <string name="media_eq_erased">Kayıtlı medya ekolayzırı eğrileri silindi</string>
+    <string name="media_eq_erase_error">Bazı eğriler silinemedi. Tekrar deneyin.</string>
+    <string name="media_eq_privacy">Medya ekolayzırı ses kaydetmeden oynatma oturumlarını ve çıkışları kontrol eder. İşitme testi içe aktarırsanız LibrePods bu telefonda göreli düzeyleri hesaplar. Yalnızca kaydettiğiniz eğriler şifreli tutulur ve yedeklere dahil edilmez. Bunları ayarlardan silebilirsiniz.</string>
+    <string name="media_eq_import_changed">Eğri veya oynatma değişti. Ekolayzırı kapatıp yeniden içe aktarın.</string>
+    <string name="media_eq_player_reset">Oynatıcı algılamayı sıfırla</string>
+</resources>

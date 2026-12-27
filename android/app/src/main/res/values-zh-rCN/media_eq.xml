@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">手机媒体均衡器</string>
+    <string name="media_eq_summary">在这部手机上调节左右平衡和每只耳朵的音色</string>
+    <string name="media_eq_apply">本次连接期间启用</string>
+    <string name="media_eq_safety">请先调低音量。关闭均衡器或切换输出设备时，声音可能突然变大。</string>
+    <string name="media_eq_flat">当前没有音效变化，请调节频段或左右平衡。</string>
+    <string name="media_eq_waiting">等待播放音乐或视频</string>
+    <string name="media_eq_route">请将这副耳机设为唯一的媒体输出设备。</string>
+    <string name="media_eq_suspended">通话或有其他音频时暂停</string>
+    <string name="media_eq_player">请关闭其他播放器，再重新打开兼容的音乐或视频应用。</string>
+    <string name="media_eq_active">已对当前播放器生效</string>
+    <string name="media_eq_unavailable">无法应用均衡器。请换个播放器，或关闭后重新启用均衡器。</string>
+    <string name="media_eq_preview">平衡调节后</string>
+    <string name="media_eq_band">选择要调节的频率</string>
+    <string name="media_eq_center">左右居中</string>
+    <string name="media_eq_match_left">将左耳所有频段复制到右耳</string>
+    <string name="media_eq_match_right">将右耳所有频段复制到左耳</string>
+    <string name="media_eq_reset">重置频段和左右平衡</string>
+    <string name="media_eq_strength">导入曲线的强度</string>
+    <string name="media_eq_flat_action">清除曲线和全部调整</string>
+    <string name="media_eq_import">导入听力曲线</string>
+    <string name="media_eq_import_message">读取这副耳机中的听力测试结果，并用相对曲线替换当前编辑内容？不会更改测试结果。曲线仅用于音乐和视频。</string>
+    <string name="media_eq_import_off">请先关闭均衡器再导入。</string>
+    <string name="media_eq_save">保存在这部手机上</string>
+    <string name="media_eq_saved">已保存在这部手机上</string>
+    <string name="media_eq_unsaved">有未保存的更改</string>
+    <string name="media_eq_store">未保存的调整在断开连接时失效。选择保存后，这副耳机的曲线会加密保存在这部手机上。</string>
+    <string name="media_eq_delete">删除已保存的曲线</string>
+    <string name="media_eq_delete_message">删除这副耳机的曲线、清除当前调整并关闭手机媒体均衡器？</string>
+    <string name="media_eq_delete_error">无法删除已保存的曲线，请重试。</string>
+    <string name="media_eq_loading">正在加载曲线…</string>
+    <string name="media_eq_saving">正在保存曲线…</string>
+    <string name="media_eq_deleting">正在删除曲线…</string>
+    <string name="media_eq_erase">删除所有已保存的媒体均衡器曲线</string>
+    <string name="media_eq_erase_message">删除这部手机上为所有耳机保存的曲线？当前启用的均衡器和未保存的调整会保留到断开连接。</string>
+    <string name="media_eq_erased">已删除保存的媒体均衡器曲线</string>
+    <string name="media_eq_erase_error">部分曲线未能删除，请重试。</string>
+    <string name="media_eq_privacy">手机媒体均衡器会检查播放会话和输出设备，不会录音。导入听力测试结果时，LibrePods 会在这部手机上计算相对音量。只有你选择保存的曲线会加密保留，且不参与系统备份。你可以在设置中删除这些曲线。</string>
+    <string name="media_eq_import_changed">曲线或播放状态已变化。请关闭均衡器后重新导入。</string>
+    <string name="media_eq_player_reset">重新检测播放器</string>
+</resources>

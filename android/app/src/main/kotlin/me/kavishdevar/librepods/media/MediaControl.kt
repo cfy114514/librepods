@@ -4,7 +4,6 @@ import androidx.annotation.MainThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -44,7 +43,8 @@ internal class MediaControl(
     private val current: (AudioOwner) -> Boolean,
     private val store: MediaStore,
     private val processor: MediaProcessor,
-    private val io: CoroutineDispatcher = storageWorker
+    private val io: CoroutineDispatcher = mediaStorageWorker,
+    private val committed: CoroutineScope = main
 ) {
     private val states = MutableStateFlow<Map<AudioOwner, MediaState>>(emptyMap())
     val profiles = states.asStateFlow()
@@ -71,6 +71,16 @@ internal class MediaControl(
         disk(owner, MediaStorage.LOADING, MediaStorage.LOAD_ERROR) { store.load(it) }
     }
 
+    fun savedCopiesChanged() {
+        for (owner in states.value.keys) {
+            val before = state(owner) ?: continue
+            // Storage work that is still pending is ordered after the cleanup.
+            if (before.storage == MediaStorage.LOADING || before.storage == MediaStorage.SAVING ||
+                before.storage == MediaStorage.DELETING) continue
+            disk(owner, MediaStorage.LOADING, MediaStorage.LOAD_ERROR) { store.load(it) }
+        }
+    }
+
     fun save(owner: AudioOwner) {
         val before = state(owner) ?: return
         if (!before.editable || !before.changed) return
@@ -94,7 +104,10 @@ internal class MediaControl(
     private fun disk(owner: AudioOwner, working: MediaStorage, error: MediaStorage, action: (String) -> MediaCurve?) {
         val before = state(owner) ?: return
         set(owner, before.copy(storage = working))
-        main.launch {
+        // A confirmed save or deletion belongs to the app, even if the user
+        // immediately stops the Bluetooth service. Only a live owner gets UI updates.
+        val scope = if (working == MediaStorage.LOADING) main else committed
+        scope.launch {
             val saved = try {
                 withContext(io) { action(owner.address.value.uppercase()) }
             } catch (e: CancellationException) {
@@ -104,7 +117,11 @@ internal class MediaControl(
                 return@launch
             }
             val now = state(owner) ?: return@launch
-            set(owner, now.copy(curve = saved ?: MediaCurve.flat, saved = saved, storage = MediaStorage.READY))
+            // Clearing saved copies from Settings must not suddenly raise the
+            // volume, or erase a change which exists only in this connection.
+            val keep = working == MediaStorage.LOADING && (before.enabled || before.changed)
+            val curve = if (keep) before.curve else saved ?: MediaCurve.flat
+            set(owner, now.copy(curve = curve, saved = saved, storage = MediaStorage.READY))
         }
     }
 
@@ -112,8 +129,24 @@ internal class MediaControl(
         val before = state(owner)?.takeIf { it.editable } ?: return
         val curve = transform(before.curve)
         if (curve == before.curve) return
-        set(owner, before.copy(curve = curve))
+        val storage = if (curve == (before.saved ?: MediaCurve.flat)) MediaStorage.READY else before.storage
+        set(owner, before.copy(curve = curve, storage = storage))
         if (active == owner) processor.edit(curve)
+    }
+
+    fun finishImport(owner: AudioOwner, expected: MediaState, curve: MediaCurve): Boolean {
+        if (!expected.editable || expected.enabled || state(owner) !== expected) return false
+        edit(owner) { curve }
+        return true
+    }
+
+    fun resetPlayer(owner: AudioOwner) {
+        val before = state(owner) ?: return
+        if (active != owner || !before.editable ||
+            before.status != MediaStatus.NEED_PLAYER && before.status != MediaStatus.UNAVAILABLE) return
+        // Discard possibly abandoned OPEN sessions. Never guess which one is live.
+        disable()
+        enable(owner, true)
     }
 
     fun enable(owner: AudioOwner, enabled: Boolean) {
@@ -162,10 +195,5 @@ internal class MediaControl(
         disable()
         states.value = emptyMap()
         processor.close()
-    }
-
-    private companion object {
-        // An old service may still be finishing an explicitly requested save.
-        val storageWorker = Dispatchers.IO.limitedParallelism(1)
     }
 }

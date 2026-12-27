@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Эквалайзер мультимедиа</string>
+    <string name="media_eq_summary">Баланс и настройка каждого уха на этом телефоне</string>
+    <string name="media_eq_apply">Использовать до отключения</string>
+    <string name="media_eq_safety">Уменьшите громкость. При выключении эквалайзера или смене выхода звук может стать громче.</string>
+    <string name="media_eq_flat">Пока без изменений. Настройте полосу или баланс.</string>
+    <string name="media_eq_waiting">Ожидание музыки или видео</string>
+    <string name="media_eq_route">Выберите только эти наушники для вывода мультимедиа.</string>
+    <string name="media_eq_suspended">Приостановлено во время звонка или другого звука</string>
+    <string name="media_eq_player">Закройте другие плееры и снова откройте совместимое приложение для музыки или видео.</string>
+    <string name="media_eq_active">Работает для этого плеера</string>
+    <string name="media_eq_unavailable">Не удалось применить. Попробуйте другой плеер или выключите и снова включите эквалайзер.</string>
+    <string name="media_eq_preview">С учётом баланса</string>
+    <string name="media_eq_band">Выберите частоту для настройки</string>
+    <string name="media_eq_center">Выровнять баланс</string>
+    <string name="media_eq_match_left">Копировать все полосы слева направо</string>
+    <string name="media_eq_match_right">Копировать все полосы справа налево</string>
+    <string name="media_eq_reset">Сбросить полосы и баланс</string>
+    <string name="media_eq_strength">Сила импортированной кривой</string>
+    <string name="media_eq_flat_action">Очистить кривую и настройки</string>
+    <string name="media_eq_import">Импортировать профиль слуха</string>
+    <string name="media_eq_import_message">Прочитать результаты проверки слуха в этих наушниках и заменить ваши правки относительной кривой? Результаты не изменятся. Только для музыки и видео.</string>
+    <string name="media_eq_import_off">Перед импортом выключите эквалайзер.</string>
+    <string name="media_eq_save">Сохранить на телефоне</string>
+    <string name="media_eq_saved">Сохранено на телефоне</string>
+    <string name="media_eq_unsaved">Есть несохранённые изменения</string>
+    <string name="media_eq_store">Несохранённые изменения действуют до отключения. Кривая этих наушников сохраняется на телефоне в зашифрованном виде.</string>
+    <string name="media_eq_delete">Удалить сохранённую кривую</string>
+    <string name="media_eq_delete_message">Удалить кривую этих наушников, сбросить правки и выключить эквалайзер мультимедиа?</string>
+    <string name="media_eq_delete_error">Не удалось удалить кривую. Повторите попытку.</string>
+    <string name="media_eq_loading">Загрузка кривой…</string>
+    <string name="media_eq_saving">Сохранение кривой…</string>
+    <string name="media_eq_deleting">Удаление кривой…</string>
+    <string name="media_eq_erase">Удалить все сохранённые кривые эквалайзера мультимедиа</string>
+    <string name="media_eq_erase_message">Удалить с телефона копии для всех наушников? Текущий эквалайзер и несохранённые изменения будут действовать до отключения.</string>
+    <string name="media_eq_erased">Сохранённые кривые эквалайзера мультимедиа удалены</string>
+    <string name="media_eq_erase_error">Некоторые кривые не удалось удалить. Повторите попытку.</string>
+    <string name="media_eq_privacy">Эквалайзер мультимедиа проверяет сеансы воспроизведения и выходы без записи звука. При импорте проверки слуха LibrePods вычисляет относительные уровни на телефоне. Только выбранные для сохранения кривые хранятся в зашифрованном виде и не попадают в резервные копии. Их можно удалить в настройках.</string>
+    <string name="media_eq_import_changed">Кривая или воспроизведение изменились. Выключите эквалайзер и повторите импорт.</string>
+    <string name="media_eq_player_reset">Сбросить обнаружение плеера</string>
+</resources>

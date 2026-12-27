@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Media EQ</string>
+    <string name="media_eq_summary">Balance and individual ear adjustments on this phone</string>
+    <string name="media_eq_apply">Use until disconnected</string>
+    <string name="media_eq_safety">Keep the volume low. Turning off EQ or changing the output can make audio louder.</string>
+    <string name="media_eq_flat">No change yet. Adjust a band or the balance.</string>
+    <string name="media_eq_waiting">Waiting for music or video</string>
+    <string name="media_eq_route">Choose these headphones as the only media output.</string>
+    <string name="media_eq_suspended">Paused during calls or other audio</string>
+    <string name="media_eq_player">Close other players, then reopen a compatible music or video app.</string>
+    <string name="media_eq_active">Active for this player</string>
+    <string name="media_eq_unavailable">Couldn’t apply EQ. Try another player or switch EQ off and on.</string>
+    <string name="media_eq_preview">After balance</string>
+    <string name="media_eq_band">Choose a frequency to adjust</string>
+    <string name="media_eq_center">Center balance</string>
+    <string name="media_eq_match_left">Copy all left bands to right</string>
+    <string name="media_eq_match_right">Copy all right bands to left</string>
+    <string name="media_eq_reset">Reset bands and balance</string>
+    <string name="media_eq_strength">Imported curve strength</string>
+    <string name="media_eq_flat_action">Clear curve and adjustments</string>
+    <string name="media_eq_import">Import hearing profile</string>
+    <string name="media_eq_import_message">Read the hearing test on these headphones and replace your edits with a relative curve? The test stays unchanged. This is for music and video only.</string>
+    <string name="media_eq_import_off">Turn EQ off before importing.</string>
+    <string name="media_eq_save">Save on this phone</string>
+    <string name="media_eq_saved">Saved on this phone</string>
+    <string name="media_eq_unsaved">Unsaved changes</string>
+    <string name="media_eq_store">Unsaved edits last until disconnect. Saving keeps an encrypted curve for this pair on this phone.</string>
+    <string name="media_eq_delete">Delete saved curve</string>
+    <string name="media_eq_delete_message">Delete this pair’s curve, clear edits and turn off media EQ?</string>
+    <string name="media_eq_delete_error">Couldn’t delete the saved curve. Try again.</string>
+    <string name="media_eq_loading">Loading curve…</string>
+    <string name="media_eq_saving">Saving curve…</string>
+    <string name="media_eq_deleting">Deleting curve…</string>
+    <string name="media_eq_erase">Delete all saved media EQ curves</string>
+    <string name="media_eq_erase_message">Delete the copies on this phone for all headphones? Active EQ and unsaved changes will last until disconnect.</string>
+    <string name="media_eq_erased">Saved media EQ curves deleted</string>
+    <string name="media_eq_erase_error">Some curves couldn’t be deleted. Try again.</string>
+    <string name="media_eq_privacy">Media EQ checks playback sessions and outputs without recording audio. If you import a hearing test, LibrePods derives relative levels on this phone. Only the curve you choose to save is kept, encrypted and excluded from backups. You can delete saved curves in Settings.</string>
+    <string name="media_eq_import_changed">The curve or playback changed. Import again with EQ off.</string>
+    <string name="media_eq_player_reset">Reset player detection</string>
+</resources>

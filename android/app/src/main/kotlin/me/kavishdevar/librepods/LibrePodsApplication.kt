@@ -18,6 +18,10 @@ import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.billing.BillingProviderFactory
 import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.LibrePodsDatabase
+import me.kavishdevar.librepods.media.CurveStore
+import me.kavishdevar.librepods.media.MediaControl
+import me.kavishdevar.librepods.media.MediaProcessor
+import me.kavishdevar.librepods.media.SavedMediaCurves
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.WidgetPublisher
 import me.kavishdevar.librepods.repository.AppDataRepository
@@ -28,6 +32,7 @@ import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.repository.WidgetConfigRepository
 import me.kavishdevar.librepods.services.LibrePodsService
 import me.kavishdevar.librepods.timer.createSleepTimers
+import me.kavishdevar.librepods.utils.AudioOwner
 import me.kavishdevar.librepods.utils.XposedServiceHolder
 import me.kavishdevar.librepods.utils.XposedState
 
@@ -55,6 +60,16 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val savedMediaCurves by lazy {
+        SavedMediaCurves(scope, CurveStore(this)) { activeService.value?.refreshMediaCopies() }
+    }
+
+    internal fun mediaControl(
+        service: CoroutineScope,
+        current: (AudioOwner) -> Boolean,
+        processor: MediaProcessor
+    ) = MediaControl(service, current, CurveStore(this), processor, committed = scope)
+
     internal val widgetPublisher = WidgetPublisher(activeService, scope + Dispatchers.IO) {
         BatteryWidget.showOffline(this)
     }

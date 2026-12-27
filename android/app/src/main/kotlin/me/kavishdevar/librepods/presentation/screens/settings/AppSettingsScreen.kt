@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.activities.PrivacyPolicyActivity
 import me.kavishdevar.librepods.presentation.components.AppLanguagePreference
@@ -359,6 +360,10 @@ fun AppSettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             PolicyAndLicenses(navigateToOpenSourceLicenses)
+
+            (context.applicationContext as? LibrePodsApplication)?.let { app ->
+                MediaCurveCleanup(app.savedMediaCurves)
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

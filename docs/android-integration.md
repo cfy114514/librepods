@@ -113,6 +113,16 @@ action leaves playback paused if you paused it.
 including after a service starts at boot. Open LibrePods and try again during
 playback. An unconfirmed change alone cannot identify the cause.
 
+## Media EQ on this phone
+
+Connect one pair, select it as the only media output and open **Audio → Media EQ**. Lower the volume first. Switching off EQ, taking a call or changing outputs can restore a louder signal. Select a frequency on the chart or with a frequency button. Adjust the left and right levels in 0.5 dB steps. The two lines show the requested levels after balance. Each band can cut up to 10 dB. Near the balance limit, the app reduces existing differences to keep the final gain between −30 and 0 dB. The separate **Equalizer** entry controls supported headphone firmware.
+
+Turn on **Use until disconnected**, then open one compatible music or video app. The phone has to report the matching Bluetooth output and one media player. The player has to announce a positive audio effect session. Reopen the player if it was already running. Some players and device audio stacks do not support this. Media EQ never requests session zero or changes the system volume. A flat curve releases processing. Calls, competing audio and a change of output suspend it. Check the status before comparing the sound.
+
+On supported pairs with access to hearing settings, turn off Media EQ to import a fresh hearing profile. Import replaces the draft after confirmation. It uses relative differences for attenuation, leaves the headphone settings alone and provides no hearing test or medical correction. Save explicitly to keep a curve in encrypted, device-local storage excluded from backup. Activation always starts off on a new connection. Delete a saved curve from Media EQ, or clear all saved copies from **Settings** without connecting the headphones. The latter leaves current playback and unsaved edits alone until disconnection.
+
+The implementation adapts [Howenxiang’s proposal](https://github.com/librepods-org/librepods/pull/1042). Test live routing and audible changes with real headphones. The silent stereo instrumentation tests only exercise the Android processor, player priority, storage and refusal of a missing output.
+
 ## Saving a recording
 
 Open **Settings → Saved recordings** to browse files without connecting your headphones. You can also use the list in **Recorder**. Tap a recording to open it in a player. Android grants that player read access to the selected file. Tap the save button on the right to write a WAV copy to a location you choose. LibrePods processes audio on the phone. Choosing a cloud folder gives the storage provider the copy.

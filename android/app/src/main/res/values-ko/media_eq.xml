@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">미디어 EQ</string>
+    <string name="media_eq_summary">이 휴대전화에서 좌우 균형 및 귀별 음질 조절</string>
+    <string name="media_eq_apply">연결이 끊길 때까지 사용</string>
+    <string name="media_eq_safety">음량을 낮게 유지하세요. EQ를 끄거나 출력을 변경하면 소리가 커질 수 있습니다.</string>
+    <string name="media_eq_flat">아직 변경된 음이 없습니다. 주파수 대역이나 균형을 조절하세요.</string>
+    <string name="media_eq_waiting">음악 또는 동영상 재생 대기 중</string>
+    <string name="media_eq_route">미디어 출력으로 이 헤드폰만 선택하세요.</string>
+    <string name="media_eq_suspended">통화 또는 다른 오디오 재생 중 일시 중지됨</string>
+    <string name="media_eq_player">다른 플레이어를 닫고 호환되는 음악 또는 동영상 앱을 다시 여세요.</string>
+    <string name="media_eq_active">이 플레이어에 적용 중</string>
+    <string name="media_eq_unavailable">EQ를 적용하지 못했습니다. 다른 플레이어를 사용하거나 EQ를 껐다가 켜세요.</string>
+    <string name="media_eq_preview">균형 조절 후</string>
+    <string name="media_eq_band">조절할 주파수를 선택하세요</string>
+    <string name="media_eq_center">균형을 가운데로</string>
+    <string name="media_eq_match_left">왼쪽의 모든 대역을 오른쪽으로 복사</string>
+    <string name="media_eq_match_right">오른쪽의 모든 대역을 왼쪽으로 복사</string>
+    <string name="media_eq_reset">대역 및 균형 초기화</string>
+    <string name="media_eq_strength">가져온 곡선 강도</string>
+    <string name="media_eq_flat_action">곡선 및 조정값 지우기</string>
+    <string name="media_eq_import">청력 프로필 가져오기</string>
+    <string name="media_eq_import_message">이 헤드폰의 청력 검사 결과를 읽어 현재 편집 내용을 상대 곡선으로 바꿀까요? 검사 결과는 변경되지 않습니다. 음악 및 동영상 전용입니다.</string>
+    <string name="media_eq_import_off">가져오기 전에 EQ를 끄세요.</string>
+    <string name="media_eq_save">이 휴대전화에 저장</string>
+    <string name="media_eq_saved">이 휴대전화에 저장됨</string>
+    <string name="media_eq_unsaved">저장되지 않은 변경사항</string>
+    <string name="media_eq_store">저장하지 않은 설정은 연결이 끊기면 사라집니다. 저장하면 이 헤드폰에 맞는 곡선이 이 휴대전화에 암호화되어 보관됩니다.</string>
+    <string name="media_eq_delete">저장된 곡선 삭제</string>
+    <string name="media_eq_delete_message">이 헤드폰의 곡선과 편집 내용을 지우고 미디어 EQ를 끌까요?</string>
+    <string name="media_eq_delete_error">저장된 곡선을 삭제하지 못했습니다. 다시 시도하세요.</string>
+    <string name="media_eq_loading">곡선 불러오는 중…</string>
+    <string name="media_eq_saving">곡선 저장 중…</string>
+    <string name="media_eq_deleting">곡선 삭제 중…</string>
+    <string name="media_eq_erase">저장된 미디어 EQ 곡선 모두 삭제</string>
+    <string name="media_eq_erase_message">이 휴대전화에 저장된 모든 헤드폰의 곡선을 삭제할까요? 현재 사용 중인 EQ와 저장하지 않은 변경사항은 연결을 끊을 때까지 유지됩니다.</string>
+    <string name="media_eq_erased">저장된 미디어 EQ 곡선 삭제됨</string>
+    <string name="media_eq_erase_error">일부 곡선을 삭제하지 못했습니다. 다시 시도하세요.</string>
+    <string name="media_eq_privacy">미디어 EQ는 소리를 녹음하지 않고 재생 세션과 출력을 확인합니다. 청력 검사 결과를 가져오면 LibrePods가 이 휴대전화에서 상대 레벨을 계산합니다. 저장하기로 선택한 곡선만 암호화하여 보관하고 백업에서는 제외합니다. 설정에서 삭제할 수 있습니다.</string>
+    <string name="media_eq_import_changed">곡선 또는 재생 상태가 변경되었습니다. EQ를 끄고 다시 가져오세요.</string>
+    <string name="media_eq_player_reset">플레이어 감지 초기화</string>
+</resources>

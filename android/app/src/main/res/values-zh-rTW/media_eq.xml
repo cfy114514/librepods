@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">手機媒體等化器</string>
+    <string name="media_eq_summary">在這支手機上調整左右平衡和雙耳各自的音色</string>
+    <string name="media_eq_apply">這次連線期間啟用</string>
+    <string name="media_eq_safety">請先調低音量。關閉等化器或切換輸出裝置時，聲音可能突然變大。</string>
+    <string name="media_eq_flat">目前音效沒有變化，請調整頻段或左右平衡。</string>
+    <string name="media_eq_waiting">等待播放音樂或影片</string>
+    <string name="media_eq_route">請將這副耳機設為唯一的媒體輸出裝置。</string>
+    <string name="media_eq_suspended">通話或有其他音訊時暫停</string>
+    <string name="media_eq_player">請關閉其他播放器，再重新開啟相容的音樂或影片 App。</string>
+    <string name="media_eq_active">已套用至目前的播放器</string>
+    <string name="media_eq_unavailable">無法套用等化器。請換個播放器，或關閉後重新啟用等化器。</string>
+    <string name="media_eq_preview">調整平衡後</string>
+    <string name="media_eq_band">選擇要調整的頻率</string>
+    <string name="media_eq_center">左右置中</string>
+    <string name="media_eq_match_left">將左耳所有頻段拷貝到右耳</string>
+    <string name="media_eq_match_right">將右耳所有頻段拷貝到左耳</string>
+    <string name="media_eq_reset">重設頻段和左右平衡</string>
+    <string name="media_eq_strength">匯入曲線的強度</string>
+    <string name="media_eq_flat_action">清除曲線和所有調整</string>
+    <string name="media_eq_import">匯入聽力曲線</string>
+    <string name="media_eq_import_message">讀取這副耳機中的聽力測試結果，並用相對曲線取代目前編輯的內容？不會更改測試結果。曲線僅用於音樂和影片。</string>
+    <string name="media_eq_import_off">請先關閉等化器再匯入。</string>
+    <string name="media_eq_save">儲存在這支手機上</string>
+    <string name="media_eq_saved">已儲存在這支手機上</string>
+    <string name="media_eq_unsaved">有未儲存的變更</string>
+    <string name="media_eq_store">未儲存的調整會在中斷連線時失效。選擇儲存後，這副耳機的曲線會加密儲存在這支手機上。</string>
+    <string name="media_eq_delete">刪除已儲存的曲線</string>
+    <string name="media_eq_delete_message">刪除這副耳機的曲線、清除目前的調整並關閉手機媒體等化器？</string>
+    <string name="media_eq_delete_error">無法刪除已儲存的曲線，請再試一次。</string>
+    <string name="media_eq_loading">正在載入曲線…</string>
+    <string name="media_eq_saving">正在儲存曲線…</string>
+    <string name="media_eq_deleting">正在刪除曲線…</string>
+    <string name="media_eq_erase">刪除所有已儲存的媒體等化器曲線</string>
+    <string name="media_eq_erase_message">刪除這支手機上為所有耳機儲存的曲線？目前啟用的等化器和未儲存的調整會保留到中斷連線。</string>
+    <string name="media_eq_erased">已刪除儲存的媒體等化器曲線</string>
+    <string name="media_eq_erase_error">部分曲線無法刪除，請再試一次。</string>
+    <string name="media_eq_privacy">手機媒體等化器會檢查播放工作階段和輸出裝置，不會錄音。匯入聽力測試結果時，LibrePods 會在這支手機上計算相對音量。只有你選擇儲存的曲線會加密保留，且不納入系統備份。你可以在設定中刪除這些曲線。</string>
+    <string name="media_eq_import_changed">曲線或播放狀態已變更。請關閉等化器後重新匯入。</string>
+    <string name="media_eq_player_reset">重新偵測播放器</string>
+</resources>

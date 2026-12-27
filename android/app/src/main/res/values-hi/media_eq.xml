@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">मीडिया इक्वलाइज़र</string>
+    <string name="media_eq_summary">इस फ़ोन पर बैलेंस और दोनों कानों के लिए अलग सेटिंग</string>
+    <string name="media_eq_apply">डिसकनेक्ट होने तक इस्तेमाल करें</string>
+    <string name="media_eq_safety">आवाज़ कम रखें। इक्वलाइज़र बंद करने या आउटपुट बदलने पर आवाज़ तेज़ हो सकती है।</string>
+    <string name="media_eq_flat">अभी कोई बदलाव नहीं। कोई बैंड या बैलेंस बदलें।</string>
+    <string name="media_eq_waiting">संगीत या वीडियो का इंतज़ार है</string>
+    <string name="media_eq_route">मीडिया आउटपुट के लिए सिर्फ़ ये हेडफ़ोन चुनें।</string>
+    <string name="media_eq_suspended">कॉल या दूसरे ऑडियो के दौरान रुका हुआ है</string>
+    <string name="media_eq_player">दूसरे प्लेयर बंद करें और संगत संगीत या वीडियो ऐप फिर से खोलें।</string>
+    <string name="media_eq_active">इस प्लेयर के लिए चालू</string>
+    <string name="media_eq_unavailable">इक्वलाइज़र लागू नहीं हुआ। कोई दूसरा प्लेयर आज़माएँ या इसे बंद करके फिर चालू करें।</string>
+    <string name="media_eq_preview">बैलेंस के बाद</string>
+    <string name="media_eq_band">बदलने के लिए फ़्रीक्वेंसी चुनें</string>
+    <string name="media_eq_center">बैलेंस बीच में करें</string>
+    <string name="media_eq_match_left">बाएँ के सभी बैंड दाएँ कॉपी करें</string>
+    <string name="media_eq_match_right">दाएँ के सभी बैंड बाएँ कॉपी करें</string>
+    <string name="media_eq_reset">बैंड और बैलेंस रीसेट करें</string>
+    <string name="media_eq_strength">इंपोर्ट किए गए कर्व की तीव्रता</string>
+    <string name="media_eq_flat_action">कर्व और बदलाव हटाएँ</string>
+    <string name="media_eq_import">श्रवण प्रोफ़ाइल इंपोर्ट करें</string>
+    <string name="media_eq_import_message">इन हेडफ़ोन पर मौजूद श्रवण जाँच पढ़कर आपके बदलावों की जगह एक सापेक्ष कर्व बनाएँ? जाँच नहीं बदलेगी। सिर्फ़ संगीत और वीडियो के लिए।</string>
+    <string name="media_eq_import_off">इंपोर्ट करने से पहले इक्वलाइज़र बंद करें।</string>
+    <string name="media_eq_save">इस फ़ोन पर सेव करें</string>
+    <string name="media_eq_saved">इस फ़ोन पर सेव है</string>
+    <string name="media_eq_unsaved">बदलाव सेव नहीं हुए</string>
+    <string name="media_eq_store">बिना सेव किए बदलाव डिसकनेक्ट होने तक रहेंगे। सेव करने पर इन हेडफ़ोन का कर्व इस फ़ोन पर एन्क्रिप्ट करके रखा जाएगा।</string>
+    <string name="media_eq_delete">सेव किया गया कर्व मिटाएँ</string>
+    <string name="media_eq_delete_message">इन हेडफ़ोन का कर्व और बदलाव मिटाकर मीडिया इक्वलाइज़र बंद करें?</string>
+    <string name="media_eq_delete_error">सेव किया गया कर्व मिटाया नहीं जा सका। फिर कोशिश करें।</string>
+    <string name="media_eq_loading">कर्व लोड हो रहा है…</string>
+    <string name="media_eq_saving">कर्व सेव हो रहा है…</string>
+    <string name="media_eq_deleting">कर्व मिटाया जा रहा है…</string>
+    <string name="media_eq_erase">मीडिया इक्वलाइज़र के सभी सेव किए कर्व मिटाएँ</string>
+    <string name="media_eq_erase_message">सभी हेडफ़ोन के लिए इस फ़ोन पर सेव की गई कॉपी मिटाएँ? चालू इक्वलाइज़र और बिना सेव किए बदलाव डिसकनेक्ट होने तक रहेंगे।</string>
+    <string name="media_eq_erased">मीडिया इक्वलाइज़र के सेव किए कर्व मिट गए</string>
+    <string name="media_eq_erase_error">कुछ कर्व मिटाए नहीं जा सके। फिर कोशिश करें।</string>
+    <string name="media_eq_privacy">मीडिया इक्वलाइज़र आवाज़ रिकॉर्ड किए बिना प्लेबैक सेशन और आउटपुट जाँचता है। श्रवण जाँच इंपोर्ट करने पर LibrePods इसी फ़ोन पर सापेक्ष स्तर निकालता है। सिर्फ़ आपके सेव किए कर्व एन्क्रिप्ट करके रखे जाते हैं और वे बैकअप में शामिल नहीं होते। उन्हें सेटिंग से मिटा सकते हैं।</string>
+    <string name="media_eq_import_changed">कर्व या प्लेबैक बदल गया। इक्वलाइज़र बंद करके फिर से इंपोर्ट करें।</string>
+    <string name="media_eq_player_reset">प्लेयर की पहचान रीसेट करें</string>
+</resources>

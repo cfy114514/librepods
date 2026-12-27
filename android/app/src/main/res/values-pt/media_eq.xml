@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Equalizador de mídia</string>
+    <string name="media_eq_summary">Balanço e ajustes para cada ouvido neste telefone</string>
+    <string name="media_eq_apply">Usar até desconectar</string>
+    <string name="media_eq_safety">Mantenha o volume baixo. Desativar o equalizador ou mudar a saída pode deixar o som mais alto.</string>
+    <string name="media_eq_flat">Ainda sem efeito. Ajuste uma banda ou o balanço.</string>
+    <string name="media_eq_waiting">Aguardando música ou vídeo</string>
+    <string name="media_eq_route">Escolha estes fones como única saída de mídia.</string>
+    <string name="media_eq_suspended">Pausado durante chamadas ou outros sons</string>
+    <string name="media_eq_player">Feche os outros players e reabra um app de música ou vídeo compatível.</string>
+    <string name="media_eq_active">Ativo para este player</string>
+    <string name="media_eq_unavailable">Não foi possível aplicar. Tente outro player ou desative e reative o equalizador.</string>
+    <string name="media_eq_preview">Após o balanço</string>
+    <string name="media_eq_band">Escolha uma frequência para ajustar</string>
+    <string name="media_eq_center">Centralizar balanço</string>
+    <string name="media_eq_match_left">Copiar todas as bandas da esquerda para a direita</string>
+    <string name="media_eq_match_right">Copiar todas as bandas da direita para a esquerda</string>
+    <string name="media_eq_reset">Redefinir bandas e balanço</string>
+    <string name="media_eq_strength">Intensidade da curva importada</string>
+    <string name="media_eq_flat_action">Limpar curva e ajustes</string>
+    <string name="media_eq_import">Importar perfil auditivo</string>
+    <string name="media_eq_import_message">Ler o teste auditivo destes fones e substituir suas edições por uma curva relativa? O teste não será alterado. Apenas para música e vídeo.</string>
+    <string name="media_eq_import_off">Desative o equalizador antes de importar.</string>
+    <string name="media_eq_save">Salvar neste telefone</string>
+    <string name="media_eq_saved">Salva neste telefone</string>
+    <string name="media_eq_unsaved">Alterações não salvas</string>
+    <string name="media_eq_store">As alterações não salvas duram até a desconexão. Ao salvar, a curva destes fones fica criptografada neste telefone.</string>
+    <string name="media_eq_delete">Excluir curva salva</string>
+    <string name="media_eq_delete_message">Excluir a curva destes fones, descartar alterações e desativar o equalizador de mídia?</string>
+    <string name="media_eq_delete_error">Não foi possível excluir a curva salva. Tente novamente.</string>
+    <string name="media_eq_loading">Carregando curva…</string>
+    <string name="media_eq_saving">Salvando curva…</string>
+    <string name="media_eq_deleting">Excluindo curva…</string>
+    <string name="media_eq_erase">Excluir todas as curvas de mídia salvas</string>
+    <string name="media_eq_erase_message">Excluir as cópias deste telefone para todos os fones? O equalizador ativo e as alterações não salvas serão mantidos até a desconexão.</string>
+    <string name="media_eq_erased">Curvas de mídia salvas excluídas</string>
+    <string name="media_eq_erase_error">Não foi possível excluir algumas curvas. Tente novamente.</string>
+    <string name="media_eq_privacy">O equalizador de mídia verifica as sessões de reprodução e as saídas sem gravar áudio. Se você importar um teste auditivo, o LibrePods calcula níveis relativos neste telefone. Só as curvas que você salvar serão mantidas, criptografadas e fora dos backups. Você pode excluí-las nas configurações.</string>
+    <string name="media_eq_import_changed">A curva ou a reprodução mudou. Desative o equalizador e importe de novo.</string>
+    <string name="media_eq_player_reset">Redefinir detecção do player</string>
+</resources>

@@ -56,11 +56,14 @@ fun AudioSettings(
     onLoudSoundReductionCheckedChange: (Boolean) -> Unit,
 
     navigateToEqualizer: () -> Unit,
+    navigateToMediaEqualizer: (() -> Unit)? = null,
 
     vendorIdHook: Boolean,
     isPremium: Boolean
 ) {
-    if (adaptiveVolumeCapability || conversationAwarenessCapability || loudSoundReductionCapability) {
+    if (adaptiveVolumeCapability || conversationAwarenessCapability || (loudSoundReductionCapability && vendorIdHook) ||
+        customEqCapability || navigateToMediaEqualizer != null
+    ) {
         StyledList(title = stringResource(R.string.audio)) {
             if (adaptiveVolumeCapability) {
                 styledToggle(
@@ -96,6 +99,13 @@ fun AudioSettings(
                 styledListItem(
                     contentText = stringResource(R.string.equalizer),
                     onClick = navigateToEqualizer,
+                )
+            }
+            if (navigateToMediaEqualizer != null) {
+                styledListItem(
+                    contentText = stringResource(R.string.media_eq),
+                    supportingText = stringResource(R.string.media_eq_summary),
+                    onClick = navigateToMediaEqualizer
                 )
             }
         }

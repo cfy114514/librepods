@@ -82,6 +82,7 @@ class PrivacyPolicyTest : ComposeScreenTest() {
         row(R.string.i_agree).assertDoesNotExist()
         snapshot("policy-setup")
         compose.scrollPolicyTo(activity.getString(R.string.privacy_recording_copy)).assertIsDisplayed()
+        compose.scrollPolicyTo(activity.getString(R.string.media_eq_privacy)).assertIsDisplayed()
         val payment = if (BuildConfig.PLAY_BUILD) R.string.privacy_play else R.string.privacy_sponsors
         for (id in listOf(R.string.privacy_audio_title, R.string.privacy_local_title,
             R.string.privacy_third_party, R.string.privacy_payments, payment, R.string.contact)) {

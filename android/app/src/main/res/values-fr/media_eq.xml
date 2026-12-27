@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_eq">Égaliseur multimédia</string>
+    <string name="media_eq_summary">Balance et réglages par oreille sur ce téléphone</string>
+    <string name="media_eq_apply">Utiliser jusqu’à la déconnexion</string>
+    <string name="media_eq_safety">Gardez le volume bas. Couper l’égaliseur ou changer de sortie peut augmenter le volume sonore.</string>
+    <string name="media_eq_flat">Aucun effet. Ajustez une bande ou la balance.</string>
+    <string name="media_eq_waiting">En attente de musique ou de vidéo</string>
+    <string name="media_eq_route">Choisissez ces écouteurs comme seule sortie multimédia.</string>
+    <string name="media_eq_suspended">En pause pendant les appels ou les autres sons</string>
+    <string name="media_eq_player">Fermez les autres lecteurs, puis rouvrez une app de musique ou de vidéo compatible.</string>
+    <string name="media_eq_active">Actif pour ce lecteur</string>
+    <string name="media_eq_unavailable">Échec de l’égalisation. Essayez un autre lecteur ou désactivez puis réactivez l’égaliseur.</string>
+    <string name="media_eq_preview">Après réglage de la balance</string>
+    <string name="media_eq_band">Choisissez une fréquence à régler</string>
+    <string name="media_eq_center">Centrer la balance</string>
+    <string name="media_eq_match_left">Copier toutes les bandes de gauche à droite</string>
+    <string name="media_eq_match_right">Copier toutes les bandes de droite à gauche</string>
+    <string name="media_eq_reset">Réinitialiser les bandes et la balance</string>
+    <string name="media_eq_strength">Intensité de la courbe importée</string>
+    <string name="media_eq_flat_action">Effacer la courbe et les réglages</string>
+    <string name="media_eq_import">Importer le profil auditif</string>
+    <string name="media_eq_import_message">Lire le test auditif de ces écouteurs et remplacer vos réglages par une courbe relative ? Le test reste intact. Pour la musique et les vidéos uniquement.</string>
+    <string name="media_eq_import_off">Désactivez l’égaliseur avant l’importation.</string>
+    <string name="media_eq_save">Enregistrer sur ce téléphone</string>
+    <string name="media_eq_saved">Enregistrée sur ce téléphone</string>
+    <string name="media_eq_unsaved">Modifications non enregistrées</string>
+    <string name="media_eq_store">Les modifications non enregistrées durent jusqu’à la déconnexion. La courbe de ces écouteurs est enregistrée chiffrée sur ce téléphone.</string>
+    <string name="media_eq_delete">Supprimer la courbe enregistrée</string>
+    <string name="media_eq_delete_message">Supprimer la courbe de ces écouteurs, annuler les modifications et désactiver l’égaliseur multimédia ?</string>
+    <string name="media_eq_delete_error">Impossible de supprimer la courbe. Réessayez.</string>
+    <string name="media_eq_loading">Chargement de la courbe…</string>
+    <string name="media_eq_saving">Enregistrement de la courbe…</string>
+    <string name="media_eq_deleting">Suppression de la courbe…</string>
+    <string name="media_eq_erase">Supprimer toutes les courbes multimédias enregistrées</string>
+    <string name="media_eq_erase_message">Supprimer les copies de ce téléphone pour tous les écouteurs ? L’égaliseur actif et les modifications non enregistrées resteront jusqu’à la déconnexion.</string>
+    <string name="media_eq_erased">Courbes multimédias enregistrées supprimées</string>
+    <string name="media_eq_erase_error">Certaines courbes n’ont pas pu être supprimées. Réessayez.</string>
+    <string name="media_eq_privacy">L’égaliseur multimédia vérifie les sessions de lecture et les sorties sans enregistrer le son. Si vous importez un test auditif, LibrePods calcule des niveaux relatifs sur ce téléphone. Seules les courbes que vous choisissez d’enregistrer sont conservées, chiffrées et exclues des sauvegardes. Vous pouvez les supprimer dans les réglages.</string>
+    <string name="media_eq_import_changed">La courbe ou la lecture a changé. Désactivez l’égaliseur et recommencez l’importation.</string>
+    <string name="media_eq_player_reset">Réinitialiser la détection du lecteur</string>
+</resources>

@@ -100,9 +100,7 @@ import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
-import me.kavishdevar.librepods.media.CurveStore
 import me.kavishdevar.librepods.media.MediaAssist
-import me.kavishdevar.librepods.media.MediaControl
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland.Event as IslandEvent
@@ -286,11 +284,16 @@ class LibrePodsService: Service() {
             val device = devices.value[owner.address] as? AppleDevice
             media.callActive.value || device == null || device.state.value.hasActiveCall()
         })
-        MediaControl(mainScope, ::ownsMediaEq, CurveStore(applicationContext), processor).also { control ->
+        val app = application as LibrePodsApplication
+        app.mediaControl(mainScope, ::ownsMediaEq, processor).also { control ->
             mainScope.launch { media.callActive.collect { control.checkPlayback() } }
         }
     }
     internal val mediaEq get() = mediaEqDelegate.value
+
+    internal fun refreshMediaCopies() {
+        if (mediaEqDelegate.isInitialized()) mediaEq.savedCopiesChanged()
+    }
     private lateinit var audioReleases: AudioReleases
     private val audioLinks = AudioLinks(
         mainScope,
