@@ -237,19 +237,48 @@ reconnecting. Pressing the key again before a new report requests the same mode.
 ## Hearing Aid
 
 On supported devices, the main app lets you turn the feature on or off.
-To adjust settings with an existing audiogram, the separate
-[adjustment tool](hearing-aid-adjustments.py) needs Python 3 and PyQt5.
-This tool does not perform a hearing test. Check your saved settings and the
-device address before making changes.
+The [adjustment tool](hearing-aid-adjustments.py) lets you review a profile
+already on your headphones. It cannot test your hearing or recover a previous
+audiogram. Keep a separate copy of your results before editing.
 
-From the repository root, replace the example address with the Bluetooth
-address of your headphones.
+Install Python 3 and PyQt5. Keep [hearing_profile.py](hearing_profile.py)
+beside the script. From the repository root, replace the example address with
+the Bluetooth address of your paired headphones.
 
 ```bash
 python3 linux/hearing-aid-adjustments.py 00:11:22:33:44:55
 ```
 
-The script will load the current settings from the AirPods and allow you to adjust them. You can set the audiogram by providing the values for 8 frequencies (250Hz, 500Hz, 1kHz, 2kHz, 3kHz, 4kHz, 6kHz, 8kHz) for both left and right ears. There are also options to adjust amplification, balance, tone, ambient noise reduction, own voice amplification, and conversation boost.
+1. Check the device shown in the window. Opening the tool reads the current
+   profile. If the read fails, the editor stays locked. Check the connection
+   and select **Read again**.
+2. In **Adjustments**, edit each ear independently. Adjusting the two
+   amplification levels changes the balance. In **Audiogram**, enter
+   existing results for each ear at the eight displayed frequencies.
+   The editor accepts 0 to 100 dB HL, including decimals.
+3. Select **Review changes** to compare the old and new values. **Cancel**
+   keeps your edits locally. **Discard edits** restores the loaded values.
+   Only **Save to device** can write the profile.
+4. Before writing, the tool reads the headphones again. If their profile has
+   changed, read it again and review your edits against the new values.
+   A confirmed save requires both acknowledgement and matching readback.
+   If verification fails, the device may already have applied the change.
+   Check with **Read again** before trying another edit.
+
+The tool leaves the other fields intact and does not log the profile.
+An immediate readback cannot establish whether a particular firmware keeps
+the values across a reconnect. To check that, close the tool, reconnect your
+headphones and open it again.
+
+### Test the editor without headphones
+
+```bash
+QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s linux/tests -p 'test_hearing*.py'
+```
+
+These tests use simulated profiles and replies. They do not connect to Bluetooth.
+
+### Firmware compatibility
 
 > [!CAUTION]
 > The following workaround changes the system Bluetooth identity for every device. Restarting Bluetooth disconnects keyboards, mice and audio devices. Have another way to control your computer and save the original configuration before proceeding. Normal Qt playback and battery controls do not need this change.
