@@ -153,6 +153,34 @@
         <source>No level reported yet</source>
         <translation>尚未收到強度回報</translation>
     </message>
+    <message>
+        <source>Choose headphones</source>
+        <translation>選擇耳機</translation>
+    </message>
+    <message>
+        <source>Opening controls…</source>
+        <translation>正在連接控制功能…</translation>
+    </message>
+    <message>
+        <source>Controls unavailable</source>
+        <translation>暫時無法控制</translation>
+    </message>
+    <message>
+        <source>Bluetooth connected</source>
+        <translation>藍牙已連線</translation>
+    </message>
+    <message>
+        <source>Switching controls leaves your audio output unchanged.</source>
+        <translation>切換要控制的耳機不會變更音訊輸出。</translation>
+    </message>
+    <message>
+        <source>Waiting for the headphones to respond…</source>
+        <translation>正在等候耳機回應…</translation>
+    </message>
+    <message>
+        <source>Audio output stays the same.</source>
+        <translation>音訊輸出維持不變。</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
@@ -215,6 +243,14 @@
     <message>
         <source>System: %1%</source>
         <translation>系統電量：%1%</translation>
+    </message>
+    <message>
+        <source>Control headphones</source>
+        <translation>選擇要控制的耳機</translation>
+    </message>
+    <message>
+        <source>Retry controls</source>
+        <translation>重試耳機控制</translation>
     </message>
 </context>
 <context>

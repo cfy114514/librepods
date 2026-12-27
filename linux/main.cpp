@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QStandardPaths>
 #include "bluetoothattempt.hpp"
+#include "accessorycontrols.hpp"
 
 #include "airpods_packets.h"
 #include "logger.h"
@@ -50,6 +51,7 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(bool startHidden READ startHidden WRITE setStartHidden NOTIFY startHiddenChanged)
     Q_PROPERTY(int preferredCodec READ preferredCodec WRITE setPreferredCodec NOTIFY preferredCodecChanged)
     Q_PROPERTY(DeviceInfo *deviceInfo READ deviceInfo CONSTANT)
+    Q_PROPERTY(AccessoryControls *accessoryControls READ accessoryControls CONSTANT)
     Q_PROPERTY(BatteryHistory *batteryHistory READ batteryHistory CONSTANT)
     Q_PROPERTY(QString phoneMacStatus READ phoneMacStatus NOTIFY phoneMacStatusChanged)
     Q_PROPERTY(bool hearingAidEnabled READ hearingAidEnabled WRITE setHearingAidEnabled NOTIFY hearingAidEnabledChanged)
@@ -74,21 +76,30 @@ public:
         mediaController->followMediaChanges();
 
         monitor = new BluetoothMonitor(this);
-        if (trayManager) {
-            connect(monitor, &BluetoothMonitor::connectedAccessoriesChanged, trayManager, [this]() {
-                trayManager->setConnectedAccessories(monitor->connectedAccessories());
-            });
-        }
+        connect(&m_controls, &AccessoryControls::targetLost, this, &AirPodsTrayApp::onDeviceDisconnected);
+        connect(&m_controls, &AccessoryControls::openRequested, this, [this](const QString &address) {
+            openAccessory(address);
+        });
+        connect(monitor, &BluetoothMonitor::connectedAccessoriesChanged, this, [this]() {
+            const auto &devices = monitor->connectedAccessories();
+            if (trayManager)
+                trayManager->setConnectedAccessories(devices);
+            const bool waiting = m_controls.needsChoice();
+            m_controls.update(devices, m_deviceInfo->lastAddress());
+            if (m_controls.needsChoice() != waiting) {
+                if (m_controls.needsChoice())
+                    m_deviceInfo->clearReports();
+                updateBleScan();
+            }
+        });
         connect(this, &AirPodsTrayApp::shareBatteryChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(m_deviceInfo, &DeviceInfo::batteryStatusChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(m_deviceInfo, &DeviceInfo::bluetoothAddressChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(mediaController, &MediaController::a2dpTransportMissing, this, [this]() {
-            if (areAirpodsConnected())
+            if (areAirpodsConnected() && m_controls.manageAudioProfile())
                 monitor->requestAudioProfile(m_deviceInfo->bluetoothAddress());
         });
-        connect(monitor, &BluetoothMonitor::deviceConnected, this, &AirPodsTrayApp::bluezDeviceConnected);
-        connect(monitor, &BluetoothMonitor::deviceDisconnected, this, &AirPodsTrayApp::bluezDeviceDisconnected);
 
         connect(m_bleManager, &BleManager::deviceFound, this, &AirPodsTrayApp::bleDeviceFound);
         connect(m_systemSleepMonitor, &SystemSleepMonitor::systemGoingToSleep, this, &AirPodsTrayApp::onSystemGoingToSleep);
@@ -157,6 +168,7 @@ public:
         emit preferredCodecChanged();
     }
     DeviceInfo *deviceInfo() const { return m_deviceInfo; }
+    AccessoryControls *accessoryControls() { return &m_controls; }
     BatteryHistory *batteryHistory() const { return m_batteryHistory; }
     QString phoneMacStatus() const { return m_phoneMacStatus; }
     bool hearingAidEnabled() const { return m_deviceInfo->hearingAidEnabled(); }
@@ -174,6 +186,7 @@ private:
     void setupTray()
     {
         trayManager = new TrayIconManager(this);
+        trayManager->attachControlMenu(m_controls);
         trayManager->setNotificationsEnabled(loadNotificationsEnabled());
         trayManager->setTrayUsesThemeColor(m_settings->value("tray/useThemeColor", false).toBool());
         connect(trayManager, &TrayIconManager::trayClicked, this, &AirPodsTrayApp::onTrayIconActivated);
@@ -251,18 +264,7 @@ private:
         }
     }
 
-    void disconnectDevice(const QString &devicePath) {
-        LOG_INFO("Disconnect requested");
-    }
-
 public slots:
-    void connectToDevice(const QString &address) {
-        LOG_INFO("Connection requested");
-        QBluetoothAddress btAddress(address);
-        QBluetoothDeviceInfo device(btAddress, "", 0);
-        connectToDevice(device);
-    }
-
     bool setNoiseControlMode(NoiseControlMode mode)
     {
         if (!areAirpodsConnected() || !m_deviceInfo->canSelectNoiseMode(mode))
@@ -504,7 +506,7 @@ public slots:
 
     void updateBleScan()
     {
-        if (areAirpodsConnected() || !m_deviceInfo->hasPairingKeys())
+        if (areAirpodsConnected() || m_controls.needsChoice() || !m_deviceInfo->hasPairingKeys())
             m_bleManager->stopScan();
         else
             m_bleManager->startScan();
@@ -534,7 +536,7 @@ public slots:
         updateBleScan();
 
         // Check if AirPods are already connected and activate A2DP profile
-        if (areAirpodsConnected() && m_deviceInfo && !m_deviceInfo->bluetoothAddress().isEmpty())
+        if (areAirpodsConnected() && m_controls.manageAudioProfile())
         {
             LOG_INFO("AirPods already connected after wake-up, re-activating A2DP profile");
             scheduleA2dp(1000);
@@ -556,12 +558,6 @@ private slots:
     void sendHandshake() {
         LOG_INFO("Connected to device, sending initial packets");
         writePacketToSocket(AirPodsPackets::Connection::HANDSHAKE, "Handshake packet written: ");
-    }
-
-    void bluezDeviceConnected(const QString &address, const QString &name)
-    {
-        QBluetoothDeviceInfo device(QBluetoothAddress(address), name, 0);
-        connectToDevice(device);
     }
 
     void scheduleA2dp(int delayMs)
@@ -590,7 +586,7 @@ private slots:
         previous->deleteLater();
     }
 
-    void onDeviceDisconnected(const QBluetoothAddress &address)
+    void onDeviceDisconnected()
     {
         LOG_INFO("Device disconnected");
         closeAccessorySocket();
@@ -609,16 +605,6 @@ private slots:
                 tr("AirPods Disconnected"),
                 tr("Your AirPods have been disconnected"));
             trayManager->resetTrayIcon();
-        }
-    }
-
-    void bluezDeviceDisconnected(const QString &address, const QString &name)
-    {
-        if (address == m_deviceInfo->bluetoothAddress())
-        {
-            onDeviceDisconnected(QBluetoothAddress(address));
-        } else {
-            LOG_WARN("Ignoring unrelated disconnect");
         }
     }
 
@@ -678,50 +664,53 @@ private slots:
                                                             : "In case";
     }
 
-    void connectToDevice(const QBluetoothDeviceInfo &device, int retries = 0)
+    void openAccessory(const QString &address, int retries = 0)
     {
-        const auto address = device.address().toString();
-        if (device.address().isNull())
+        if (address != m_controls.target() || !monitor->connectedAccessories().contains(address))
             return;
-        if (socket && address == m_deviceInfo->bluetoothAddress())
-        {
-            using State = QBluetoothSocket::SocketState;
-            if (areAirpodsConnected() || (retries == 0 &&
-                (m_attempt->pending() || socket->state() == State::ServiceLookupState ||
-                 socket->state() == State::ConnectingState)))
-                return;
+        const QBluetoothAddress peer(address);
+        if (peer.isNull()) {
+            m_controls.failed(address);
+            return;
         }
 
         closeAccessorySocket();
         m_deviceInfo->prepareConnection(address);
+        updateBleScan();
         auto *localSocket = new QBluetoothSocket(QBluetoothServiceInfo::L2capProtocol, this);
         auto *attempt = new BluetoothAttempt(localSocket, retries);
         socket = localSocket;
         m_attempt = attempt;
-        const auto queueRetry = [this, device, attempt]() {
-            if (!attempt->active() || attempt->pending())
+        const auto queueRetry = [this, address, attempt]() {
+            if (!attempt->active() || attempt->pending() || areAirpodsConnected() || m_controls.canRetry())
                 return;
-            if (attempt->retry(m_retryAttempts, [this, device](int number) {
+            if (attempt->retry(m_retryAttempts, [this, address](int number) {
                     if (number <= m_retryAttempts)
-                        connectToDevice(device, number);
-                }))
+                        openAccessory(address, number);
+                    else
+                        m_controls.failed(address);
+                })) {
+                m_controls.retrying(address);
                 LOG_INFO("Scheduling retry " << attempt->retries() + 1 << " of " << m_retryAttempts
                           << " in " << attempt->retryDelayMs() << "ms");
-            else
+            } else {
+                m_controls.failed(address);
                 LOG_ERROR("Failed to connect after " << attempt->retries() << " retries");
+            }
         };
-        connect(localSocket, &QBluetoothSocket::stateChanged, attempt, [attempt](QBluetoothSocket::SocketState state) {
-            if (state == QBluetoothSocket::SocketState::UnconnectedState)
-                attempt->disconnected();
-        });
-        connect(localSocket, &QBluetoothSocket::disconnected, attempt, [this, attempt, queueRetry]() {
+        const auto disconnected = [this, attempt, queueRetry]() {
             if (!attempt->active())
                 return;
             attempt->disconnected();
             updateBleScan();
             queueRetry();
+        };
+        connect(localSocket, &QBluetoothSocket::stateChanged, attempt, [disconnected](QBluetoothSocket::SocketState state) {
+            if (state == QBluetoothSocket::SocketState::UnconnectedState)
+                disconnected();
         });
-        connect(localSocket, &QBluetoothSocket::connected, attempt, [this, attempt]() {
+        connect(localSocket, &QBluetoothSocket::disconnected, attempt, disconnected);
+        connect(localSocket, &QBluetoothSocket::connected, attempt, [this, address, attempt]() {
             if (!attempt->active())
                 return;
             attempt->connected([this]() {
@@ -732,10 +721,13 @@ private slots:
             m_bleManager->stopScan();
             m_deviceInfo->getBattery()->reset();
             m_deviceInfo->getEarDetection()->reset();
-            mediaController->setConnectedDeviceMacAddress(m_deviceInfo->bluetoothAddress());
+            m_controls.ready(address);
+            mediaController->setConnectedDeviceMacAddress(address, m_controls.manageAudioProfile());
             sendHandshake();
-            scheduleA2dp(2000);
-            notifyAndroidDevice();
+            if (m_controls.manageAudioProfile()) {
+                scheduleA2dp(2000);
+                notifyAndroidDevice();
+            }
             emit airPodsStatusChanged();
         });
         connect(localSocket, &QBluetoothSocket::readyRead, attempt, [this, localSocket, attempt]() {
@@ -756,7 +748,13 @@ private slots:
             queueRetry();
         });
 
-        localSocket->connectToService(device.address(), QBluetoothUuid("74ec2172-0bad-4d01-8f77-997b2be0722a"));
+        attempt->watchOpening(15'000, [localSocket, queueRetry] {
+            LOG_WARN("Headphone control connection timed out");
+            localSocket->abort();
+            // Some BlueZ backends omit the disconnected signal on abort.
+            queueRetry();
+        });
+        localSocket->connectToService(peer, QBluetoothUuid("74ec2172-0bad-4d01-8f77-997b2be0722a"));
     }
 
     void parseData(const QByteArray &data)
@@ -847,7 +845,7 @@ private slots:
         {
             parseMetadata(data);
             initiateMagicPairing();
-            if (m_deviceInfo->getEarDetection()->oneOrMorePodsInEar()) // AirPods get added as output device only after this
+            if (m_controls.manageAudioProfile() && m_deviceInfo->getEarDetection()->oneOrMorePodsInEar())
             {
                 mediaController->activateA2dpProfile();
             }
@@ -967,6 +965,7 @@ private slots:
             if (socket && socket->isOpen()) {
                 closeAccessorySocket();
                 LOG_INFO("Disconnected from AirPods");
+                m_controls.failed(m_deviceInfo->bluetoothAddress());
                 monitor->requestConnection(m_deviceInfo->bluetoothAddress(), false);
                 updateBleScan();
                 isConnectedLocally = false;
@@ -1006,7 +1005,8 @@ private slots:
 
 public:
     void handleMediaStateChange(MediaController::MediaState state) {
-        if (state != MediaController::Playing || !CrossDevice.isEnabled || areAirpodsConnected())
+        if (state != MediaController::Playing || !CrossDevice.isEnabled || areAirpodsConnected() ||
+            !monitor->connectedAccessories().isEmpty())
             return;
         if (monitor->requestConnection(m_deviceInfo->lastAddress(), true))
             sendDisconnectRequestToAndroid();
@@ -1076,6 +1076,7 @@ private:
     AutoStartManager *m_autoStartManager;
     int m_retryAttempts = 3;
     BluetoothAttempt *m_attempt = nullptr;
+    AccessoryControls m_controls;
     bool m_hideOnStart = false;
     const QStringList m_codecs{"auto", "aac", "sbc_xq", "sbc"};
     DeviceInfo *m_deviceInfo;

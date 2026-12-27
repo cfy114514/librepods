@@ -1,5 +1,6 @@
 #include "trayiconmanager.h"
 #include "deviceinfo.hpp"
+#include "accessorycontrols.hpp"
 
 #include <QSystemTrayIcon>
 #include <QMenu>
@@ -12,7 +13,6 @@
 #include <QFont>
 #include <QColor>
 #include <QActionGroup>
-#include <QRegularExpression>
 #include <cmath>
 #include <utility>
 
@@ -172,23 +172,43 @@ void TrayIconManager::setupMenuActions()
     connect(quitAction, &QAction::triggered, qApp, &QApplication::quit);
 }
 
-QString TrayIconManager::displayName(QString name)
+void TrayIconManager::attachControlMenu(AccessoryControls &controls)
 {
-    // BlueZ may fall back to the Bluetooth address for an unnamed accessory.
-    // Keep the panel tooltip plain text and one line per name.
-    static const QRegularExpression address(
-        QStringLiteral("(?:[0-9a-fA-F]{2}[:_-]){5}[0-9a-fA-F]{2}|^[0-9a-fA-F]{12}$"));
-    static const QRegularExpression controls(QStringLiteral("[\\p{Cc}\\p{Cf}]"));
-    name.replace(controls, " ");
-    name = name.simplified();
-    if (name.isEmpty() || name.contains(address))
-        return tr("Headphones");
-    name.replace('<', QChar(0x2039)).replace('>', QChar(0x203a));
-    if (name.size() > 48) {
-        name.truncate(name.at(47).isHighSurrogate() ? 47 : 48);
-        name.append(QChar(0x2026));
-    }
-    return name;
+    auto *menu = new QMenu(tr("Control headphones"), trayMenu);
+    menu->setObjectName("controlTargets");
+    trayMenu->insertMenu(caToggleAction, menu);
+    auto *retry = new QAction(tr("Retry controls"), trayMenu);
+    retry->setObjectName("retryControls");
+    trayMenu->insertAction(caToggleAction, retry);
+    connect(retry, &QAction::triggered, &controls, &AccessoryControls::retry);
+
+    const auto refresh = [menu, retry, &controls] {
+        const auto actions = menu->actions();
+        menu->menuAction()->setVisible(actions.size() > 1);
+        retry->setVisible(controls.canRetry());
+        for (int i = 0; i < actions.size(); ++i) {
+            const bool selected = controls.currentIndex() == i;
+            actions.at(i)->setChecked(selected);
+            actions.at(i)->setEnabled(!selected);
+        }
+    };
+    const auto rebuild = [menu, &controls, refresh] {
+        menu->close();
+        menu->clear();
+        const auto names = controls.names();
+        for (int i = 0; i < names.size(); ++i) {
+            // Escape the mnemonic marker, including in names from BlueZ.
+            auto *action = menu->addAction(QString(names.at(i)).replace('&', "&&"));
+            action->setCheckable(true);
+            connect(action, &QAction::triggered, &controls, [&controls, i, revision = controls.revision()] {
+                controls.choose(i, revision);
+            });
+        }
+        refresh();
+    };
+    connect(&controls, &AccessoryControls::choicesChanged, menu, rebuild);
+    connect(&controls, &AccessoryControls::selectionChanged, menu, refresh);
+    rebuild();
 }
 
 void TrayIconManager::setConnectedAccessories(const ConnectedAccessories &devices)
@@ -311,22 +331,11 @@ void TrayIconManager::updateTooltip()
         if (m_charging)
             tooltip += QStringLiteral("\n") + tr("Charging");
     } else {
-        QMap<QString, QString> names;
-        QMap<QString, int> counts;
-        for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
-            const auto name = displayName(it->name);
-            names.insert(it.key(), name);
-            ++counts[name];
-        }
-
-        QMap<QString, int> index;
+        const auto names = accessoryLabels(m_devices);
         QStringList entries;
         for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
             const auto &address = it.key();
             auto name = names.value(address);
-            // Assign numbers in stable address order, before promoting the active pair.
-            if (counts.value(name) > 1)
-                name += QStringLiteral(" #%1").arg(++index[name]);
             const bool selected = address == m_selected;
             QString reading;
             if (selected && !m_status.isEmpty()) {

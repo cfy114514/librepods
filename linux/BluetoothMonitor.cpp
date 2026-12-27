@@ -1,6 +1,7 @@
 #include "BluetoothMonitor.h"
 #include "batteryprovider.hpp"
 #include "logger.h"
+#include <QRegularExpression>
 #include <algorithm>
 
 namespace {
@@ -103,14 +104,17 @@ void BluetoothMonitor::refresh(bool announceConnected)
 
 void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool announceConnected)
 {
+    static const QRegularExpression validAddress(QStringLiteral("^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}\\z"));
     QMap<QString, Device> devices;
     for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
         const auto properties = it.value().value(deviceInterface);
         const auto address = properties.value("Address").toString().toUpper();
+        if (address == "00:00:00:00:00:00" || !validAddress.match(address).hasMatch())
+            continue;
         const auto uuids = properties.value("UUIDs").toStringList();
         const auto known = m_devices.value(address);
-        const bool sameDevice = !address.isEmpty() && known.path == it.key().path();
-        if (address.isEmpty() || (!uuids.contains(accessoryUuid, Qt::CaseInsensitive) && !sameDevice))
+        const bool sameDevice = known.path == it.key().path();
+        if (!uuids.contains(accessoryUuid, Qt::CaseInsensitive) && !sameDevice)
             continue;
         const bool connected = properties.value("Connected", sameDevice && known.connected).toBool();
         if (devices.contains(address) && !connected)

@@ -153,6 +153,34 @@
         <source>No level reported yet</source>
         <translation>Livello non ancora ricevuto</translation>
     </message>
+    <message>
+        <source>Choose headphones</source>
+        <translation>Scegli le cuffie</translation>
+    </message>
+    <message>
+        <source>Opening controls…</source>
+        <translation>Connessione ai controlli…</translation>
+    </message>
+    <message>
+        <source>Controls unavailable</source>
+        <translation>Controlli non disponibili</translation>
+    </message>
+    <message>
+        <source>Bluetooth connected</source>
+        <translation>Bluetooth connesso</translation>
+    </message>
+    <message>
+        <source>Switching controls leaves your audio output unchanged.</source>
+        <translation>Puoi cambiare le cuffie da controllare senza modificare l’uscita audio.</translation>
+    </message>
+    <message>
+        <source>Waiting for the headphones to respond…</source>
+        <translation>In attesa di una risposta dalle cuffie…</translation>
+    </message>
+    <message>
+        <source>Audio output stays the same.</source>
+        <translation>L’uscita audio non cambia.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
@@ -215,6 +243,14 @@
     <message>
         <source>System: %1%</source>
         <translation>Sistema: %1%</translation>
+    </message>
+    <message>
+        <source>Control headphones</source>
+        <translation>Controlla le cuffie</translation>
+    </message>
+    <message>
+        <source>Retry controls</source>
+        <translation>Riprova i controlli</translation>
     </message>
 </context>
 <context>

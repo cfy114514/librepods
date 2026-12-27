@@ -709,6 +709,33 @@ private slots:
         QCOMPARE(audio.switches.last(), "a2dp-sink");
     }
 
+    void changingTheControlTargetNeverRequestsAnAudioProfile()
+    {
+        Audio audio;
+        MediaController media(audio);
+        QSignalSpy requests(&media, &MediaController::a2dpTransportMissing);
+        media.setConnectedDeviceMacAddress(address, false);
+        media.activateA2dpProfile();
+        EarDetection detection;
+        detection.overrideEarDetectionStatus(false, false);
+        media.handleEarDetection(&detection);
+        detection.overrideEarDetectionStatus(true, true);
+        media.handleEarDetection(&detection);
+        QCOMPARE(audio.cardReads, 0);
+        QVERIFY(audio.switches.isEmpty() && requests.isEmpty());
+        media.setConnectedDeviceMacAddress(address);
+        media.activateA2dpProfile();
+        QCOMPARE(audio.switches, QStringList{"a2dp-sink"});
+        // A retry already scheduled by a previous owner must be cancelled.
+        media.setConnectedDeviceMacAddress("01:01:01:01:01:01");
+        media.activateA2dpProfile();
+        const auto reads = audio.cardReads;
+        media.setConnectedDeviceMacAddress(address, false);
+        QTest::qWait(1100);
+        QCOMPARE(audio.cardReads, reads);
+        QVERIFY(requests.isEmpty());
+    }
+
     void preservesNegotiatedA2dp()
     {
         Audio audio;

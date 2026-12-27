@@ -1,4 +1,5 @@
 #include "BluetoothMonitor.h"
+#include "accessorycontrols.hpp"
 #include "logger.h"
 #include <QtTest>
 
@@ -240,6 +241,59 @@ private slots:
         QTRY_COMPARE(devices.value(address).systemBattery, 41);
         QCOMPARE(devices.size(), 1);
         QCOMPARE(connected.size(), 2);
+    }
+
+    void repeatedDiscoveryKeepsTheOwnerAndLosingItOpensTheRemainingPair()
+    {
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "test-bluez");
+        QVERIFY(bus.isConnected());
+        BluetoothMonitor monitor(nullptr, QDBusConnection::sessionBus());
+        AccessoryControls controls;
+        connect(&monitor, &BluetoothMonitor::connectedAccessoriesChanged, &controls, [&] {
+            controls.update(monitor.connectedAccessories(), address);
+        });
+        QSignalSpy opened(&controls, &AccessoryControls::openRequested);
+        QSignalSpy lost(&controls, &AccessoryControls::targetLost);
+        QSignalSpy announced(&monitor, &BluetoothMonitor::deviceConnected);
+        const QDBusObjectPath first(devicePath);
+        const QDBusObjectPath second("/org/bluez/hci0/dev_11_22_33_44_55_66");
+        const QString secondId("11:22:33:44:55:66");
+        FakeBluez bluez;
+        auto properties = [](const QString &mac) {
+            return QVariantMap{{"Address", mac}, {"Connected", true}, {"Alias", "Buds"},
+                               {"UUIDs", QStringList{uuid}}};
+        };
+        bluez.devices[first][deviceInterface] = properties(address);
+        bluez.devices[QDBusObjectPath("/org/bluez/hci0/invalid")][deviceInterface] = properties("12345");
+        bluez.devices[QDBusObjectPath("/org/bluez/hci0/extra")][deviceInterface] = properties(secondId + "\n");
+        bluez.devices[QDBusObjectPath("/org/bluez/hci0/null")][deviceInterface] = properties("00:00:00:00:00:00");
+        QVERIFY(bus.registerObject("/", &bluez, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        QVERIFY(bus.registerService("org.bluez"));
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(opened.size(), 1);
+        QCOMPARE(controls.target(), address);
+        QCOMPARE(controls.names(), QStringList{"Buds"});
+        QVERIFY(controls.manageAudioProfile());
+        controls.ready(address);
+        bluez.devices[second][deviceInterface] = properties(secondId);
+        emit bluez.InterfacesAdded(second, bluez.devices[second]);
+        QTRY_COMPARE(announced.size(), 2);
+        QCOMPARE(controls.target(), address);
+        QCOMPARE(controls.currentIndex(), 1);
+        monitor.checkAlreadyConnectedDevices(); // Same announcement as wake from suspend.
+        QTRY_COMPARE(announced.size(), 4);
+        QCOMPARE(opened.size(), 1);
+        bluez.devices.remove(first);
+        emit bluez.InterfacesRemoved(first, {deviceInterface});
+        QTRY_COMPARE(lost.size(), 1);
+        QCOMPARE(lost.first().first().toString(), address);
+        QCOMPARE(opened.size(), 2);
+        QCOMPARE(controls.target(), secondId);
+        QVERIFY(!controls.manageAudioProfile());
+        QVERIFY(bus.unregisterService("org.bluez"));
+        QTRY_COMPARE(lost.size(), 2);
+        QVERIFY(controls.names().isEmpty());
+        QVERIFY(!controls.canRetry());
     }
 
     void daemonRestartDropsStaleReportsAndRechecksAlreadyConnectedDevices()

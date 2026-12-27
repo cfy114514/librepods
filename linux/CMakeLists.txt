@@ -38,6 +38,7 @@ qt_add_executable(librepods
     BluetoothMonitor.cpp
     BluetoothMonitor.h
     connectedaccessory.hpp
+    accessorycontrols.hpp
     autostartmanager.hpp
     BasicControlCommand.hpp
     deviceinfo.hpp
@@ -145,21 +146,25 @@ if(BUILD_TESTING)
     bundle_translations(translations-test)
     add_test(NAME translations COMMAND translations-test)
 
-    add_executable(tray-icon-test tests/trayicon_test.cpp trayiconmanager.cpp trayiconmanager.h enums.h battery.hpp deviceinfo.hpp eardetection.hpp)
+    add_executable(tray-icon-test
+        tests/trayicon_test.cpp
+        trayiconmanager.cpp trayiconmanager.h
+        enums.h battery.hpp deviceinfo.hpp eardetection.hpp accessorycontrols.hpp
+    )
     target_include_directories(tray-icon-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(tray-icon-test PRIVATE Qt6::Widgets Qt6::Test)
     qt_add_resources(tray-icon-test "tray_icons" PREFIX "/icons" FILES assets/airpods.png)
     add_test(NAME tray-icon COMMAND tray-icon-test)
     set_tests_properties(tray-icon PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    add_executable(bluetooth-attempt-test tests/bluetoothattempt_test.cpp)
+    add_executable(bluetooth-attempt-test tests/bluetoothattempt_test.cpp accessorycontrols.hpp)
     target_include_directories(bluetooth-attempt-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(bluetooth-attempt-test PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME bluetooth-attempt COMMAND bluetooth-attempt-test)
 
     find_program(DBUS_RUN_SESSION dbus-run-session)
     if(DBUS_RUN_SESSION)
-        add_executable(bluetooth-monitor-test tests/bluetoothmonitor_test.cpp BluetoothMonitor.cpp batteryprovider.hpp)
+        add_executable(bluetooth-monitor-test tests/bluetoothmonitor_test.cpp BluetoothMonitor.cpp batteryprovider.hpp accessorycontrols.hpp)
         target_include_directories(bluetooth-monitor-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_link_libraries(bluetooth-monitor-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
         add_test(NAME bluetooth-monitor COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:bluetooth-monitor-test>)
@@ -225,6 +230,7 @@ if(BUILD_TESTING)
 
         add_executable(desktop-test
             tests/desktop_test.cpp
+            accessorycontrols.hpp
             batteryhistory.hpp
             battery.hpp
             deviceinfo.hpp

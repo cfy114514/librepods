@@ -153,6 +153,34 @@
         <source>No level reported yet</source>
         <translation>아직 수신한 강도가 없습니다</translation>
     </message>
+    <message>
+        <source>Choose headphones</source>
+        <translation>헤드폰 선택</translation>
+    </message>
+    <message>
+        <source>Opening controls…</source>
+        <translation>제어 연결 중…</translation>
+    </message>
+    <message>
+        <source>Controls unavailable</source>
+        <translation>제어할 수 없음</translation>
+    </message>
+    <message>
+        <source>Bluetooth connected</source>
+        <translation>블루투스 연결됨</translation>
+    </message>
+    <message>
+        <source>Switching controls leaves your audio output unchanged.</source>
+        <translation>제어할 헤드폰을 바꿔도 오디오 출력은 그대로 유지됩니다.</translation>
+    </message>
+    <message>
+        <source>Waiting for the headphones to respond…</source>
+        <translation>헤드폰 응답을 기다리는 중…</translation>
+    </message>
+    <message>
+        <source>Audio output stays the same.</source>
+        <translation>오디오 출력은 바뀌지 않습니다.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
@@ -215,6 +243,14 @@
     <message>
         <source>System: %1%</source>
         <translation>시스템: %1%</translation>
+    </message>
+    <message>
+        <source>Control headphones</source>
+        <translation>제어할 헤드폰</translation>
+    </message>
+    <message>
+        <source>Retry controls</source>
+        <translation>제어 다시 시도</translation>
     </message>
 </context>
 <context>

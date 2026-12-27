@@ -39,7 +39,7 @@ public:
   void restoreConversationVolume();
   void setPreferredCodec(const QString &codec);
   void activateA2dpProfile();
-  void setConnectedDeviceMacAddress(const QString &macAddress);
+  void setConnectedDeviceMacAddress(const QString &macAddress, bool manageAudioProfile = true);
 
   void setEarDetectionBehavior(EarDetectionBehavior behavior);
   inline EarDetectionBehavior getEarDetectionBehavior() const { return earDetectionBehavior; }
@@ -63,6 +63,7 @@ private:
   };
   std::optional<ConversationVolume> m_conversation;
   QString connectedDeviceMacAddress;
+  bool m_manageAudioProfile = true;
   EarDetectionBehavior earDetectionBehavior = PauseWhenOneRemoved;
   QString m_preferredProfile;
   std::optional<int> m_wornCount;

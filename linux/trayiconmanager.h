@@ -14,6 +14,7 @@
 class QMenu;
 class QAction;
 class QActionGroup;
+class AccessoryControls;
 
 class TrayIconManager : public QObject
 {
@@ -27,6 +28,7 @@ public:
     ~TrayIconManager() override;
 
     void setConnectedAccessories(const ConnectedAccessories &devices);
+    void attachControlMenu(AccessoryControls &controls);
     void selectAccessory(const QString &address);
     void updateBatteryStatus(const QString &status, int level, bool charging = false,
                              const QString &controlAddress = {});
@@ -86,7 +88,6 @@ private:
     int m_batteryLevel = -1;
 
     void setupMenuActions();
-    static QString displayName(QString name);
     void updateTooltip();
     void redrawBatteryIcon();
 

@@ -153,6 +153,34 @@
         <source>No level reported yet</source>
         <translation>暂未收到耳机上报的强度</translation>
     </message>
+    <message>
+        <source>Choose headphones</source>
+        <translation>选择耳机</translation>
+    </message>
+    <message>
+        <source>Opening controls…</source>
+        <translation>正在连接控制功能…</translation>
+    </message>
+    <message>
+        <source>Controls unavailable</source>
+        <translation>暂时无法控制</translation>
+    </message>
+    <message>
+        <source>Bluetooth connected</source>
+        <translation>蓝牙已连接</translation>
+    </message>
+    <message>
+        <source>Switching controls leaves your audio output unchanged.</source>
+        <translation>切换要控制的耳机不会改变音频输出。</translation>
+    </message>
+    <message>
+        <source>Waiting for the headphones to respond…</source>
+        <translation>正在等待耳机响应…</translation>
+    </message>
+    <message>
+        <source>Audio output stays the same.</source>
+        <translation>音频输出保持不变。</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
@@ -215,6 +243,14 @@
     <message>
         <source>System: %1%</source>
         <translation>系统电量：%1%</translation>
+    </message>
+    <message>
+        <source>Control headphones</source>
+        <translation>选择要控制的耳机</translation>
+    </message>
+    <message>
+        <source>Retry controls</source>
+        <translation>重试耳机控制</translation>
     </message>
 </context>
 <context>

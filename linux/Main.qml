@@ -121,19 +121,17 @@ ApplicationWindow {
         }
     }
 
-    Shortcut {
-        sequence: "Escape"
-        enabled: stackView.depth > 1
-        onActivated: stackView.pop()
-    }
-
     Component {
         id: mainPage
         Page {
             id: home
+            readonly property var targets: airPodsTrayApp.accessoryControls
+            readonly property bool multiple: targets.names.length > 1
+            readonly property bool needsChoice: targets.needsChoice
+            readonly property string choiceHint: qsTr("Switching controls leaves your audio output unchanged.")
             readonly property bool connected: airPodsTrayApp.airpodsConnected
-            readonly property bool hasReport: airPodsTrayApp.deviceInfo.batteryStatus.length > 0
-            readonly property bool showHistory: !connected && !hasReport
+            readonly property bool hasReport: !needsChoice && airPodsTrayApp.deviceInfo.batteryStatus.length > 0
+            readonly property bool showHistory: !needsChoice && !connected && !hasReport
                                                 && airPodsTrayApp.batteryHistory.readings.length > 0
             // A tall controls page can leave a short report scrolled past its end.
             function showTop() {
@@ -141,6 +139,7 @@ ApplicationWindow {
                 homeScroll.contentItem.contentY = 0
             }
             onConnectedChanged: Qt.callLater(showTop)
+            onNeedsChoiceChanged: Qt.callLater(showTop)
             onShowHistoryChanged: Qt.callLater(showTop)
 
             header: Item {
@@ -158,23 +157,111 @@ ApplicationWindow {
                         Label {
                             id: deviceTitle
                             objectName: "deviceTitle"
+                            visible: !home.multiple
                             Layout.fillWidth: true
-                            text: airPodsTrayApp.deviceInfo.deviceName || "LibrePods"
+                            text: airPodsTrayApp.deviceInfo.deviceName || home.targets.names[0] || "LibrePods"
                             textFormat: Text.PlainText
                             font.pointSize: mainWindow.font.pointSize + 3
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
+                        ComboBox {
+                            id: controlPicker
+                            objectName: "controlPicker"
+                            visible: home.multiple
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            model: home.targets.names
+                            currentIndex: home.targets.currentIndex
+                            displayText: currentIndex < 0 ? qsTr("Choose headphones") : currentText
+                            // The suffix distinguishes otherwise identical Bluetooth aliases.
+                            contentItem: Label {
+                                objectName: "currentTargetName"
+                                text: controlPicker.displayText
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: controlPicker.mirrored ? 0 : 8
+                                rightPadding: controlPicker.mirrored ? 8 : 0
+                                color: deviceTitle.color
+                                font: controlPicker.font
+                            }
+                            delegate: ItemDelegate {
+                                id: choice
+                                required property int index
+                                required property string modelData
+                                width: controlPicker.popup.availableWidth
+                                text: modelData
+                                highlighted: controlPicker.highlightedIndex === index
+                                // Some styles paint the popup through a shader that
+                                // isn't available with software rendering.
+                                background: Rectangle {
+                                    color: deviceTitle.color.hslLightness > 0.5 ? "#27272a" : "white"
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: choice.palette.highlight
+                                        opacity: choice.highlighted ? 0.2 : 0
+                                    }
+                                    Rectangle {
+                                        visible: choice.highlighted
+                                        width: 3
+                                        height: parent.height
+                                        x: choice.mirrored ? parent.width - width : 0
+                                        color: choice.palette.highlight
+                                    }
+                                }
+                                contentItem: Label {
+                                    objectName: "targetOption" + choice.index
+                                    text: choice.text
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideMiddle
+                                    verticalAlignment: Text.AlignVCenter
+                                    color: deviceTitle.color
+                                    font: choice.font
+                                }
+                            }
+                            Accessible.name: qsTranslate("TrayIconManager", "Control headphones")
+                            Accessible.description: home.choiceHint
+                            ToolTip.text: home.choiceHint
+                            ToolTip.visible: hovered && !popup.visible
+                            ToolTip.delay: 600
+                            property int menuRevision: -1
+                            Connections {
+                                target: controlPicker.popup
+                                function onAboutToShow() {
+                                    controlPicker.menuRevision = home.targets.revision
+                                }
+                            }
+                            Connections {
+                                target: home.targets
+                                function onChoicesChanged() {
+                                    controlPicker.popup.close()
+                                }
+                            }
+                            onActivated: index => {
+                                const generation = popup.visible ? menuRevision : home.targets.revision
+                                home.targets.choose(index, generation)
+                            }
+                        }
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: 6
                             Rectangle {
                                 implicitWidth: 8
                                 implicitHeight: 8
                                 radius: 4
-                                color: home.connected ? "#249A56" : "#DB6454"
+                                color: home.connected ? "#249A56"
+                                     : home.targets.opening || home.needsChoice ? "#C78322" : "#DB6454"
                             }
                             Label {
-                                text: home.connected ? qsTr("Connected") : qsTr("Disconnected")
+                                objectName: "controlStatus"
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: home.connected ? qsTr("Connected")
+                                    : home.targets.opening ? qsTr("Opening controls…")
+                                    : home.targets.canRetry ? qsTr("Controls unavailable")
+                                    : home.needsChoice ? qsTr("Bluetooth connected")
+                                    : qsTr("Disconnected")
                             }
                         }
                     }
@@ -196,10 +283,21 @@ ApplicationWindow {
             PageScroll {
                 id: homeScroll
                 objectName: "homeScroll"
+                readonly property bool compactRetry: home.targets.canRetry && height < 180
+                topPadding: compactRetry ? 4 : 8
+                bottomPadding: compactRetry ? 6 : 14
 
                 Column {
                     width: homeScroll.availableWidth
-                    spacing: 12
+                    spacing: homeScroll.compactRetry ? 4 : 12
+
+                    Button {
+                        objectName: "retryControls"
+                        width: parent.width
+                        visible: home.targets.canRetry
+                        text: qsTranslate("TrayIconManager", "Retry controls")
+                        onClicked: home.targets.retry()
+                    }
 
                     BatteryHistoryCard {
                         objectName: "batteryHistoryCard"
@@ -213,21 +311,26 @@ ApplicationWindow {
                         visible: !home.connected && !home.hasReport && !home.showHistory
                         width: parent.width
                         spacing: 10
-                        topPadding: 18
+                        topPadding: homeScroll.availableHeight < 200 ? 0 : 18
 
                         Image {
+                            visible: homeScroll.availableHeight >= (home.targets.canRetry ? 290 : 225)
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 112
                             height: 112
-                            source: parent.visible ? "qrc:/icons/assets/airpods.png" : ""
+                            source: visible ? "qrc:/icons/assets/airpods.png" : ""
                             fillMode: Image.PreserveAspectFit
                             mipmap: true
                         }
 
                         Label {
+                            objectName: "controlHelp"
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Math.min(parent.width, 290)
-                            text: airPodsTrayApp.deviceInfo.hasPairingKeys
+                            text: home.needsChoice ? home.choiceHint
+                                : home.targets.opening ? qsTr("Waiting for the headphones to respond…")
+                                : home.targets.canRetry ? qsTr("Audio output stays the same.")
+                                : airPodsTrayApp.deviceInfo.hasPairingKeys
                                 ? qsTr("Open the case nearby or connect your AirPods to refresh battery levels.")
                                 : qsTr("Connect your AirPods in Bluetooth settings to see battery levels and controls.")
                             horizontalAlignment: Text.AlignHCenter
@@ -417,6 +520,14 @@ ApplicationWindow {
             id: settingsPageItem
             title: qsTr("Settings")
             onVisibleChanged: if (!visible) keysQrDialog.close()
+
+            // On Qt 6.8 a window shortcut can also match its modal child.
+            // Leave Escape to the pairing window until it has closed.
+            Shortcut {
+                sequence: "Escape"
+                enabled: stackView.currentItem === settingsPageItem && !keysQrDialog.visible
+                onActivated: stackView.pop()
+            }
 
             header: Item {
                 implicitHeight: Math.max(60, settingsTitle.implicitHeight + 16)
@@ -636,7 +747,8 @@ ApplicationWindow {
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.Wrap
                         }
-                        enabled: airPodsTrayApp.deviceInfo.hasPairingKeys
+                        enabled: airPodsTrayApp.deviceInfo.hasPairingKeys && !airPodsTrayApp.accessoryControls.needsChoice
+                        onEnabledChanged: if (!enabled) keysQrDialog.close()
                         onClicked: keysQrDialog.showCode()
                     }
 

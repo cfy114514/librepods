@@ -1,5 +1,6 @@
 #include "trayiconmanager.h"
 #include "deviceinfo.hpp"
+#include "accessorycontrols.hpp"
 #include <QApplication>
 #include <QMenu>
 #include <QPointer>
@@ -251,6 +252,47 @@ private slots:
         QVERIFY(text.contains("Headphones\n"));
         QVERIFY(text.size() < 300);
         QCOMPARE(text.count('\n'), 9);
+    }
+
+    void controlsMenuChoosesExactlyOneConnectedPeerAndCanRetry()
+    {
+        AccessoryControls controls;
+        TrayIconManager manager;
+        manager.attachControlMenu(controls);
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray && tray->contextMenu());
+        auto *menu = tray->contextMenu()->findChild<QMenu *>("controlTargets");
+        auto *retry = tray->contextMenu()->findChild<QAction *>("retryControls");
+        QVERIFY(menu && retry && !retry->isVisible() && !menu->menuAction()->isVisible());
+        QSignalSpy opened(&controls, &AccessoryControls::openRequested);
+        ConnectedAccessories peers{{"a", {"A&B"}}, {"b", {"A&B"}}, {"c", {"A&B #1"}}};
+        controls.update(peers, "b");
+        QVERIFY(menu->menuAction()->isVisible());
+        const auto actions = menu->actions();
+        QCOMPARE(actions.size(), 3);
+        QCOMPARE(actions[0]->text(), "A&&B #2");
+        QCOMPARE(actions[1]->text(), "A&&B #3");
+        QCOMPARE(actions[2]->text(), "A&&B #1");
+        QVERIFY(!actions[1]->isEnabled() && actions[1]->isChecked());
+        actions[0]->trigger();
+        QCOMPARE(opened.size(), 2);
+        QCOMPARE(controls.target(), "a");
+        QVERIFY(!actions[0]->isEnabled() && actions[0]->isChecked());
+        QVERIFY(actions[1]->isEnabled() && !actions[1]->isChecked());
+        controls.failed("a");
+        QVERIFY(retry->isVisible());
+        retry->trigger();
+        QCOMPARE(opened.size(), 3);
+        QVERIFY(!retry->isVisible());
+        peers.remove("a");
+        peers.remove("b");
+        controls.update(peers, "a");
+        QVERIFY(!menu->menuAction()->isVisible());
+        QCOMPARE(controls.target(), "c");
+        controls.failed("c");
+        QVERIFY(retry->isVisible());
+        controls.update({}, {});
+        QVERIFY(menu->actions().isEmpty() && !retry->isVisible());
     }
 
     void forbiddenOffActionKeepsTheReportedCheckAndCannotSend()

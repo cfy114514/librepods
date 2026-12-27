@@ -177,7 +177,7 @@ void MediaController::setPreferredCodec(const QString &codec)
 
 void MediaController::activateA2dpProfile()
 {
-  if (connectedDeviceMacAddress.isEmpty() || m_wornCount == 0)
+  if (!m_manageAudioProfile || connectedDeviceMacAddress.isEmpty() || m_wornCount == 0)
     return;
   const auto card = m_pulseAudio->getCardForDevice(connectedDeviceMacAddress);
   if (card.name.isEmpty()) {
@@ -252,13 +252,13 @@ void MediaController::stopProfileRetry()
   m_profileRetries = 0;
 }
 
-void MediaController::setConnectedDeviceMacAddress(const QString &macAddress)
+void MediaController::setConnectedDeviceMacAddress(const QString &macAddress, bool manageAudioProfile)
 {
   static const QRegularExpression address("^[0-9A-F]{2}(_[0-9A-F]{2}){5}$");
   auto normalized = macAddress.toUpper().replace(':', '_');
   if (!address.match(normalized).hasMatch())
     normalized.clear();
-  if (connectedDeviceMacAddress == normalized)
+  if (connectedDeviceMacAddress == normalized && m_manageAudioProfile == manageAudioProfile)
     return;
   restoreConversationVolume();
   m_conversation.reset();
@@ -267,6 +267,7 @@ void MediaController::setConnectedDeviceMacAddress(const QString &macAddress)
   m_transportRequested = false;
   stopProfileRetry();
   connectedDeviceMacAddress = normalized;
+  m_manageAudioProfile = manageAudioProfile;
 }
 
 MediaController::MediaState MediaController::mediaStateFromPlayerctlOutput(

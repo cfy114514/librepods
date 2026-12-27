@@ -153,6 +153,34 @@
         <source>No level reported yet</source>
         <translation>Henüz düzey bildirilmedi</translation>
     </message>
+    <message>
+        <source>Choose headphones</source>
+        <translation>Kulaklık seç</translation>
+    </message>
+    <message>
+        <source>Opening controls…</source>
+        <translation>Denetim açılıyor…</translation>
+    </message>
+    <message>
+        <source>Controls unavailable</source>
+        <translation>Denetim kullanılamıyor</translation>
+    </message>
+    <message>
+        <source>Bluetooth connected</source>
+        <translation>Bluetooth bağlı</translation>
+    </message>
+    <message>
+        <source>Switching controls leaves your audio output unchanged.</source>
+        <translation>Denetlenecek kulaklığı değiştirmek ses çıkışını etkilemez.</translation>
+    </message>
+    <message>
+        <source>Waiting for the headphones to respond…</source>
+        <translation>Kulaklıktan yanıt bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Audio output stays the same.</source>
+        <translation>Ses çıkışı değişmez.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
@@ -215,6 +243,14 @@
     <message>
         <source>System: %1%</source>
         <translation>Sistem: %%1</translation>
+    </message>
+    <message>
+        <source>Control headphones</source>
+        <translation>Kulaklık denetimi</translation>
+    </message>
+    <message>
+        <source>Retry controls</source>
+        <translation>Denetimi yeniden dene</translation>
     </message>
 </context>
 <context>

@@ -130,14 +130,28 @@ Hiding the app or changing pairing data also dismisses the code.
 - **Remember battery levels for 7 days** is off by default. When enabled, the next report starts a local snapshot for the last paired device. The snapshot contains its Bluetooth address, the latest percentage for each part and the time that part reported it. Repeated readings at the same level within one minute share a timestamp. Turning this option off or switching to another device clears the snapshot.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
-### Multiple headphones in the tray
+### Choosing which headphones to control
+
+With two or more supported pairs connected through BlueZ, select a pair
+at the top of the window or under **Control headphones** in the tray.
+Switching controls leaves audio routing to the desktop. LibrePods keeps
+your selection when a second pair connects or reports a new battery level.
+On startup it uses the last pair if available or asks you to choose.
+If the selected pair disconnects, LibrePods switches to the sole remaining
+pair or waits for your choice.
+
+If a Bluetooth connection is up but the control link stalls, each attempt
+times out after 15 seconds. **Retry controls** becomes available when
+automatic retries run out. It retries the selected control link without
+pairing again or changing audio output.
 
 Hover over the tray icon to see the headphones connected through BlueZ.
 LibrePods controls one pair at a time. Its current readings appear first,
 marked **Active** when more than one pair is connected. Only the current
-reading can change the number and charging indicator on the icon. To make
-two identical names easier to follow, give them distinct aliases in Bluetooth
-settings.
+reading can change the number and charging indicator on the icon. Identical
+names have matching numbered suffixes in the window and tray. These can
+change as headphones connect or disconnect. Give each pair a distinct
+alias in Bluetooth settings for a permanent label.
 
 - **System** shows a battery percentage from another BlueZ source. This works
   even with battery sharing off.

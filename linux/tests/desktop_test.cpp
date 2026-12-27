@@ -1,4 +1,5 @@
 #include "batteryhistory.hpp"
+#include "accessorycontrols.hpp"
 #include "translations.hpp"
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -67,6 +68,7 @@ public:
     QTemporaryDir profile;
     QSettings settings{profile.filePath("desktop.ini"), QSettings::IniFormat};
     DeviceInfo device;
+    AccessoryControls targets;
     qint64 now = 1'792'569'600'000;
     BatteryHistory history{settings, device, nullptr, [this] { return now; }};
     Controls app{device};
@@ -80,6 +82,7 @@ public:
         device.setDeviceName("Studio AirPods");
         device.setModel(AirPodsModel::AirPodsPro3);
         app.insert("deviceInfo", QVariant::fromValue(&device));
+        app.insert("accessoryControls", QVariant::fromValue(&targets));
         app.insert("batteryHistory", QVariant::fromValue(&history));
         app.insert("autoStartManager", QVariantMap{{"autoStartEnabled", false}});
         for (auto key : {"hideOnStart", "startHidden", "crossDeviceEnabled", "shareBattery",
@@ -275,6 +278,28 @@ private slots:
         QTest::keyClick(dialog(), Qt::Key_Escape);
         QTRY_VERIFY_WITH_TIMEOUT(!dialog(), 2000);
         QVERIFY(!image || image->property("source").toUrl().isEmpty());
+        QCOMPARE(d.item("pages")->property("depth").toInt(), 2);
+
+        // Old keys can still exist while choosing between two other pairs.
+        QTRY_VERIFY(!QGuiApplication::modalWindow());
+        d.disconnect();
+        d.window->requestActivate();
+        QTRY_COMPARE(QGuiApplication::focusWindow(), d.window);
+        QTRY_VERIFY_WITH_TIMEOUT(d.reveal("settingsScroll", "showPairingCode") && d.onScreen("showPairingCode"), 600);
+        QVERIFY(d.item("showPairingCode")->isEnabled());
+        d.click("showPairingCode");
+        QCOMPARE(opened.count(), 4);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog(), 2000);
+        image = d.item("pairingImage", dialog()->contentItem());
+        QVERIFY(image);
+        d.targets.update({{"a", {"Desk"}}, {"b", {"Train"}}}, d.device.lastAddress());
+        QTRY_VERIFY_WITH_TIMEOUT(!dialog(), 500);
+        QVERIFY(!image || image->property("source").toUrl().isEmpty());
+        QVERIFY(!d.item("showPairingCode")->isEnabled());
+        d.targets.update({}, d.device.lastAddress());
+        QTRY_VERIFY(d.item("showPairingCode")->isEnabled());
+        QVERIFY(!dialog());
+        QCOMPARE(sample->requests.size(), 4);
         QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
     }
 
@@ -328,6 +353,129 @@ private slots:
         QTRY_VERIFY(d.onScreen("emptyBattery"));
         QVERIFY(!d.visible("batteryHistoryCard"));
         QVERIFY(d.capture("disconnected"));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void controlPickerStartsWithoutAnArbitrarySelectionAndRejectsStaleChoices()
+    {
+        Desktop d;
+        // A saved pair with nearby readings must not stand in for these two.
+        d.report();
+        d.app.insert("airpodsConnected", false);
+        ConnectedAccessories devices{{"a", {"Desk"}}, {"b", {"Desk"}}};
+        QSignalSpy requests(&d.targets, &AccessoryControls::openRequested);
+        d.targets.update(devices, "elsewhere");
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("controlPicker") && d.visible("emptyBattery"));
+        auto *picker = d.item("controlPicker");
+        QCOMPARE(picker->property("currentIndex").toInt(), -1);
+        QCOMPARE(picker->property("displayText").toString(), QStringLiteral("Choose headphones"));
+        QVERIFY(!d.visible("liveBattery") && !d.visible("batteryHistoryCard"));
+        QVERIFY(d.capture("control-choice"));
+        auto *popup = picker->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        d.click("controlPicker");
+        QTRY_VERIFY(popup->property("visible").toBool());
+        devices["c"] = {"Train"};
+        d.targets.update(devices, {});
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QVERIFY(requests.isEmpty());
+        picker->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_End);
+        QTRY_COMPARE_WITH_TIMEOUT(requests.size(), 1, 800);
+        QCOMPARE(d.targets.target(), "c");
+        QCOMPARE(picker->property("displayText").toString(), QStringLiteral("Train"));
+        d.targets.ready("c");
+        d.report();
+        QTRY_VERIFY(d.onScreen("liveBattery"));
+        QVERIFY(d.capture("control-selected"));
+        d.click("controlPicker");
+        QTRY_VERIFY(popup->property("visible").toBool());
+        QTest::keyClick(d.window, Qt::Key_Up);
+        QTest::keyClick(d.window, Qt::Key_Return);
+        QTRY_COMPARE_WITH_TIMEOUT(requests.size(), 2, 800);
+        QCOMPARE(d.targets.target(), "b");
+        QCOMPARE(picker->property("displayText").toString(), QStringLiteral("Desk #2"));
+        devices.remove("a");
+        d.targets.update(devices, "b");
+        QTRY_COMPARE(picker->property("currentIndex").toInt(), 0);
+        QCOMPARE(picker->property("displayText").toString(), QStringLiteral("Desk"));
+        devices.remove("c");
+        d.targets.update(devices, "b");
+        QVERIFY(!d.visible("controlPicker") && d.visible("deviceTitle"));
+        QCOMPARE(requests.size(), 2);
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void retryControlsInNarrowWindow_data() { narrowWindow_data(); }
+
+    void retryControlsInNarrowWindow()
+    {
+        QFETCH(QString, language);
+        const QLocale locale(language);
+        QTranslator translator;
+        QVERIFY(Translations::load(translator, locale));
+        QVERIFY(QCoreApplication::installTranslator(&translator));
+        Desktop d;
+        const QString alias = QStringLiteral("<b>Studio</b> & a very long device name in the Bluetooth settings");
+        d.targets.update({{"a", {alias}}, {"b", {alias}}}, "a");
+        d.targets.failed("a");
+        QVERIFY(d.open());
+        d.window->resize(320, 220);
+        QFont font = QGuiApplication::font();
+        font.setPointSize(14);
+        QVERIFY(d.window->setProperty("font", font));
+        QVERIFY(d.window->setProperty("locale", locale));
+        QTRY_VERIFY(d.onScreen("controlPicker"));
+        QTRY_VERIFY(d.onScreen("controlStatus"));
+        QTRY_VERIFY(d.onScreen("retryControls"));
+        QVERIFY(!d.bounds("settingsButton").intersects(d.bounds("controlPicker")));
+        QVERIFY(!d.bounds("settingsButton").intersects(d.bounds("controlStatus")));
+        QVERIFY(!d.item("controlPicker")->property("displayText").toString().contains("<b>"));
+        QVERIFY(!d.item("controlStatus")->property("text").toString().contains("unavailable"));
+        auto *current = d.item("currentTargetName");
+        QVERIFY(current);
+        QCOMPARE(current->property("elide").toInt(), int(Qt::ElideMiddle));
+        QVERIFY(current->property("text").toString().endsWith("#1"));
+        QVERIFY(d.capture(language + "-controls-retry"));
+        const auto ink = d.item("deviceTitle")->property("color").value<QColor>();
+        QVERIFY(ink.isValid());
+        QCOMPARE(current->property("color").value<QColor>(), ink);
+        QTRY_VERIFY_WITH_TIMEOUT(d.onScreen("controlHelp"), 250);
+        auto *popup = d.item("controlPicker")->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        d.click("controlPicker");
+        QTRY_VERIFY_WITH_TIMEOUT(d.visible("targetOption0") && d.visible("targetOption1"), 1200);
+        QTRY_VERIFY_WITH_TIMEOUT(popup->property("opened").toBool(), 1200);
+        const auto menu = d.window->grabWindow();
+        QVERIFY(!menu.isNull());
+        for (int i = 0; i < 2; ++i) {
+            auto *label = d.item(QStringLiteral("targetOption%1").arg(i));
+            QVERIFY(label);
+            QCOMPARE(label->property("color").value<QColor>(), ink);
+            // Sample the actual delegate including the style's highlight tint.
+            const auto point = label->mapToScene(QPointF(4, 2)) * menu.devicePixelRatio();
+            QVERIFY(menu.rect().contains(point.toPoint()));
+            const auto paper = menu.pixelColor(point.toPoint());
+            const auto fg = luminance(ink) + 0.05;
+            const auto bg = luminance(paper) + 0.05;
+            QVERIFY2(qMax(fg, bg) / qMin(fg, bg) >= 4.5, qPrintable(ink.name() + " on " + paper.name()));
+            QCOMPARE(label->property("elide").toInt(), int(Qt::ElideMiddle));
+            QVERIFY(label->property("text").toString().endsWith(QStringLiteral("#%1").arg(i + 1)));
+        }
+        QVERIFY(d.capture(language + "-control-options"));
+        QTest::keyClick(d.window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QSignalSpy reopened(&d.targets, &AccessoryControls::openRequested);
+        d.click("retryControls");
+        QCOMPARE(reopened.size(), 1);
+        QCOMPARE(reopened.first()[0].toString(), "a");
+        QVERIFY(!d.visible("retryControls"));
+        QTRY_VERIFY(d.onScreen("controlStatus"));
+        QTRY_VERIFY(d.onScreen("settingsButton"));
+        d.targets.ready("a");
+        d.report();
+        QTRY_VERIFY(d.onScreen("controlStatus") && d.visible("noiseModes"));
         QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
     }
 
