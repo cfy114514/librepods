@@ -164,10 +164,21 @@ resource 0x3 xml/locale_config
                 check_permissions(missing)
         for extra in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
                       "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+                      "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION",
+                      "android.permission.ACCESS_BACKGROUND_LOCATION", "android.permission.FOREGROUND_SERVICE_LOCATION",
                       "com.android.vending.BILLING"):
             for tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-33"):
                 with self.assertRaisesRegex(ValueError, "Unexpected FOSS"):
                     check_permissions(f"{ok}\n{tag}: name='{extra}'")
+
+    def test_nearby_scans_still_disclaim_location_in_the_final_apk(self):
+        connect = "uses-permission: name='android.permission.BLUETOOTH_CONNECT'"
+        scan = "uses-permission: name='android.permission.BLUETOOTH_SCAN'"
+        flag = " usesPermissionFlags='neverForLocation'"
+        check_permissions(f"{connect}\n{scan}{flag}")
+        for row in (scan, scan + " usesPermissionFlags='unknown'", scan + "\n" + scan + flag):
+            with self.assertRaisesRegex(ValueError, "neverForLocation"):
+                check_permissions(f"{connect}{flag}\n{row}")
 
     def test_only_accept_foss_release(self):
         self.assertEqual("2.0.0-alpha.4", check_metadata(PACKAGE, "release"))

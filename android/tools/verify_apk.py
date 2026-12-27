@@ -56,18 +56,27 @@ def check_native_library(abi, name, data):
 
 def check_permissions(metadata):
     # Inspect the final APK, including permissions contributed by transitive dependencies.
-    permissions = set(re.findall(
-        r"^uses-permission(?:-sdk-?\d+)?:\s+name='([^']+)'", metadata, re.MULTILINE
-    ))
+    entries = re.findall(
+        r"^uses-permission(?:-sdk-?\d+)?:[ \t]+name='([^'\n]+)'(.*)$", metadata, re.MULTILINE
+    )
+    permissions = {name for name, _ in entries}
     forbidden = permissions.intersection({
         "com.android.vending.BILLING",
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
     })
     forbidden.update(p for p in permissions if p.startswith("android.permission.REQUEST_COMPANION_"))
     require(not forbidden, f"Unexpected FOSS permissions: {sorted(forbidden)}")
     for name in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN"):
         require("android.permission." + name in permissions, f"Missing Bluetooth permission: {name}")
+    for name, attributes in entries:
+        if name == "android.permission.BLUETOOTH_SCAN":
+            require("usesPermissionFlags='neverForLocation'" in attributes.split(),
+                    "Nearby scans must retain neverForLocation")
 
 
 def check_metadata(metadata, kind):
