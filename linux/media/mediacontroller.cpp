@@ -110,11 +110,11 @@ bool MediaController::isActiveOutputDeviceAirPods()
 
 void MediaController::handleConversationalAwareness(const QByteArray &data)
 {
-  const auto &header = AirPodsPackets::ConversationalAwareness::DATA_HEADER;
-  if (data.size() != header.size() + 1 || !data.startsWith(header))
+  const auto level = AirPodsPackets::ConversationalAwareness::parseLevel(data);
+  if (!level)
     return;
 
-  switch (quint8(data.back())) {
+  switch (*level) {
   case 0x01:
   case 0x02: {
     if (m_conversation)
@@ -136,7 +136,10 @@ void MediaController::handleConversationalAwareness(const QByteArray &data)
     m_conversation = ConversationVolume{sink, *original, applied.value_or(lowered)};
     break;
   }
+  case 0x00:
   case 0x03:
+  case 0x06:
+  case 0x07:
   case 0x08:
   case 0x09:
     restoreConversationVolume();

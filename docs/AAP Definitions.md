@@ -126,15 +126,19 @@ If primary is removed, mic will be changed and the secondary will be the new pri
 AirPods send conversational awareness packets when the person wearing them starts speaking. The packet format is as follows:
 
 ```plaintext
-04 00 04 00 4B 00 02 00 01 [level]
+04 00 04 00 4B 00 02 00 [flag] [level]
 ```
 
-| Level Byte Value    | Meaning                                                 |
-|---------------------|---------------------------------------------------------|
-| 01/02               | Person Started Speaking; greatly reduce volume          |
-| 03                  | Person Stopped Speaking; increase volume back to normal |
-| Intermediate values | Intermediate volume levels                              |
-| 08/09               | Normal Volume                                           |
+Android 2.x and the Qt client accept the ten-byte report with flag `01` or
+`81`. The table describes the local volume action. A single end report can
+finish a conversation, even when `08` never arrives.
+
+| Level in hex | Local action |
+|---|---|
+| 01, 02 | Start a conversation. Repeats leave the original volume intact. |
+| 00, 03, 06–09 | End the adjustment. Respect manual volume changes. |
+| Other | Keep the current adjustment. |
+
 ### Reading Conversational Awareness State
 
 After requesting notifications, the AirPods send a packet indicating the current state of Conversational Awareness (CA). This packet is only sent once after notifications are requested, not when the CA state is changed.

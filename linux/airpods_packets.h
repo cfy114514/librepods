@@ -93,8 +93,18 @@ namespace AirPodsPackets
         static const QByteArray ENABLED = Type::ENABLED;
         static const QByteArray DISABLED = Type::DISABLED;
         static const QByteArray HEADER = Type::HEADER;
-        static const QByteArray DATA_HEADER = QByteArray::fromHex("040004004B00020001");
+        static const QByteArray DATA_HEADER = QByteArray::fromHex("040004004B000200");
         inline std::optional<bool> parseState(const QByteArray &data) { return Type::parseState(data); }
+
+        inline std::optional<quint8> parseLevel(const QByteArray &data)
+        {
+            if (data.size() != 10 || !data.startsWith(DATA_HEADER))
+                return std::nullopt;
+            // Both 01 and 81 carry the same speech levels.
+            if ((quint8(data.at(8)) & 0x7f) != 1)
+                return std::nullopt;
+            return quint8(data.at(9));
+        }
     }
 
     // Hearing Assist

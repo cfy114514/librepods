@@ -826,9 +826,8 @@ private slots:
                 LOG_INFO("Battery status: " << m_deviceInfo->batteryStatus());
         }
         // Conversational Awareness Data
-        else if (data.size() == 10 && data.startsWith(AirPodsPackets::ConversationalAwareness::DATA_HEADER))
+        else if (data.startsWith(AirPodsPackets::ConversationalAwareness::DATA_HEADER))
         {
-            LOG_INFO("Received conversational awareness data");
             mediaController->handleConversationalAwareness(data);
         }
         else if (data.startsWith(AirPodsPackets::Parse::METADATA))

@@ -16,9 +16,9 @@ namespace {
 const QString address = "AA:BB:CC:DD:EE:FF";
 const QString output = "bluez_output.AA_BB_CC_DD_EE_FF.1";
 
-QByteArray eventPacket(quint8 level)
+QByteArray eventPacket(quint8 level, quint8 flags = 0x01)
 {
-    return AirPodsPackets::ConversationalAwareness::DATA_HEADER + char(level);
+    return QByteArray::fromHex("040004004B000200") + char(flags) + char(level);
 }
 
 class Audio final : public PulseAudioController
@@ -540,30 +540,57 @@ private slots:
     {
         QTest::addColumn<int>("start");
         QTest::addColumn<int>("end");
-        for (int start : {1, 2}) {
-            for (int end : {3, 8, 9})
-                QTest::addRow("%d-to-%d", start, end) << start << end;
-        }
+        QTest::addColumn<int>("openingFlag");
+        QTest::addColumn<int>("closingFlag");
+        for (int start : {1, 2})
+            for (int end : {0, 3, 6, 7, 8, 9})
+                for (int first : {1, 129})
+                    for (int last : {1, 129})
+                        QTest::addRow("%02x:%d-to-%02x:%d", first, start, last, end)
+                            << start << end << first << last;
     }
 
     void speechIsOneSession()
     {
         QFETCH(int, start);
         QFETCH(int, end);
+        QFETCH(int, openingFlag);
+        QFETCH(int, closingFlag);
         Audio audio;
         MediaController media(audio);
         media.setConnectedDeviceMacAddress(address);
         const auto initial = audio.volume;
-        for (int i : {start, 1, 2, 2, 0x7f})
-            media.handleConversationalAwareness(eventPacket(i));
+        media.handleConversationalAwareness(eventPacket(start, openingFlag));
+        QCOMPARE(audio.volumeWrites, QStringList{output});
+        for (int i : {1, 2, 2, 4, 5, 0x7f})
+            media.handleConversationalAwareness(eventPacket(i, openingFlag));
         QCOMPARE(audio.volumeWrites, QStringList{output});
         QCOMPARE(audio.volume.channels, initial.channels);
         for (int i = 0; i < initial.channels; ++i)
             QCOMPARE(audio.volume.values[i], initial.values[i] / 5);
-        media.handleConversationalAwareness(eventPacket(end));
-        media.handleConversationalAwareness(eventPacket(8));
+        media.handleConversationalAwareness(eventPacket(end, closingFlag));
         QCOMPARE(audio.volumeWrites.size(), 2);
         QVERIFY(pa_cvolume_equal(&audio.volume, &initial));
+        media.handleConversationalAwareness(eventPacket(8));
+        QCOMPARE(audio.volumeWrites.size(), 2);
+    }
+
+    void ignoresOtherConversationSubtypes()
+    {
+        Audio audio;
+        MediaController media(audio);
+        media.setConnectedDeviceMacAddress(address);
+        for (int flag = 0; flag <= 255; ++flag) {
+            if (flag == 1 || flag == 0x81) continue;
+            media.handleConversationalAwareness(eventPacket(1, flag));
+        }
+        QVERIFY(audio.volumeWrites.isEmpty());
+        media.handleConversationalAwareness(eventPacket(1));
+        for (int flag = 0; flag <= 255; ++flag) {
+            if (flag == 1 || flag == 0x81) continue;
+            media.handleConversationalAwareness(eventPacket(3, flag));
+        }
+        QCOMPARE(audio.volumeWrites.size(), 1);
     }
 
     void ignoresWrongDeviceAndMalformedPackets()
