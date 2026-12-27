@@ -23,6 +23,29 @@ import org.robolectric.annotation.GraphicsMode
 @Config(application = Application::class, sdk = [33, 37])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OnboardingUiTest : ComposeScreenTest() {
+    @Test @Config(sdk = [37], qualifiers = "w390dp-h780dp-hdpi")
+    fun compatiblePhoneNeverShowsAWrongWarningBetweenPrivacyAndPermissions() {
+        render { OnboardingScreen { fail("Setup continued without confirmation") } }
+        compose.onNodeWithContentDescription(host.get().getString(R.string.onboarding_read_privacy)).performClick()
+        val consent = row(R.string.i_agree).performScrollTo().assertIsDisplayed()
+        val warning = row(R.string.not_supported)
+
+        fun checkTransition() {
+            repeat(32) { frame ->
+                compose.mainClock.advanceTimeByFrame()
+                assertFalse("Compatibility warning appeared at frame $frame", warning.isDisplayed())
+            }
+        }
+
+        compose.mainClock.autoAdvance = false
+        consent.performClick()
+        checkTransition()
+        row(R.string.permissions).assertIsDisplayed()
+        compose.runOnIdle { host.get().onBackPressedDispatcher.onBackPressed() }
+        checkTransition()
+        consent.assertIsDisplayed()
+    }
+
     @Test @Config(qualifiers = "fr-w360dp-h661dp-hdpi")
     fun longFrenchPolicyHeadingRemainsReadableAtLargeType() = checkWelcome("fr-large", 2f)
 
