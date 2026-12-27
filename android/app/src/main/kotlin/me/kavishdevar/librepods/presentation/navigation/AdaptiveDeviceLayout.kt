@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
@@ -91,13 +93,18 @@ internal fun NavBackStack<Screen>.selectSection(
 /** Setup and public documents need an unobstructed pane without device navigation. */
 @Composable
 internal fun SinglePaneWindow(gap: FoldGap? = separatingFold(), content: @Composable () -> Unit) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer),
-        contentAlignment = AbsoluteAlignment.TopLeft
-    ) {
-        val window = deviceWindow(maxWidth, maxHeight, allowNavigation = false, gap = gap)
-        Box(Modifier.place(window.content)) { content() }
-    }
+    // The hinge only changes the bounds, never the content. Keep setup in the
+    // normal composition and measure it once in the physical pane.
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
+            .layout { measurable, constraints ->
+                val width = constraints.maxWidth
+                val height = constraints.maxHeight
+                val pane = deviceWindow(width.toDp(), height.toDp(), allowNavigation = false, gap = gap).content
+                val page = measurable.measure(Constraints.fixed(pane.width.roundToPx(), pane.height.roundToPx()))
+                layout(width, height) { page.place(pane.left.roundToPx(), pane.top.roundToPx()) }
+            }.clipToBounds()
+    ) { content() }
 }
 
 @Composable

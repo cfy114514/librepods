@@ -68,11 +68,11 @@ internal fun WelcomePage(onReadPolicy: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 WelcomeArtwork(artSize)
-                WelcomeMessage(compact, null, onReadPolicy)
+                WelcomeMessage(compact, null, this@BoxWithConstraints.maxHeight, onReadPolicy)
             }
         } else {
             val artSize = if (maxHeight < 430.dp) null else minOf(240.dp, maxHeight * 0.32f, maxWidth * 0.56f)
-            WelcomeMessage(compact, artSize, onReadPolicy)
+            WelcomeMessage(compact, artSize, maxHeight, onReadPolicy)
         }
     }
 }
@@ -98,18 +98,17 @@ private fun WelcomeArtwork(size: Dp) {
 }
 
 @Composable
-private fun WelcomeMessage(compact: Boolean, artwork: Dp?, onReadPolicy: () -> Unit) {
-    BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-        WelcomeStack(
-            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            maxHeight - 16.dp, artwork, if (compact) 16.dp else 28.dp
-        ) {
-            WelcomeHeading()
-            Spacer(Modifier.height(12.dp))
-            WelcomeAction(compact, onReadPolicy)
-            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
-            AppLanguagePreference(welcome = true)
-        }
+private fun WelcomeMessage(compact: Boolean, artwork: Dp?, height: Dp, onReadPolicy: () -> Unit) {
+    WelcomeStack(
+        Modifier.widthIn(max = 480.dp).fillMaxWidth()
+            .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        height - 16.dp, artwork, if (compact) 16.dp else 28.dp
+    ) {
+        WelcomeHeading()
+        Spacer(Modifier.height(12.dp))
+        WelcomeAction(compact, onReadPolicy)
+        Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+        AppLanguagePreference(welcome = true)
     }
 }
 
