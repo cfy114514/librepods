@@ -61,7 +61,8 @@ adb -s "$ANDROID_SERIAL" shell am instrument -w -e allowEmulatorVolume true \
 ```
 
 The tests check the installed language menu, shortcut registration and widget
-layouts in an Android widget host. They also exercise the packaged Rust library
+layouts in an Android widget host. They copy a temporary synthetic recording
+through an Android pipe in all three export modes. They also exercise the packaged Rust library
 in the app process and check that a disconnected session cannot adjust audio. The explicit
 `allowEmulatorVolume` argument also tests a real media step in each direction
 on a supported emulator. That test checks the ringtone and voice-call streams
