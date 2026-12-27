@@ -86,6 +86,7 @@ fun IslandContent(
     onTouch: (Boolean) -> Unit = {},
     sample: Boolean = false,
     maxHeightPx: Int = Int.MAX_VALUE,
+    cutoutTopPx: Int = 0,
 
     supportsListening: Boolean = true,
     supportsAdaptive: Boolean = true,
@@ -118,6 +119,15 @@ fun IslandContent(
         (heightDp * 0.08f).coerceIn(1.dp, 4.dp)
     }
     val symbol = (widthDp * if (expanded) 0.16f else 0.38f).coerceIn(1.dp, 54.dp)
+
+    // Give an enlarged device name priority over its decorative picture on
+    // narrow screens. Decide from the target size so it won't flicker in motion.
+    val showBadge = !expanded || !islandSettings.autoSizeExpanded || with(density) {
+        val width = islandSettings.expandedWidth.toDp()
+        val badge = if (material) 44.dp else (width * 0.16f).coerceAtMost(54.dp)
+        val charge = if (islandSettings.expandedBatteryStyle == OverlayBatteryStyle.NONE) 0.dp else badge
+        width >= badge + charge + 44.dp + titleSize.sp.toDp() * 6f
+    }
 
     val backgroundColor = if (material) MaterialTheme.colorScheme.surfaceContainerHigh
         else if (islandState == IslandState.EXPANDED) islandSettings.expandedBackgroundColor.resolve()
@@ -153,10 +163,12 @@ fun IslandContent(
         }
     }
 
-    val listeningModeControlHeight = with(density) { if (supportsListening && islandSettings.showListeningModeControl) 72.dp.toPx() else 0f }
-
-    val bottomAlign = islandSettings.expandedHeight - listeningModeControlHeight > 200f &&
-        islandSettings.offsetY < 150f
+    // Automatic placement sits below the cutout. A manually positioned island
+    // can cover it, so use only the extra space above the required content.
+    val clearance = if (expanded) with(density) {
+        val spare = (expandedHeight - minimum.expanded).coerceAtLeast(0f)
+        (cutoutTopPx - islandSettings.offsetY).coerceIn(0f, spare).toDp()
+    } else 0.dp
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -198,7 +210,7 @@ fun IslandContent(
                     shape = shape
                 )
                 .islandGestures(islandState, islandSettings.keepCompactVisible, onTouch, changeState)
-                .padding(horizontal = horizontal, vertical = vertical),
+                .padding(start = horizontal, top = vertical + clearance, end = horizontal, bottom = vertical),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -215,7 +227,7 @@ fun IslandContent(
                         onClick = if (tapOpens) openApp else switch,
                         onLongClick = if (tapOpens) switch else openApp
                     ),
-                verticalAlignment = if (!material && bottomAlign && islandState == IslandState.EXPANDED) Alignment.Bottom else Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (!expanded && islandSettings.compactBatteryStyle == OverlayBatteryStyle.NONE)
                     Arrangement.Center else Arrangement.SpaceBetween
             ) {
@@ -226,7 +238,7 @@ fun IslandContent(
                     MaterialIslandSummary(
                         name, typeText, spec.genericIconName.takeUnless { model == AirPodsModel.UNKNOWN },
                         expanded = islandState == IslandState.EXPANDED, titleSize = titleSize,
-                        level = batteryLevel, batteryStyle = currentBatteryStyle
+                        level = batteryLevel, batteryStyle = currentBatteryStyle, showBadge = showBadge
                     )
                     return@Row
                 }
@@ -235,7 +247,7 @@ fun IslandContent(
                     IslandState.COMPACT -> islandSettings.compactUseMonochrome
                     IslandState.CLOSE -> islandSettings.compactUseMonochrome
                 }
-                AnimatedContent(
+                if (showBadge) AnimatedContent(
                     targetState = useMonochrome,
                     modifier = Modifier.clearAndSetSemantics { if (!expanded) contentDescription = name },
                 ) {

@@ -2,4 +2,6 @@
     <string name="overlay_sample">Anteprima in tempo reale</string>
     <string name="overlay_center_on_tablet">Centra sui tablet</string>
     <string name="overlay_preview_failed">Impossibile mostrare l’anteprima. Verifica che LibrePods possa apparire sopra altre app.</string>
+    <string name="island_auto_size">Dimensioni automatiche</string>
+    <string name="island_auto_size_description">Adatta la vista allo schermo e al testo. Disattiva per ripristinare la larghezza e l’altezza impostate manualmente.</string>
 </resources>

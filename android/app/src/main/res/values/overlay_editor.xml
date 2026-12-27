@@ -2,4 +2,6 @@
     <string name="overlay_sample">Live preview</string>
     <string name="overlay_center_on_tablet">Center on tablets</string>
     <string name="overlay_preview_failed">Couldn’t show the preview. Check whether LibrePods can display over other apps.</string>
+    <string name="island_auto_size">Automatic size</string>
+    <string name="island_auto_size_description">Fit this view to the screen and text size. Turn off to restore your manual width and height.</string>
 </resources>

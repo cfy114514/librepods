@@ -31,6 +31,7 @@ internal fun IslandSettings.withCompactAppearance(source: IslandSettings) = copy
 )
 
 internal fun IslandSettings.withCompactGeometry(source: IslandSettings) = copy(
+    autoSizeCompact = source.autoSizeCompact,
     compactHeight = source.compactHeight,
     compactWidth = source.compactWidth,
     offsetX = source.offsetX,
@@ -49,6 +50,7 @@ internal fun IslandSettings.withExpandedAppearance(source: IslandSettings) = cop
 )
 
 internal fun IslandSettings.withExpandedGeometry(source: IslandSettings) = copy(
+    autoSizeExpanded = source.autoSizeExpanded,
     expandedHeight = source.expandedHeight,
     expandedWidth = source.expandedWidth,
     offsetX = source.offsetX,

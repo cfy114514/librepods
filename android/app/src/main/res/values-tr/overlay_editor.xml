@@ -45,4 +45,6 @@
     <string name="overlay_sample">Canlı önizleme</string>
     <string name="overlay_center_on_tablet">Tabletlerde ortala</string>
     <string name="overlay_preview_failed">Önizleme gösterilemedi. LibrePods uygulamasının diğer uygulamaların üzerinde görünme iznini kontrol edin.</string>
+    <string name="island_auto_size">Otomatik boyut</string>
+    <string name="island_auto_size_description">Görünümü ekrana ve metin boyutuna uyarlar. Elle ayarladığınız genişlik ve yüksekliğe dönmek için kapatın.</string>
 </resources>

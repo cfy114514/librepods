@@ -2,4 +2,6 @@
     <string name="overlay_sample">实时预览</string>
     <string name="overlay_center_on_tablet">在平板上居中</string>
     <string name="overlay_preview_failed">无法显示预览。请检查是否允许 LibrePods 在其他应用上层显示。</string>
+    <string name="island_auto_size">自适应尺寸</string>
+    <string name="island_auto_size_description">按屏幕和字号调整。关闭后恢复手动宽高。</string>
 </resources>

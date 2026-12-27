@@ -33,5 +33,15 @@ data class IslandSettings(
 
     val offsetY: Float = 32f,
     val offsetX: Float = 0f,
-    val useMaterialStyle: Boolean = false
-)
+    val useMaterialStyle: Boolean = false,
+
+    // Absent from older CBOR records, which store explicit pixel sizes.
+    val autoSizeExpanded: Boolean = false,
+    val autoSizeCompact: Boolean = false
+) {
+    fun autoSize(expanded: Boolean) = if (expanded) autoSizeExpanded else autoSizeCompact
+
+    companion object {
+        fun adaptive() = IslandSettings(autoSizeExpanded = true, autoSizeCompact = true)
+    }
+}

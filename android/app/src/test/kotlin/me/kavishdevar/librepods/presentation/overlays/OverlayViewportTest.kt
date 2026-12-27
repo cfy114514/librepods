@@ -3,10 +3,72 @@ package me.kavishdevar.librepods.presentation.overlays
 import androidx.compose.ui.unit.Density
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
+import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import org.junit.Assert.*
 import org.junit.Test
 
 class OverlayViewportTest {
+    @Test fun newInstallUsesTheSamePhysicalSizeAcrossScreenDensities() {
+        val defaults = AppSettingsEntity().islandSettings
+        val low = OverlayViewport(360, 740, 1f).island(defaults, true)
+        val high = OverlayViewport(1440, 2960, 4f).island(defaults, true)
+        assertTrue(low.expandedWidth <= 336f)
+        assertTrue(low.expandedHeight in 64f..90f)
+        assertEquals(low.expandedWidth, high.expandedWidth / 4f, 1f)
+        assertEquals(low.expandedHeight, high.expandedHeight / 4f, 1f)
+        assertEquals(low.compactWidth, high.compactWidth / 4f, 1f)
+        assertEquals(low.compactHeight, high.compactHeight / 4f, 1f)
+    }
+
+    @Test fun automaticViewsRespectCutoutsTextAndBothPositionsAcrossFoldAndRotation() {
+        val original = IslandSettings.adaptive().copy(
+            expandedWidth = 511f, expandedHeight = 888f, compactWidth = 632f, compactHeight = 711f,
+            offsetX = 9999f, offsetY = -99f
+        )
+        val cover = OverlayViewport(968, 2242, 3f, cutoutTop = 96)
+        val sizes = listOf(
+            cover,
+            OverlayViewport(2242, 968, 3f, cutoutSide = 96),
+            OverlayViewport(2156, 1856, 2.625f, cutoutTop = 92),
+            OverlayViewport(840, 400, 2.5f, cutoutSide = 80, cutoutBottom = 60),
+            OverlayViewport(526, 372, 2f, cutoutTop = 52, cutoutSide = 40)
+        )
+        for (viewport in sizes) for (scale in listOf(1f, 1.3f, 1.5f, 2f)) {
+            val display = viewport.copy(fontScale = scale)
+            for (mask in 0..7) for (size in listOf(12f, 20f, 28f)) {
+                val expanded = mask and 1 != 0
+                val source = original.copy(fontSize = size, useMaterialStyle = mask and 2 != 0,
+                    showListeningModeControl = mask and 4 != 0)
+                val minimum = Density(display.density, scale).islandMinimum(source)
+                val expected = if (expanded) minimum.expanded else minimum.compact
+                val card = display.island(source, expanded)
+                val width = if (expanded) card.expandedWidth else card.compactWidth
+                val height = if (expanded) card.expandedHeight else card.compactHeight
+                val room = (display.height - display.cutoutTop - display.cutoutBottom).toFloat()
+                assertTrue(height in minOf(expected, room)..room)
+                assertTrue((kotlin.math.abs(card.offsetX) + display.cutoutSide) * 2 + width <= display.width)
+                assertEquals(display.cutoutTop.toFloat(), card.offsetY, 0f)
+                val far = display.island(source.copy(offsetY = 9999f), expanded)
+                assertEquals((display.height - display.cutoutBottom).toFloat(), height + far.offsetY, 0.01f)
+            }
+        }
+        assertEquals(896f, cover.island(original, true).expandedWidth, 0f)
+        assertEquals(511f, original.expandedWidth)
+        assertEquals(632f, original.compactWidth)
+        assertEquals(-99f, original.offsetY)
+    }
+
+    @Test fun changingOnlyTheFontSizeInvalidatesGeometryAndHeight() {
+        val original = OverlayViewport(1080, 2100, 3f)
+        val enlarged = original.copy(fontScale = 2f)
+        val settings = IslandSettings.adaptive()
+        assertNotEquals(original, enlarged)
+        assertTrue(enlarged.island(settings, true).expandedHeight > original.island(settings, true).expandedHeight)
+        val compactOnly = settings.copy(autoSizeExpanded = false)
+        assertEquals(312f, enlarged.island(compactOnly, false).compactWidth, 0f)
+        assertEquals(800f, enlarged.island(compactOnly, true).expandedWidth, 0f)
+    }
+
     @Test fun phoneDefaultsKeepTheirOriginalGeometry() {
         val phone = OverlayViewport(1080, 2400, 3f)
         assertEquals(IslandSettings(), phone.island(IslandSettings(), true))
@@ -39,6 +101,12 @@ class OverlayViewportTest {
 
     @Test fun zeroOrInvalidDimensionsNeverProduceAnOffscreenWindow() {
         val size = OverlayViewport(320, 400, 2f)
+        for (material in listOf(false, true)) {
+            val source = IslandSettings.adaptive().copy(useMaterialStyle = material, fontSize = Float.NaN)
+            val fitted = size.island(source, true)
+            assertTrue(fitted.expandedWidth in 1f..320f && fitted.expandedHeight in 1f..400f)
+            assertTrue(fitted.offsetX.isFinite() && fitted.offsetY.isFinite())
+        }
         val island = size.island(IslandSettings(expandedWidth = 0f, expandedHeight = 900f,
             offsetX = Float.NaN, offsetY = Float.POSITIVE_INFINITY), true)
         assertEquals(320f, island.expandedWidth, 0f)

@@ -45,4 +45,6 @@
     <string name="overlay_sample">Vista previa en vivo</string>
     <string name="overlay_center_on_tablet">Centrar en tabletas</string>
     <string name="overlay_preview_failed">No se pudo mostrar la vista previa. Comprueba si LibrePods puede mostrarse sobre otras aplicaciones.</string>
+    <string name="island_auto_size">Tamaño automático</string>
+    <string name="island_auto_size_description">Ajusta esta vista a la pantalla y al tamaño del texto. Desactiva la opción para recuperar el ancho y el alto manuales.</string>
 </resources>

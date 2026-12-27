@@ -45,4 +45,6 @@
     <string name="overlay_sample">Aperçu en direct</string>
     <string name="overlay_center_on_tablet">Centrer sur les tablettes</string>
     <string name="overlay_preview_failed">Aperçu indisponible. Vérifiez que LibrePods peut se superposer aux autres applications.</string>
+    <string name="island_auto_size">Taille automatique</string>
+    <string name="island_auto_size_description">Adapte cette vue à l’écran et à la taille du texte. Désactivez cette option pour retrouver la largeur et la hauteur choisies.</string>
 </resources>

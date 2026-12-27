@@ -45,4 +45,6 @@
     <string name="overlay_sample">ライブプレビュー</string>
     <string name="overlay_center_on_tablet">タブレットでは中央に表示</string>
     <string name="overlay_preview_failed">プレビューを表示できません。LibrePods に他のアプリの上に表示する権限があるか確認してください。</string>
+    <string name="island_auto_size">サイズを自動調整</string>
+    <string name="island_auto_size_description">画面と文字の大きさに合わせます。オフにすると、手動で設定した幅と高さに戻ります。</string>
 </resources>

@@ -33,6 +33,10 @@ class OverlayEditsTest {
             edits.withExpandedGeometry(IslandSettings()))
         assertEquals(compact.copy(expandedHeight = 323f, expandedWidth = 350f),
             edits.withCompactGeometry(IslandSettings()))
+        assertEquals(compact.copy(autoSizeExpanded = true, compactHeight = 79f, compactWidth = 214f),
+            edits.withExpandedGeometry(IslandSettings.adaptive()))
+        assertEquals(compact.copy(autoSizeCompact = true, expandedHeight = 323f, expandedWidth = 350f),
+            edits.withCompactGeometry(IslandSettings.adaptive()))
     }
 
     @Test fun editingTheCardDoesNotRollBackAnIncomingChangeInTheOtherPage() {

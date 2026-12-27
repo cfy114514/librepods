@@ -74,11 +74,11 @@ private fun RowScope.DeviceTitle(name: String, status: String, size: Float = 16f
 @Composable
 internal fun RowScope.MaterialIslandSummary(
     name: String, status: String, iconName: String?, expanded: Boolean, titleSize: Float,
-    level: Int, batteryStyle: OverlayBatteryStyle
+    level: Int, batteryStyle: OverlayBatteryStyle, showBadge: Boolean
 ) {
     val colors = MaterialTheme.colorScheme
     if (expanded) {
-        DeviceBadge(iconName, Modifier.heightIn(max = 44.dp).fillMaxHeight().aspectRatio(1f))
+        if (showBadge) DeviceBadge(iconName, Modifier.heightIn(max = 44.dp).fillMaxHeight().aspectRatio(1f))
         DeviceTitle(name, status, titleSize)
     } else {
         val icons = LocalIcons.current

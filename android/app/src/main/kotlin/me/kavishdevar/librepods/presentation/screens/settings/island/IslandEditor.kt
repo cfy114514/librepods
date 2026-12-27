@@ -81,7 +81,9 @@ internal fun IslandEditor(
                 IslandContent(
                     name = name, model = model, batteryLevel = 72,
                     type = IslandType.CONNECTED, reversed = false, otherDeviceName = null,
-                    islandSettings = fitted, islandState = state, sample = true, maxHeightPx = viewport.height,
+                    islandSettings = fitted, islandState = state, sample = true,
+                    maxHeightPx = viewport.islandHeightLimit(fitted.autoSize(expanded)),
+                    cutoutTopPx = viewport.cutoutTop,
                     showOffListeningMode = true, noiseControlModeValue = 3,
                     onNoiseControlModeChanged = {}, onAdaptiveStrengthChanged = {}
                 )
@@ -102,7 +104,7 @@ internal fun IslandEditor(
         },
         resetLabel = if (page == IslandPage.Main) R.string.reset_island_settings else R.string.reset,
         reset = {
-            edit.change(page.merge(edit.value, IslandSettings()))
+            edit.change(page.merge(edit.value, IslandSettings.adaptive()))
             edit.flush()
         }
     ) {

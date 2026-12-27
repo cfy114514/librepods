@@ -1,6 +1,9 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.app.Application
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.platform.ComposeView
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -82,6 +85,15 @@ class IslandInteractionTest : ComposeScreenTest() {
         }
         assertTrue("green ring height was $rows px", rows >= 14 * 4)
         snapshot("island-compact-xxxhdpi")
+    }
+
+    @Test fun labelsCenterInsideTheAvailableRowWhenThereIsNoDisplayCutout() {
+        settings = IslandSettings()
+        show()
+        val top = compose.onNodeWithText("Connected", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        val bottom = compose.onNodeWithText("Studio", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.bottom
+        val middle = compose.onRoot().fetchSemanticsNode().boundsInRoot.center.y
+        assertEquals(middle, (top + bottom) / 2f, 4f)
     }
 
     @Test fun commonModelNameFitsTheDefaultLegacyWindow() {
@@ -167,6 +179,30 @@ class IslandInteractionTest : ComposeScreenTest() {
 
     private fun pass(ms: Long) {
         shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
+    }
+
+    @Test fun changingSizingUpdatesAnAlreadyVisibleWindowWithoutReplacingIt() {
+        settings = IslandSettings(expandedWidth = 729f, expandedHeight = 310f)
+        val window = attached(keepOpen = true)
+        try {
+            fun attachedView() = WindowInspector.getGlobalWindowViews().filterIsInstance<ComposeView>().single()
+            val view = attachedView()
+            val context = view.context
+            val viewport = context.overlayViewport()
+            val automatic = settings.copy(autoSizeExpanded = true)
+            val expected = viewport.island(automatic, true)
+            assertEquals(729, (view.layoutParams as WindowManager.LayoutParams).width)
+            window.updateSettings(AppSettingsEntity(islandSettings = automatic))
+            advanceUiBy(900)
+            assertTrue(view === attachedView())
+            assertEquals(expected.expandedWidth.toInt(), (view.layoutParams as WindowManager.LayoutParams).width)
+            window.updateSettings(AppSettingsEntity(islandSettings = settings))
+            advanceUiBy(900)
+            assertEquals(729, (attachedView().layoutParams as WindowManager.LayoutParams).width)
+        } finally {
+            window.close()
+            advanceUiBy(420)
+        }
     }
 
     @Test fun heldFingerSuspendsTheRealTimeoutUntilRelease() {

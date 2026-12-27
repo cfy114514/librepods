@@ -85,7 +85,7 @@ data class AppSettingsEntity(
     val accessibilitySettings: AccessibilitySettings = AccessibilitySettings(),
 
     @ColumnInfo(defaultValue = "X'BFFF'")
-    val islandSettings: IslandSettings = IslandSettings(),
+    val islandSettings: IslandSettings = IslandSettings.adaptive(),
 
     @ColumnInfo(defaultValue = "X'BFFF'")
     val proximityCardSettings: ProximityCardSettings = ProximityCardSettings()

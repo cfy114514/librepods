@@ -45,4 +45,6 @@
     <string name="overlay_sample">Xem trước trực tiếp</string>
     <string name="overlay_center_on_tablet">Căn giữa trên máy tính bảng</string>
     <string name="overlay_preview_failed">Không thể hiển thị bản xem trước. Hãy kiểm tra xem LibrePods có thể hiển thị trên các ứng dụng khác không.</string>
+    <string name="island_auto_size">Tự động điều chỉnh kích thước</string>
+    <string name="island_auto_size_description">Điều chỉnh theo màn hình và cỡ chữ. Tắt để khôi phục chiều rộng và chiều cao bạn đã đặt.</string>
 </resources>

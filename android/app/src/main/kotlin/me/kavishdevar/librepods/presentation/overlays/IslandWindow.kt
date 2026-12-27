@@ -157,7 +157,8 @@ class IslandWindow(
         this.appSettings = appSettings
         this.currentAppSettings = appSettings
         if (before.keepCompactVisible != after.keepCompactVisible) scheduleTimeout()
-        if (before.expandedWidth != after.expandedWidth || before.expandedHeight != after.expandedHeight ||
+        if (before.autoSizeExpanded != after.autoSizeExpanded || before.autoSizeCompact != after.autoSizeCompact ||
+            before.expandedWidth != after.expandedWidth || before.expandedHeight != after.expandedHeight ||
             before.compactWidth != after.compactWidth || before.compactHeight != after.compactHeight ||
             before.offsetX != after.offsetX || before.offsetY != after.offsetY || before.fontSize != after.fontSize ||
             before.useMaterialStyle != after.useMaterialStyle || before.compactBatteryStyle != after.compactBatteryStyle ||
@@ -309,7 +310,7 @@ class IslandWindow(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         }
         return WindowManager.LayoutParams(
-            if (state == IslandState.EXPANDED) fitted.expandedWidth.toInt()
+            if (state == IslandState.EXPANDED) fitted.expandedWidth.roundToInt().coerceAtLeast(1)
             else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             windowType,
@@ -376,7 +377,10 @@ class IslandWindow(
                                 currentAppSettings.islandSettings, islandState == IslandState.EXPANDED,
                                 LocalDensity.current.islandMinimum(currentAppSettings.islandSettings, supportsListening)
                             ),
-                            maxHeightPx = viewport.height,
+                            maxHeightPx = viewport.islandHeightLimit(
+                                currentAppSettings.islandSettings.autoSize(islandState == IslandState.EXPANDED)
+                            ),
+                            cutoutTopPx = viewport.cutoutTop,
                             islandState = islandState,
 
                             openApp = { if (current() && islandState != IslandState.CLOSE) openApp() },

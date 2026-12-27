@@ -45,4 +45,6 @@
     <string name="overlay_sample">Live-Vorschau</string>
     <string name="overlay_center_on_tablet">Auf Tablets zentrieren</string>
     <string name="overlay_preview_failed">Vorschau nicht verfügbar. Prüfe, ob LibrePods über anderen Apps eingeblendet werden darf.</string>
+    <string name="island_auto_size">Automatische Größe</string>
+    <string name="island_auto_size_description">Passt diese Ansicht an Bildschirm und Schriftgröße an. Beim Ausschalten gelten wieder deine manuell gewählte Breite und Höhe.</string>
 </resources>

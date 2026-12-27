@@ -2,4 +2,6 @@
     <string name="overlay_sample">Предпросмотр в реальном времени</string>
     <string name="overlay_center_on_tablet">По центру на планшетах</string>
     <string name="overlay_preview_failed">Не удалось показать предпросмотр. Проверьте, разрешено ли LibrePods отображаться поверх других приложений.</string>
+    <string name="island_auto_size">Автоматический размер</string>
+    <string name="island_auto_size_description">Учитывает размер экрана и текста. Отключите, чтобы вернуть заданные вручную ширину и высоту.</string>
 </resources>

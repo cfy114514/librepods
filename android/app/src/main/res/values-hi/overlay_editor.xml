@@ -2,4 +2,6 @@
     <string name="overlay_sample">लाइव प्रीव्यू</string>
     <string name="overlay_center_on_tablet">टैबलेट पर बीच में रखें</string>
     <string name="overlay_preview_failed">प्रीव्यू नहीं दिखा। जाँचें कि LibrePods को दूसरे ऐप के ऊपर दिखने की अनुमति है।</string>
+    <string name="island_auto_size">आकार अपने आप तय करें</string>
+    <string name="island_auto_size_description">स्क्रीन और टेक्स्ट के हिसाब से आकार तय करें। अपनी चुनी चौड़ाई और ऊँचाई वापस पाने के लिए इसे बंद करें।</string>
 </resources>

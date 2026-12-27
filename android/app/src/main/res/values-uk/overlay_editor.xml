@@ -45,4 +45,6 @@
     <string name="overlay_sample">Попередній перегляд</string>
     <string name="overlay_center_on_tablet">По центру на планшетах</string>
     <string name="overlay_preview_failed">Не вдалося показати попередній перегляд. Перевірте, чи може LibrePods відображатися поверх інших програм.</string>
+    <string name="island_auto_size">Автоматичний розмір</string>
+    <string name="island_auto_size_description">Враховує розмір екрана й тексту. Вимкніть, щоб повернути задані вручну ширину та висоту.</string>
 </resources>

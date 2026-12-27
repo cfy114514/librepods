@@ -11,6 +11,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
@@ -122,6 +125,26 @@ class IslandEditorTest : ComposeScreenTest() {
         row(R.string.both).performScrollTo().assertIsSelected()
         row(R.string.reset).performScrollTo().performClick()
         assertEquals(listOf(IslandSettings(useMaterialStyle = true)), writes)
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h690dp-hdpi")
+    fun automaticSizeSwitchRetainsManualDimensionsAndLeavesPositionEditable() {
+        val original = stored.copy(expandedWidth = 422f, expandedHeight = 165f,
+            autoSizeCompact = true, compactWidth = 111f, offsetX = 6f, offsetY = 22f)
+        stored = original
+        show(IslandPage.ExpandedGeometry, DesignSystem.Apple, 1.6f)
+        val automatic = row(R.string.island_auto_size)
+        sliders.assertCountEquals(4)
+        automatic.performScrollTo().assertIsOff().performClick()
+        automatic.assertIsOn()
+        sliders.assertCountEquals(2)
+        snapshot("island-auto-cover")
+        advanceUiBy(400)
+        assertEquals(original.copy(autoSizeExpanded = true), stored)
+        automatic.performScrollTo().performClick()
+        sliders.assertCountEquals(4)
+        advanceUiBy(400)
+        assertEquals(original, stored)
     }
 
     @Test fun compactPositionAndSizeAreEditedTogetherWithoutOverwritingExpandedSize() {
