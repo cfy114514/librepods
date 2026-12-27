@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -90,6 +92,12 @@ class AppleViewModel(
 
     val connection get() = device.connectionState
     val connectionNumber get() = device.connectionNumber
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val conversationVolumeWarning by lazy {
+        (device.context.applicationContext as? LibrePodsApplication)?.activeService?.flatMapLatest {
+            it?.conversationVolumeWarning(device) ?: flowOf(false)
+        } ?: flowOf(false)
+    }
     fun recordingLevels(take: Recording?) = device.state.recordingLevels(take)
     private val vendorSetting = XposedRemotePrefProvider.vendorSetting
     private fun canAccess(handle: ATTHandle) = vendorSetting.readCurrent() &&

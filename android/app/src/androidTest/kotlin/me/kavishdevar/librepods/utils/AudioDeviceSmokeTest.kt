@@ -95,6 +95,44 @@ class AudioDeviceSmokeTest {
             assertEquals(voice, manager.getStreamVolume(AudioManager.STREAM_VOICE_CALL))
             manager.adjustStemVolume(StemAction.VOLUME_DOWN)
             awaitLevel(low)
+            // Feed a simulated phrase to the packaged native planner while
+            // reading and adjusting the emulator's actual media stream.
+            val confirmations = mutableListOf<Boolean>()
+            val output = object : MediaOutput {
+                override fun routedTo(owner: AudioOwner) = owner == this@AudioDeviceSmokeTest.owner
+                override fun playing() = true
+                override fun pause() = error("Unexpected pause")
+                override fun play() = error("Unexpected resume")
+                override fun volume() = manager.getStreamVolume(music)
+                override fun maximum() = manager.getStreamMaxVolume(music)
+                override fun adjust(level: Int): Boolean {
+                    manager.setStreamVolume(music, level, 0)
+                    return true
+                }
+                override fun volumeReadback(owner: AudioOwner, confirmed: Boolean) {
+                    confirmations += confirmed
+                }
+            }
+            val playback = AccessoryPlayback(output, SystemClock::elapsedRealtime)
+            fun settle() {
+                repeat(24) {
+                    if (!playback.ramping) return
+                    playback.tick()
+                    SystemClock.sleep(40)
+                }
+                fail("Conversation volume did not settle")
+            }
+            playback.conversation(owner, 1, AppleSettings(
+                relativeConversationAwarenessVolumeEnabled = true,
+                conversationAwarenessVolume = 50f
+            ))
+            settle()
+            awaitLevel(low / 2)
+            playback.finish(owner)
+            settle()
+            awaitLevel(low)
+            assertTrue(confirmations.size >= 2)
+            assertTrue(confirmations.all { it })
             assertEquals(ring, manager.getStreamVolume(AudioManager.STREAM_RING))
             assertEquals(voice, manager.getStreamVolume(AudioManager.STREAM_VOICE_CALL))
         } finally {

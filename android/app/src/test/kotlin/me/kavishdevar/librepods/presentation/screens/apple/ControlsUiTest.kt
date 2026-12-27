@@ -130,6 +130,7 @@ class ControlsTestRunner(testClass: Class<*>) : RobolectricTestRunner(testClass)
             .doNotAcquireClass("me.kavishdevar.librepods.data.NativeBatteryIdentity")
             .doNotAcquireClass("me.kavishdevar.librepods.bluetooth.NativeAacp")
             .doNotAcquireClass("me.kavishdevar.librepods.utils.NativeCameraShortcut")
+            .doNotAcquireClass("me.kavishdevar.librepods.utils.NativeConversationVolume")
             .doNotAcquireClass("me.kavishdevar.librepods.utils.NativeSleepTimer")
             .build()
 }
@@ -942,9 +943,10 @@ class ControlsUiTest {
     private fun checkConversation(system: DesignSystem) {
         val settings = mutableStateOf(AppleSettings())
         val model = mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
+        val warning = mutableStateOf(false)
         render(system) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ConversationControls(settings.value, AirPodsSpecs.getSpec(model.value).hasSeparateEarbuds) {
+                ConversationControls(settings.value, AirPodsSpecs.getSpec(model.value).hasSeparateEarbuds, warning.value) {
                     settings.value = it(settings.value)
                 }
             }
@@ -958,11 +960,21 @@ class ControlsUiTest {
             assertFalse(loaded.conversationAwarenessPauseMusicEnabled)
         }
         snapshot("conversation-$system")
+        val hint = activity.getString(if (Build.VERSION.SDK_INT >= 37) R.string.conversation_volume_background
+            else R.string.conversation_volume_unconfirmed)
+        compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.runOnIdle { warning.value = true }
+        compose.onNodeWithText(hint).performScrollTo().assertIsDisplayed()
+        snapshot("conversation-unconfirmed-$system")
+        compose.runOnIdle { warning.value = false }
+        compose.onNodeWithText(hint).assertDoesNotExist()
+        compose.runOnIdle { warning.value = true }
         val label = activity.getString(R.string.conversation_initial, 43)
         compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.conversation_awareness_pause_music))
             .performScrollTo().performClick()
         compose.runOnIdle { assertTrue(settings.value.conversationAwarenessPauseMusicEnabled) }
+        compose.onNodeWithText(hint).assertDoesNotExist()
         compose.onNodeWithText(label).assertDoesNotExist()
         compose.onNodeWithText(both).performScrollTo().assertIsDisplayed()
         compose.runOnIdle { model.value = AirPodsModel.AIRPODS_MAX_2 }

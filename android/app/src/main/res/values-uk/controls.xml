@@ -158,4 +158,6 @@
     <string name="firmware_unrecognized">Навушники не повідомили розпізнаваної версії прошивки.</string>
     <string name="firmware_notes">Відомості про прошивку на сайті підтримки Apple</string>
     <string name="firmware_report">Дані від навушників</string>
+    <string name="conversation_volume_unconfirmed">Телефон не підтвердив зміну гучності. Увімкніть музику в цих навушниках і спробуйте заговорити ще раз.</string>
+    <string name="conversation_volume_background">Телефон не підтвердив зміну гучності. Після перезапуску чи оновлення відкрийте LibrePods, увімкніть музику та спробуйте заговорити ще раз.</string>
 </resources>

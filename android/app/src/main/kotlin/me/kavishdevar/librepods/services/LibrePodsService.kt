@@ -149,6 +149,14 @@ class LibrePodsService: Service() {
 
     private fun AppleDevice.audioOwner() = AudioOwner(macAddress, aacp.sessionId)
 
+    // A failed volume request is a local hint for this control session only.
+    internal fun conversationVolumeWarning(device: AppleDevice) = combine(
+        media.unconfirmedVolume, device.connectionState, device.connectionNumber
+    ) { warning, state, _ ->
+        warning != null && state == ConnectionState.CONNECTED &&
+            devices.value[device.macAddress] === device && warning == device.audioOwner()
+    }.distinctUntilChanged()
+
 
     private fun closeCard(device: AppleDevice) {
         val card = activeCard ?: return

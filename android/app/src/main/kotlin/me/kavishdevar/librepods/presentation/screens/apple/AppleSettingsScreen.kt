@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -131,6 +132,7 @@ fun AppleSettingsRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val session = viewModel.currentControlSession()
+    val volumeWarning by viewModel.conversationVolumeWarning.collectAsStateWithLifecycle(false)
 
     AppleSettingsScreen(
         uiState = uiState,
@@ -138,6 +140,7 @@ fun AppleSettingsRoute(
         applyScene = { id -> viewModel.controls.applyScene(id) { viewModel.billingManager.provider.isPremium.value } },
 
         controlSession = session,
+        volumeWarning = volumeWarning,
         setControlCommandInt = { id, value ->
             if (session != null) viewModel.controls.queueControl(id, byteArrayOf(value.toByte()), session)
         },
@@ -193,6 +196,7 @@ fun AppleSettingsScreen(
 
     setControlCommandInt: (ControlCommandIdentifier, Int) -> Unit,
     controlSession: Long? = controls?.sessionId,
+    volumeWarning: Boolean = false,
     setAdaptiveLevel: (Long, Int) -> Unit = { _, level ->
         setControlCommandInt(ControlCommandIdentifier.AUTO_ANC_STRENGTH, level)
     },
@@ -568,7 +572,7 @@ fun AppleSettingsScreen(
                 state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]?.firstOrNull() == 1.toByte()) {
                 item(key = "conversation_controls") {
                     Spacer(Modifier.height(16.dp))
-                    ConversationControls(settings, spec.hasSeparateEarbuds, updateSettings)
+                    ConversationControls(settings, spec.hasSeparateEarbuds, volumeWarning, updateSettings)
                 }
             }
 

@@ -152,4 +152,6 @@
     <string name="firmware_unrecognized">Tai nghe chưa cung cấp phiên bản vi chương trình có thể nhận dạng.</string>
     <string name="firmware_notes">Ghi chú về vi chương trình trên trang Hỗ trợ của Apple</string>
     <string name="firmware_report">Dữ liệu từ tai nghe</string>
+    <string name="conversation_volume_unconfirmed">Điện thoại chưa xác nhận thay đổi âm lượng. Hãy thử nói lại khi đang nghe nhạc bằng tai nghe này.</string>
+    <string name="conversation_volume_background">Điện thoại chưa xác nhận thay đổi âm lượng. Sau khi khởi động lại hoặc cập nhật, hãy mở LibrePods và thử nói lại khi đang nghe nhạc.</string>
 </resources>

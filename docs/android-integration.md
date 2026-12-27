@@ -67,6 +67,23 @@ A successful socket write means that the transport accepted the bytes. Device re
 
 Motion and heart rate reports can cross Bluetooth reads or share a read. The receiver uses the RTBuddy length field to separate these reports and preserves a following control message at the declared boundary. Each socket keeps at most one partial report with up to 16 KiB of payload. It rejects continuations after two seconds. A fresh control header at the start of a read takes precedence over a truncated report. Ordinary messages keep their original read boundary.
 
+## Checking Conversation Awareness
+
+Start a track through the headphones, enable Conversation Awareness and speak.
+If **Pause music** is on, the app pauses the track instead of changing volume.
+If you hear no change, check the current media output and any two-earbud
+requirement first. The headphones also need to report speech.
+
+LibrePods checks the media volume after each step. A slow Bluetooth update has up
+to 240 ms to appear. If the phone still reports the previous level, the app stops
+the adjustment and shows a hint under Conversation Awareness. The hint clears
+after a confirmed adjustment or a disconnect. It stays in memory for this
+connection and is excluded from diagnostic exports.
+
+[Android 17 can silently ignore background volume changes](https://developer.android.com/about/versions/17/changes/bg-audio),
+including after a service starts at boot. Open LibrePods and try again during
+playback. An unconfirmed change alone cannot identify the cause.
+
 ## Saving a recording
 
 Open **Settings → Saved recordings** to browse files without connecting your headphones. You can also use the list in **Recorder**. Tap a recording to open it in a player. Android grants that player read access to the selected file. Tap the save button on the right to write a WAV copy to a location you choose. LibrePods processes audio on the phone. Choosing a cloud folder gives the storage provider the copy.

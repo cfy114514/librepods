@@ -154,4 +154,6 @@
     <string name="firmware_unrecognized">Kulaklık tanınabilir bir aygıt yazılımı sürümü bildirmedi.</string>
     <string name="firmware_notes">Apple Destek’te aygıt yazılımı notları</string>
     <string name="firmware_report">Kulaklığın bildirdiği değerler</string>
+    <string name="conversation_volume_unconfirmed">Telefon ses düzeyi değişikliğini doğrulamadı. Bu kulaklıkla müzik dinlerken tekrar konuşmayı deneyin.</string>
+    <string name="conversation_volume_background">Telefon ses düzeyi değişikliğini doğrulamadı. Yeniden başlatma veya güncelleme sonrasında LibrePods’u açın ve müzik dinlerken tekrar konuşmayı deneyin.</string>
 </resources>

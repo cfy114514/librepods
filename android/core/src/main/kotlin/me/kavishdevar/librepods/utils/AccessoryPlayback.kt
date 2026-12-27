@@ -242,7 +242,7 @@ private value class VolumeRampPlan(private val packed: Long) {
     val target: Int get() = (packed ushr 32).toInt() and Int.MAX_VALUE
 }
 
-private object NativeConversationVolume {
+internal object NativeConversationVolume {
     init { System.loadLibrary("librepods_core") }
     external fun lower(current: Int, maximum: Int, previousBase: Int, percent: Int,
         relative: Boolean, restoring: Boolean): Long

@@ -16,7 +16,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -26,12 +26,23 @@ import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowAudioManager
 import org.robolectric.util.ReflectionHelpers
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ControlsTestRunner::class)
 @Config(sdk = [33, 37], application = Application::class)
 class MediaControllerTest {
     @Implements(AudioManager::class)
     class RecordingAudio : ShadowAudioManager() {
         val requests = mutableListOf<Triple<Int, Int, Int>>()
+        val writes = mutableListOf<Int>()
+        var ignoreChanges = false
+
+        @Implementation
+        override fun setStreamVolume(stream: Int, index: Int, flags: Int) {
+            if (stream == AudioManager.STREAM_MUSIC) {
+                writes += index
+                if (ignoreChanges) return
+            }
+            super.setStreamVolume(stream, index, flags)
+        }
 
         @Implementation
         override fun adjustStreamVolume(stream: Int, direction: Int, flags: Int) {
@@ -67,6 +78,38 @@ class MediaControllerTest {
     private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350))
 
     @After fun close() = controller.close()
+
+    @Test
+    @Config(shadows = [RecordingAudio::class])
+    fun ignoredVolumeChangesProduceOnlyASessionWarningAndAConfirmedStepClearsIt() {
+        val output = shadow as RecordingAudio
+        val settings = AppleSettings(conversationAwarenessVolume = 50f)
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 10, 0)
+        output.writes.clear()
+        output.ignoreChanges = true
+        controller.conversation(owner, 1, settings)
+        settle()
+        assertEquals(listOf(9), output.writes)
+        assertEquals(10, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertEquals(owner, controller.unconfirmedVolume.value)
+        controller.conversation(owner, 3, settings)
+        controller.release(MacAddress("01:02:03:04:05:07"))
+        assertEquals(owner, controller.unconfirmedVolume.value)
+        output.ignoreChanges = false
+        controller.conversation(owner, 1, settings)
+        settle()
+        assertNull(controller.unconfirmedVolume.value)
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        output.ignoreChanges = true
+        controller.conversation(owner, 3, settings)
+        settle()
+        assertEquals(owner, controller.unconfirmedVolume.value)
+        controller.release(owner.address)
+        assertNull(controller.unconfirmedVolume.value)
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
 
     @Test fun restartingDuringPlaybackDoesNotCountAsANewTrack() {
         route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)

@@ -64,9 +64,11 @@ The tests check the installed language menu, shortcut registration and widget
 layouts in an Android widget host. They copy a temporary synthetic recording
 through an Android pipe in all three export modes. They also exercise the packaged Rust library
 in the app process and check that a disconnected session cannot adjust audio. The explicit
-`allowEmulatorVolume` argument also tests a real media step in each direction
-on a supported emulator. That test checks the ringtone and voice-call streams
-and restores the initial music volume. Omit the argument to skip volume changes.
+`allowEmulatorVolume` argument also tests a real media step in each direction,
+then uses a simulated conversation to lower and restore the emulator's media
+volume. The test checks volume readback, verifies that the ringtone and voice-call
+streams are unchanged and restores the initial music volume. Omit the argument
+to skip volume changes.
 
 To check a [cold start and the privacy page](../docs/android-startup.md) on an
 installed FOSS release, run the separate `startup-test` helper on a disposable emulator.

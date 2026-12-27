@@ -156,4 +156,6 @@
     <string name="firmware_unrecognized">Os fones de ouvido não informaram uma versão de firmware reconhecível.</string>
     <string name="firmware_notes">Notas de firmware no Suporte da Apple</string>
     <string name="firmware_report">Dados dos fones de ouvido</string>
+    <string name="conversation_volume_unconfirmed">O telefone não confirmou a mudança de volume. Tente falar novamente enquanto ouve música nestes fones de ouvido.</string>
+    <string name="conversation_volume_background">O telefone não confirmou a mudança de volume. Após uma reinicialização ou atualização, abra o LibrePods e tente falar novamente enquanto ouve música.</string>
 </resources>

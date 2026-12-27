@@ -188,4 +188,6 @@
     <string name="firmware_unrecognized">耳機尚未回報可辨識的韌體版本。</string>
     <string name="firmware_notes">在 Apple 支援查看韌體說明</string>
     <string name="firmware_report">耳機回報的原始值</string>
+    <string name="conversation_volume_unconfirmed">無法確認手機音量是否已調整。請用這副耳機播放音樂，再試著說話。</string>
+    <string name="conversation_volume_background">無法確認手機音量是否已調整。重新啟動或更新後，請先開啟 LibrePods，再播放音樂並試著說話。</string>
 </resources>

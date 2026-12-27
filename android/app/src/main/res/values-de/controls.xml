@@ -154,4 +154,6 @@
     <string name="firmware_unrecognized">Die Kopfhörer haben keine erkennbare Firmwareversion gemeldet.</string>
     <string name="firmware_notes">Firmware beim Apple Support</string>
     <string name="firmware_report">Meldung der Kopfhörer</string>
+    <string name="conversation_volume_unconfirmed">Das Smartphone hat die Lautstärkeänderung nicht bestätigt. Sprich noch einmal, während Musik über diese Kopfhörer läuft.</string>
+    <string name="conversation_volume_background">Das Smartphone hat die Lautstärkeänderung nicht bestätigt. Öffne LibrePods nach einem Neustart oder Update und sprich erneut, während Musik läuft.</string>
 </resources>

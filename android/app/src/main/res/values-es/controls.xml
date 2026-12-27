@@ -156,4 +156,6 @@
     <string name="firmware_unrecognized">Los auriculares no han enviado una versión de firmware reconocible.</string>
     <string name="firmware_notes">Notas del firmware en el soporte de Apple</string>
     <string name="firmware_report">Datos de los auriculares</string>
+    <string name="conversation_volume_unconfirmed">El teléfono no confirmó el cambio de volumen. Vuelve a hablar mientras escuchas música con estos auriculares.</string>
+    <string name="conversation_volume_background">El teléfono no confirmó el cambio de volumen. Tras un reinicio o una actualización, abre LibrePods y vuelve a hablar mientras escuchas música.</string>
 </resources>

@@ -31,6 +31,8 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -46,6 +48,8 @@ internal class MediaController(
 ) : MediaOutput {
     private val handler = Handler(Looper.getMainLooper())
     private val playback = AccessoryPlayback(this, SystemClock::elapsedRealtime)
+    private val unconfirmed = MutableStateFlow<AudioOwner?>(null)
+    val unconfirmedVolume = unconfirmed.asStateFlow()
     private val calls = PhoneCallWindow()
     val callActive get() = calls.busy
     // Read by the Bluetooth dispatcher as well as the main looper.
@@ -113,7 +117,7 @@ internal class MediaController(
         handler.removeCallbacks(checkRoute)
         handler.removeCallbacks(onStart)
         handler.removeCallbacks(step)
-        playback.release()
+        release()
     }
 
     private fun normalMode() = !callActive.value && safely(false) { audio.mode == AudioManager.MODE_NORMAL }
@@ -135,7 +139,7 @@ internal class MediaController(
 
     fun close() {
         if (closed) return
-        playback.release()
+        release()
         closed = true
         if (started) safely(Unit) { audio.unregisterAudioPlaybackCallback(callback) }
         if (observingMode) safely(Unit) { audio.removeOnModeChangedListener(modeListener) }
@@ -182,6 +186,11 @@ internal class MediaController(
         true
     }
 
+    override fun volumeReadback(owner: AudioOwner, confirmed: Boolean) {
+        if (!confirmed) unconfirmed.value = owner
+        else if (unconfirmed.value == owner) unconfirmed.value = null
+    }
+
     private fun key(code: Int, ignoreFor: Long = 800L) = safely(false) {
         handler.removeCallbacks(onStart)
         ignoreUntil = maxOf(ignoreUntil, SystemClock.elapsedRealtime() + ignoreFor)
@@ -193,7 +202,7 @@ internal class MediaController(
      * live media still routed to this pair, and never acquire a matching play request. */
     fun handoff(owner: AudioOwner, receivedAt: Long, current: () -> Boolean): Boolean {
         if (closed || !isCurrent(owner)) return false
-        playback.release(owner.address)
+        release(owner.address)
         if (!active || !playing() || !normalMode() ||
             !safely(false) { hasMedia(audio.activePlaybackConfigurations) } ||
             !routedTo(owner) || calls.blocks(receivedAt) || !current() ||
@@ -283,7 +292,10 @@ internal class MediaController(
         if (playback.awaitingRoute == owner && !handler.hasCallbacks(checkRoute)) handler.postDelayed(checkRoute, 350)
     }
     fun routeReady(owner: AudioOwner) = playback.routeReady(owner)
-    fun release(address: MacAddress? = null) = playback.release(address)
+    fun release(address: MacAddress? = null) {
+        if (address == null || unconfirmed.value?.address == address) unconfirmed.value = null
+        playback.release(address)
+    }
 }
 
 internal fun AudioManager.adjustStemVolume(action: StemAction) {

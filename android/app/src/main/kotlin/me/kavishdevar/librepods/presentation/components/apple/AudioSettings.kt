@@ -20,6 +20,7 @@
 
 package me.kavishdevar.librepods.presentation.components.apple
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -101,13 +102,18 @@ fun AudioSettings(
 internal fun ConversationControls(
     settings: AppleSettings,
     hasSeparateEarbuds: Boolean,
+    volumeWarning: Boolean = false,
     update: ((AppleSettings) -> AppleSettings) -> Unit
 ) {
     val pause = settings.conversationAwarenessPauseMusicEnabled
     val normal = settings.conversationAwarenessVolume.toInt().coerceIn(0, 100)
     val reduced = settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StyledList(title = stringResource(R.string.conversation_awareness)) {
+        val warning = if (!pause && volumeWarning) stringResource(
+            if (Build.VERSION.SDK_INT >= 37) R.string.conversation_volume_background
+            else R.string.conversation_volume_unconfirmed
+        ) else null
+        StyledList(title = stringResource(R.string.conversation_awareness), description = warning) {
             if (hasSeparateEarbuds) {
                 styledToggle(
                     label = stringResource(R.string.conversation_only_both),
