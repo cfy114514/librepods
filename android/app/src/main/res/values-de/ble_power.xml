@@ -1,6 +1,6 @@
 <resources>
-    <string name="ble_pause_display_off">Scan bei ausgeschaltetem Display pausieren</string>
-    <string name="ble_pause_display_off_help">Verbundene Ohrhörer bleiben aktiv. Die Erkennung in der Nähe und der automatische Wechsel bei Anrufen oder Medien warten, bis das Display wieder an ist.</string>
+    <string name="ble_pause_display_off">Scan pausieren, wenn das Display aus ist</string>
+    <string name="ble_pause_display_off_help">Verbundene Ohrhörer bleiben aktiv. Suche und automatischer Wechsel bei Anrufen oder Medien pausieren, bis das Display angeht.</string>
     <string name="ble_immediate_reports">Ergebnisse sofort melden</string>
     <string name="ble_immediate_reports_help">Bei aktivem Display werden Ergebnisse einzeln gemeldet. Geräte in der Nähe können häufigere Updates auslösen.</string>
     <string name="ble_restore_defaults">BLE-Einstellungen zurücksetzen</string>

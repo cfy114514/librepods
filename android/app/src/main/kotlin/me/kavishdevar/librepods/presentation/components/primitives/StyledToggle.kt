@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
@@ -202,7 +203,8 @@ private fun StyledToggleContent(
 ) {
     val currentChecked by rememberUpdatedState(checked)
     // Keep the switch next to its title and let long explanations flow below both.
-    val wideDetails = description != null && LocalDensity.current.fontScale > 1.3f
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    val wideDetails = description != null && largeText
     val detailsStyle = MaterialTheme.typography.bodySmall.let {
         if (wideDetails) it.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph) else it
     }
@@ -210,6 +212,13 @@ private fun StyledToggleContent(
     val design = LocalDesign.current
 
     val m3eEnabled = design.system == DesignSystem.Material
+    // The expanded Material face leaves little room next to the switch.
+    // Keep the same size at normal width and reserve hyphenation for details.
+    val labelStyle = when {
+        !m3eEnabled -> MaterialTheme.typography.bodyMedium
+        largeText -> MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+        else -> MaterialTheme.typography.bodyMediumEmphasized
+    }.copy(lineBreak = LineBreak.Heading)
 
     if (m3eEnabled) {
         val haptics = LocalHapticFeedback.current
@@ -285,7 +294,7 @@ private fun StyledToggleContent(
                     ToggleHeading(wideDetails, switch) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodyMediumEmphasized.copy(lineBreak = LineBreak.Heading),
+                            style = labelStyle,
                             modifier = Modifier
                                 .padding(
                                     top = if (header) 8.dp else 4.dp,
@@ -349,7 +358,7 @@ private fun StyledToggleContent(
                     ToggleHeading(wideDetails, switch) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+                            style = labelStyle,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                     }

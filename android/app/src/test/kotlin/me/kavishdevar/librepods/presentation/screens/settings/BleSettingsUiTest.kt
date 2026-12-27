@@ -16,7 +16,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager.Options
 import me.kavishdevar.librepods.data.app.DesignSystem
@@ -142,6 +144,32 @@ class BleSettingsUiTest : ComposeScreenTest() {
         assertEquals(listOf(Options(1, 750, true)), writes)
     }
 
+    private fun checkNarrowLabel() {
+        val text = host.get().getString(R.string.ble_pause_display_off)
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        for (line in 0 until layout.lineCount) {
+            val end = layout.getLineEnd(line, visibleEnd = true)
+            assertFalse(layout.isLineEllipsized(line))
+            if (end in 1 until text.length) {
+                assertFalse("Word split at ${text.take(end)}|${text.drop(end)}",
+                    text[end - 1].isLetter() && text[end].isLetter())
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "de-w300dp-h560dp-xhdpi", fontScale = 2f)
+    fun applePauseLabelKeepsWholeWordsAndAnAccessibleSwitch() {
+        show(DesignSystem.Apple)
+        pause.performScrollTo().assertIsDisplayed()
+        snapshot("ble-large-apple")
+        checkNarrowLabel()
+        pause.performClick().assertIsOn()
+        assertEquals(1, writes.size)
+    }
+
     @Test @Config(qualifiers = "de-w300dp-h560dp-xhdpi", fontScale = 2f)
     fun narrowLargeTextKeepsBothExplanationsAndAllSettingsReachable() {
         stored = Options(0, 0, false)
@@ -149,6 +177,7 @@ class BleSettingsUiTest : ComposeScreenTest() {
         pause.performScrollTo().assertIsDisplayed()
         row(R.string.ble_pause_display_off_help).assertIsDisplayed()
         snapshot("ble-large-before")
+        checkNarrowLabel()
         immediate.performScrollTo().performClick().assertIsOff()
         assertEquals(250L, stored.reportDelay)
         for (id in listOf(R.string.low_power, R.string.balanced, R.string.low_latency)) {
