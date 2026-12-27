@@ -105,18 +105,20 @@ class BatteryWidget : DeviceWidget() {
         }
 
         private fun refresh(app: Context) {
-            val active = (app as? LibrePodsApplication)?.activeService?.value
-            if (active != null) active.updateWidgets() else showOffline(app)
+            if (app !is LibrePodsApplication) return showOffline(app)
+            app.activeService.value?.updateWidgets() ?: app.widgetPublisher.redrawOffline()
         }
 
         /** A launcher can retain RemoteViews long after the service has stopped. */
         internal fun showOffline(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidget::class.java))
-            if (ids.isNotEmpty()) manager.updateAppWidget(ids, batteryViews(context, emptyList(), null))
-            val controls = manager.getAppWidgetIds(ComponentName(context, NoiseControlWidget::class.java))
-            if (controls.isNotEmpty()) {
-                manager.updateAppWidget(controls, NoiseControlWidget.offline(context))
+            try {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidget::class.java))
+                if (ids.isNotEmpty()) manager.updateAppWidget(ids, batteryViews(context, emptyList(), null))
+                val controls = manager.getAppWidgetIds(ComponentName(context, NoiseControlWidget::class.java))
+                if (controls.isNotEmpty()) manager.updateAppWidget(controls, NoiseControlWidget.offline(context))
+            } catch (e: RuntimeException) {
+                Log.w("DeviceWidget", "Could not reset launcher widgets", e)
             }
         }
 

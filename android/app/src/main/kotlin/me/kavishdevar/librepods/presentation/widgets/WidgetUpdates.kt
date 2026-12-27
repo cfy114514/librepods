@@ -1,9 +1,34 @@
 package me.kavishdevar.librepods.presentation.widgets
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.kavishdevar.librepods.data.DisplayBattery
 import me.kavishdevar.librepods.data.ListeningTarget
 import java.util.concurrent.atomic.AtomicBoolean
+
+/** A service may stop mid-render. Publish the offline frame after that write,
+ * unless a replacement service already owns the launcher. */
+internal class WidgetPublisher<T : Any>(
+    private val service: StateFlow<T?>,
+    private val appScope: CoroutineScope,
+    private val showOffline: () -> Unit
+) {
+    private val writer = Mutex()
+
+    suspend fun publish(owner: T?, render: suspend () -> Unit) {
+        writer.withLock {
+            if (service.value === owner) render()
+        }
+    }
+
+    fun redrawOffline() {
+        appScope.launch { publish(null) { showOffline() } }
+    }
+}
 
 /** Keep only the values that affect the launcher. Never retain bitmaps, intents or a Context. */
 internal class WidgetUpdates {

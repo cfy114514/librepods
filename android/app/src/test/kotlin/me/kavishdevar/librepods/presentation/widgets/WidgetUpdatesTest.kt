@@ -1,6 +1,11 @@
 package me.kavishdevar.librepods.presentation.widgets
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.data.DisplayBattery
 import me.kavishdevar.librepods.data.ListeningTarget
@@ -88,6 +93,60 @@ class WidgetUpdatesTest {
             updates.listening(ids, { studio }) { _, _ -> retries++ }
         }
         assertEquals(2, retries)
+    }
+
+    @Test fun serviceStopReplacesAFrameAlreadyBeingPreparedAndRejectsQueuedWork() = runTest {
+        val owner = Any()
+        val active = MutableStateFlow<Any?>(owner)
+        val frames = mutableListOf<String>()
+        val output = WidgetPublisher(active, this) { frames += "offline" }
+        val prepared = CompletableDeferred<Unit>()
+        launch { output.publish(owner) { prepared.await(); frames += "started" } }
+        runCurrent()
+        active.value = null
+        output.redrawOffline()
+        launch { output.publish(owner) { frames += "stale" } }
+        runCurrent()
+        prepared.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("started", "offline"), frames)
+    }
+
+    @Test fun anOldShutdownCannotOverwriteANewServiceOrItsFirstWidget() = runTest {
+        val old = Any()
+        val replacement = Any()
+        val active = MutableStateFlow<Any?>(old)
+        val frames = mutableListOf<String>()
+        val output = WidgetPublisher(active, this) { frames += "offline" }
+        active.value = null
+        output.redrawOffline()
+        active.value = replacement
+        output.publish(replacement) { frames += "new" }
+        runCurrent()
+        output.publish(old) { frames += "retired" }
+        assertSame(replacement, active.value)
+        assertEquals(listOf("new"), frames)
+    }
+
+    @Test fun cancellingAPendingReadStillLetsTheApplicationClearTheLastFrame() = runTest {
+        val owner = Any()
+        val active = MutableStateFlow<Any?>(owner)
+        val frames = mutableListOf<String>()
+        val output = WidgetPublisher(active, this) { frames += "offline" }
+        val reading = launch {
+            output.publish(owner) {
+                frames += "reading"
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        runCurrent()
+        active.value = null
+        output.redrawOffline()
+        runCurrent()
+        assertEquals(listOf("reading"), frames)
+        reading.cancel()
+        runCurrent()
+        assertEquals(listOf("reading", "offline"), frames)
     }
 
     @Test fun restoreSurvivesConflationAndCanInvalidateAnInFlightFrame() = runBlocking {

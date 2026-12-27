@@ -523,14 +523,15 @@ class LibrePodsService: Service() {
 
     private fun startMonitoring() {
         started = true
-        (application as LibrePodsApplication).activeService.value = this
+        val app = application as LibrePodsApplication
+        app.activeService.value = this
         serviceCoroutineScope.launch {
-            runTimerTask { (application as LibrePodsApplication).sleepTimers.restore() }
+            runTimerTask { app.sleepTimers.restore() }
         }
         serviceCoroutineScope.launch {
             widgetRefresh.collect {
                 try {
-                    renderWidgets()
+                    app.widgetPublisher.publish(this@LibrePodsService) { renderWidgets() }
                 } catch (e: Exception) {
                     if (!isActive) throw e
                     Log.w(TAG, "Could not refresh widgets", e)
@@ -602,7 +603,8 @@ class LibrePodsService: Service() {
 
     override fun onDestroy() {
         LibrePodsAccessibilityService.cameraWindow.value = null
-        (application as LibrePodsApplication).activeService.compareAndSet(this, null)
+        val app = application as LibrePodsApplication
+        if (app.activeService.compareAndSet(this, null)) app.widgetPublisher.redrawOffline()
         observeCalls(false)
         widgetRefresh.close()
         if (started) {
