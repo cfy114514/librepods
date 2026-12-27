@@ -147,7 +147,7 @@ class AppleDevice(
     }
 
     fun adapterOff() {
-        aacp.disconnect()
+        aacp.adapterOff()
         _state.update { it.copy(lidReport = null, battery = emptySet(), componentState = emptySet()) }
     }
 

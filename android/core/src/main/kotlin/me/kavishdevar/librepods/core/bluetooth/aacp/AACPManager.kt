@@ -930,6 +930,13 @@ class AACPManager(
         return sendPacket(packet, owner)
     }
 
+    internal fun adapterOff() = synchronized(lifecycleLock) {
+        disconnect()
+        // The device remains listed when Android turns the radio back on. Do not let
+        // audio or control observations from the previous adapter session reappear.
+        health.invalidateBluetooth()
+    }
+
     internal fun disconnect(expected: Long? = null, expectedLink: Long? = null): Boolean = synchronized(lifecycleLock) {
         if (expectedLink != null && expectedLink != linkId) return false
         if (expected != null && (expected != sessionId || device.connectionState.value != ConnectionState.CONNECTED)) {
