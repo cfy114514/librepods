@@ -1,8 +1,12 @@
 package me.kavishdevar.librepods.presentation.activities
 
 import android.app.Application
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [33, 37], qualifiers = "w360dp-h700dp-notnight-hdpi")
+@Config(application = Application::class, sdk = [Config.OLDEST_SDK, 37], qualifiers = "w360dp-h700dp-notnight-hdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StartupTest : ComposeScreenTest() {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -71,6 +75,34 @@ class StartupTest : ComposeScreenTest() {
 
     private fun background() = compose.onRoot().captureToImage().toPixelMap()[4, 4].luminance()
 
+    @Test fun shortReadsSkipTheSpinnerAndLongReadsAlwaysGetAVisibleFallback() {
+        val progress = compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+        )
+        // Robolectric drains pre-draw retries through the deadline in waitForIdle.
+        // Check the initial decision as soon as the composition is applied.
+        var firstFrameHeld: Boolean? = null
+        renderRaw {
+            Main(repository, activeService)
+            SideEffect {
+                if (firstFrameHeld == null) {
+                    firstFrameHeld = host.get().window.decorView.viewTreeObserver.dispatchOnPreDraw()
+                }
+            }
+        }
+        assertEquals(true, firstFrameHeld)
+        progress.assertDoesNotExist()
+        val observer = host.get().window.decorView.viewTreeObserver
+        compose.runOnIdle { assertFalse(observer.dispatchOnPreDraw()) }
+        advanceUiBy(500L)
+        progress.assertIsDisplayed()
+        compose.runOnIdle { assertFalse(observer.dispatchOnPreDraw()) }
+        assertFalse(host.get().fullyDrawnReporter.isFullyDrawnReported)
+        disk.complete(AppSettingsEntity())
+        row(R.string.welcome_to_appname).assertIsDisplayed()
+        progress.assertDoesNotExist()
+    }
+
     @Test fun delayedReadReportsContentOnceLoadedAndSetupFollowsSavedNightModeWithoutObservingTheService() {
         renderRaw { Main(repository, activeService) }
         draw()
@@ -79,6 +111,7 @@ class StartupTest : ComposeScreenTest() {
         assertEquals(0, activeService.subscriptionCount.value)
         disk.complete(AppSettingsEntity(nightMode = NightTheme.Dark))
         row(R.string.welcome_to_appname).assertIsDisplayed()
+        compose.runOnIdle { assertFalse(host.get().window.decorView.viewTreeObserver.dispatchOnPreDraw()) }
         draw()
         assertTrue(host.get().fullyDrawnReporter.isFullyDrawnReported)
         assertTrue(background() < 0.12f)

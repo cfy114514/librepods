@@ -39,7 +39,7 @@ internal fun SemanticsNodeInteractionsProvider.scrollPolicyTo(text: String): Sem
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, sdk = [33, 37])
+@Config(application = Application::class, sdk = [Config.OLDEST_SDK, 37])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PrivacyPolicyTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "zh-rCN-w360dp-h690dp-hdpi")

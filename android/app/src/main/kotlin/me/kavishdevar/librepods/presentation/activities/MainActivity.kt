@@ -20,6 +20,8 @@ package me.kavishdevar.librepods.presentation.activities
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
@@ -31,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,9 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
@@ -81,9 +86,7 @@ internal fun Main(appDataRepository: AppDataRepository, activeService: StateFlow
     val status by appDataRepository.status.collectAsState()
     ReportDrawnWhen { status != LoadStatus.LOADING }
     if (status == LoadStatus.LOADING) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        LoadingSettings()
         return
     }
 
@@ -95,6 +98,33 @@ internal fun Main(appDataRepository: AppDataRepository, activeService: StateFlow
         } else {
             RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
         }
+    }
+}
+
+private const val STARTUP_SPLASH_MILLIS = 300L
+
+@Composable
+private fun LoadingSettings() {
+    val view = LocalView.current
+    var showProgress by remember(view) { mutableStateOf(view.isLaidOut) }
+    if (showProgress) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    // Keep the platform splash for a short Room read. Avoid measuring a throwaway
+    // animated frame and receiving input focus just as the first real page starts.
+    DisposableEffect(view) {
+        val deadline = SystemClock.uptimeMillis() + STARTUP_SPLASH_MILLIS
+        val gate = ViewTreeObserver.OnPreDrawListener { SystemClock.uptimeMillis() >= deadline }
+        view.viewTreeObserver.addOnPreDrawListener(gate)
+        onDispose { view.viewTreeObserver.removeOnPreDrawListener(gate) }
+    }
+    LaunchedEffect(view) {
+        delay(STARTUP_SPLASH_MILLIS)
+        showProgress = true
     }
 }
 
