@@ -30,6 +30,9 @@ sealed interface Screen: NavKey {
     data object Troubleshooting : Screen
 
     @Serializable
+    data object SavedRecordings : Screen
+
+    @Serializable
     data class LiveListen(val initialDevice: MacAddress? = null) : Screen
 
     @Serializable

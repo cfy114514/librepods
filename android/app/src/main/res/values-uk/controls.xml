@@ -130,4 +130,22 @@
     <string name="att_verified">Навушники підтвердили збережені налаштування.</string>
     <string name="att_band_number">Смуга %1$d</string>
     <string name="att_both_description">Ці зміни застосовуються до обох вух.</string>
+    <string name="recorder_copy_action">Зберегти копію запису від %1$s</string>
+    <string name="recorder_copy_title">Зберегти копію у WAV</string>
+    <string name="recorder_copy_original">Початковий звук</string>
+    <string name="recorder_copy_low_cut">Зменшити низький гул</string>
+    <string name="recorder_copy_denoise">Зменшити постійний фоновий шум</string>
+    <string name="recorder_copy_note">Звук обробляється на цьому пристрої. Початковий запис і звук дзвінків не зміняться.</string>
+    <string name="recorder_copy_denoise_hint">Також зменшує гул. Голоси можуть звучати інакше.</string>
+    <string name="recorder_copy_pick">Зберегти як…</string>
+    <string name="recorder_copy_busy">Збереження копії…</string>
+    <string name="recorder_copy_saved">Копію у WAV збережено</string>
+    <string name="recorder_copy_no_picker">Не вдалося відкрити вікно вибору файлу</string>
+    <string name="recorder_copy_failed">Не вдалося зберегти копію</string>
+    <string name="recorder_copy_cancelled">Збереження скасовано</string>
+    <string name="recorder_copy_partial">Початковий запис не змінено. У вибраному місці міг залишитися неповний файл.</string>
+    <string name="privacy_recording_copy">Під час відтворення вибраний програвач отримує доступ до файлу запису для читання. LibrePods обробляє копію на цьому пристрої. Якщо вибрати хмарне сховище, його постачальник отримає копію.</string>
+    <string name="recordings_saved">Збережені записи</string>
+    <string name="recordings_saved_hint">Слухайте й експортуйте WAV-файли, навіть якщо навушники не підключено.</string>
+    <string name="recordings_instruction">Торкніться запису, щоб прослухати його. Кнопка збереження створює копію.</string>
 </resources>

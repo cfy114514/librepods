@@ -62,6 +62,18 @@ The first-parent history shows two early commits and two PR merges. The first tw
 
 A successful socket write means that the transport accepted the bytes. Device reports and readback provide stronger evidence. This distinction matters for rename, mode changes, hearing settings and scenes.
 
+## Saving a recording
+
+Open **Settings → Saved recordings** to browse files without connecting your headphones. You can also use the list in **Recorder**. Tap a recording to open it in a player. Android grants that player read access to the selected file. Tap the save button on the right to write a WAV copy to a location you choose. LibrePods processes audio on the phone. Choosing a cloud folder gives the storage provider the copy.
+
+| Option | Effect on the copy |
+| --- | --- |
+| Original audio | The default for each new export. Copies every byte, including the WAV header. |
+| Reduce low rumble | Applies an 85 Hz high-pass filter to each channel. Available from 12 ms. |
+| Reduce steady background noise | Also reduces persistent sounds such as hiss. Available from 640 ms. Voices may sound different. Sudden noises and other speakers can remain audible. |
+
+Effects work on finalized PCM recordings from the app. They leave your original file, microphone and calls unchanged. Older or incomplete files can still open in a player. If a save fails or you cancel it, check the destination for a partial file. LibrePods does not delete documents from your storage provider.
+
 ## Battery readings from nearby devices
 
 The last known levels for a paired set of earbuds and its case can come from Bluetooth advertisements as well as a control connection. Each component keeps its own observation time. A delayed batch can fill a missing slot without replacing a newer reading. A change to 0% counts. For an unchanged level, advertisements refresh the stored time at most once every 30 seconds.

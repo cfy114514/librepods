@@ -126,4 +126,22 @@
     <string name="att_verified">保存した設定がヘッドフォンと一致しました。</string>
     <string name="att_band_number">バンド %1$d</string>
     <string name="att_both_description">ここでの変更は両耳に適用されます。</string>
+    <string name="recorder_copy_action">%1$s の録音のコピーを保存</string>
+    <string name="recorder_copy_title">WAV 形式でコピーを保存</string>
+    <string name="recorder_copy_original">元の音声</string>
+    <string name="recorder_copy_low_cut">低い振動音を軽減</string>
+    <string name="recorder_copy_denoise">持続する背景ノイズを軽減</string>
+    <string name="recorder_copy_note">音声はこのデバイスで処理されます。元の録音や通話には影響しません。</string>
+    <string name="recorder_copy_denoise_hint">低い振動音も軽減します。声の聞こえ方が変わることがあります。</string>
+    <string name="recorder_copy_pick">名前を付けて保存…</string>
+    <string name="recorder_copy_busy">コピーを保存中…</string>
+    <string name="recorder_copy_saved">WAV のコピーを保存しました</string>
+    <string name="recorder_copy_no_picker">ファイル選択画面を開けませんでした</string>
+    <string name="recorder_copy_failed">コピーを保存できませんでした</string>
+    <string name="recorder_copy_cancelled">保存をキャンセルしました</string>
+    <string name="recorder_copy_partial">元の録音はそのままです。保存先に不完全なファイルが残っている可能性があります。</string>
+    <string name="privacy_recording_copy">録音を再生すると、選択したプレーヤーがそのファイルを読み取れるようになります。LibrePods はこのデバイスでコピーを処理します。クラウドに保存すると、そのサービスにコピーが渡されます。</string>
+    <string name="recordings_saved">保存した録音</string>
+    <string name="recordings_saved_hint">ヘッドフォンを接続していなくても WAV ファイルを再生、書き出しできます。</string>
+    <string name="recordings_instruction">録音をタップして再生します。保存ボタンでコピーを作成できます。</string>
 </resources>

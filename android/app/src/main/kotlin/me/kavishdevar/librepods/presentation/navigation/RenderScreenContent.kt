@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
+import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -39,6 +41,7 @@ import me.kavishdevar.librepods.presentation.screens.apple.MicrophoneSettingsRou
 import me.kavishdevar.librepods.presentation.screens.apple.OverlaySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.ProxConnectSettingsRoute
 import me.kavishdevar.librepods.presentation.screens.apple.RecordingScreenRoute
+import me.kavishdevar.librepods.presentation.screens.apple.SavedRecordingsScreen
 import me.kavishdevar.librepods.presentation.screens.apple.RenameScreen
 import me.kavishdevar.librepods.presentation.screens.apple.SleepTimerRoute
 import me.kavishdevar.librepods.presentation.screens.apple.TransparencySettingsScreen
@@ -141,12 +144,18 @@ internal fun RenderScreenContent(
 
         Screen.Troubleshooting -> TroubleshootingRoute(navigateBack)
 
+        Screen.SavedRecordings -> {
+            val app = LocalContext.current.applicationContext as LibrePodsApplication
+            SavedRecordingsScreen(app.recordingRepository, navigateBack)
+        }
+
         Screen.AppSettings -> {
             AppSettingsScreen(
                 viewModel = settingsModel(appDataRepository),
                 navigateBack = navigateBack,
                 navigateToPurchase = ::navigateToPurchase,
                 navigateToTroubleshooting = { navigate(Screen.Troubleshooting) },
+                navigateToRecordings = { navigate(Screen.SavedRecordings) },
                 navigateToLiveListen = { navigate(Screen.LiveListen()) },
                 navigateToLiveTranslation = { navigate(Screen.LiveTranslation()) },
                 navigateToOpenSourceLicenses = { navigate(Screen.OpenSourceLicenses) },

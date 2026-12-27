@@ -72,6 +72,7 @@ class ResetSettingsUiTest : ComposeScreenTest() {
     }
 
     private fun reset() {
+        var libraries = 0
         render {
             AppSettingsScreen(
                 viewModel = viewModel { AppSettingsViewModel(repository, MutableStateFlow(true)) },
@@ -79,6 +80,7 @@ class ResetSettingsUiTest : ComposeScreenTest() {
                 navigateToPurchase = {},
                 navigateToOpenSourceLicenses = {},
                 navigateToTroubleshooting = {},
+                navigateToRecordings = { libraries++ },
                 navigateToLiveListen = {},
                 navigateToLiveTranslation = {},
                 navigateToReleaseNotesScreen = {},
@@ -90,6 +92,9 @@ class ResetSettingsUiTest : ComposeScreenTest() {
                 navigateToProxCardCustomize = {}
             )
         }
+        row(R.string.recordings_saved).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, libraries)
+        assertEquals(0, writes)
         row(R.string.ble_pause_summary).performScrollTo().assertIsDisplayed()
         if (account.hasConnectedToAACP) {
             row(R.string.use_highest_refresh_rate).performScrollTo().assertIsOn()

@@ -128,4 +128,22 @@
     <string name="att_verified">Los auriculares confirmaron los ajustes guardados.</string>
     <string name="att_band_number">Banda %1$d</string>
     <string name="att_both_description">Estos cambios se aplican a ambos oídos.</string>
+    <string name="recorder_copy_action">Guardar una copia de la grabación del %1$s</string>
+    <string name="recorder_copy_title">Guardar una copia WAV</string>
+    <string name="recorder_copy_original">Audio original</string>
+    <string name="recorder_copy_low_cut">Reducir el ruido de baja frecuencia</string>
+    <string name="recorder_copy_denoise">Reducir el ruido de fondo constante</string>
+    <string name="recorder_copy_note">El audio se procesa en este dispositivo. La grabación y las llamadas no se modifican.</string>
+    <string name="recorder_copy_denoise_hint">También reduce el ruido de baja frecuencia. Las voces pueden sonar distintas.</string>
+    <string name="recorder_copy_pick">Guardar como…</string>
+    <string name="recorder_copy_busy">Guardando copia…</string>
+    <string name="recorder_copy_saved">Copia WAV guardada</string>
+    <string name="recorder_copy_no_picker">No se pudo abrir el selector de archivos</string>
+    <string name="recorder_copy_failed">No se pudo guardar la copia</string>
+    <string name="recorder_copy_cancelled">Se canceló el guardado</string>
+    <string name="recorder_copy_partial">La grabación original está intacta. Puede haber un archivo incompleto en el destino.</string>
+    <string name="privacy_recording_copy">Al reproducir una grabación, el reproductor que elijas podrá leer ese archivo. LibrePods procesa las copias en este dispositivo. Si eliges almacenamiento en la nube, el proveedor recibirá la copia.</string>
+    <string name="recordings_saved">Grabaciones guardadas</string>
+    <string name="recordings_saved_hint">Reproduce o exporta archivos WAV incluso con los auriculares desconectados.</string>
+    <string name="recordings_instruction">Toca una grabación para reproducirla. Usa el botón de guardar para crear una copia.</string>
 </resources>

@@ -93,6 +93,7 @@ fun AppSettingsScreen(
     navigateToPurchase: () -> Unit,
     navigateToOpenSourceLicenses: () -> Unit,
     navigateToTroubleshooting: () -> Unit,
+    navigateToRecordings: () -> Unit,
     navigateToLiveListen: () -> Unit,
     navigateToLiveTranslation: () -> Unit,
     navigateToReleaseNotesScreen: () -> Unit,
@@ -188,6 +189,14 @@ fun AppSettingsScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             LiveAudioLinks(navigateToLiveListen, navigateToLiveTranslation)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            StyledListItem(
+                contentText = stringResource(R.string.recordings_saved),
+                supportingText = stringResource(R.string.recordings_saved_hint),
+                orientation = StyledListItemOrientation.Vertical,
+                onClick = navigateToRecordings
+            )
             Spacer(modifier = Modifier.height(16.dp))
 
             StyledListItem(

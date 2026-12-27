@@ -163,4 +163,22 @@
     <string name="att_verified">The headphones confirmed the saved settings.</string>
     <string name="att_band_number">Band %1$d</string>
     <string name="att_both_description">Changes here apply to both ears.</string>
+    <string name="recorder_copy_action">Save a copy of the recording from %1$s</string>
+    <string name="recorder_copy_title">Save a WAV copy</string>
+    <string name="recorder_copy_original">Original audio</string>
+    <string name="recorder_copy_low_cut">Reduce low rumble</string>
+    <string name="recorder_copy_denoise">Reduce steady background noise</string>
+    <string name="recorder_copy_note">Audio is processed on this device. Your recording and calls stay unchanged.</string>
+    <string name="recorder_copy_denoise_hint">Also reduces rumble. Voices may sound different.</string>
+    <string name="recorder_copy_pick">Save as…</string>
+    <string name="recorder_copy_busy">Saving copy…</string>
+    <string name="recorder_copy_saved">WAV copy saved</string>
+    <string name="recorder_copy_no_picker">Couldn’t open the file picker</string>
+    <string name="recorder_copy_failed">Couldn’t save the copy</string>
+    <string name="recorder_copy_cancelled">Save cancelled</string>
+    <string name="recorder_copy_partial">Your original recording is safe. There may be an incomplete file at the destination.</string>
+    <string name="privacy_recording_copy">Playing a recording gives the player you choose read access to that file. When you save a copy, LibrePods processes it on this device. If you choose cloud storage, the storage provider receives the copy.</string>
+    <string name="recordings_saved">Saved recordings</string>
+    <string name="recordings_saved_hint">Play or export WAV files even when your headphones are disconnected.</string>
+    <string name="recordings_instruction">Tap a recording to play it. Use the save button to make a copy.</string>
 </resources>

@@ -54,9 +54,52 @@ fun StyledConfirmationDialog(
     confirmText: String,
     dismissText: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    details: (@Composable () -> Unit)? = null
 ) {
     if (!visible) return
+    StyledDialogFrame(title, onDismiss) {
+        val apple = LocalDesign.current.system == DesignSystem.Apple
+        val colors = MaterialTheme.colorScheme
+        val type = MaterialTheme.typography
+        val align = if (apple) TextAlign.Center else TextAlign.Start
+        Text(message, Modifier.fillMaxWidth(), style = type.bodyMedium, textAlign = align)
+        details?.invoke()
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+        ) {
+            if (apple) {
+                StyledButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    Text(dismissText, style = type.bodyMedium, textAlign = TextAlign.Center)
+                }
+                StyledButton(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f),
+                    surfaceColor = colors.primary
+                ) {
+                    Text(confirmText, style = type.bodyMedium, textAlign = TextAlign.Center, color = colors.onPrimary)
+                }
+            } else {
+                TextButton(onClick = materialClick(onDismiss), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(dismissText, color = colors.onSurface, style = type.labelLarge, textAlign = TextAlign.Center)
+                }
+                TextButton(onClick = materialClick(onConfirm), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(confirmText, style = type.labelLarge, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StyledDialogFrame(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
     val apple = LocalDesign.current.system == DesignSystem.Apple
     // A separate window owns back and accessibility focus in both designs. Keep the
     // text and actions in one scrollable viewport, even at maximum system font size.
@@ -86,33 +129,7 @@ fun StyledConfirmationDialog(
                     style = if (apple) type.titleMedium else type.titleMediumEmphasized,
                     textAlign = align
                 )
-                Text(message, Modifier.fillMaxWidth(), style = type.bodyMedium, textAlign = align)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
-                ) {
-                    if (apple) {
-                        StyledButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                            Text(dismissText, style = type.bodyMedium, textAlign = TextAlign.Center)
-                        }
-                        StyledButton(
-                            onClick = onConfirm,
-                            modifier = Modifier.weight(1f),
-                            surfaceColor = colors.primary
-                        ) {
-                            Text(confirmText, style = type.bodyMedium, textAlign = TextAlign.Center, color = colors.onPrimary)
-                        }
-                    } else {
-                        TextButton(onClick = materialClick(onDismiss), modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(dismissText, color = colors.onSurface, style = type.labelLarge, textAlign = TextAlign.Center)
-                        }
-                        TextButton(onClick = materialClick(onConfirm), modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(confirmText, style = type.labelLarge, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
+                content()
             }
         }
     }

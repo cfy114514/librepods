@@ -32,6 +32,15 @@ private sealed interface LegacyScreen : NavKey {
 class NavigationRestoreTest {
     private val address = MacAddress("01:23:45:67:89:AB")
 
+    @Test fun savedRecordingsRemainInSettingsWithoutStoringADeviceOrAFile() {
+        val stack = NavBackStack<Screen>(Screen.DeviceList, Screen.AppSettings, Screen.SavedRecordings)
+        val restored = requireNotNull(screenBackStackSaver.restore(encodeToSavedState(stack)))
+        assertEquals(stack.toList(), restored.toList())
+        assertEquals(Screen.AppSettings, restored.selectedSection())
+        restored.leaveDevice(address)
+        assertEquals(Screen.SavedRecordings, restored.last())
+    }
+
     @Test fun anEmptyRestoredStackFallsBackBeforeBuildingTheNavigationScene() {
         assertNull(screenBackStackSaver.restore(encodeToSavedState(NavBackStack<Screen>())))
     }

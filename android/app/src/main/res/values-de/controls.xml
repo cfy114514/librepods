@@ -126,4 +126,22 @@
     <string name="att_verified">Die Kopfhörer haben die gespeicherten Einstellungen bestätigt.</string>
     <string name="att_band_number">Band %1$d</string>
     <string name="att_both_description">Änderungen hier gelten für beide Ohren.</string>
+    <string name="recorder_copy_action">Kopie der Aufnahme vom %1$s speichern</string>
+    <string name="recorder_copy_title">WAV-Kopie speichern</string>
+    <string name="recorder_copy_original">Originalton</string>
+    <string name="recorder_copy_low_cut">Tiefes Rumpeln dämpfen</string>
+    <string name="recorder_copy_denoise">Gleichmäßige Hintergrundgeräusche reduzieren</string>
+    <string name="recorder_copy_note">Der Ton wird auf diesem Gerät verarbeitet. Aufnahme und Anrufe bleiben unverändert.</string>
+    <string name="recorder_copy_denoise_hint">Dämpft auch Rumpeln. Stimmen können anders klingen.</string>
+    <string name="recorder_copy_pick">Speichern unter…</string>
+    <string name="recorder_copy_busy">Kopie wird gespeichert…</string>
+    <string name="recorder_copy_saved">WAV-Kopie gespeichert</string>
+    <string name="recorder_copy_no_picker">Dateiauswahl konnte nicht geöffnet werden</string>
+    <string name="recorder_copy_failed">Kopie konnte nicht gespeichert werden</string>
+    <string name="recorder_copy_cancelled">Speichern abgebrochen</string>
+    <string name="recorder_copy_partial">Die Originalaufnahme bleibt erhalten. Am Zielort liegt möglicherweise eine unvollständige Datei.</string>
+    <string name="privacy_recording_copy">Bei der Wiedergabe erhält die gewählte App Lesezugriff auf diese Aufnahme. LibrePods verarbeitet Kopien auf diesem Gerät. Wenn du einen Cloud-Speicher wählst, erhält der Anbieter die Kopie.</string>
+    <string name="recordings_saved">Gespeicherte Aufnahmen</string>
+    <string name="recordings_saved_hint">WAV-Dateien auch ohne verbundene Kopfhörer abspielen oder exportieren.</string>
+    <string name="recordings_instruction">Tippe zum Abspielen auf eine Aufnahme. Mit der Speichertaste erstellst du eine Kopie.</string>
 </resources>

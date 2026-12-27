@@ -128,4 +128,22 @@
     <string name="att_verified">Les écouteurs ont confirmé les réglages enregistrés.</string>
     <string name="att_band_number">Bande %1$d</string>
     <string name="att_both_description">Ces modifications s’appliquent aux deux oreilles.</string>
+    <string name="recorder_copy_action">Enregistrer une copie de l’enregistrement du %1$s</string>
+    <string name="recorder_copy_title">Enregistrer une copie WAV</string>
+    <string name="recorder_copy_original">Son d’origine</string>
+    <string name="recorder_copy_low_cut">Atténuer les grondements graves</string>
+    <string name="recorder_copy_denoise">Atténuer le bruit de fond continu</string>
+    <string name="recorder_copy_note">Le son est traité sur cet appareil. L’original et les appels restent inchangés.</string>
+    <string name="recorder_copy_denoise_hint">Atténue aussi les grondements. Les voix peuvent sembler différentes.</string>
+    <string name="recorder_copy_pick">Enregistrer sous…</string>
+    <string name="recorder_copy_busy">Enregistrement de la copie…</string>
+    <string name="recorder_copy_saved">Copie WAV enregistrée</string>
+    <string name="recorder_copy_no_picker">Impossible d’ouvrir le sélecteur de fichiers</string>
+    <string name="recorder_copy_failed">Impossible d’enregistrer la copie</string>
+    <string name="recorder_copy_cancelled">Enregistrement de la copie annulé</string>
+    <string name="recorder_copy_partial">L’original est intact. Un fichier incomplet peut se trouver à l’emplacement choisi.</string>
+    <string name="privacy_recording_copy">Le lecteur choisi peut lire le fichier de l’enregistrement que vous ouvrez. LibrePods traite les copies sur cet appareil. Si vous choisissez un espace de stockage en ligne, le fournisseur reçoit la copie.</string>
+    <string name="recordings_saved">Enregistrements sauvegardés</string>
+    <string name="recordings_saved_hint">Écoutez ou exportez vos fichiers WAV même sans écouteurs connectés.</string>
+    <string name="recordings_instruction">Touchez un enregistrement pour l’écouter. Le bouton de sauvegarde permet de créer une copie.</string>
 </resources>

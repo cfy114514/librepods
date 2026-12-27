@@ -14,6 +14,7 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.presentation.screens.apple.RecordingExportDialog
 import me.kavishdevar.librepods.presentation.screens.canFindNearby
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
@@ -38,6 +39,9 @@ internal fun AppNavGraph(
     }
 
     ObserveDeviceRoute(backStack, devices, devicesReady)
+    // A disconnect can remove the recorder route while Android's picker is open.
+    // Own the result above both the device stack and the narrow/wide layouts.
+    RecordingExportDialog()
 
     val appSettings by appDataRepository.settings.collectAsState()
 

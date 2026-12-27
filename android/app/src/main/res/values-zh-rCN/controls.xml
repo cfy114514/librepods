@@ -160,4 +160,22 @@
     <string name="att_verified">已从耳机回读，设置与保存的内容一致。</string>
     <string name="att_band_number">频段 %1$d</string>
     <string name="att_both_description">此处的更改会同时应用到左右耳。</string>
+    <string name="recorder_copy_action">另存 %1$s 的录音副本</string>
+    <string name="recorder_copy_title">另存 WAV 副本</string>
+    <string name="recorder_copy_original">原始声音</string>
+    <string name="recorder_copy_low_cut">减轻低频轰鸣</string>
+    <string name="recorder_copy_denoise">降低持续底噪</string>
+    <string name="recorder_copy_note">音频在本机处理，不影响原录音和通话。</string>
+    <string name="recorder_copy_denoise_hint">同时减轻低频轰鸣，人声听起来可能会有变化。</string>
+    <string name="recorder_copy_pick">另存为…</string>
+    <string name="recorder_copy_busy">正在保存副本…</string>
+    <string name="recorder_copy_saved">已保存 WAV 副本</string>
+    <string name="recorder_copy_no_picker">无法打开文件选择器</string>
+    <string name="recorder_copy_failed">无法保存副本</string>
+    <string name="recorder_copy_cancelled">已取消保存</string>
+    <string name="recorder_copy_partial">原录音完好无损。所选位置可能留有不完整的文件。</string>
+    <string name="privacy_recording_copy">播放录音时，你选择的播放器可以读取该文件。另存副本时，LibrePods 会在本机处理音频。如果你选择云端存储，存储服务商会收到这份副本。</string>
+    <string name="recordings_saved">已保存的录音</string>
+    <string name="recordings_saved_hint">耳机未连接时，也能播放或导出 WAV 文件。</string>
+    <string name="recordings_instruction">轻点录音即可播放。点右侧的保存按钮可以另存副本。</string>
 </resources>

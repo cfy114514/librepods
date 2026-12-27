@@ -128,4 +128,22 @@
     <string name="att_verified">Os fones confirmaram os ajustes salvos.</string>
     <string name="att_band_number">Banda %1$d</string>
     <string name="att_both_description">Estas alterações se aplicam aos dois ouvidos.</string>
+    <string name="recorder_copy_action">Salvar uma cópia da gravação de %1$s</string>
+    <string name="recorder_copy_title">Salvar uma cópia WAV</string>
+    <string name="recorder_copy_original">Áudio original</string>
+    <string name="recorder_copy_low_cut">Reduzir ruído grave</string>
+    <string name="recorder_copy_denoise">Reduzir ruído de fundo constante</string>
+    <string name="recorder_copy_note">O áudio é processado neste dispositivo. A gravação original e as chamadas não mudam.</string>
+    <string name="recorder_copy_denoise_hint">Também reduz ruídos graves. As vozes podem soar diferentes.</string>
+    <string name="recorder_copy_pick">Salvar como…</string>
+    <string name="recorder_copy_busy">Salvando cópia…</string>
+    <string name="recorder_copy_saved">Cópia WAV salva</string>
+    <string name="recorder_copy_no_picker">Não foi possível abrir o seletor de arquivos</string>
+    <string name="recorder_copy_failed">Não foi possível salvar a cópia</string>
+    <string name="recorder_copy_cancelled">Processo de salvamento cancelado</string>
+    <string name="recorder_copy_partial">A gravação original está intacta. Pode haver um arquivo incompleto no destino.</string>
+    <string name="privacy_recording_copy">Ao reproduzir uma gravação, o player escolhido pode ler esse arquivo. O LibrePods processa as cópias neste dispositivo. Se você escolher o armazenamento em nuvem, o provedor receberá a cópia.</string>
+    <string name="recordings_saved">Gravações salvas</string>
+    <string name="recordings_saved_hint">Reproduza ou exporte arquivos WAV mesmo com os fones desconectados.</string>
+    <string name="recordings_instruction">Toque em uma gravação para reproduzi-la. Use o botão de salvar para criar uma cópia.</string>
 </resources>

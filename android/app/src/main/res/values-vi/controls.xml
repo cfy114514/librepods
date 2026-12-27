@@ -124,4 +124,22 @@
     <string name="att_verified">Tai nghe đã xác nhận các cài đặt đã lưu.</string>
     <string name="att_band_number">Dải tần %1$d</string>
     <string name="att_both_description">Các thay đổi ở đây áp dụng cho cả hai tai.</string>
+    <string name="recorder_copy_action">Lưu bản sao bản ghi âm lúc %1$s</string>
+    <string name="recorder_copy_title">Lưu bản sao WAV</string>
+    <string name="recorder_copy_original">Âm thanh gốc</string>
+    <string name="recorder_copy_low_cut">Giảm tiếng ù tần số thấp</string>
+    <string name="recorder_copy_denoise">Giảm tiếng ồn nền liên tục</string>
+    <string name="recorder_copy_note">Âm thanh được xử lý trên thiết bị này. Bản ghi gốc và cuộc gọi không thay đổi.</string>
+    <string name="recorder_copy_denoise_hint">Cũng giảm tiếng ù. Giọng nói có thể nghe khác đi.</string>
+    <string name="recorder_copy_pick">Lưu dưới dạng…</string>
+    <string name="recorder_copy_busy">Đang lưu bản sao…</string>
+    <string name="recorder_copy_saved">Đã lưu bản sao WAV</string>
+    <string name="recorder_copy_no_picker">Không mở được trình chọn tệp</string>
+    <string name="recorder_copy_failed">Không lưu được bản sao</string>
+    <string name="recorder_copy_cancelled">Đã hủy lưu</string>
+    <string name="recorder_copy_partial">Bản ghi gốc vẫn nguyên vẹn. Có thể còn tệp chưa hoàn chỉnh ở vị trí đã chọn.</string>
+    <string name="privacy_recording_copy">Khi bạn phát bản ghi, trình phát đã chọn có thể đọc tệp đó. LibrePods xử lý bản sao trên thiết bị này. Nếu bạn chọn bộ nhớ đám mây, nhà cung cấp dịch vụ sẽ nhận được bản sao.</string>
+    <string name="recordings_saved">Bản ghi đã lưu</string>
+    <string name="recordings_saved_hint">Phát hoặc xuất tệp WAV ngay cả khi tai nghe không kết nối.</string>
+    <string name="recordings_instruction">Nhấn vào bản ghi để phát. Dùng nút lưu để tạo bản sao.</string>
 </resources>

@@ -126,4 +126,22 @@
     <string name="att_verified">Kulaklık, kaydedilen ayarları doğruladı.</string>
     <string name="att_band_number">Bant %1$d</string>
     <string name="att_both_description">Buradaki değişiklikler her iki kulağa da uygulanır.</string>
+    <string name="recorder_copy_action">%1$s tarihli kaydın bir kopyasını kaydet</string>
+    <string name="recorder_copy_title">WAV kopyası kaydet</string>
+    <string name="recorder_copy_original">Orijinal ses</string>
+    <string name="recorder_copy_low_cut">Düşük frekanslı uğultuyu azalt</string>
+    <string name="recorder_copy_denoise">Sürekli arka plan gürültüsünü azalt</string>
+    <string name="recorder_copy_note">Ses bu cihazda işlenir. Orijinal kayıt ve aramalar etkilenmez.</string>
+    <string name="recorder_copy_denoise_hint">Uğultuyu da azaltır. Konuşma sesleri farklı gelebilir.</string>
+    <string name="recorder_copy_pick">Farklı kaydet…</string>
+    <string name="recorder_copy_busy">Kopya kaydediliyor…</string>
+    <string name="recorder_copy_saved">WAV kopyası kaydedildi</string>
+    <string name="recorder_copy_no_picker">Dosya seçici açılamadı</string>
+    <string name="recorder_copy_failed">Kopya kaydedilemedi</string>
+    <string name="recorder_copy_cancelled">Kaydetme iptal edildi</string>
+    <string name="recorder_copy_partial">Orijinal kaydınız değişmedi. Seçilen konumda eksik bir dosya kalmış olabilir.</string>
+    <string name="privacy_recording_copy">Kaydı oynattığınızda seçtiğiniz oynatıcı bu dosyayı okuyabilir. LibrePods kopyayı bu cihazda işler. Bulut depolama seçerseniz kopya bu hizmetin sağlayıcısına iletilir.</string>
+    <string name="recordings_saved">Kayıtlı sesler</string>
+    <string name="recordings_saved_hint">Kulaklık bağlı değilken bile WAV dosyalarını oynatın veya dışa aktarın.</string>
+    <string name="recordings_instruction">Dinlemek için kayda dokunun. Kopya oluşturmak için kaydet düğmesini kullanın.</string>
 </resources>

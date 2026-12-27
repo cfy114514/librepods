@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation.screens.apple
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -19,10 +20,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.core.content.FileProvider
 import java.io.File
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.flow
+import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.WavWriter
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
@@ -90,8 +93,7 @@ class RecordingMeterUiTest : ComposeScreenTest() {
 
     @Test @Config(fontScale = 2f, qualifiers = "zh-rCN-w320dp-h600dp-night-xxhdpi")
     fun aFinalizedTakeShowsItsDurationAndOpensOnlyOnClickWithAReadOnlyGrant() {
-        val folder = File(RuntimeEnvironment.getApplication().filesDir, "Recordings")
-        folder.mkdirs()
+        val folder = recordingTestFolder()
         val repository = RecordingRepository(folder)
         val take = repository.createRecording()
         WavWriter(take.file, 8_000, 1).use { it.write(ByteArray(65 * 16_000)) }
@@ -166,4 +168,16 @@ class RecordingMeterUiTest : ComposeScreenTest() {
         assertEquals(1, starts)
         assertEquals(1, stops)
     }
+}
+
+/** Robolectric changes filesDir per test, while AndroidX caches the provider roots
+ * by authority. Attach the manifest provider as Android does in a new process. */
+internal fun recordingTestFolder(): File {
+    val app = RuntimeEnvironment.getApplication()
+    val authority = "${BuildConfig.APPLICATION_ID}.provider"
+    // Robolectric supports the flags overload used by FileProvider itself.
+    @Suppress("DEPRECATION")
+    val info = requireNotNull(app.packageManager.resolveContentProvider(authority, PackageManager.GET_META_DATA))
+    FileProvider().attachInfo(app, info)
+    return File(app.filesDir, "Recordings").also { it.mkdirs() }
 }

@@ -163,4 +163,22 @@
     <string name="att_verified">हेडफ़ोन ने सेव की गई सेटिंग की पुष्टि की है।</string>
     <string name="att_band_number">बैंड %1$d</string>
     <string name="att_both_description">यहाँ किए गए बदलाव दोनों कानों पर लागू होते हैं।</string>
+    <string name="recorder_copy_action">%1$s की रिकॉर्डिंग की कॉपी सेव करें</string>
+    <string name="recorder_copy_title">WAV कॉपी सेव करें</string>
+    <string name="recorder_copy_original">मूल ऑडियो</string>
+    <string name="recorder_copy_low_cut">कम फ़्रीक्वेंसी की गड़गड़ाहट घटाएँ</string>
+    <string name="recorder_copy_denoise">लगातार होने वाला बैकग्राउंड शोर घटाएँ</string>
+    <string name="recorder_copy_note">ऑडियो इसी डिवाइस पर प्रोसेस होता है। मूल रिकॉर्डिंग और कॉल पर कोई असर नहीं पड़ेगा।</string>
+    <string name="recorder_copy_denoise_hint">गड़गड़ाहट भी कम होगी। आवाज़ें कुछ अलग लग सकती हैं।</string>
+    <string name="recorder_copy_pick">इस नाम से सेव करें…</string>
+    <string name="recorder_copy_busy">कॉपी सेव हो रही है…</string>
+    <string name="recorder_copy_saved">WAV कॉपी सेव हो गई</string>
+    <string name="recorder_copy_no_picker">फ़ाइल चुनने का विकल्प नहीं खुला</string>
+    <string name="recorder_copy_failed">कॉपी सेव नहीं हो सकी</string>
+    <string name="recorder_copy_cancelled">सेव करना रद्द कर दिया गया</string>
+    <string name="recorder_copy_partial">मूल रिकॉर्डिंग सुरक्षित है। चुनी हुई जगह पर अधूरी फ़ाइल हो सकती है।</string>
+    <string name="privacy_recording_copy">रिकॉर्डिंग चलाने पर चुने हुए प्लेयर को वह फ़ाइल पढ़ने की अनुमति मिलती है। LibrePods कॉपी को इसी डिवाइस पर प्रोसेस करता है। क्लाउड स्टोरेज चुनने पर उस सेवा को कॉपी मिलती है।</string>
+    <string name="recordings_saved">सेव की गई रिकॉर्डिंग</string>
+    <string name="recordings_saved_hint">हेडफ़ोन कनेक्ट न होने पर भी WAV फ़ाइलें चलाएँ या एक्सपोर्ट करें।</string>
+    <string name="recordings_instruction">चलाने के लिए रिकॉर्डिंग पर टैप करें। कॉपी बनाने के लिए सेव बटन दबाएँ।</string>
 </resources>

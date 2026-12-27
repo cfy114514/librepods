@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
@@ -26,6 +27,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
+import me.kavishdevar.librepods.presentation.viewmodel.RecordingExportViewModel
 import me.kavishdevar.librepods.repository.SavedRecording
 
 @Composable
@@ -61,6 +63,7 @@ internal fun RecordingScreen(
     startRecording: () -> Unit,
     stopRecording: () -> Unit,
 ) {
+    val export: RecordingExportViewModel = viewModel()
     StyledScaffold(
         title = stringResource(R.string.recorder),
         navigateBack = navigateBack
@@ -80,7 +83,7 @@ internal fun RecordingScreen(
                 when {
                     recording -> RecordingMeterPanel(status.recording?.uuid?.toString().orEmpty(), samples)
                     recordings == null -> CircularProgressIndicator()
-                    recordings.isNotEmpty() -> RecordingLibrary(recordings)
+                    recordings.isNotEmpty() -> RecordingLibrary(recordings, export::choose)
                     !status.finishing -> Text(
                         stringResource(R.string.recorder_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

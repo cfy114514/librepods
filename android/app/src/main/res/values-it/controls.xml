@@ -166,4 +166,22 @@
     <string name="att_verified">Gli auricolari hanno confermato le impostazioni salvate.</string>
     <string name="att_band_number">Banda %1$d</string>
     <string name="att_both_description">Le modifiche si applicano a entrambe le orecchie.</string>
+    <string name="recorder_copy_action">Salva una copia della registrazione del %1$s</string>
+    <string name="recorder_copy_title">Salva una copia WAV</string>
+    <string name="recorder_copy_original">Audio originale</string>
+    <string name="recorder_copy_low_cut">Riduci il rombo a bassa frequenza</string>
+    <string name="recorder_copy_denoise">Riduci il rumore di fondo costante</string>
+    <string name="recorder_copy_note">L’audio viene elaborato su questo dispositivo. Registrazione originale e chiamate restano invariate.</string>
+    <string name="recorder_copy_denoise_hint">Riduce anche il rombo. Le voci potrebbero suonare diverse.</string>
+    <string name="recorder_copy_pick">Salva con nome…</string>
+    <string name="recorder_copy_busy">Salvataggio della copia…</string>
+    <string name="recorder_copy_saved">Copia WAV salvata</string>
+    <string name="recorder_copy_no_picker">Impossibile aprire il selettore di file</string>
+    <string name="recorder_copy_failed">Impossibile salvare la copia</string>
+    <string name="recorder_copy_cancelled">Salvataggio annullato</string>
+    <string name="recorder_copy_partial">La registrazione originale è intatta. Nella destinazione potrebbe esserci un file incompleto.</string>
+    <string name="privacy_recording_copy">Il lettore scelto può leggere il file della registrazione che apri. LibrePods elabora le copie su questo dispositivo. Se scegli uno spazio di archiviazione cloud, il fornitore riceve la copia.</string>
+    <string name="recordings_saved">Registrazioni salvate</string>
+    <string name="recordings_saved_hint">Riproduci o esporta i file WAV anche senza cuffie collegate.</string>
+    <string name="recordings_instruction">Tocca una registrazione per riprodurla. Usa il pulsante di salvataggio per creare una copia.</string>
 </resources>
