@@ -17,6 +17,8 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -93,6 +95,8 @@ class BLEManager(
     private var immediate = false
     private var restart: Job? = null
     private var restartAt = 0L
+    private val _scanState = MutableStateFlow(ScanStatus.STOPPED)
+    val scanState = _scanState.asStateFlow()
 
     init {
         scope.coroutineContext[Job]?.invokeOnCompletion { stop() }
@@ -110,6 +114,18 @@ class BLEManager(
     }
 
     enum class ScanStatus { STOPPED, PAUSED, LISTENING, RETRYING, UNAVAILABLE }
+
+    // Publish the result of a transition, never the gap while replacing a callback.
+    // Receiving a packet and observing the state require no extra timers or registrations.
+    private inline fun changeScan(action: () -> Unit) {
+        synchronized(this) {
+            try {
+                action()
+            } finally {
+                _scanState.value = scanStatus()
+            }
+        }
+    }
 
     /** A registered callback says nothing about whether any particular accessory was seen. */
     @Synchronized fun scanStatus(): ScanStatus = when {
@@ -138,7 +154,7 @@ class BLEManager(
         restart?.cancel()
         restart = scope.launch {
             delay(waitMillis)
-            synchronized(this@BLEManager) {
+            changeScan {
                 if (isActive && requested) {
                     restart = null
                     startScan()
@@ -235,7 +251,7 @@ class BLEManager(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            synchronized(this@BLEManager) {
+            changeScan {
                 if (current !== this) return
                 Log.w(TAG, "BLE scan failed: $errorCode")
                 val failed = runningProfile
@@ -273,7 +289,7 @@ class BLEManager(
         if (screenReceiver != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                synchronized(this@BLEManager) {
+                changeScan {
                     if (screenReceiver !== this) return
                     val owner = this
                     val awake = isInteractive()
@@ -296,7 +312,7 @@ class BLEManager(
                         // When the display has been on long enough, change the profile
                         // now, before deep sleep can suspend a new delay.
                         if (!awake && standbyDelay > 0L) delay(standbyDelay)
-                        synchronized(this@BLEManager) {
+                        changeScan {
                             if (!isActive || !requested || screenReceiver !== owner || isInteractive() != awake) return@launch
                             val before = profile()
                             interactive = awake
@@ -339,8 +355,8 @@ class BLEManager(
         ScanProfile(options.mode, if (immediate) 0L else options.reportDelay)
     }
 
-    @Synchronized fun start() {
-        if (!scope.isActive) return
+    fun start() = changeScan {
+        if (!scope.isActive) return@changeScan
         requested = true
         if (restart?.isActive != true) startScan()
     }
@@ -420,8 +436,10 @@ class BLEManager(
                     try {
                         bleScanner.flushPendingScanResults(scanCallback)
                     } catch (e: RuntimeException) {
-                        stopScan()
-                        if (e !is SecurityException) retry()
+                        changeScan {
+                            stopScan()
+                            if (e !is SecurityException) retry()
+                        }
                         return@launch
                     }
                 }
@@ -429,7 +447,7 @@ class BLEManager(
         }
     }
 
-    @Synchronized fun stop() {
+    fun stop() = changeScan {
         requested = false
         suspendScanning()
     }
@@ -471,7 +489,7 @@ class BLEManager(
         rejectedRandomMac.clear()
     }
 
-    @Synchronized fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) {
+    fun updateEncKeyMap(encKeyMap: Map<MacAddress, ByteArray>) = changeScan {
         val next = validKeys(encKeyMap)
         val removed = this.encKeyMap.keys.filter { !this.encKeyMap[it].contentEquals(next[it]) }
         removed.forEach(::expirePresence)
@@ -484,19 +502,19 @@ class BLEManager(
         else if (requested && restart?.isActive != true) startScan()
     }
 
-    @Synchronized fun configure(settings: Options) {
+    fun configure(settings: Options) = changeScan {
         val next = settings.normalized()
-        if (next == options) return
+        if (next == options) return@changeScan
         val before = profile()
         options = next
-        if (!requested || !hasTarget()) return
+        if (!requested || !hasTarget()) return@changeScan
         if (next.pauseWhenScreenOff && !isInteractive()) {
             pauseUntilWake()
-            return
+            return@changeScan
         }
-        if (before == profile()) return
+        if (before == profile()) return@changeScan
         // Coalesce settings without shortening a platform failure's backoff.
-        if (restart?.isActive == true && !settingsPending) return
+        if (restart?.isActive == true && !settingsPending) return@changeScan
         // Keep the current registration through the debounce. Its live reports still
         // count, and each pair retains its independent radio-time expiry. startScan
         // will swap callbacks only when the replacement is ready to register.
@@ -504,12 +522,12 @@ class BLEManager(
             restart?.cancel()
             restart = null
             settingsPending = false
-            return
+            return@changeScan
         }
         scheduleRestart(500L, settings = true)
     }
 
-    @Synchronized fun forget(address: MacAddress) {
+    fun forget(address: MacAddress) = changeScan {
         expirePresence(address)
         rpasByPublicMac.remove(address)
         batteryOrder.forget(address)

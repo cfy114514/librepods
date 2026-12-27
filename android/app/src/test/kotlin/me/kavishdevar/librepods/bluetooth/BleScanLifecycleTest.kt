@@ -88,6 +88,37 @@ class BleScanLifecycleTest {
         device.aacp.stopMonitoring()
     }
 
+    @Test fun watchingForNearbySignalsReportsActualScanTransitionsWithoutReconfiguringTheRadio() {
+        val states = mutableListOf<BLEManager.ScanStatus>()
+        val watcher = scope.launch { manager.scanState.toList(states) }
+        scope.runCurrent()
+        assertTrue(scanner.activeScans.isEmpty())
+        enableScreenPause()
+        manager.start()
+        scope.runCurrent()
+        val first = scanner.scanCallbacks.single()
+        screen(false)
+        assertTrue(scanner.activeScans.isEmpty())
+        screen(true)
+        val next = scanner.scanCallbacks.single()
+        first.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        scope.runCurrent()
+        assertSame(next, scanner.scanCallbacks.single())
+        next.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        elapse(2_000L)
+        assertEquals(1, scanner.activeScans.size)
+        manager.forget(device.macAddress)
+        scope.runCurrent()
+        assertEquals(listOf(
+            BLEManager.ScanStatus.STOPPED, BLEManager.ScanStatus.LISTENING,
+            BLEManager.ScanStatus.PAUSED, BLEManager.ScanStatus.LISTENING,
+            BLEManager.ScanStatus.RETRYING, BLEManager.ScanStatus.LISTENING,
+            BLEManager.ScanStatus.STOPPED
+        ), states)
+        watcher.cancel()
+        assertTrue(scanner.activeScans.isEmpty())
+    }
+
     @Test fun transientErrorsBackOffAndLateErrorsCannotStopTheReplacement() {
         manager.start()
         manager.start()
@@ -813,6 +844,7 @@ class BleScanLifecycleTest {
         callback.onScanResult(0, result(buds()))
         assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
         assertEquals(BLEManager.ScanStatus.STOPPED, session.scanStatus())
+        assertEquals(BLEManager.ScanStatus.STOPPED, session.scanState.value)
     }
 
     @Test fun expiryUsesRadioTimestampsAndDoesNotRefreshFromStaleOrCaseReports() {
