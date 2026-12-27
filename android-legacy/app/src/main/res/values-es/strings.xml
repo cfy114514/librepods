@@ -212,4 +212,8 @@
     <string name="show_bottom_sheet_popup_description">Muestra la ventana emergente estilo iOS en la parte inferior cuando los AirPods se conectan.</string>
     <string name="show_island_popup">Ventana emergente Dynamic Island</string>
     <string name="show_island_popup_description">Muestra la ventana emergente estilo Dynamic Island en la parte superior para eventos de conexión y traspaso.</string>
+    <string name="demo_title">Modo de demostración</string>
+    <string name="demo_readings">Los niveles de batería y los datos del dispositivo son ejemplos. Conecta tus AirPods para ver los datos reales.</string>
+    <string name="demo_start">Iniciar demostración</string>
+    <string name="demo_exit">Salir de la demostración</string>
 </resources>

@@ -212,4 +212,8 @@
     <string name="show_bottom_sheet_popup_description">Exibe o pop-up estilo iOS na parte inferior quando os AirPods se conectam.</string>
     <string name="show_island_popup">Pop-up Dynamic Island</string>
     <string name="show_island_popup_description">Exibe o pop-up estilo Dynamic Island no topo da tela em eventos de conexão e transferência.</string>
+    <string name="demo_title">Modo de demonstração</string>
+    <string name="demo_readings">Os níveis de bateria e os dados do dispositivo são exemplos. Conecte seus AirPods para ver os dados reais.</string>
+    <string name="demo_start">Iniciar demonstração</string>
+    <string name="demo_exit">Sair da demonstração</string>
 </resources>

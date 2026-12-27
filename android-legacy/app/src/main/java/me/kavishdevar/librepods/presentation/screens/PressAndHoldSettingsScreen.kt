@@ -58,12 +58,16 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
 
     val side = StemShortcutSide.fromString(name) ?: StemShortcutSide.RIGHT
     val longPressAction = if (side == StemShortcutSide.LEFT) state.leftAction else state.rightAction
-    var pickerOpen by remember(side) { mutableStateOf(false) }
+    var pickerOpen by remember(side, state.demo) { mutableStateOf(false) }
     val sheetBackdrop = rememberSheetPageBackdrop(requested = pickerOpen, source = side)
 
     SettingsColumn(modifier = sheetBackdrop.modifier.controlChoicesSurface()) {
         ChoiceList(
-            listOf(StemAction.CYCLE_NOISE_CONTROL_MODES, StemAction.DIGITAL_ASSISTANT, StemAction.CUSTOM_SHORTCUT),
+            buildList {
+                add(StemAction.CYCLE_NOISE_CONTROL_MODES)
+                add(StemAction.DIGITAL_ASSISTANT)
+                if (!state.demo) add(StemAction.CUSTOM_SHORTCUT)
+            },
             label = { stemActionLabel(it) }, selected = { it == longPressAction },
             enabled = { it == StemAction.CYCLE_NOISE_CONTROL_MODES || state.isPremium }
         ) { action ->
@@ -71,7 +75,7 @@ fun LongPress(viewModel: AirPodsViewModel, name: String, navigateToPurchase: () 
             else viewModel.setLongPressAction(side.id, action)
         }
 
-        CompositionLocalProvider(LocalSheetPageBackdrop provides sheetBackdrop) {
+        if (!state.demo) CompositionLocalProvider(LocalSheetPageBackdrop provides sheetBackdrop) {
             StemShortcutSettings(
                 side = side,
                 active = longPressAction == StemAction.CUSTOM_SHORTCUT,

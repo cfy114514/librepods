@@ -268,4 +268,8 @@
     <string name="head_tracking_receiving">已收到运动数据，可以点头或摇头测试。</string>
     <string name="head_tracking_no_data">没有收到运动数据。请戴好耳机并重新连接，然后重试。</string>
     <string name="head_tracking_inactive">头部追踪未启动。</string>
+    <string name="demo_title">演示模式</string>
+    <string name="demo_readings">这里显示的是示例电量和设备信息。连接你的 AirPods 即可查看实际读数。</string>
+    <string name="demo_start">开始演示</string>
+    <string name="demo_exit">退出演示</string>
 </resources>

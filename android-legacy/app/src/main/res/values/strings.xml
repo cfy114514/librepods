@@ -395,4 +395,8 @@
     <string name="head_tracking_receiving">Motion data received. Nod or shake your head to test.</string>
     <string name="head_tracking_no_data">No motion data received. Wear your AirPods and reconnect, then try again.</string>
     <string name="head_tracking_inactive">Head tracking is inactive.</string>
+    <string name="demo_title">Demo mode</string>
+    <string name="demo_readings">The battery levels and device details shown here are examples. Connect your AirPods to see their readings.</string>
+    <string name="demo_start">Start demo</string>
+    <string name="demo_exit">Exit demo</string>
 </resources>

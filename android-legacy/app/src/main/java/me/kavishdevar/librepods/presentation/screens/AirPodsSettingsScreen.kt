@@ -23,6 +23,7 @@ package me.kavishdevar.librepods.presentation.screens
 import android.annotation.SuppressLint
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -51,6 +52,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -106,6 +108,7 @@ import me.kavishdevar.librepods.presentation.components.ScenePresetsDialog
 import me.kavishdevar.librepods.presentation.components.SettingsBottomSheet
 import me.kavishdevar.librepods.presentation.components.SleepTimerSettings
 import me.kavishdevar.librepods.presentation.components.StyledButton
+import me.kavishdevar.librepods.presentation.components.ListItemOrientation
 import me.kavishdevar.librepods.presentation.components.StyledList
 import me.kavishdevar.librepods.presentation.components.StyledListItem
 import me.kavishdevar.librepods.presentation.components.StyledToggle
@@ -157,7 +160,7 @@ private fun AirPodsSettingsScreen(
 ) {
     val context = LocalContext.current
     val sharedPreferences = remember(context) { context.getSharedPreferences("settings", MODE_PRIVATE) }
-    var showScenes by remember(device) { mutableStateOf(false) }
+    var showScenes by remember(device, state.demo) { mutableStateOf(false) }
     var showHealth by remember(state.selectedPeerVersion, state.serviceBindingId, state.isLocallyConnected) {
         mutableStateOf(false)
     }
@@ -171,6 +174,7 @@ private fun AirPodsSettingsScreen(
         navigate(Screen.Troubleshooting)
     })
 
+    if (state.demo && device != null) BackHandler { device.exitDemoMode() }
     if (state.isLocallyConnected) {
         val capabilities = state.capabilities
         val pairedModel = state.pairedModel
@@ -185,6 +189,17 @@ private fun AirPodsSettingsScreen(
                 .padding(horizontal = 16.dp)
         ) {
             item(key = "top_padding") { Spacer(modifier = Modifier.height(topPadding)) }
+            if (state.demo) {
+                item(key = "demo_notice") {
+                    StyledListItem(
+                        title = stringResource(R.string.demo_title),
+                        name = stringResource(R.string.demo_exit),
+                        description = stringResource(R.string.demo_readings),
+                        orientation = ListItemOrientation.Vertical,
+                        onClick = { device?.exitDemoMode() }
+                    )
+                }
+            }
             item(key = "play_update_banner") {
                 PremiumExpiryBanner(state.timeUntilFOSSPremiumExpiry)
             }
@@ -202,7 +217,7 @@ private fun AirPodsSettingsScreen(
             settingsItem("name", spacing = 32.dp, spacerKey = "spacer_battery") {
                 StyledListItem(
                     name = stringResource(R.string.name),
-                    description = if (state.demo) sharedPreferences.getString("name", state.deviceName) else state.deviceName,
+                    description = state.deviceName,
                     onClick = { navigate(Screen.Rename) },
                 )
             }
@@ -234,7 +249,7 @@ private fun AirPodsSettingsScreen(
                     onNoiseControlModeChanged = { device?.setControlCommandInt(ControlCommandIdentifiers.LISTENING_MODE, it) },
                 )
             }
-            settingsItem("scene_presets", visible = device != null && Capability.LISTENING_MODE in capabilities) {
+            settingsItem("scene_presets", visible = insights != null && Capability.LISTENING_MODE in capabilities) {
                 StyledListItem(
                     name = stringResource(R.string.scene_presets_title),
                     description = stringResource(R.string.scene_presets_description),
@@ -325,9 +340,11 @@ private fun AirPodsSettingsScreen(
                 }
             }
 
-            link("camera_remote", R.string.camera_remote, Screen.CameraControl, visible = Capability.STEM_CONFIG in capabilities)
-            link("live_translation", R.string.live_translation, Screen.LiveTranslation)
-            link("live_listen", R.string.live_listen, Screen.LiveListen) { stringResource(R.string.live_listen_description) }
+            if (!state.demo) {
+                link("camera_remote", R.string.camera_remote, Screen.CameraControl, visible = Capability.STEM_CONFIG in capabilities)
+                link("live_translation", R.string.live_translation, Screen.LiveTranslation)
+                link("live_listen", R.string.live_listen, Screen.LiveListen) { stringResource(R.string.live_listen_description) }
+            }
             link("microphone", R.string.microphone_mode, Screen.MicrophoneSettings) {
                 val mode = state.controlStates[ControlCommandIdentifiers.MIC_MODE]?.firstOrNull()?.toInt() ?: 0
                 stringResource(microphoneLabels.getOrNull(mode) ?: R.string.microphone_automatic)
@@ -337,7 +354,7 @@ private fun AirPodsSettingsScreen(
                 DeviceControlToggle(device, state, ControlCommandIdentifiers.SLEEP_DETECTION_CONFIG, R.string.sleep_detection)
             }
 
-            link("head_tracking", R.string.head_gestures, Screen.HeadTracking, visible = Capability.HEAD_GESTURES in capabilities) {
+            link("head_tracking", R.string.head_gestures, Screen.HeadTracking, visible = !state.demo && Capability.HEAD_GESTURES in capabilities) {
                 stringResource(if (sharedPreferences.getBoolean("head_gestures", false)) R.string.on else R.string.off)
             }
 
@@ -352,7 +369,7 @@ private fun AirPodsSettingsScreen(
 
             link("accessibility", R.string.accessibility, Screen.Accessibility)
 
-            settingsItem("sleep_timer", visible = Capability.LISTENING_MODE in capabilities) {
+            settingsItem("sleep_timer", visible = !state.demo && Capability.LISTENING_MODE in capabilities) {
                 SleepTimerSettings(
                     endAt = SleepTimerManager.endAt(context),
                     currentMode = listeningMode ?: 1,
@@ -381,7 +398,7 @@ private fun AirPodsSettingsScreen(
 
             settingsItem("disconnect_button", spacing = 28.dp, spacerKey = "spacer_disconnect") {
                 StyledButton(
-                    onClick = { device?.disconnect() },
+                    onClick = { if (state.demo) device?.exitDemoMode() else device?.disconnect() },
                     backdrop = rememberLayerBackdrop(),
                     isInteractive = false,
                     modifier = Modifier
@@ -389,7 +406,7 @@ private fun AirPodsSettingsScreen(
                         .heightIn(min = 56.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.disconnect),
+                        text = stringResource(if (state.demo) R.string.demo_exit else R.string.disconnect),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         textAlign = TextAlign.Start,
@@ -469,6 +486,23 @@ private fun DisconnectedSettings(
     val reconnecting = remember { mutableStateOf(false) }
     var tapCount by remember { mutableIntStateOf(0) }
     var lastTapTime by remember { mutableLongStateOf(0L) }
+    var offerDemo by remember(device) { mutableStateOf(false) }
+    if (offerDemo && device != null) {
+        AlertDialog(
+            onDismissRequest = { offerDemo = false },
+            title = { Text(stringResource(R.string.demo_title)) },
+            text = { Text(stringResource(R.string.demo_readings)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    offerDemo = false
+                    device.activateDemoMode()
+                }) { Text(stringResource(R.string.demo_start)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { offerDemo = false }) { Text(stringResource(R.string.back)) }
+            }
+        )
+    }
     LaunchedEffect(reconnecting.value) {
         if (reconnecting.value) {
             delay(5.seconds)
@@ -482,12 +516,12 @@ private fun DisconnectedSettings(
             lastTapTime = now
             if (++tapCount >= 5) {
                 tapCount = 0
-                device?.activateDemoMode()
+                offerDemo = true
             }
         })
     }
     val longPress = if (material) Modifier.pointerInput(Unit) {
-        detectTapGestures(onLongPress = { device?.activateDemoMode() })
+        detectTapGestures(onLongPress = { offerDemo = true })
     } else Modifier
     Box(
         modifier = modifier.drawBackdrop(

@@ -315,8 +315,10 @@ class AirPodsViewModel : ViewModel() {
             onError = { Log.w("AirPodsViewModel", "ATT refresh failed", it) }, write = ::performAttRefresh))
 
         observeBroadcasts()
-        loadName()
-        loadSharedPreferences()
+        if (!isDemoMode) {
+            loadName()
+            loadSharedPreferences()
+        }
         observeAACP()
         observeSceneReports()
         loadCurrentStatus()
@@ -415,7 +417,7 @@ class AirPodsViewModel : ViewModel() {
         resources.track(viewModelScope.launch {
             var lastPremium: Boolean? = null
             BillingManager.provider.entitlementChanges().collect { entitlement ->
-                if (resources.isClosed) return@collect
+                if (resources.isClosed || isDemoMode) return@collect
                 _uiState.update { it.copy(billingReady = entitlement.ready) }
                 if (!entitlement.ready || entitlement.premium == lastPremium) return@collect
                 val premium = entitlement.premium
@@ -439,10 +441,10 @@ class AirPodsViewModel : ViewModel() {
         val resources = bindingResources
         val preferences = sharedPreferences
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (resources.isClosed) return@OnSharedPreferenceChangeListener
+            if (resources.isClosed || isDemoMode) return@OnSharedPreferenceChangeListener
             when (key) {
                 "name" -> loadName()
-                "mac_address" -> if (!isDemoMode) { loadInstance(); loadSharedPreferences(); renewHeadPreviewLease() }
+                "mac_address" -> { loadInstance(); loadSharedPreferences(); renewHeadPreviewLease() }
                 "off_listening_mode", "off_listening_mode_address", "automatic_ear_detection", "automatic_connection_ctrl_cmd",
                 "head_gestures", "left_long_press_action", "right_long_press_action",
                 "dynamic_end_of_charge", "foss_upgraded", "premium_expiry_time" -> loadSharedPreferences()
@@ -727,7 +729,7 @@ class AirPodsViewModel : ViewModel() {
     private fun selectedPeer() = batteryHistoryIdentity(sharedPreferences.getString("mac_address", ""))
 
     fun reconnectFromSavedMac() {
-        service.reconnectFromSavedMac()
+        if (isReady && !isDemoMode && ServiceManager.getService() === service) service.reconnectFromSavedMac()
     }
 
     fun createRenameEditor(): (String) -> Boolean {
@@ -951,7 +953,7 @@ class AirPodsViewModel : ViewModel() {
         key: String, enabled: Boolean, command: ControlCommandIdentifiers? = null,
         update: AirPodsUiState.() -> AirPodsUiState
     ) {
-        sharedPreferences.edit { putBoolean(key, enabled) }
+        if (!isDemoMode) sharedPreferences.edit { putBoolean(key, enabled) }
         if (command != null) setControlCommandBoolean(command, enabled)
         _uiState.update(update)
     }
@@ -967,15 +969,21 @@ class AirPodsViewModel : ViewModel() {
         }
 
     fun activateDemoMode() {
+        // A connection may have completed after the user opened the demo prompt.
+        if (!isDemoMode && (uiState.value.isLocallyConnected || (isReady && AirPodsStatusUpdates.connected))) return
         settingsVersion.incrementAndGet()
         isDemoMode = true
-        _uiState.update { demoState.copy(serviceBindingId = it.serviceBindingId) }
-        synchronizeSceneContext()
+        renamePeerVersion++
+        retireSceneAttempt()
+        clearATTJobs()
+        _uiState.update { demoState.copy(serviceBindingId = it.serviceBindingId, selectedPeerVersion = renamePeerVersion) }
     }
 
     fun setLongPressAction(side: String, action: StemAction) {
         val left = side.lowercase() == "left"
-        sharedPreferences.edit { putString(if (left) "left_long_press_action" else "right_long_press_action", action.name) }
+        if (!isDemoMode) {
+            sharedPreferences.edit { putString(if (left) "left_long_press_action" else "right_long_press_action", action.name) }
+        }
         _uiState.update { if (left) it.copy(leftAction = action) else it.copy(rightAction = action) }
     }
 
@@ -983,28 +991,34 @@ class AirPodsViewModel : ViewModel() {
         val currentByte = uiState.value.controlStates[ControlCommandIdentifiers.LISTENING_MODE_CONFIGS]?.get(0)?.toInt() ?: 0
         val newValue = toggleListeningModeMask(currentByte, modeBit)
         setControlCommandByte(ControlCommandIdentifiers.LISTENING_MODE_CONFIGS, newValue.toByte())
-        sharedPreferences.edit { putInt("long_press_byte", newValue) }
+        if (!isDemoMode) sharedPreferences.edit { putInt("long_press_byte", newValue) }
+    }
+
+    fun exitDemoMode() {
+        if (!isDemoMode) return
+        settingsVersion.incrementAndGet()
+        val canRebind = isReady && ServiceManager.getService() === service
+        // Drop the entire example, including its local settings and device identity.
+        // Re-read the current binding in case a device connected during the demo.
+        clearObservers()
+        _uiState.value = AirPodsUiState(serviceBindingId = nextServiceBindingId, selectedPeerVersion = ++renamePeerVersion)
+        isDemoMode = false
+        if (canRebind) {
+            init(service, sharedPreferences, appContext)
+            RemoteXposedPreferences.requestRefresh()
+        }
     }
 
     fun disconnect() {
+        if (isDemoMode) return exitDemoMode()
+        if (!isReady || ServiceManager.getService() !== service) return
         retireSceneAttempt()
-        if (isDemoMode) {
-            settingsVersion.incrementAndGet()
-            isDemoMode = false
-            _uiState.update {
-                it.copy(isLocallyConnected = false)
-            }
-            refreshAttConnection()
-            _uiState.update { it.copy(vendorIdHook = RemoteXposedPreferences.currentState().vendorIdHook) }
-            RemoteXposedPreferences.requestRefresh()
-        } else {
-            service.disconnectAirPods()
-            if (appContext.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") != PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(
-                    appContext, "App has disconnected, disconnect from Android Settings.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+        service.disconnectAirPods()
+        if (appContext.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(
+                appContext, "App has disconnected, disconnect from Android Settings.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }

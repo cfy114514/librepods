@@ -76,6 +76,12 @@ here's a very unprofessional demo video
 https://github.com/user-attachments/assets/43911243-0576-4093-8c55-89c1db5ea533
 
 ### Troubleshooting steps for common errors
+
+**The screen shows 80% left, 18% right and 76% case every time**
+
+Look for **Demo mode** or `[DEMO] AirPods Pro` at the top. The legacy app uses those sample values to preview the controls. Choose **Exit demo** or press Back on the device page, then connect your AirPods. On older builds, use **Disconnect** at the bottom of the demo page. The 2.x rewrite has its own [device list and battery history](../docs/android-integration.md).
+
+**Connection troubleshooting**
 - Ensure the correct scope is set in LSPosed/Vector.
 - Ensure there is no root-hiding module preventing the hook from loading on the Bluetooth app.
 - Restart your phone after confirming the scope.

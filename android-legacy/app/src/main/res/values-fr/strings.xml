@@ -212,4 +212,8 @@
     <string name="show_bottom_sheet_popup_description">Afficher la fenêtre contextuelle de style iOS en bas de l\'écran lors de la connexion des AirPods.</string>
     <string name="show_island_popup">Fenêtre Dynamic Island</string>
     <string name="show_island_popup_description">Afficher la fenêtre de style Dynamic Island en haut de l\'écran pour les événements de connexion et de transfert.</string>
+    <string name="demo_title">Mode démo</string>
+    <string name="demo_readings">Les niveaux de batterie et les informations affichés sont des exemples. Connectez vos AirPods pour voir leurs données.</string>
+    <string name="demo_start">Lancer la démo</string>
+    <string name="demo_exit">Quitter la démo</string>
 </resources>

@@ -207,4 +207,8 @@
     <string name="listening_mode_transparency_description">Пропускає зовнішні звуки</string>
     <string name="listening_mode_adaptive_description">Динамічно налаштовує зовнішній шум</string>
     <string name="listening_mode_noise_cancellation_description">Блокує зовнішні звуки</string>
+    <string name="demo_title">Деморежим</string>
+    <string name="demo_readings">Рівні заряду й відомості про пристрій наведено для прикладу. Під’єднайте свої AirPods, щоб побачити їхні дані.</string>
+    <string name="demo_start">Почати демонстрацію</string>
+    <string name="demo_exit">Вийти з деморежиму</string>
 </resources>

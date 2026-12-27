@@ -207,4 +207,8 @@
     <string name="listening_mode_transparency_description">Cho phép âm thanh bên ngoài</string>
     <string name="listening_mode_adaptive_description">Điều chỉnh động tiếng ồn bên ngoài</string>
     <string name="listening_mode_noise_cancellation_description">Chặn âm thanh bên ngoài</string>
+    <string name="demo_title">Chế độ minh họa</string>
+    <string name="demo_readings">Mức pin và thông tin thiết bị hiển thị ở đây chỉ là ví dụ. Hãy kết nối AirPods để xem số liệu thực tế.</string>
+    <string name="demo_start">Bắt đầu minh họa</string>
+    <string name="demo_exit">Thoát chế độ minh họa</string>
 </resources>
