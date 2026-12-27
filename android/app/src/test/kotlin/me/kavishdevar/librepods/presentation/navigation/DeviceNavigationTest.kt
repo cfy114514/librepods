@@ -165,6 +165,70 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         assertEquals(Screen.DeviceList, stack.single())
     }
 
+    @Test fun disconnectBehindLiveListenKeepsTheToolAndSkipsTheOldDetailsOnBack() {
+        val pair = device("Studio")
+        devices.value = mapOf(pair.macAddress to pair)
+        show()
+        val details = Screen.AppleScreen(pair.macAddress)
+        val listen = Screen.LiveListen(pair.macAddress)
+        assertEquals(details, stack.last())
+        update { stack.navigateFrom(details, listen) }
+        update { pair.linkLost() }
+        assertEquals(listOf(Screen.DeviceList, listen), stack.toList())
+        update { stack.removeAt(stack.lastIndex) }
+        assertEquals(Screen.DeviceList, stack.single())
+    }
+
+    @Test fun losingPairingUnderTranslationDoesNotReopenTheRemovedPeerAfterPairingAgain() {
+        val first = device("Studio")
+        devices.value = mapOf(first.macAddress to first)
+        show()
+        val translation = Screen.LiveTranslation(first.macAddress)
+        update { stack.navigateFrom(Screen.AppleScreen(first.macAddress), translation) }
+        update { devices.value = emptyMap() }
+        assertEquals(listOf(Screen.DeviceList, translation), stack.toList())
+        val replacement = device("New", slot = 0)
+        update { devices.value = mapOf(replacement.macAddress to replacement) }
+        update { stack.removeAt(stack.lastIndex) }
+        assertEquals(Screen.DeviceList, stack.single())
+        assertTrue(peers.single().currentIn(devices.value))
+    }
+
+    @Test fun settingsAndItsChildrenKeepTheirHistoryWhenAnUnderlyingDeviceDisconnects() {
+        val pair = device("Studio")
+        devices.value = mapOf(pair.macAddress to pair)
+        show()
+        update {
+            stack.add(Screen.OverlaySettings(pair.macAddress))
+            stack.add(Screen.AppSettings)
+            stack.add(Screen.AppAppearance)
+        }
+        update { pair.adapterOff() }
+        assertEquals(listOf(Screen.DeviceList, Screen.AppSettings, Screen.AppAppearance), stack.toList())
+        assertEquals(Screen.AppSettings, stack.selectedSection())
+    }
+
+    @Test fun restoringAToolAfterDisconnectWaitsForServiceThenSkipsTheOldDetails() {
+        val pair = device("Studio")
+        devices.value = mapOf(pair.macAddress to pair)
+        show()
+        val details = Screen.AppleScreen(pair.macAddress)
+        val translation = Screen.LiveTranslation(pair.macAddress)
+        update { stack.navigateFrom(details, translation) }
+        update { visible.value = false }
+        update {
+            ready.value = false
+            devices.value = emptyMap()
+            pair.linkLost()
+            visible.value = true
+        }
+        assertEquals(listOf(Screen.DeviceList, details, translation), stack.toList())
+        update { devices.value = mapOf(pair.macAddress to pair) }
+        assertEquals(listOf(Screen.DeviceList, details, translation), stack.toList())
+        update { ready.value = true }
+        assertEquals(listOf(Screen.DeviceList, translation), stack.toList())
+    }
+
     @Test fun aNewConnectionDuringSettingsNeverStealsFocusOrReusesAStaleRow() {
         val old = device("Old")
         val current = device("New", slot = 0)

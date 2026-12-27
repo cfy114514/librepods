@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavBackStack
+import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -156,6 +157,29 @@ class SwipeBackUiTest : ComposeScreenTest() {
         compose.onNodeWithText("Troubleshooting").assertIsDisplayed()
         swipe(290f)
         compose.onNodeWithText("BLESettings 1").assertIsDisplayed()
+    }
+
+    @Test fun disconnectDuringPredictiveBackKeepsTheToolStateAndChangesThePreviewParent() {
+        val address = MacAddress("02:00:00:00:00:01")
+        val tool = Screen.LiveListen(address)
+        stack[1] = Screen.AppleScreen(address)
+        stack[2] = tool
+        show()
+        compose.onNodeWithText(tool.toString()).performClick()
+        val dispatcher = host.get().onBackPressedDispatcher
+        compose.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 20f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(280f, 20f, .72f, BackEventCompat.EDGE_LEFT))
+        }
+        compose.runOnIdle { stack.leaveDevice(address) }
+        compose.waitForIdle()
+        assertEquals(setOf(Screen.DeviceList, tool), active.toSet())
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        compose.onNodeWithText("$tool 1").assertIsDisplayed()
+        assertEquals(setOf(tool), active.toSet())
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithText("DeviceList").assertIsDisplayed()
+        assertEquals(Screen.DeviceList, stack.single())
     }
 
     @Test fun replacementDuringBackAnimationDoesNotLoseItsBackAction() {

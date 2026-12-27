@@ -5,7 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.NavBackStack
 import kotlinx.coroutines.flow.first
@@ -69,7 +72,10 @@ internal fun ObserveDeviceRoute(
     devices: Map<MacAddress, Device<*, *, *>>,
     ready: Boolean
 ) {
-    val route = stack.lastOrNull() as? DeviceScreen ?: return
+    // Live Listen, translation and settings can stay open independently of the
+    // accessory they were launched from. Keep watching the detail page below.
+    val route = stack.lastOrNull { it is DeviceScreen } as? DeviceScreen ?: return
+    var wasConnected by rememberSaveable(route.macAddress.value) { mutableStateOf(false) }
     val device = devices[route.macAddress] as? AppleDevice
     if (device == null) {
         // A restored screen may precede the service or its asynchronous database read.
@@ -93,13 +99,12 @@ internal fun ObserveDeviceRoute(
             if (stack.size > 1 && stack.last() == route) stack.removeAt(stack.lastIndex)
         }
     }
-    LaunchedEffect(device) {
-        var wasConnected = false
+    LaunchedEffect(device, ready) {
         device.connectionState.collect { state ->
             when (state) {
                 ConnectionState.CONNECTED -> wasConnected = true
                 ConnectionState.DISCONNECTED, ConnectionState.AVAILABLE -> {
-                    if (wasConnected) stack.leaveDevice(device.macAddress)
+                    if (wasConnected && ready) stack.leaveDevice(device.macAddress)
                 }
                 else -> Unit
             }
@@ -107,9 +112,10 @@ internal fun ObserveDeviceRoute(
     }
 }
 
-/** Drop one disconnected device's detail stack without queuing callbacks against future pages. */
+/** Only unwind the nearest device. Keep any independent pages above it. */
 internal fun NavBackStack<Screen>.leaveDevice(address: MacAddress) {
-    while (size > 1 && (last() as? DeviceScreen)?.macAddress == address) {
-        removeAt(lastIndex)
+    var index = indexOfLast { it is DeviceScreen }
+    while (index > 0 && (get(index) as? DeviceScreen)?.macAddress == address) {
+        removeAt(index--)
     }
 }
