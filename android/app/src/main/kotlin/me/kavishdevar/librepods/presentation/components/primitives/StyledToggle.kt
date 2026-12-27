@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,7 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -197,6 +201,11 @@ private fun StyledToggleContent(
     )
 ) {
     val currentChecked by rememberUpdatedState(checked)
+    // Keep the switch next to its title and let long explanations flow below both.
+    val wideDetails = description != null && LocalDensity.current.fontScale > 1.3f
+    val detailsStyle = MaterialTheme.typography.bodySmall.let {
+        if (wideDetails) it.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph) else it
+    }
 
     val design = LocalDesign.current
 
@@ -229,7 +238,25 @@ private fun StyledToggleContent(
 
             else -> RoundedCornerShape(8.dp)
         }
-        Column (modifier = modifier) {
+        val switch: @Composable () -> Unit = {
+            Switch(
+                checked = currentChecked,
+                onCheckedChange = change,
+                modifier = Modifier.clearAndSetSemantics {}.padding(end = if (header) 8.dp else 0.dp),
+                enabled = enabled,
+                thumbContent = if (LocalAccessibilitySettings.current.differentiateWithoutColor) {
+                    {
+                        Icon(
+                            imageVector = if (currentChecked) LocalIcons.current.Check else LocalIcons.current.Close,
+                            contentDescription = null,
+                            tint = if (currentChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                } else null
+            )
+        }
+        Column(modifier = modifier) {
             SegmentedListItem(
                 shapes = ListItemDefaults.shapes().copy(
                     shape = defaultShape,
@@ -238,29 +265,12 @@ private fun StyledToggleContent(
                     hoveredShape = RoundedCornerShape(24.dp),
                 ),
                 onClick = { change(!currentChecked) },
-                trailingContent = {
-                    Switch(
-                        checked = currentChecked,
-                        onCheckedChange = change,
-                        modifier = Modifier.clearAndSetSemantics {}.padding(end = if (header) 8.dp else 0.dp),
-                        enabled = enabled,
-                        thumbContent = if (LocalAccessibilitySettings.current.differentiateWithoutColor) {
-                            {
-                                Icon(
-                                    imageVector = if (currentChecked) LocalIcons.current.Check else LocalIcons.current.Close,
-                                    contentDescription = null,
-                                    tint = if (currentChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null
-                    )
-                },
+                trailingContent = if (wideDetails) null else switch,
                 supportingContent = description?.let {
                     {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = detailsStyle,
                             modifier = Modifier
                                 .padding(
                                     top = if (header) 2.dp else 4.dp,
@@ -272,17 +282,19 @@ private fun StyledToggleContent(
                     }
                 },
                 content = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMediumEmphasized,
-                        modifier = Modifier
-                            .padding(
-                                top = if (header) 8.dp else 4.dp,
-                                bottom = if (header) 2.dp else 4.dp
-                            )
-                            .padding(horizontal = if (header) 8.dp else 0.dp),
-                        color = if (header && enabled) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified
-                    )
+                    ToggleHeading(wideDetails, switch) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMediumEmphasized.copy(lineBreak = LineBreak.Heading),
+                            modifier = Modifier
+                                .padding(
+                                    top = if (header) 8.dp else 4.dp,
+                                    bottom = if (header) 2.dp else 4.dp
+                                )
+                                .padding(horizontal = if (header) 8.dp else 0.dp),
+                            color = if (header && enabled) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified
+                        )
+                    }
                 },
                 enabled = enabled,
                 verticalAlignment = Alignment.CenterVertically,
@@ -299,7 +311,20 @@ private fun StyledToggleContent(
     } else {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
-        Column (modifier = modifier) {
+        val switch: @Composable () -> Unit = {
+            StyledSwitch(
+                checked = checked,
+                enabled = enabled,
+                handleTap = false,
+                onCheckedChange = {
+                    if (enabled) {
+                        onCheckedChange(it)
+                    }
+                },
+                backgroundColor = colors.containerColor
+            )
+        }
+        Column(modifier = modifier) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -319,37 +344,27 @@ private fun StyledToggleContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
+                    modifier = Modifier.weight(1f).padding(end = if (wideDetails) 0.dp else 12.dp)
                 ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                    ToggleHeading(wideDetails, switch) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
 
                     if (description != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = description,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = detailsStyle,
                             color = MaterialTheme.colorScheme.onBackground.copy(0.8f)
                         )
                     }
                 }
 
-                StyledSwitch(
-                    checked = checked,
-                    enabled = enabled,
-                    handleTap = false,
-                    onCheckedChange = {
-                        if (enabled) {
-                            onCheckedChange(it)
-                        }
-                    },
-                    backgroundColor = colors.containerColor
-                )
+                if (!wideDetails) switch()
             }
             if (index+1 != count) {
                 HorizontalDivider(
@@ -360,6 +375,18 @@ private fun StyledToggleContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ToggleHeading(inlineSwitch: Boolean, switch: @Composable () -> Unit, title: @Composable () -> Unit) {
+    if (inlineSwitch) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(end = 12.dp)) { title() }
+            switch()
+        }
+    } else {
+        title()
     }
 }
 

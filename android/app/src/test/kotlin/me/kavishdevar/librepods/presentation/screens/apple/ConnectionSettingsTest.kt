@@ -77,7 +77,12 @@ class ConnectionSettingsTest : ComposeScreenTest() {
         compose.onNodeWithText(inactive).assertDoesNotExist()
         setting.performScrollTo().assertIsOn()
         assertFits(title)
-        assertFits(active)
+        val details = assertFits(active)
+        if (scale >= 1.5f) {
+            // Supporting text should use the space below the switch, too.
+            val width = setting.fetchSemanticsNode().boundsInRoot.width
+            assertTrue("Description ${details.size.width} in $width", details.size.width > width * .85f)
+        }
         snapshot("audio-active-$design-$scale")
         assertTrue(writes.isEmpty())
 
@@ -88,10 +93,11 @@ class ConnectionSettingsTest : ComposeScreenTest() {
         assertEquals(listOf(false), writes)
     }
 
-    private fun assertFits(text: String) {
+    private fun assertFits(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertFalse(text, layouts.single().hasVisualOverflow)
+        return layouts.single()
     }
 }
