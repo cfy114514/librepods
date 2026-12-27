@@ -67,4 +67,9 @@
     <string name="support_save">Salvar relatório</string>
     <string name="support_saved">Relatório salvo</string>
     <string name="support_failed">Não foi possível concluir a ação. Tente novamente.</string>
+    <string name="control_request">Solicitar dados aos fones</string>
+    <string name="control_request_waiting">Aguardando novos dados de controle…</string>
+    <string name="control_request_received">Novos dados de controle recebidos.</string>
+    <string name="control_request_quiet">Nenhum dado novo. Se os controles ainda não responderem, reconecte os fones nas configurações de Bluetooth.</string>
+    <string name="control_request_unsent">Não foi possível confirmar o envio da solicitação.</string>
 </resources>

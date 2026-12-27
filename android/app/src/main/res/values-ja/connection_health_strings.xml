@@ -66,4 +66,9 @@
     <string name="connection_health_refresh">状態を更新</string>
     <string name="connection_health_refreshing">確認中…</string>
     <string name="connection_health_action_failed">画面を開けませんでした。該当する Android の設定を手動で開いてください。</string>
+    <string name="control_request">イヤフォンに最新情報を要求</string>
+    <string name="control_request_waiting">新しい制御情報を待っています…</string>
+    <string name="control_request_received">新しい制御情報を受信しました。</string>
+    <string name="control_request_quiet">新しい制御情報を受信できませんでした。操作できない場合は、Bluetooth 設定で再接続してください。</string>
+    <string name="control_request_unsent">リクエストの送信を確認できませんでした。</string>
 </resources>

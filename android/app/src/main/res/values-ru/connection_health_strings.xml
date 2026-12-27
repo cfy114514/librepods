@@ -66,4 +66,9 @@
     <string name="support_save">Сохранить отчёт</string>
     <string name="support_saved">Отчёт сохранён</string>
     <string name="support_failed">Не удалось выполнить действие. Повторите попытку.</string>
+    <string name="control_request">Запросить данные у наушников</string>
+    <string name="control_request_waiting">Ожидание новых данных управления…</string>
+    <string name="control_request_received">Получены новые данные управления.</string>
+    <string name="control_request_quiet">Новых данных нет. Если управление по-прежнему не работает, подключите наушники заново в настройках Bluetooth.</string>
+    <string name="control_request_unsent">Не удалось подтвердить отправку запроса.</string>
 </resources>

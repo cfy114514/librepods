@@ -38,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -683,11 +685,17 @@ fun AppleSettingsScreen(
 
             if (controls != null) {
                 item(key = "connection_health") {
+                    val update by controls.controlUpdates.collectAsState()
+                    val scope = rememberCoroutineScope()
                     me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard(
-                        controls.peer, controls.sessionId, System.identityHashCode(controls).toLong(),
+                        controls.peer, controlSession ?: controls.sessionId, System.identityHashCode(controls).toLong(),
                         controls::healthSnapshot,
                         modifier = Modifier.padding(top = 16.dp),
-                        onOpenDiagnostics = if (debugMode) navigateToDebugScreen else null
+                        onOpenDiagnostics = if (debugMode) navigateToDebugScreen else null,
+                        controlUpdate = update?.takeIf { it.session == controlSession }?.status,
+                        onRequestControls = if (controlSession == null) null else {
+                            { scope.launch { controls.requestControlUpdates(controlSession) } }
+                        }
                     )
                 }
             }

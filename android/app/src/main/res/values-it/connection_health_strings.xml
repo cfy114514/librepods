@@ -66,4 +66,9 @@
     <string name="support_save">Salva rapporto</string>
     <string name="support_saved">Rapporto salvato</string>
     <string name="support_failed">Impossibile completare l’azione. Riprova.</string>
+    <string name="control_request">Richiedi dati alle cuffie</string>
+    <string name="control_request_waiting">In attesa di nuovi dati di controllo…</string>
+    <string name="control_request_received">Nuovi dati di controllo ricevuti.</string>
+    <string name="control_request_quiet">Nessun nuovo dato di controllo. Se i comandi non rispondono ancora, ricollega le cuffie nelle impostazioni Bluetooth.</string>
+    <string name="control_request_unsent">Impossibile confermare l’invio della richiesta.</string>
 </resources>

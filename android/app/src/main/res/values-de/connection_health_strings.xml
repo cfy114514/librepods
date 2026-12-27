@@ -67,4 +67,9 @@
     <string name="support_save">Bericht speichern</string>
     <string name="support_saved">Bericht gespeichert</string>
     <string name="support_failed">Aktion fehlgeschlagen. Versuche es erneut.</string>
+    <string name="control_request">Steuerungsdaten vom Kopfhörer abrufen</string>
+    <string name="control_request_waiting">Warten auf neue Steuerungsdaten…</string>
+    <string name="control_request_received">Neue Steuerungsdaten empfangen.</string>
+    <string name="control_request_quiet">Keine neuen Steuerungsdaten. Wenn die Steuerung weiter nicht reagiert, stelle die Verbindung in den Bluetooth-Einstellungen erneut her.</string>
+    <string name="control_request_unsent">Der Versand der Anfrage konnte nicht bestätigt werden.</string>
 </resources>

@@ -67,4 +67,9 @@
     <string name="support_save">Save report</string>
     <string name="support_saved">Report saved</string>
     <string name="support_failed">The action could not be completed. Try again.</string>
+    <string name="control_request">Read controls from headphones</string>
+    <string name="control_request_waiting">Waiting for a new control report…</string>
+    <string name="control_request_received">New control data received.</string>
+    <string name="control_request_quiet">No new control report. If the controls still do not respond, reconnect in Bluetooth settings.</string>
+    <string name="control_request_unsent">Could not confirm that the request was sent.</string>
 </resources>

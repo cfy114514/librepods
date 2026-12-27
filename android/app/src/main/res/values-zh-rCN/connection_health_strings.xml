@@ -67,4 +67,9 @@
     <string name="support_save">保存报告</string>
     <string name="support_saved">报告已保存</string>
     <string name="support_failed">操作未完成，请重试。</string>
+    <string name="control_request">读取耳机控制状态</string>
+    <string name="control_request_waiting">正在等待耳机回报控制状态…</string>
+    <string name="control_request_received">已收到新的控制状态。</string>
+    <string name="control_request_quiet">未收到新的控制状态。如果控制仍无响应，请在蓝牙设置中重新连接耳机。</string>
+    <string name="control_request_unsent">无法确认请求是否已发出。</string>
 </resources>

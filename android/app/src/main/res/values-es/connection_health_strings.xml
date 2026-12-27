@@ -67,4 +67,9 @@
     <string name="support_save">Guardar informe</string>
     <string name="support_saved">Informe guardado</string>
     <string name="support_failed">No se pudo completar la acción. Inténtalo de nuevo.</string>
+    <string name="control_request">Solicitar datos a los auriculares</string>
+    <string name="control_request_waiting">Esperando nuevos datos de control…</string>
+    <string name="control_request_received">Se han recibido nuevos datos de control.</string>
+    <string name="control_request_quiet">No hay datos nuevos. Si los controles siguen sin responder, vuelve a conectar los auriculares en los ajustes de Bluetooth.</string>
+    <string name="control_request_unsent">No se ha podido confirmar el envío de la solicitud.</string>
 </resources>

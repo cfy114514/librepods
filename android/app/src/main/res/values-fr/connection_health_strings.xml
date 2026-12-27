@@ -67,4 +67,9 @@
     <string name="support_save">Enregistrer le rapport</string>
     <string name="support_saved">Rapport enregistré</string>
     <string name="support_failed">Impossible de terminer l’action. Réessayez.</string>
+    <string name="control_request">Interroger les écouteurs</string>
+    <string name="control_request_waiting">En attente de nouvelles données de commande…</string>
+    <string name="control_request_received">Nouvelles données de commande reçues.</string>
+    <string name="control_request_quiet">Aucune nouvelle donnée. Si les commandes ne répondent toujours pas, reconnectez les écouteurs dans les paramètres Bluetooth.</string>
+    <string name="control_request_unsent">Impossible de confirmer l’envoi de la demande.</string>
 </resources>

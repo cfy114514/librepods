@@ -66,4 +66,9 @@
     <string name="support_save">रिपोर्ट सहेजें</string>
     <string name="support_saved">रिपोर्ट सहेजी गई</string>
     <string name="support_failed">कार्रवाई पूरी नहीं हुई। फिर कोशिश करें।</string>
+    <string name="control_request">हेडफ़ोन से ताज़ा जानकारी माँगें</string>
+    <string name="control_request_waiting">नियंत्रण की नई जानकारी का इंतज़ार है…</string>
+    <string name="control_request_received">नियंत्रण की नई जानकारी मिली।</string>
+    <string name="control_request_quiet">नियंत्रण की नई जानकारी नहीं मिली। अगर नियंत्रण अब भी काम नहीं कर रहे हैं, तो ब्लूटूथ सेटिंग में फिर से कनेक्ट करें।</string>
+    <string name="control_request_unsent">अनुरोध भेजे जाने की पुष्टि नहीं हो सकी।</string>
 </resources>

@@ -67,4 +67,9 @@
     <string name="support_save">Зберегти звіт</string>
     <string name="support_saved">Звіт збережено</string>
     <string name="support_failed">Не вдалося виконати дію. Повторіть спробу.</string>
+    <string name="control_request">Запитати дані в навушників</string>
+    <string name="control_request_waiting">Очікування нових даних керування…</string>
+    <string name="control_request_received">Отримано нові дані керування.</string>
+    <string name="control_request_quiet">Нових даних немає. Якщо керування досі не працює, під’єднайте навушники повторно в налаштуваннях Bluetooth.</string>
+    <string name="control_request_unsent">Не вдалося підтвердити надсилання запиту.</string>
 </resources>

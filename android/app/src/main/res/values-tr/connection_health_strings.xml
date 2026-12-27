@@ -67,4 +67,9 @@
     <string name="support_save">Raporu kaydet</string>
     <string name="support_saved">Rapor kaydedildi</string>
     <string name="support_failed">İşlem tamamlanamadı. Yeniden dene.</string>
+    <string name="control_request">Kulaklıktan güncel bilgi iste</string>
+    <string name="control_request_waiting">Yeni denetim verileri bekleniyor…</string>
+    <string name="control_request_received">Yeni denetim verileri alındı.</string>
+    <string name="control_request_quiet">Yeni denetim verisi yok. Denetimler hâlâ yanıt vermiyorsa Bluetooth ayarlarından yeniden bağlanın.</string>
+    <string name="control_request_unsent">İsteğin gönderildiği doğrulanamadı.</string>
 </resources>

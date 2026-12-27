@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
 import me.kavishdevar.librepods.data.ConnectionHealthReport
 import me.kavishdevar.librepods.data.ConnectionHealthRow
 import me.kavishdevar.librepods.data.ConnectionHealthSnapshot
@@ -56,6 +58,8 @@ fun ObservedConnectionHealthCard(
     readService: () -> ConnectionHealthSnapshot?,
     modifier: Modifier = Modifier,
     onOpenDiagnostics: (() -> Unit)? = null,
+    controlUpdate: ControlUpdateStatus? = null,
+    onRequestControls: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -73,6 +77,11 @@ fun ObservedConnectionHealthCard(
     }) { clock ->
         observer.reports(clock, SystemClock::elapsedRealtime).collect { report = it }
     }
+    LaunchedEffect(observer, controlUpdate) {
+        if (controlUpdate == ControlUpdateStatus.RECEIVED && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            refresh()
+        }
+    }
     ConnectionHealthCard(report, refreshing,
         onRefresh = {
             val now = SystemClock.elapsedRealtime()
@@ -87,6 +96,8 @@ fun ObservedConnectionHealthCard(
         },
         diagnosticsAvailable = onOpenDiagnostics != null,
         actionFailed = failedAction,
+        controlUpdate = controlUpdate,
+        onRequestControls = onRequestControls,
         modifier = modifier)
 }
 
@@ -99,6 +110,8 @@ fun ConnectionHealthCard(
     modifier: Modifier = Modifier,
     diagnosticsAvailable: Boolean = false,
     actionFailed: Boolean = false,
+    controlUpdate: ControlUpdateStatus? = null,
+    onRequestControls: (() -> Unit)? = null,
 ) {
     val shape = MaterialTheme.shapes.extraLarge
     Surface(modifier.fillMaxWidth(), shape = shape, color = MaterialTheme.colorScheme.surface) {
@@ -106,7 +119,13 @@ fun ConnectionHealthCard(
             Text(stringResource(R.string.connection_health_title), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.connection_health_scope), style = MaterialTheme.typography.bodySmall)
-            report.rows.forEachIndexed { index, row ->
+            report.rows.forEachIndexed { index, observed ->
+                val liveControl = observed.kind == HealthRowKind.CONTROL && !report.permissionRequired &&
+                    (observed.status == HealthStatus.WAITING_FOR_DATA || observed.status == HealthStatus.RECEIVING_DATA ||
+                        observed.status == HealthStatus.STALE)
+                // The status snapshot may be up to one polling interval older than a direct reply.
+                val row = if (liveControl && controlUpdate == ControlUpdateStatus.RECEIVED)
+                    observed.copy(status = HealthStatus.RECEIVING_DATA) else observed
                 if (index > 0) HorizontalDivider()
                 Column(
                     Modifier.semantics(mergeDescendants = true) {},
@@ -132,6 +151,7 @@ fun ConnectionHealthCard(
                         }), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                if (liveControl && onRequestControls != null) ControlUpdateAction(controlUpdate, onRequestControls)
             }
             Text(stringResource(R.string.connection_health_freshness), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

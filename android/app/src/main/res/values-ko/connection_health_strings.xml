@@ -66,4 +66,9 @@
     <string name="connection_health_refresh">상태 새로고침</string>
     <string name="connection_health_refreshing">확인 중…</string>
     <string name="connection_health_action_failed">화면을 열지 못했습니다. 해당 Android 설정을 직접 여세요.</string>
+    <string name="control_request">헤드폰에 최신 정보 요청</string>
+    <string name="control_request_waiting">새 제어 정보를 기다리는 중…</string>
+    <string name="control_request_received">새 제어 정보를 받았습니다.</string>
+    <string name="control_request_quiet">새 제어 정보를 받지 못했습니다. 여전히 제어할 수 없다면 블루투스 설정에서 다시 연결하세요.</string>
+    <string name="control_request_unsent">요청이 전송되었는지 확인할 수 없습니다.</string>
 </resources>

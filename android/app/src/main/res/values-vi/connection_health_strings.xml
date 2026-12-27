@@ -67,4 +67,9 @@
     <string name="support_save">Lưu báo cáo</string>
     <string name="support_saved">Đã lưu báo cáo</string>
     <string name="support_failed">Không thể hoàn tất thao tác. Hãy thử lại.</string>
+    <string name="control_request">Yêu cầu dữ liệu từ tai nghe</string>
+    <string name="control_request_waiting">Đang chờ dữ liệu điều khiển mới…</string>
+    <string name="control_request_received">Đã nhận dữ liệu điều khiển mới.</string>
+    <string name="control_request_quiet">Không có dữ liệu điều khiển mới. Nếu thao tác vẫn không phản hồi, hãy kết nối lại trong phần cài đặt Bluetooth.</string>
+    <string name="control_request_unsent">Không thể xác nhận yêu cầu đã được gửi.</string>
 </resources>
