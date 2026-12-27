@@ -30,6 +30,22 @@ class SessionWritesTest {
         assertEquals(listOf(999, 1, 2, 3, 4, 5), sent)
     }
 
+    @Test fun arrivingWhileTheWriterIsBlockedStillMergesOnlyAdjacentEdits() {
+        queue.offer(41, "tone") {
+            assertTrue(queue.canFinish("tone"))
+            queue.offer(41, "tone") {
+                queue.offer(41) { sent += 3 }
+                queue.offer(41, "tone") { sent += 4 }
+                if (queue.canFinish("tone")) sent += 2
+            }
+            if (queue.canFinish("tone")) sent += 1
+        }
+        dispatcher.drain()
+        assertEquals(listOf(2, 3, 4), sent)
+        scope.cancel()
+        assertFalse(queue.canFinish("tone"))
+    }
+
     @Test fun aDisconnectDuringAWriteDiscardsTheRest() {
         queue.offer(41) { sent += 1; scope.cancel() }
         queue.offer(41) { sent += 2 }

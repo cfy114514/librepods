@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import me.kavishdevar.librepods.core.bluetooth.aacp.LEVEL_CONFIRMATION_MS
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 
@@ -98,7 +99,7 @@ internal fun <T, E : AccessoryEdit<T>> rememberLevelEdit(
     LaunchedEffect(edit, edit.submitted) {
         if (edit.submitted == null) return@LaunchedEffect
         // The write may have been rejected. Never leave an unconfirmed value on screen.
-        delay(750)
+        delay(LEVEL_CONFIRMATION_MS)
         edit.unconfirmed(latestReport)
     }
     DisposableEffect(edit) {

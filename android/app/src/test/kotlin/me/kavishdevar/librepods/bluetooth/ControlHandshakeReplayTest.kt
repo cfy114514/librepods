@@ -368,6 +368,43 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
     }
 
+    @Test fun aBlockedToneWriteYieldsToTheLatestSlide() = delayedLevel(renew = true)
+    @Test fun aBlockedToneWriteDoesNotSurpriseAfterRollback() = delayedLevel(renew = false)
+
+    private fun delayedLevel(renew: Boolean) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Delayed level", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        val controls = peer.aacp
+        val tone = ControlCommandIdentifier.CHIME_VOLUME
+        val mode = ControlCommandIdentifier.LISTENING_MODE
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            val owner = controls.sessionId
+            peer.afterSensorReads(2)
+            Link.onOutput = {
+                Link.onOutput = null
+                if (renew) controls.queueControl(tone, byteArrayOf(18, 80), owner)
+                else org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+                controls.queueControl(mode, byteArrayOf(3), owner)
+            }
+            controls.queueControl(tone, byteArrayOf(90, 80), owner)
+            if (renew) {
+                assertArrayEquals(byteArrayOf(4, 0, 4, 0, 9, 0, tone.value, 18, 80, 0, 0),
+                    output.poll(4, TimeUnit.SECONDS))
+            }
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0, 9, 0, mode.value, 3, 0, 0, 0),
+                output.poll(4, TimeUnit.SECONDS))
+            assertTrue(output.isEmpty())
+        } finally {
+            Link.onOutput = null
+            peer.linkLost(controls.linkId)
+            Link.capture = null
+        }
+    }
+
     @Test fun sendingLevelsDoesNotForgeAccessoryReports() = runBlocking {
         val clock = TestCoroutineScheduler()
         Link.clock = clock

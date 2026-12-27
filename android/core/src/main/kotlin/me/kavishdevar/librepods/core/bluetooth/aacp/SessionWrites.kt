@@ -5,6 +5,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** Once an unconfirmed edit rolls back on screen, a blocked writer must drop it too. */
+const val LEVEL_CONFIRMATION_MS = 750L
+
 /** One consumer per connection. Only adjacent edits with the same non-null key can merge. */
 internal class SessionWrites(scope: CoroutineScope, private val session: Long) {
     private class Pending(val slider: Any?, val send: () -> Unit)
@@ -24,6 +27,12 @@ internal class SessionWrites(scope: CoroutineScope, private val session: Long) {
             synchronized(pending) { pending.clear() }
             wake.cancel()
         }
+    }
+
+    /** Called by the sole writer after dequeue. Only an adjacent slider edit
+     * replaces one in flight. Never reorder across a discrete command. */
+    fun canFinish(slider: Any): Boolean = synchronized(pending) {
+        worker.isActive && pending.firstOrNull()?.slider != slider
     }
 
     fun offer(expected: Long, slider: Any? = null, send: () -> Unit): Boolean = synchronized(pending) {

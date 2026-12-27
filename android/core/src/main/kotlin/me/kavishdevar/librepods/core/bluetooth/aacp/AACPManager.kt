@@ -725,9 +725,12 @@ class AACPManager(
         }
         val bytes = value.copyOf()
         if (id.isLevel && bytes.firstOrNull()?.toInt() !in 0..100) return
+        val started = if (id.isLevel) android.os.SystemClock.elapsedRealtime() else null
         enqueue(expected, id.takeIf { it.isLevel }) { owner ->
             fun valid(): Boolean {
                 if (!permitted()) return false
+                if (started != null && (uiWrites?.canFinish(id) != true ||
+                    android.os.SystemClock.elapsedRealtime() - started !in 0L until LEVEL_CONFIRMATION_MS)) return false
                 if (id != ControlCommandIdentifier.AUTO_ANC_STRENGTH) return true
                 val target = listeningTarget(device.macAddress, expected, device.metadata.value, device.state.value)
                 return bytes.size == 1 && 4 in target.modes
