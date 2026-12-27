@@ -18,7 +18,8 @@ public:
     uchar level = 0;
     QDBusObjectPath device() const { return QDBusObjectPath(path); }
     uchar percentage() const { return level; }
-    QString source() const { return QStringLiteral("LibrePods"); }
+    static QString sourceName() { return QStringLiteral("LibrePods"); }
+    QString source() const { return sourceName(); }
 };
 
 class BatteryProvider final : public QObject

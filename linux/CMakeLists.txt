@@ -37,6 +37,7 @@ qt_add_executable(librepods
     bluetoothattempt.hpp
     BluetoothMonitor.cpp
     BluetoothMonitor.h
+    connectedaccessory.hpp
     autostartmanager.hpp
     BasicControlCommand.hpp
     deviceinfo.hpp

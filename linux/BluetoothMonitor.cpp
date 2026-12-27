@@ -1,7 +1,7 @@
 #include "BluetoothMonitor.h"
 #include "batteryprovider.hpp"
 #include "logger.h"
-#include <utility>
+#include <algorithm>
 
 namespace {
 const QString bluez = QStringLiteral("org.bluez");
@@ -11,6 +11,12 @@ const QString batteryInterface = QStringLiteral("org.bluez.Battery1");
 const QString objectManager = QStringLiteral("org.freedesktop.DBus.ObjectManager");
 const QString audioSinkUuid = QStringLiteral("0000110b-0000-1000-8000-00805f9b34fb");
 const QString accessoryUuid = QStringLiteral("74ec2172-0bad-4d01-8f77-997b2be0722a");
+
+int batteryPercentage(const QVariant &value)
+{
+    // Battery1.Percentage is a byte. In particular, missing is not zero.
+    return value.typeId() == QMetaType::UChar && value.toInt() <= 100 ? value.toInt() : -1;
+}
 }
 
 BluetoothMonitor::BluetoothMonitor(QObject *parent, const QDBusConnection &bus)
@@ -27,7 +33,7 @@ BluetoothMonitor::BluetoothMonitor(QObject *parent, const QDBusConnection &bus)
     }
 
     if (!m_dbus.connect(bluez, "", "org.freedesktop.DBus.Properties", "PropertiesChanged",
-                        this, SLOT(onPropertiesChanged(QString, QVariantMap, QStringList))))
+                        this, SLOT(onPropertiesChanged(QString, QVariantMap, QStringList, QDBusMessage))))
         LOG_WARN("Failed to subscribe to BlueZ device changes");
     if (!m_dbus.connect(bluez, "/", objectManager, "InterfacesAdded",
                         this, SLOT(onInterfacesAdded(QDBusObjectPath, BluezInterfaces))))
@@ -89,17 +95,23 @@ void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool annou
             continue;
         const auto path = it.key().path();
         const QDBusObjectPath adapter(path.left(path.lastIndexOf('/')));
-        devices.insert(address, {path, properties.value("Name", known.name).toString(), connected,
+        const auto battery = it.value().value(batteryInterface);
+        auto name = properties.value("Alias").toString().trimmed();
+        if (name.isEmpty())
+            name = properties.value("Name").toString();
+        devices.insert(address, {path, name, connected,
                                  uuids.contains(audioSinkUuid, Qt::CaseInsensitive),
                                  objects.value(adapter).contains(providerManager),
                                  it.value().contains(batteryInterface),
-                                 it.value().value(batteryInterface).value("Source").toString()});
+                                 battery.value("Source").toString(),
+                                 batteryPercentage(battery.value("Percentage"))});
     }
 
     const auto previous = m_devices;
     m_devices = devices;
     m_waitingForBatterySnapshot = false;
     updateBatteryProvider();
+    updateConnectedAccessories();
     for (auto it = previous.cbegin(); it != previous.cend(); ++it) {
         if (it->connected && !devices.value(it.key()).connected)
             emit deviceDisconnected(it.key(), it->name);
@@ -185,38 +197,71 @@ void BluetoothMonitor::updateBatteryProvider()
     m_provider->publish(device.path, m_batteryLevel);
 }
 
-void BluetoothMonitor::onPropertiesChanged(const QString &interface, const QVariantMap &changedProps,
-                                           const QStringList &invalidatedProps)
+QMap<QString, BluetoothMonitor::Device>::iterator BluetoothMonitor::deviceAt(const QString &path)
 {
-    if (interface == batteryInterface && !m_batteryAddress.isEmpty() &&
-        (changedProps.contains("Source") || invalidatedProps.contains("Source")))
-        refresh();
+    return std::find_if(m_devices.begin(), m_devices.end(), [&](const Device &device) {
+        return device.path == path;
+    });
+}
+
+void BluetoothMonitor::updateConnectedAccessories()
+{
+    ConnectedAccessories next;
+    for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+        if (!it->connected)
+            continue;
+        const bool ownReport = it->batterySource == BluezBattery::sourceName();
+        next.insert(it.key(), {it->name, ownReport ? -1 : it->batteryLevel});
+    }
+    if (next != m_connected) {
+        m_connected = next;
+        emit connectedAccessoriesChanged();
+    }
+}
+
+void BluetoothMonitor::onPropertiesChanged(const QString &interface, const QVariantMap &changedProps,
+                                           const QStringList &invalidatedProps, const QDBusMessage &message)
+{
+    auto changed = [&](const QString &key) {
+        return changedProps.contains(key) || invalidatedProps.contains(key);
+    };
+    if (interface == batteryInterface && (changed("Percentage") || changed("Source"))) {
+        const auto device = deviceAt(message.path());
+        if (device == m_devices.end()) {
+            if (m_refreshing)
+                refresh();
+            return;
+        }
+        // A new source can affect provider ownership. Don't let an older
+        // pending snapshot overwrite an incremental update, either.
+        if (m_refreshing || changed("Source") || !device->hasBattery) {
+            refresh();
+            return;
+        }
+        const auto level = batteryPercentage(changedProps.value("Percentage"));
+        if (device->batteryLevel != level) {
+            device->batteryLevel = level;
+            updateConnectedAccessories();
+        }
+    }
     if (interface == deviceInterface &&
-        (changedProps.contains("Connected") || changedProps.contains("UUIDs") ||
-         changedProps.value("ServicesResolved").toBool() ||
-         invalidatedProps.contains("Connected") || invalidatedProps.contains("UUIDs")))
+        (changed("Connected") || changed("UUIDs") || changedProps.value("ServicesResolved").toBool() ||
+         ((changed("Name") || changed("Alias")) && (m_refreshing || deviceAt(message.path()) != m_devices.end()))))
         refresh();
 }
 
-void BluetoothMonitor::onInterfacesAdded(const QDBusObjectPath &, const BluezInterfaces &interfaces)
+void BluetoothMonitor::onInterfacesAdded(const QDBusObjectPath &path, const BluezInterfaces &interfaces)
 {
     const auto uuids = interfaces.value(deviceInterface).value("UUIDs").toStringList();
     if (uuids.contains(accessoryUuid, Qt::CaseInsensitive) || interfaces.contains(providerManager) ||
-        (!m_batteryAddress.isEmpty() && interfaces.contains(batteryInterface)))
+        (interfaces.contains(batteryInterface) && (m_refreshing || deviceAt(path.path()) != m_devices.end())))
         refresh();
 }
 
 void BluetoothMonitor::onInterfacesRemoved(const QDBusObjectPath &path, const QStringList &interfaces)
 {
-    if (interfaces.contains(deviceInterface)) {
-        for (const auto &device : std::as_const(m_devices)) {
-            if (device.path == path.path()) {
-                refresh();
-                return;
-            }
-        }
-    }
     if (interfaces.contains(providerManager) ||
-        (!m_batteryAddress.isEmpty() && interfaces.contains(batteryInterface)))
+        ((interfaces.contains(deviceInterface) || interfaces.contains(batteryInterface)) &&
+         (m_refreshing || deviceAt(path.path()) != m_devices.end())))
         refresh();
 }

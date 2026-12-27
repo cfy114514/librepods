@@ -151,6 +151,91 @@ private slots:
         QCOMPARE(connected.last().at(0).toString(), address);
     }
 
+    void systemReadingsFollowOnlyConnectedAccessoriesWithoutSharing()
+    {
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "test-bluez");
+        QVERIFY(bus.isConnected());
+        BluetoothMonitor monitor(nullptr, QDBusConnection::sessionBus());
+        QSignalSpy changed(&monitor, &BluetoothMonitor::connectedAccessoriesChanged);
+        QSignalSpy connected(&monitor, &BluetoothMonitor::deviceConnected);
+        QSignalSpy disconnected(&monitor, &BluetoothMonitor::deviceDisconnected);
+        const QDBusObjectPath first(devicePath);
+        const QDBusObjectPath second("/org/bluez/hci0/dev_11_22_33_44_55_66");
+        const QDBusObjectPath other("/org/bluez/hci1/dev_12_34_56_78_90_AB");
+        const QString secondId("11:22:33:44:55:66");
+        const QString native("org.bluez.Battery1");
+        FakeBluez bluez;
+        bluez.devices[first][deviceInterface] = {{"Address", address.toLower()}, {"Name", "Headphones"},
+            {"Alias", "Office"}, {"Connected", true}, {"UUIDs", QStringList{uuid}}};
+        bluez.devices[first][native] = {{"Percentage", QVariant::fromValue<uchar>(0)}};
+        bluez.devices[second][deviceInterface] = {{"Address", secondId}, {"Name", "Home"},
+            {"Connected", true}, {"UUIDs", QStringList{uuid}}};
+        bluez.devices[second][native] = {{"Source", "LibrePods"}, {"Percentage", QVariant::fromValue<uchar>(98)}};
+        bluez.devices[other][deviceInterface] = {{"Address", "12:34:56:78:90:AB"},
+            {"Connected", true}, {"Name", "Mouse"}};
+        bluez.devices[other][native] = {{"Percentage", QVariant::fromValue<uchar>(100)}};
+        QVERIFY(bus.registerObject("/", &bluez, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        QVERIFY(bus.registerService("org.bluez"));
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(connected.size(), 2);
+        const auto &devices = monitor.connectedAccessories();
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(devices.size(), 2);
+        QCOMPARE(devices.value(address).name, "Office");
+        QCOMPARE(devices.value(address).systemBattery, 0);
+        QCOMPARE(devices.value(secondId).name, "Home");
+        QCOMPARE(devices.value(secondId).systemBattery, -1); // Not a second source for our own value.
+
+        auto send = [&](const QDBusObjectPath &path, const QString &interface,
+                        const QVariantMap &values, const QStringList &removed = {}) {
+            auto &properties = bluez.devices[path][interface];
+            properties.insert(values);
+            for (const auto &key : removed)
+                properties.remove(key);
+            auto event = QDBusMessage::createSignal(path.path(), "org.freedesktop.DBus.Properties", "PropertiesChanged");
+            event << interface << values << removed;
+            return bus.send(event);
+        };
+        QVERIFY(send(other, native, {{"Percentage", QVariant::fromValue<uchar>(4)}}));
+        QVERIFY(send(second, native, {{"Percentage", QVariant::fromValue<uchar>(6)}}));
+        QVERIFY(send(first, native, {{"Percentage", QVariant::fromValue<uchar>(0)}}));
+        QVERIFY(send(first, native, {{"Percentage", QVariant::fromValue<uchar>(100)}}));
+        QTRY_COMPARE(devices.value(address).systemBattery, 100);
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(devices.value(secondId).systemBattery, -1);
+        // Percentage bursts never need a GetManagedObjects round trip.
+        QCOMPARE(bluez.queries, 1);
+        for (const auto &invalid : {QVariant::fromValue<uchar>(255), QVariant(-1), QVariant("86"), QVariant(true)}) {
+            QVERIFY(send(first, native, {{"Percentage", invalid}}));
+            QTRY_COMPARE(devices.value(address).systemBattery, -1);
+            QVERIFY(send(first, native, {{"Percentage", QVariant::fromValue<uchar>(36)}}));
+            QTRY_COMPARE(devices.value(address).systemBattery, 36);
+        }
+        QVERIFY(send(first, native, {}, {"Percentage"}));
+        QTRY_COMPARE(devices.value(address).systemBattery, -1);
+        QCOMPARE(bluez.queries, 1);
+        QVERIFY(send(second, native, {{"Source", "BAS"}, {"Percentage", QVariant::fromValue<uchar>(82)}}));
+        QTRY_COMPARE(devices.value(secondId).systemBattery, 82);
+        QVERIFY(send(second, deviceInterface, {{"Name", "Train"}}));
+        QTRY_COMPARE(devices.value(secondId).name, "Train");
+        QCOMPARE(connected.size(), 2);
+        bluez.devices[second].remove(native);
+        emit bluez.InterfacesRemoved(second, {native});
+        QTRY_COMPARE(devices.value(secondId).systemBattery, -1);
+        bluez.devices[second][native] = {{"Percentage", QVariant::fromValue<uchar>(72)}};
+        emit bluez.InterfacesAdded(second, {{native, bluez.devices[second][native]}});
+        QTRY_COMPARE(devices.value(secondId).systemBattery, 72);
+        QVERIFY(send(second, deviceInterface, {{"Connected", false}}));
+        QTRY_COMPARE(disconnected.size(), 1);
+        QCOMPARE(devices.size(), 1);
+        QVERIFY(devices.contains(address));
+        QVERIFY(send(second, native, {{"Percentage", QVariant::fromValue<uchar>(12)}}));
+        QVERIFY(send(first, native, {{"Percentage", QVariant::fromValue<uchar>(41)}}));
+        QTRY_COMPARE(devices.value(address).systemBattery, 41);
+        QCOMPARE(devices.size(), 1);
+        QCOMPARE(connected.size(), 2);
+    }
+
     void batteryProviderRespectsNativeReadingsAndPermissionErrors()
     {
         auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "test-bluez");
