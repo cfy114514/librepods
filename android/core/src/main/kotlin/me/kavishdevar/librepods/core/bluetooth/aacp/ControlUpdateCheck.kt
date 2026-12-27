@@ -12,6 +12,9 @@ import me.kavishdevar.librepods.core.devices.PacketDestination
 
 enum class ControlUpdateStatus { WAITING, RECEIVED, NO_REPLY, NOT_SENT }
 
+/** Identity ties an explicit retry to one failed full read on one connection. */
+class ControlRecovery internal constructor(val session: Long, internal val start: Long)
+
 sealed interface ControlRequest {
     data object All : ControlRequest
     data object HoldModes : ControlRequest
@@ -39,6 +42,7 @@ data class ControlUpdate(
  */
 internal class ControlUpdateCheck(private val now: () -> Long) {
     private class Attempt(val session: Long, val request: ControlRequest, val start: Long) {
+        var heardControls = false
         var sending = false
         var sent = false
         var received = false
@@ -46,6 +50,8 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
 
     private val state = MutableStateFlow<ControlUpdate?>(null)
     val updates = state.asStateFlow()
+    private val offer = MutableStateFlow<ControlRecovery?>(null)
+    val recovery = offer.asStateFlow()
     private var current: Attempt? = null
 
     @Synchronized
@@ -57,6 +63,7 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
     ): Boolean {
         if (!scope.isActive || state.value?.allows(target) == false) return false
         val attempt = Attempt(session, target, now())
+        offer.value = null
         current = attempt
         state.value = ControlUpdate(session, ControlUpdateStatus.WAITING, target)
         // Run the deadline independently. Neither a blocked writer nor a queue of
@@ -69,8 +76,15 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
                 }
             }
             delay(RESULT_MS)
+            val retry = synchronized(this@ControlUpdateCheck) {
+                if (current !== attempt) return@launch
+                current = null
+                state.value = null
+                offer.value
+            } ?: return@launch
+            delay((RETRY_MS - (now() - retry.start)).coerceIn(0, RETRY_MS))
             synchronized(this@ControlUpdateCheck) {
-                if (current === attempt) clear()
+                if (offer.value === retry) offer.value = null
             }
         }
         scope.launch {
@@ -96,9 +110,12 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
 
     @Synchronized
     fun report(session: Long, packet: ControlCommandPacket) {
+        if (packet.destination != PacketDestination.HOST) return
+        if (offer.value?.session == session) offer.value = null
         val attempt = current ?: return
-        if (attempt.session != session || !attempt.sending || !waiting() || !inTime(attempt) ||
-            packet.destination != PacketDestination.HOST) return
+        if (attempt.session != session) return
+        attempt.heardControls = true
+        if (!attempt.sending || !waiting() || !inTime(attempt)) return
         val command = packet.controlCommand
         when (val request = attempt.request) {
             ControlRequest.All -> Unit
@@ -114,19 +131,34 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
     }
 
     @Synchronized
+    fun canRecover(retry: ControlRecovery): Boolean {
+        if (offer.value !== retry) return false
+        if (now() - retry.start in 0L until RETRY_MS) return true
+        offer.value = null
+        return false
+    }
+
+    @Synchronized
     fun clear() {
         current = null
         state.value = null
+        offer.value = null
     }
 
     private fun inTime(attempt: Attempt) = now() - attempt.start in 0L until RESPONSE_MS
     private fun waiting() = state.value?.status == ControlUpdateStatus.WAITING
     private fun finish(status: ControlUpdateStatus) {
+        val attempt = current ?: return
+        if (attempt.request == ControlRequest.All && !attempt.heardControls &&
+            (status == ControlUpdateStatus.NO_REPLY || status == ControlUpdateStatus.NOT_SENT)) {
+            offer.value = ControlRecovery(attempt.session, attempt.start)
+        }
         state.value = state.value?.copy(status = status)
     }
 
     private companion object {
         const val RESPONSE_MS = 4_000L
         const val RESULT_MS = 4_000L
+        const val RETRY_MS = 60_000L
     }
 }

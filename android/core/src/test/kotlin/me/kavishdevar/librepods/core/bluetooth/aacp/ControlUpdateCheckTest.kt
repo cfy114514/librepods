@@ -20,6 +20,80 @@ class ControlUpdateCheckTest {
     private val incoming = ControlCommandPacket.create(command, PacketDestination.HOST)
     private val other = ControlCommandPacket.parse(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 2, 0, 0, 0))
 
+    @Test fun onlyAFailedFullReadOffersRecoveryAndALateReportWithdrawsIt() = runTest {
+        val check = ControlUpdateCheck { currentTime }
+        for (target in listOf(ControlRequest.HoldModes, ControlRequest.Microphone())) {
+            assertTrue(check.request(this, 18, target) { it() })
+            advanceTimeBy(8_000)
+            runCurrent()
+            assertNull(check.recovery.value)
+        }
+        assertTrue(check.request(this, 18, ControlRequest.All) { it() })
+        advanceTimeBy(3_999)
+        assertNull(check.recovery.value)
+        advanceTimeBy(1)
+        runCurrent()
+        val retry = checkNotNull(check.recovery.value)
+        assertEquals(18L, retry.session)
+        advanceTimeBy(4_100)
+        assertNull(check.updates.value)
+        assertTrue(check.canRecover(retry))
+        check.report(18, ControlCommandPacket.create(command))
+        check.report(19, incoming)
+        assertTrue(check.canRecover(retry))
+        check.report(18, other)
+        assertFalse(check.canRecover(retry))
+        assertNull(check.recovery.value)
+    }
+
+    @Test fun aNewAttemptSupersedesTheOfferAndExpiryCannotTouchItsReplacement() = runTest {
+        val check = ControlUpdateCheck { currentTime }
+        fun failToWrite() = check.request(this, 19, ControlRequest.All) { false }
+        assertTrue(failToWrite())
+        runCurrent()
+        val old = checkNotNull(check.recovery.value)
+        advanceTimeBy(10_000)
+        assertTrue(failToWrite())
+        runCurrent()
+        val next = checkNotNull(check.recovery.value)
+        assertFalse(check.canRecover(old))
+        advanceTimeBy(59_999)
+        assertTrue(check.canRecover(next))
+        advanceTimeBy(1)
+        runCurrent()
+        assertNull(check.recovery.value)
+        assertFalse(check.canRecover(next))
+    }
+
+    @Test fun elapsedTimeAndDisconnectRetireTheOfferWithoutAWorkingTimer() = runTest {
+        var elapsed = 100L
+        val check = ControlUpdateCheck { elapsed }
+        for (session in 1L..3L) {
+            assertTrue(check.request(this, session, ControlRequest.All) { false })
+            runCurrent()
+            val offer = checkNotNull(check.recovery.value)
+            when (session) {
+                1L -> elapsed += 60_000
+                2L -> elapsed--
+                else -> check.clear()
+            }
+            assertFalse(check.canRecover(offer))
+            assertNull(check.recovery.value)
+            check.clear()
+        }
+    }
+
+    @Test fun controlsArrivingWhileTheRequestIsBlockedPreventARecoveryPrompt() = runTest {
+        val check = ControlUpdateCheck { currentTime }
+        assertTrue(check.request(this, 18, ControlRequest.All) {
+            check.report(18, incoming)
+            false
+        })
+        runCurrent()
+        assertEquals(ControlUpdateStatus.NOT_SENT, check.updates.value?.status)
+        assertNull(check.recovery.value)
+    }
+
     @Test fun repeatedTapsSendOnceAndNeitherCachedNorOutboundDataCounts() = runTest {
         val check = ControlUpdateCheck { currentTime }
         var sent = 0

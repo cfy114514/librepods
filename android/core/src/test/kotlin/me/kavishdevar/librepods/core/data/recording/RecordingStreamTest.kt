@@ -23,8 +23,10 @@ class RecordingStreamTest {
     @Test fun refusedRequestIsNeverPublishedAsRecording() {
         val stream = stream()
         val reserved = stream.reserve(recording(), 3)!!
+        assertTrue(stream.busy)
         stream.frame(frame(1))
         assertFalse(stream.accept(reserved, false))
+        assertFalse(stream.busy)
         assertTrue(stream.inputs.tryReceive().isFailure)
         assertTrue(reserved.frames.tryReceive().isClosed)
         assertEquals(RecordingError.START, published.single().first.error)
@@ -40,12 +42,14 @@ class RecordingStreamTest {
         assertSame(take, stream.stop(take.recording.uuid.toString(), 4))
         stream.frame(frame(3))
         assertTrue(published.last().first.finishing)
+        assertTrue(stream.busy)
         assertNull(stream.reserve(recording(), 5))
         val input = stream.inputs.receive()
         assertEquals(1u, input.frames.receive().timestamp)
         assertEquals(2u, input.frames.receive().timestamp)
         assertTrue(input.frames.receiveCatching().isClosed)
         stream.complete(take)
+        assertFalse(stream.busy)
         assertEquals(RecordingState(), published.last().first)
     }
 

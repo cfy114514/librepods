@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlAttempts
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
 import me.kavishdevar.librepods.core.bluetooth.aacp.MotionConsumer
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AppleEvent
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -134,12 +135,24 @@ class AppleDevice(
         if (before == ConnectionState.CONNECTING || before == ConnectionState.DISCONNECTING ||
             !_connectionState.compareAndSet(before, ConnectionState.CONNECTING)) return@open false
 
-        try {
-            aacp.connect(expected)
-        } finally {
-            // Includes creation failure, cancellation and expiry before socket registration.
-            _connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.DISCONNECTED)
+        openControl(expected)
+    }
+
+    /** One explicit AACP retry. Never ask Android to disconnect or reconnect audio. */
+    suspend fun recoverControls(retry: ControlRecovery, allowed: () -> Boolean): Long? {
+        var opened: Long? = null
+        connectionAttempt.open(retry.session) {
+            val generation = aacp.prepareRecovery(retry, allowed) ?: return@open false
+            openControl(generation, allowed).also { if (it) opened = generation }
         }
+        return opened
+    }
+
+    private suspend fun openControl(expected: Long, allowed: () -> Boolean = { true }): Boolean = try {
+        allowed() && aacp.connect(expected)
+    } finally {
+        // Includes creation failure, cancellation and expiry before socket registration.
+        _connectionState.compareAndSet(ConnectionState.CONNECTING, ConnectionState.DISCONNECTED)
     }
 
     internal fun connected() {

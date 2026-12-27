@@ -2,11 +2,16 @@ package me.kavishdevar.librepods.bluetooth
 
 import android.app.Application
 import android.bluetooth.BluetoothSocket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeout
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
 import me.kavishdevar.librepods.core.bluetooth.aacp.ListeningChange
 import me.kavishdevar.librepods.core.bluetooth.aacp.MicrophoneMode
@@ -16,6 +21,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
+import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -47,6 +53,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             lateinit var incoming: LinkedBlockingQueue<ByteArray>
             @Volatile var onOutput: (() -> Unit)? = null
             @Volatile var onClose: (() -> Unit)? = null
+            @Volatile var onConnect: (() -> Unit)? = null
             @Volatile var capture: LinkedBlockingQueue<ByteArray>? = null
         }
 
@@ -82,6 +89,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             }
         }
         @Implementation fun connect() {
+            onConnect?.invoke()
             incoming = frames
             open = true
         }
@@ -133,6 +141,108 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             peer.linkLost(peer.aacp.linkId)
             Link.capture = null
         }
+    }
+
+    private fun withQuietControls(
+        owned: Boolean = true, block: suspend AppleDevice.(ControlRecovery) -> Unit
+    ) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Quiet", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val controls = peer.aacp
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            if (!owned) Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 6, 0, 0, 0, 0))
+            peer.afterSensorReads(2)
+            Link.onOutput = {
+                Link.onOutput = null
+                throw java.io.IOException("No output stream")
+            }
+            assertTrue(controls.requestControlUpdates(controls.sessionId))
+            val retry = withTimeout(4_000) { controls.controlRecovery.first { it != null }!! }
+            peer.block(retry)
+        } finally {
+            Link.onOutput = null
+            Link.onClose = null
+            Link.onConnect = null
+            peer.linkLost(controls.linkId)
+        }
+    }
+
+    @Test fun multipleConfirmationsOpenOneFreshControlSession() = withQuietControls { retry ->
+        val old = aacp.linkId
+        val previous = Link.incoming
+        val opened = coroutineScope {
+            List(12) { async(Dispatchers.Default) { recoverControls(retry) { true } } }.awaitAll()
+        }
+        assertEquals(listOf(aacp.linkId), opened.filterNotNull())
+        assertNotEquals(old, aacp.linkId)
+        assertNotEquals(retry.session, aacp.sessionId)
+        assertNotSame(previous, Link.incoming)
+        assertNull(aacp.controlRecovery.value)
+        assertNull(aacp.controlUpdates.value)
+        assertEquals(2, connectionNumber.value)
+        assertTrue(state.value.controlStates.isEmpty())
+        assertFalse(linkLost(old))
+        assertNull(recoverControls(retry) { true })
+        afterSensorReads(3)
+        assertEquals(ConnectionState.CONNECTED, connectionState.value)
+    }
+
+    @Test fun aLateReplyWithdrawsRecoveryBeforeTheConnectionCanBeTouched() = withQuietControls { retry ->
+        val owner = aacp.linkId
+        afterSensorReads(3)
+        assertNull(recoverControls(retry) { true })
+        assertNull(aacp.controlRecovery.value)
+        assertEquals(owner, aacp.linkId)
+        assertEquals(1, connectionNumber.value)
+    }
+
+    @Test fun callOrActiveSensorCannotBeInterruptedByAnOldPrompt() = withQuietControls { retry ->
+        assertNull(recoverControls(retry) { false })
+        assertTrue(aacp.setHeartRateMonitoring(true, retry.session))
+        assertNull(recoverControls(retry) { true })
+        assertTrue(aacp.setHeartRateMonitoring(false, retry.session))
+        startHeadTracking()
+        assertNull(recoverControls(retry) { true })
+        stopHeadTracking()
+        assertEquals(retry.session, aacp.sessionId)
+        assertNotNull(recoverControls(retry) { true })
+    }
+
+    @Test fun aRecordingThatStartedAfterThePromptKeepsItsSocket() = withQuietControls { retry ->
+        val take = Recording(kotlin.uuid.Uuid.random(), java.io.File("clip.wav"), kotlin.time.Clock.System.now())
+        assertTrue(aacp.startRecording(take, retry.session))
+        assertNull(recoverControls(retry) { true })
+        assertEquals(take, state.value.recordingState.recording)
+        assertEquals(retry.session, aacp.sessionId)
+    }
+
+    @Test fun anotherAudioHostPreventsRecovery() = withQuietControls(owned = false) { retry ->
+        assertFalse(state.value.owns)
+        assertNull(recoverControls(retry) { true })
+        assertEquals(retry.session, aacp.sessionId)
+    }
+
+    @Test fun serviceLossDuringCloseDoesNotOpenANewSocket() = withQuietControls { retry ->
+        var current = true
+        Link.onClose = { current = false }
+        Link.onConnect = { fail("Do not reconnect after the service is gone") }
+        assertNull(recoverControls(retry) { current })
+        assertFalse(current)
+        assertEquals(ConnectionState.DISCONNECTED, connectionState.value)
+        assertNull(aacp.controlRecovery.value)
+    }
+
+    @Test fun aRefusedRecoveryLeavesTheNextManualConnectionAvailable() = withQuietControls { retry ->
+        Link.onConnect = { throw java.io.IOException("Channel unavailable") }
+        assertNull(recoverControls(retry) { true })
+        assertEquals(ConnectionState.DISCONNECTED, connectionState.value)
+        assertNull(aacp.controlRecovery.value)
+        Link.onConnect = null
+        assertNull(recoverControls(retry) { true })
+        assertTrue(connect(aacp.sessionId))
+        assertEquals(2, connectionNumber.value)
     }
 
     @Test fun ownershipLossSurvivesBurstsButCannotCrossAPhysicalReconnect() = runBlocking {

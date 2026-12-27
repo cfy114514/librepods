@@ -27,6 +27,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 /** Read on demand. A permanent ATT connection can cause some models to drop AACP. */
 class ATTManager internal constructor(private val device: AppleDevice) {
     private val requests = Mutex()
+    internal val busy get() = requests.isLocked
     private val transport = AttExchange {
         val socket = device.createSocket(ParcelUuid.fromString("00000000-0000-0000-0000-000000000000"), 31)
         object : AttChannel {

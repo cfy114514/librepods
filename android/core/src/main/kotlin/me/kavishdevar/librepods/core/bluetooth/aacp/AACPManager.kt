@@ -105,6 +105,7 @@ class AACPManager(
     private val diagnostics = ControlDiagnostics()
     private val updateCheck = ControlUpdateCheck(android.os.SystemClock::elapsedRealtime)
     val controlUpdates = updateCheck.updates
+    val controlRecovery = updateCheck.recovery
     private val modeChanges = ListeningChanges(android.os.SystemClock::elapsedRealtime)
     val listeningChange = modeChanges.changes
     val packetTrace = diagnostics.packets
@@ -1019,6 +1020,21 @@ class AACPManager(
         // The device remains listed when Android turns the radio back on. Do not let
         // audio or control observations from the previous adapter session reappear.
         health.invalidateBluetooth()
+    }
+
+    /** Recheck the exact offer and live consumers under the same lock as incoming reports.
+     * [allowed] only reads in-memory state. A blocked sender must not prevent retirement. */
+    internal fun prepareRecovery(retry: ControlRecovery, allowed: () -> Boolean): Long? = synchronized(lifecycleLock) {
+        if (stopped || socket == null || sessionId != retry.session ||
+            device.connectionState.value != ConnectionState.CONNECTED) return null
+        val state = device.state.value
+        if (!state.owns || state.hasActiveCall() || ConversationLevel.speaking(state.conversationAwarenessState) ||
+            recordings.busy || motion?.active == true || heartRateService != null || device.att.busy ||
+            session.results.value.isApplying || listeningChange.value?.waiting == true) return null
+        if (!allowed() || !updateCheck.canRecover(retry)) return null
+        if (!disconnect(retry.session) || device.connectionState.value != ConnectionState.DISCONNECTING) return null
+        device.updateConnectionState(ConnectionState.CONNECTING)
+        sessionId
     }
 
     internal fun disconnect(expected: Long? = null, expectedLink: Long? = null): Boolean = synchronized(lifecycleLock) {

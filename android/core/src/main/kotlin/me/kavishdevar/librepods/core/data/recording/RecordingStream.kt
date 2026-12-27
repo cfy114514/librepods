@@ -25,6 +25,7 @@ internal class RecordingStream(
     private val queue = Channel<RecordingInput>(1)
     val inputs: ReceiveChannel<RecordingInput> get() = queue
     private var active: RecordingInput? = null
+    @get:Synchronized val busy get() = active != null
     private var recording = false
 
     @Synchronized fun reserve(output: Recording, session: Long): RecordingInput? {
