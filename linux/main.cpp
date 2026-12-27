@@ -24,6 +24,7 @@
 #include "enums.h"
 #include "battery.hpp"
 #include "batteryhistory.hpp"
+#include "panelbattery.hpp"
 #include "BluetoothMonitor.h"
 #include "autostartmanager.hpp"
 #include "deviceinfo.hpp"
@@ -48,6 +49,8 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(int retryAttempts READ retryAttempts WRITE setRetryAttempts NOTIFY retryAttemptsChanged)
     Q_PROPERTY(bool hideOnStart READ hideOnStart CONSTANT)
     Q_PROPERTY(bool shareBattery READ shareBattery WRITE setShareBattery NOTIFY shareBatteryChanged)
+    Q_PROPERTY(bool sharePanelBattery READ sharePanelBattery WRITE setSharePanelBattery NOTIFY panelSharingChanged)
+    Q_PROPERTY(bool panelBatteryActive READ panelBatteryActive NOTIFY panelSharingChanged)
     Q_PROPERTY(bool startHidden READ startHidden WRITE setStartHidden NOTIFY startHiddenChanged)
     Q_PROPERTY(int preferredCodec READ preferredCodec WRITE setPreferredCodec NOTIFY preferredCodecChanged)
     Q_PROPERTY(DeviceInfo *deviceInfo READ deviceInfo CONSTANT)
@@ -126,6 +129,9 @@ public:
 
         m_deviceInfo->loadFromSettings(*m_settings);
         m_batteryHistory = new BatteryHistory(*m_settings, *m_deviceInfo, this);
+        m_panel = new PanelBattery(*m_deviceInfo->getBattery(), [this] { return areAirpodsConnected(); }, this);
+        connect(this, &AirPodsTrayApp::airPodsStatusChanged, m_panel, &PanelBattery::refresh);
+        m_panel->setEnabled(sharePanelBattery());
         connectToPhone();
         monitor->checkAlreadyConnectedDevices();
         updateBleScan();
@@ -133,6 +139,7 @@ public:
     }
 
     ~AirPodsTrayApp() {
+        m_panel->setEnabled(false);
         saveCrossDeviceEnabled();
         saveEarDetectionSettings();
 
@@ -152,6 +159,16 @@ public:
     int retryAttempts() const { return m_retryAttempts; }
     bool hideOnStart() const { return m_hideOnStart; }
     bool shareBattery() const { return m_settings->value("battery/shareWithBlueZ", false).toBool(); }
+    bool sharePanelBattery() const { return m_settings->value("battery/shareWithPanels", false).toBool(); }
+    bool panelBatteryActive() const { return m_panel->active(); }
+    void setSharePanelBattery(bool enabled)
+    {
+        if (enabled == sharePanelBattery())
+            return;
+        m_settings->setValue("battery/shareWithPanels", enabled);
+        m_panel->setEnabled(enabled);
+        emit panelSharingChanged();
+    }
     void setShareBattery(bool enabled)
     {
         if (shareBattery() == enabled) return;
@@ -1075,6 +1092,7 @@ signals:
     void phoneMacStatusChanged();
     void startHiddenChanged();
     void shareBatteryChanged();
+    void panelSharingChanged();
     void preferredCodecChanged();
     void hearingAidEnabledChanged(bool enabled);
 
@@ -1095,6 +1113,7 @@ private:
     const QStringList m_codecs{"auto", "aac", "sbc_xq", "sbc"};
     DeviceInfo *m_deviceInfo;
     BatteryHistory *m_batteryHistory = nullptr;
+    PanelBattery *m_panel = nullptr;
     BleManager *m_bleManager;
     SystemSleepMonitor *m_systemSleepMonitor = nullptr;
     QString m_phoneMacStatus;

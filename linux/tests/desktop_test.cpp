@@ -85,7 +85,7 @@ public:
         app.insert("accessoryControls", QVariant::fromValue(&targets));
         app.insert("batteryHistory", QVariant::fromValue(&history));
         app.insert("autoStartManager", QVariantMap{{"autoStartEnabled", false}});
-        for (auto key : {"hideOnStart", "startHidden", "crossDeviceEnabled", "shareBattery",
+        for (auto key : {"hideOnStart", "startHidden", "crossDeviceEnabled", "shareBattery", "sharePanelBattery", "panelBatteryActive",
                          "trayUsesThemeColor", "airpodsConnected"})
             app.insert(key, false);
         app.insert("notificationsEnabled", true);
@@ -564,6 +564,37 @@ private slots:
         QVERIFY(label->height() >= label->implicitHeight() - 1);
         QVERIFY(!label->property("truncated").toBool());
         QVERIFY(d.capture(language + "-settings"));
+        auto *panel = d.item("sharePanelBattery");
+        QVERIFY(panel);
+        auto *scroll = d.item("settingsScroll")->property("contentItem").value<QQuickItem *>();
+        QVERIFY(scroll && scroll->setProperty("contentY", 0.0));
+        panel->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(d.onScreen("sharePanelBattery"));
+        auto *panelText = panel->property("contentItem").value<QQuickItem *>();
+        auto *hint = d.item("panelSharingHint");
+        QVERIFY(panelText && hint);
+        QVERIFY(panelText->height() >= panelText->implicitHeight() - 1);
+        QVERIFY(!panelText->property("truncated").toBool());
+        QVERIFY(!panel->property("checked").toBool());
+        const auto detail = hint->property("text");
+        QVERIFY(!detail.toString().isEmpty());
+        const auto viewport = scroll->mapRectToScene(scroll->boundingRect());
+        auto hintVisible = [&] {
+            return panel->parentItem()->height() <= viewport.height()
+                ? viewport.adjusted(-1, -1, 1, 1).contains(d.bounds("panelSharingHint"))
+                : qAbs(d.bounds("sharePanelBattery").top() - viewport.top()) <= 1;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(hintVisible(), 500);
+        QVERIFY(d.capture(language + "-panel-setting"));
+        d.click("sharePanelBattery");
+        QTRY_VERIFY(d.app.value("sharePanelBattery").toBool());
+        QTRY_VERIFY(hint->property("text") != detail);
+        d.app.insert("panelBatteryActive", true);
+        QTRY_COMPARE(hint->property("text"), detail);
+        panel->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Space);
+        QTRY_VERIFY(!d.app.value("sharePanelBattery").toBool());
+        QVERIFY(!d.app.value("shareBattery").toBool() && d.history.enabled());
         d.item("rememberBattery")->forceActiveFocus();
         QTest::keyClick(d.window, Qt::Key_Space);
         QTRY_VERIFY(!d.history.enabled());

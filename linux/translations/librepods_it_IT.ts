@@ -181,6 +181,18 @@
         <source>Audio output stays the same.</source>
         <translation>L’uscita audio non cambia.</translation>
     </message>
+    <message>
+        <source>Share battery levels with desktop panels</source>
+        <translation>Condividi i livelli di batteria con i pannelli del desktop</translation>
+    </message>
+    <message>
+        <source>Panel sharing is unavailable. Check your session bus, then switch this off and back on.</source>
+        <translation>Condivisione non disponibile. Controlla il bus di sessione, poi disattiva e riattiva l’opzione.</translation>
+    </message>
+    <message>
+        <source>Apps in this desktop session can read current and nearby battery levels, charging and connection status.</source>
+        <translation>Le app di questa sessione possono leggere i livelli di batteria delle cuffie connesse e vicine e lo stato di carica e connessione.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

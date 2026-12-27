@@ -127,6 +127,7 @@ Hiding the app or changing pairing data also dismisses the code.
 - **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
 - **Use theme color for tray battery** follows the desktop text color and uses a contrasting green for charging when the palette permits. Leave it off for white numbers on a dark panel. The bolt follows the percentage shown, usually the lower earbud. If both earbuds show the same level, both must be charging. The case is shown only when no earbud or headset reading is available.
 - **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.
+- **Share battery levels with desktop panels** enables the read-only [Quickshell and Waybar interface](#quickshell-and-waybar) for this desktop session.
 - **Remember battery levels for 7 days** is off by default. When enabled, the next report starts a local snapshot for the last paired device. The snapshot contains its Bluetooth address, the latest percentage for each part and the time that part reported it. Repeated readings at the same level within one minute share a timestamp. Turning this option off or switching to another device clears the snapshot.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
@@ -277,6 +278,59 @@ enabled and available.
   - View battery levels
   - Control playback
 
+## Quickshell and Waybar
+
+In **Settings**, turn on **Share battery levels with desktop panels**. This
+allows other apps in your desktop session to read the current battery levels,
+charging state and connection status. The interface omits names, addresses,
+keys and saved history. Sharing is off by default and works independently of
+BlueZ battery sharing. Turning it off withdraws the service immediately.
+
+Keep LibrePods running and make sure your desktop can find `librepods-ctl`
+on `PATH`. The [examples](examples/) are also included in the Linux CI
+artifact and installed under `share/librepods/examples`.
+
+- **Quickshell** — Copy [LibrePods.qml](examples/LibrePods.qml) next to your
+  bar's QML file and add `LibrePods {}` to its row. Set the `executable`
+  property to an absolute path if needed. The ≈ prefix means nearby.
+- **Waybar** — Merge the [custom module](examples/waybar.jsonc) into your
+  configuration and add `"custom/librepods"` to a module list such as
+  `modules-right`. Use `#custom-librepods.nearby` in your stylesheet to
+  distinguish nearby readings.
+
+Click either module to open LibrePods. **L**, **R**, **C** and **H** stand
+for the left earbud, right earbud, case and headset. A plus sign indicates
+charging. The tooltip shows the connection state. A nearby reading comes
+from a paired device's broadcast and expires separately for each part.
+
+```bash
+librepods-ctl status
+librepods-ctl status --json
+librepods-ctl status --waybar --watch
+```
+
+Add `--watch` to any format for one line per change. It clears missing
+readings and waits for LibrePods to restart or sharing to resume, without
+polling. A one-time query exits with an error if sharing is unavailable.
+Status queries never start the desktop app.
+
+- `--json` returns `connected`, `nearby` and three fields per part. For
+  example, `left_available`, `left_level`, `left_charging`. Unavailable
+  levels are `-1`. A reading of `0` means empty.
+- `--waybar` returns `text`, `tooltip` and `class` (`connected`, `nearby` or
+  `disconnected`). The optional `percentage` uses the lower available
+  earbud level or the headset level, falling back to the case alone.
+
+For direct session D-Bus access, use the read-only properties `Connected`,
+`Nearby` and `{Left,Right,Case,Headset}{Available,Level,Charging}`. Subscribe
+to `org.freedesktop.DBus.Properties.PropertiesChanged` for changes. This
+method returns the same fields as `status --json` in a D-Bus dictionary.
+
+```bash
+gdbus call --session --dest me.kavishdevar.librepods --object-path /battery \
+    --method me.kavishdevar.librepods.Battery.GetBatteryInfo
+```
+
 ## CLI Control
 
 `librepods-ctl` is a small command-line tool that lets you access LibrePods from the terminal or via scripts, as long as the main application is running.
@@ -287,13 +341,14 @@ enabled and available.
 librepods-ctl show
 ```
 
-Install the desktop app and command-line tool together. Both use a private local socket in the current user’s runtime directory. Starting the app again asks the existing window to reopen. For noise controls, a successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
+Install the desktop app and command-line tool together. Control commands use a private local socket in the current user’s runtime directory. Battery queries use the optional desktop session D-Bus service. Starting the app again asks the existing window to reopen. For noise controls, a successful exit means the requested mode was already selected or the complete command was queued for the current connection. The earphones report their actual mode separately. An invalid command, missing desktop session, disconnected earphones or rejected write returns a nonzero exit code.
 
 ### Commands
 
 | Command | Description |
 |---|---|
 | `show` | Bring the window forward even when no earphones are connected |
+| `status` | Print [battery status](#quickshell-and-waybar), optionally with `--json` or `--waybar` and `--watch` |
 | `connect` | Ask BlueZ to connect the sole eligible pair when none is connected |
 | `disconnect` | Ask BlueZ to disconnect the sole connected pair |
 | `noise:off` | Disable noise control |

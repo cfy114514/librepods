@@ -3,6 +3,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 #include "fakebluez.hpp"
+#include "panelprotocol.hpp"
 
 using namespace FakeBluezData;
 
@@ -59,6 +60,8 @@ private slots:
         QSettings settings(tmp.filePath("AirPodsTrayApp/AirPodsTrayApp.conf"), QSettings::IniFormat);
         settings.setValue("window/startHidden", true);
         settings.setValue("tray/useThemeColor", true);
+        if (!tray)
+            settings.setValue("battery/shareWithPanels", true);
         settings.sync();
         QCOMPARE(settings.status(), QSettings::NoError);
 
@@ -74,6 +77,14 @@ private slots:
 
         QProcess command;
         command.setProcessEnvironment(env);
+        command.start(bin + "/librepods-ctl", {"status", "--json"});
+        QVERIFY(command.waitForFinished(5'000));
+        QCOMPARE(command.exitCode(), tray ? 1 : 0);
+        const auto output = command.readAllStandardOutput();
+        if (tray)
+            QVERIFY(output.isEmpty()); // No opt-in by default.
+        else
+            QCOMPARE(QJsonDocument::fromJson(output).object().toVariantMap(), Panel::batteryInfo({}));
         for (const auto &name : {"connect", "disconnect"}) {
             command.start(bin + "/librepods-ctl", {name});
             QVERIFY(command.waitForFinished(5'000));
@@ -139,6 +150,7 @@ private slots:
         QCOMPARE(desktop.state(), QProcess::Running);
         desktop.terminate();
         QVERIFY(desktop.waitForFinished(5'000));
+        QTRY_VERIFY(!QDBusConnection::sessionBus().interface()->isServiceRegistered(Panel::service).value());
         settings.sync();
         QVERIFY(settings.value("window/startHidden").toBool());
         QVERIFY(settings.value("tray/useThemeColor").toBool());

@@ -286,7 +286,9 @@ signals:
     void batteryStatusChanged();
     void primaryChanged();
 
-private:
+public:
+    bool hasAdvertisement(Component component) const { return m_validUntil.value(component, -1) > m_now(); }
+
     DisplayReading reading(Component component) const
     {
         const auto state = getState(component);
@@ -294,6 +296,7 @@ private:
         return {state.level, state.status == BatteryStatus::Charging || state.status == BatteryStatus::OptimizedCharging};
     }
 
+private:
     void publish(Readings next, Component primary)
     {
         if (!m_validUntil.isEmpty()) {

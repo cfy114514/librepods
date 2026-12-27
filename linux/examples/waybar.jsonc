@@ -1,0 +1,11 @@
+{
+    "custom/librepods": {
+        "return-type": "json",
+        "exec": "librepods-ctl status --waybar --watch",
+        "on-click": "librepods-ctl show",
+        "exec-on-event": false,
+        "restart-interval": 5,
+        "hide-empty-text": true,
+        "tooltip": true
+    }
+}

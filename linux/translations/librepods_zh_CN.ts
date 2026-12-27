@@ -181,6 +181,18 @@
         <source>Audio output stays the same.</source>
         <translation>音频输出保持不变。</translation>
     </message>
+    <message>
+        <source>Share battery levels with desktop panels</source>
+        <translation>与桌面面板共享电量</translation>
+    </message>
+    <message>
+        <source>Panel sharing is unavailable. Check your session bus, then switch this off and back on.</source>
+        <translation>暂时无法共享。请检查会话总线，然后关闭此选项并重新开启。</translation>
+    </message>
+    <message>
+        <source>Apps in this desktop session can read current and nearby battery levels, charging and connection status.</source>
+        <translation>当前桌面会话中的应用可读取已连接及附近耳机的电量、充电和连接状态。</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

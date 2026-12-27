@@ -54,6 +54,9 @@ private slots:
                                  "Could not disconnect headphones", "Check Bluetooth settings and try again."})
             QVERIFY2(!translator.translate("TrayIconManager", text).isEmpty(), text);
         for (const auto *text : {"Waiting for the headphones to confirm the level", "No level reported yet",
+                                "Share battery levels with desktop panels",
+                                "Panel sharing is unavailable. Check your session bus, then switch this off and back on.",
+                                "Apps in this desktop session can read current and nearby battery levels, charging and connection status.",
                                 "Choose headphones", "Controls unavailable", "Opening controls…", "Bluetooth connected",
                                 "Switching controls leaves your audio output unchanged.",
                                 "Waiting for the headphones to respond…",

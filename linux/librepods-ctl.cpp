@@ -1,10 +1,13 @@
 #include "localcontrol.hpp"
+#include "panelclient.hpp"
 #include <QCoreApplication>
 #include <QTextStream>
 
 int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
+    if (argc >= 2 && QByteArray(argv[1]) == "status")
+        return Panel::runStatus(app.arguments().mid(2));
     QByteArray command;
     if (argc >= 2 && QByteArray(argv[1]) == "noise:cycle")
         command = LocalControl::cycleRequest(app.arguments().mid(2));
@@ -15,6 +18,7 @@ int main(int argc, char *argv[])
         QTextStream(stderr) << "Usage: librepods-ctl <command> [modes...]\n"
                             << "Commands:\n"
                             << "  show                Open the LibrePods window\n"
+                            << "  status              Battery levels [--json | --waybar] [--watch]\n"
                             << "  connect             Connect the only available paired headphones\n"
                             << "  disconnect          Disconnect the only connected headphones\n"
                             << "  noise:off           Disable noise control\n"

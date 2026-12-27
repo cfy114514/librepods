@@ -88,8 +88,11 @@ ApplicationWindow {
                 ancestor = ancestor.parent
             if (!ancestor)
                 return
-            const top = item.mapToItem(contentItem, 0, 0).y
-            const bottom = top + item.height
+            // Keep the explanation visible with its control where possible.
+            // At very large type, start at the switch so it remains operable.
+            const area = ("focusGroup" in item && item.focusGroup) || item
+            const top = area.mapToItem(contentItem, 0, 0).y
+            const bottom = top + Math.min(area.height, contentItem.height)
             if (top < 0)
                 contentItem.contentY = Math.max(0, contentItem.contentY + top)
             else if (bottom > contentItem.height)
@@ -109,6 +112,7 @@ ApplicationWindow {
     // Keep the platform switch and let translated labels take a second line.
     component OptionSwitch: Switch {
         id: toggle
+        property Item focusGroup: null
         width: parent.width
         contentItem: Label {
             text: toggle.text
@@ -628,9 +632,35 @@ ApplicationWindow {
                     Column {
                         width: parent.width
                         spacing: 4
+                        OptionSwitch {
+                            objectName: "sharePanelBattery"
+                            focusGroup: parent
+                            text: qsTr("Share battery levels with desktop panels")
+                            checked: airPodsTrayApp.sharePanelBattery
+                            Accessible.description: panelHint.text
+                            onToggled: airPodsTrayApp.sharePanelBattery = checked
+                        }
+                        Label {
+                            id: panelHint
+                            objectName: "panelSharingHint"
+                            width: parent.width
+                            leftPadding: 6
+                            rightPadding: 6
+                            wrapMode: Text.Wrap
+                            opacity: 0.8
+                            text: airPodsTrayApp.sharePanelBattery && !airPodsTrayApp.panelBatteryActive
+                                ? qsTr("Panel sharing is unavailable. Check your session bus, then switch this off and back on.")
+                                : qsTr("Apps in this desktop session can read current and nearby battery levels, charging and connection status.")
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: 4
 
                         OptionSwitch {
                             objectName: "rememberBattery"
+                            focusGroup: parent
                             text: qsTr("Remember battery levels for 7 days")
                             checked: airPodsTrayApp.batteryHistory.enabled
                             Accessible.description: historyHint.text

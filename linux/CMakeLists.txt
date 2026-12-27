@@ -34,6 +34,8 @@ qt_add_executable(librepods
     battery.hpp
     batteryhistory.hpp
     batteryprovider.hpp
+    panelbattery.hpp
+    panelprotocol.hpp
     bluetoothattempt.hpp
     BluetoothMonitor.cpp
     BluetoothMonitor.h
@@ -80,6 +82,7 @@ set(DESKTOP_ICONS
 
 qt_add_qml_module(librepods
     URI linux
+    RESOURCE_PREFIX "/"
     VERSION 1.0
     QML_FILES ${DESKTOP_QML}
 )
@@ -89,11 +92,13 @@ target_link_libraries(librepods
     PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
 )
 
+include(GNUInstallDirs)
 qt_add_executable(librepods-ctl
     librepods-ctl.cpp
+    panelclient.cpp panelclient.hpp panelprotocol.hpp
 )
 target_link_libraries(librepods-ctl
-    PRIVATE Qt6::Core Qt6::Network
+    PRIVATE Qt6::Core Qt6::Network Qt6::DBus
 )
 install(TARGETS librepods-ctl
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
@@ -101,7 +106,6 @@ install(TARGETS librepods-ctl
 
 target_include_directories(librepods PRIVATE ${PULSEAUDIO_INCLUDE_DIRS})
 
-include(GNUInstallDirs)
 install(TARGETS librepods
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -111,6 +115,8 @@ install(FILES assets/me.kavishdevar.librepods.desktop
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/applications")
 install(FILES assets/librepods.svg
     DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps")
+install(FILES examples/LibrePods.qml examples/waybar.jsonc
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/librepods/examples")
 
 # Translation support
 qt_add_translations(librepods
@@ -169,6 +175,13 @@ if(BUILD_TESTING)
         target_include_directories(bluetooth-monitor-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_link_libraries(bluetooth-monitor-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
         add_test(NAME bluetooth-monitor COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:bluetooth-monitor-test>)
+
+        add_executable(panel-test tests/panel_test.cpp panelbattery.hpp battery.hpp enums.h)
+        target_include_directories(panel-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(panel-test PRIVATE Qt6::Core Qt6::DBus Qt6::Test)
+        add_dependencies(panel-test librepods-ctl)
+        add_test(NAME panel COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:panel-test>)
+        set_tests_properties(panel PROPERTIES ENVIRONMENT "LIBREPODS_PRIVATE_TEST_BUS=1")
     endif()
 
     add_executable(accessory-test

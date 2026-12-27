@@ -181,6 +181,18 @@
         <source>Audio output stays the same.</source>
         <translation>오디오 출력은 바뀌지 않습니다.</translation>
     </message>
+    <message>
+        <source>Share battery levels with desktop panels</source>
+        <translation>데스크톱 패널과 배터리 잔량 공유</translation>
+    </message>
+    <message>
+        <source>Panel sharing is unavailable. Check your session bus, then switch this off and back on.</source>
+        <translation>패널 공유를 사용할 수 없습니다. 세션 버스를 확인한 후 이 옵션을 껐다가 다시 켜세요.</translation>
+    </message>
+    <message>
+        <source>Apps in this desktop session can read current and nearby battery levels, charging and connection status.</source>
+        <translation>이 데스크톱 세션의 앱에서 연결된 헤드폰과 주변 헤드폰의 배터리 잔량, 충전 및 연결 상태를 읽을 수 있습니다.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>

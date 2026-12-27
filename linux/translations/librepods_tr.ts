@@ -181,6 +181,18 @@
         <source>Audio output stays the same.</source>
         <translation>Ses çıkışı değişmez.</translation>
     </message>
+    <message>
+        <source>Share battery levels with desktop panels</source>
+        <translation>Pil seviyelerini masaüstü panelleriyle paylaş</translation>
+    </message>
+    <message>
+        <source>Panel sharing is unavailable. Check your session bus, then switch this off and back on.</source>
+        <translation>Panel paylaşımı kullanılamıyor. Oturum veri yolunu kontrol edip bu seçeneği kapatıp açın.</translation>
+    </message>
+    <message>
+        <source>Apps in this desktop session can read current and nearby battery levels, charging and connection status.</source>
+        <translation>Bu masaüstü oturumundaki uygulamalar bağlı ve yakındaki kulaklıkların pil seviyelerini, şarj ve bağlantı durumunu okuyabilir.</translation>
+    </message>
 </context>
 <context>
     <name>TrayIconManager</name>
