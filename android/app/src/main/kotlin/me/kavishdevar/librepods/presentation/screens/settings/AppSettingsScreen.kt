@@ -19,14 +19,11 @@
 package me.kavishdevar.librepods.presentation.screens.settings
 
 import android.content.Intent
-import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,34 +31,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.HazeInput
-import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.activities.PrivacyPolicyActivity
 import me.kavishdevar.librepods.presentation.components.AppLanguagePreference
@@ -70,20 +59,17 @@ import me.kavishdevar.librepods.presentation.components.common.DeviceInfoCard
 import me.kavishdevar.librepods.presentation.components.primitives.StyledBottomSheet
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledConfirmationDialog
-import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
-import me.kavishdevar.librepods.presentation.components.primitives.StyledInputField
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
+import me.kavishdevar.librepods.presentation.components.primitives.sheetUsesGlass
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
-import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.utils.XposedState
-import me.kavishdevar.librepods.utils.androidSdkLabel
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -106,16 +92,13 @@ fun AppSettingsScreen(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val backdrop = rememberLayerBackdrop()
 
-    val contactBottomSheet = remember { mutableStateOf(false) }
-    val issueBottomSheet = remember { mutableStateOf(false) }
-    val subjectState = remember { TextFieldState() }
-    val descriptionState = remember { TextFieldState() }
-    val subjectFocusRequester = remember { FocusRequester() }
-    val descriptionFocusRequester = remember { FocusRequester() }
+    val contactBottomSheet = rememberSaveable { mutableStateOf(false) }
+    val issueBottomSheet = rememberSaveable { mutableStateOf(false) }
+    val source = if (sheetUsesGlass()) Modifier.layerBackdrop(backdrop) else Modifier
 
     StyledScaffold(
         title = stringResource(R.string.settings),
@@ -124,7 +107,7 @@ fun AppSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .then(source)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
         ) {
@@ -403,7 +386,7 @@ fun AppSettingsScreen(
         visible = issueBottomSheet.value,
         onDismiss = { issueBottomSheet.value = false },
         backdrop = backdrop
-    ) { _, _ ->
+    ) {
         IssueFormChoices(
             onOpen = { uri ->
                 if (context.openContactIntent(Intent(Intent.ACTION_VIEW, uri), R.string.error_opening_github_link)) {
@@ -414,103 +397,12 @@ fun AppSettingsScreen(
         )
     }
 
-    StyledBottomSheet(
+    ContactDraftSheet(
         visible = contactBottomSheet.value,
+        backdrop = backdrop,
         onDismiss = { contactBottomSheet.value = false },
-        backdrop = backdrop
-    ) { innerBackdrop, progress ->
-        val animatedPadding = lerp(16.dp, 2.dp, progress)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = animatedPadding)
-                .padding(bottom = 16.dp),
-        ) {
-           Row(
-               modifier = Modifier
-                   .fillMaxWidth()
-                   .padding(bottom = 16.dp),
-               horizontalArrangement = Arrangement.SpaceBetween,
-               verticalAlignment = Alignment.CenterVertically
-           ) {
-               StyledIconButton(
-                   hazeInput = HazeInput.Content, // TODO: migrate to haze
-                   onClick = { contactBottomSheet.value = false }
-               ) {
-                   Icon(
-                       imageVector = LocalIcons.current.Close,
-                       contentDescription = stringResource(R.string.contact_close),
-                       tint = MaterialTheme.colorScheme.onBackground
-                   )
-               }
-               Text (
-                   text = stringResource(R.string.describe_your_issue),
-                   style = MaterialTheme.typography.labelLargeEmphasized,
-                   textAlign = TextAlign.Center,
-                   color = MaterialTheme.colorScheme.onBackground
-               )
-               StyledIconButton(
-                   hazeInput = HazeInput.Content, // TODO: migrate to haze
-                   surfaceColor = MaterialTheme.colorScheme.primary,
-                   enabled = subjectState.text.isNotBlank() && descriptionState.text.isNotBlank(),
-                   onClick = {
-                       val intent = Intent(Intent.ACTION_SENDTO).apply {
-                           data = "mailto:".toUri()
-                           putExtra(Intent.EXTRA_EMAIL, arrayOf("contact@kavish.xyz"))
-                           putExtra(Intent.EXTRA_SUBJECT, "LibrePods: ${subjectState.text}")
-                           putExtra(
-                               Intent.EXTRA_TEXT,
-                               "${descriptionState.text}" +
-                                   "\n\n----------" +
-                                   "\nPhone details:" +
-                                   "\nMANUFACTURER: ${Build.MANUFACTURER}" +
-                                   "\nMODEL: ${Build.MODEL} (${Build.PRODUCT})" +
-                                   "\nDISPLAY_VERSION: ${Build.DISPLAY}" +
-                                   "\nID: ${Build.ID} (SDK ${androidSdkLabel()})" +
-                                   "\nXposed enabled/active: ${XposedState.isAvailable}/${XposedState.bluetoothScopeEnabled}" +
-                                   "\n\nApp details:" +
-                                   "\nVERSION: ${BuildConfig.VERSION_NAME}" +
-                                   "\nVERSION_CODE: ${BuildConfig.VERSION_CODE}" +
-                                   "\nFLAVOR: ${BuildConfig.FLAVOR}" +
-                                   "\nBUILD_TYPE: ${BuildConfig.BUILD_TYPE}"
-                           )
-                       }
-                       if (context.openContactIntent(intent, R.string.contact_email_unavailable)) {
-                           contactBottomSheet.value = false
-                           subjectState.clearText()
-                           descriptionState.clearText()
-                       }
-                   }
-               ) {
-                   Icon(
-                       imageVector = LocalIcons.current.Send,
-                       contentDescription = stringResource(R.string.contact_open_draft),
-                       tint = if (subjectState.text.isNotBlank() && descriptionState.text.isNotBlank()) Color.White else Color.Gray
-                   )
-               }
-           }
-
-           Spacer(modifier = Modifier.height(8.dp))
-
-           StyledInputField(
-               inputState = subjectState,
-               focusRequester = subjectFocusRequester,
-               placeholder = stringResource(R.string.subject),
-               forceApple = true
-           )
-
-           Spacer(modifier = Modifier.height(12.dp))
-
-           StyledInputField(
-               inputState = descriptionState,
-               focusRequester = descriptionFocusRequester,
-               placeholder = stringResource(R.string.describe_your_issue),
-               singleLine = false,
-               forceApple = true
-           )
-        }
-    }
+        open = { context.openContactIntent(it, R.string.contact_email_unavailable) }
+    )
 }
 
 @Composable

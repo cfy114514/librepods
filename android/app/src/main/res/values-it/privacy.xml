@@ -5,7 +5,7 @@
     <string name="privacy_choices">Per impostazione predefinita, i dati restano sul dispositivo. Se mi contatti, apri una segnalazione su GitHub, fai un acquisto o una sponsorizzazione tramite una piattaforma di terzi, il servizio riceve le informazioni che invii.</string>
     <string name="privacy_third_party">Servizi di terzi</string>
     <string name="privacy_channels">LibrePods offre diversi modi per contattarmi, tra cui email, Discord e GitHub Issues.</string>
-    <string name="privacy_email_form">Se mi contatti via email, ricevo il tuo indirizzo email e le informazioni che decidi di includere nel messaggio. Il modulo di contatto di LibrePods apre l’app di posta con l’indirizzo del destinatario già compilato e con l’oggetto e il testo che hai inserito. Il testo include anche informazioni sulla versione di LibrePods e sul dispositivo per facilitare la risoluzione dei problemi.</string>
+    <string name="privacy_email_form">Se mi contatti via email, ricevo il tuo indirizzo email e le informazioni che decidi di includere nel messaggio. Il modulo di contatto di LibrePods apre l’app di posta con l’indirizzo del destinatario già compilato e con l’oggetto e il testo che hai inserito. Le informazioni mostrate sul dispositivo e sulla versione di LibrePods vengono aggiunte solo se scegli di includerle.</string>
     <string name="privacy_email_edit">Puoi modificare o rimuovere queste informazioni prima di inviare l’email.</string>
     <string name="privacy_discord_link">L’app include un link al server Discord di LibrePods. Se decidi di partecipare al server, si applica l’informativa sulla privacy di Discord.</string>
     <string name="privacy_discord_data">A meno che tu non scelga di condividere altre informazioni con me sul server, da Discord ricevo solo ciò che è pubblicamente visibile sul server, come nome utente, data di iscrizione, server in comune, messaggi e contenuti che pubblichi.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">Impossibile aprire l’app di posta. La bozza è ancora qui.</string>
     <string name="contact_close">Chiudi</string>
     <string name="contact_open_draft">Apri la bozza nell’app di posta</string>
+    <string name="contact_include_details">Includi dati del dispositivo e dell’app</string>
 </resources>

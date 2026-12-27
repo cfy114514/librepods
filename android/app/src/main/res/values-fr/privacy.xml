@@ -5,7 +5,7 @@
     <string name="privacy_choices">Par défaut, vos données restent sur votre appareil. Si vous me contactez, ouvrez un ticket GitHub, effectuez un achat ou un parrainage sur une plateforme tierce, le service reçoit les informations que vous envoyez.</string>
     <string name="privacy_third_party">Services tiers</string>
     <string name="privacy_channels">LibrePods permet de me contacter par différents moyens, dont l’e-mail, Discord et GitHub Issues.</string>
-    <string name="privacy_email_form">Si vous me contactez par e-mail, je reçois votre adresse e-mail et toute information que vous choisissez d’inclure dans votre message. Le formulaire de contact de LibrePods ouvre votre messagerie avec une adresse prédéfinie, l’objet et le texte que vous avez saisis. Le message comprend aussi des informations sur la version de LibrePods et votre appareil pour faciliter le dépannage.</string>
+    <string name="privacy_email_form">Si vous me contactez par e-mail, je reçois votre adresse e-mail et toute information que vous choisissez d’inclure dans votre message. Le formulaire de contact de LibrePods ouvre votre messagerie avec une adresse prédéfinie, l’objet et le texte que vous avez saisis. Les informations affichées sur votre appareil et la version de LibrePods ne sont ajoutées que si vous choisissez de les inclure.</string>
     <string name="privacy_email_edit">Vous pouvez modifier ou supprimer toutes ces informations avant l’envoi de l’e-mail.</string>
     <string name="privacy_discord_link">L’application propose un lien vers le serveur Discord de LibrePods. Si vous le rejoignez, la politique de confidentialité de Discord s’applique.</string>
     <string name="privacy_discord_data">Je reçois de Discord uniquement les informations publiques du serveur, comme votre nom d’utilisateur, votre date d’arrivée, les serveurs en commun et les messages ou contenus que vous y publiez, ainsi que les informations que vous choisissez de partager avec moi sur le serveur.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">Impossible d’ouvrir une messagerie. Votre brouillon est toujours là.</string>
     <string name="contact_close">Fermer</string>
     <string name="contact_open_draft">Ouvrir le brouillon dans la messagerie</string>
+    <string name="contact_include_details">Joindre les informations sur l’appareil et l’application</string>
 </resources>

@@ -1,12 +1,23 @@
 package me.kavishdevar.librepods.presentation.screens.settings
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -96,27 +107,52 @@ class AppSettingsRouteTest : ComposeScreenTest() {
         row(R.string.use_highest_refresh_rate).assertDoesNotExist()
     }
 
+    @Composable
+    private fun Settings(recordings: () -> Unit = {}) {
+        AppSettingsScreen(
+            viewModel = viewModel { AppSettingsViewModel(repository, MutableStateFlow(true)) },
+            navigateBack = null,
+            navigateToPurchase = {},
+            navigateToOpenSourceLicenses = {},
+            navigateToTroubleshooting = {},
+            navigateToRecordings = recordings,
+            navigateToLiveListen = {},
+            navigateToLiveTranslation = {},
+            navigateToReleaseNotesScreen = {},
+            navigateToBleSettingsScreen = {},
+            navigateToAppAppearanceScreen = {},
+            navigateToAppAccessibilityScreen = {},
+            navigateToIslandSettingsScreen = {},
+            navigateToProxCardSizeAndPosition = {},
+            navigateToProxCardCustomize = {}
+        )
+    }
+
+    @Test fun feedbackSurvivesWindowRecreationWithBothFieldsAndNoEmailLaunch() {
+        var visible by mutableStateOf(true)
+        render {
+            val holder = rememberSaveableStateHolder()
+            if (visible) holder.SaveableStateProvider("settings") { Settings() }
+        }
+        row(R.string.email).performScrollTo().performClick()
+        val fields = compose.onAllNodes(hasSetTextAction())
+        val draft = compose.onNodeWithContentDescription(host.get().getString(R.string.contact_open_draft))
+        draft.assertIsNotEnabled()
+        fields[0].performTextInput("Headphones")
+        fields[1].performTextInput("Only the right earbud connects")
+        draft.assertIsEnabled()
+        compose.runOnIdle { visible = false }
+        compose.waitForIdle()
+        compose.runOnIdle { visible = true }
+        compose.onNodeWithText("Headphones").assertIsDisplayed()
+        compose.onNodeWithText("Only the right earbud connects").assertIsDisplayed()
+        draft.assertIsDisplayed().assertIsEnabled()
+        assertEquals(0, writes)
+    }
+
     private fun reset() {
         var libraries = 0
-        render {
-            AppSettingsScreen(
-                viewModel = viewModel { AppSettingsViewModel(repository, MutableStateFlow(true)) },
-                navigateBack = null,
-                navigateToPurchase = {},
-                navigateToOpenSourceLicenses = {},
-                navigateToTroubleshooting = {},
-                navigateToRecordings = { libraries++ },
-                navigateToLiveListen = {},
-                navigateToLiveTranslation = {},
-                navigateToReleaseNotesScreen = {},
-                navigateToBleSettingsScreen = {},
-                navigateToAppAppearanceScreen = {},
-                navigateToAppAccessibilityScreen = {},
-                navigateToIslandSettingsScreen = {},
-                navigateToProxCardSizeAndPosition = {},
-                navigateToProxCardCustomize = {}
-            )
-        }
+        render { Settings { libraries++ } }
         row(R.string.recordings_saved).performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, libraries)
         assertEquals(0, writes)

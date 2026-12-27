@@ -5,7 +5,7 @@
     <string name="privacy_choices">Por padrão, os dados permanecem no seu dispositivo. Se você entrar em contato comigo, abrir uma issue no GitHub, comprar ou patrocinar por uma plataforma externa, o serviço receberá as informações enviadas.</string>
     <string name="privacy_third_party">Serviços de terceiros</string>
     <string name="privacy_channels">O LibrePods oferece várias formas de entrar em contato comigo, incluindo e-mail, Discord e GitHub Issues.</string>
-    <string name="privacy_email_form">Se você entrar em contato por e-mail, receberei seu endereço e as informações que decidir incluir na mensagem. Ao usar o formulário de contato do LibrePods, seu app de e-mail será aberto com o endereço do destinatário preenchido, além do assunto e do texto que você digitou. Para ajudar a resolver problemas, o corpo também incluirá informações da versão do LibrePods e do dispositivo.</string>
+    <string name="privacy_email_form">Se você entrar em contato por e-mail, receberei seu endereço e as informações que decidir incluir na mensagem. Ao usar o formulário de contato do LibrePods, seu app de e-mail será aberto com o endereço do destinatário preenchido, além do assunto e do texto que você digitou. Os dados do dispositivo e da versão do LibrePods exibidos no formulário só são adicionados se você optar por incluí-los.</string>
     <string name="privacy_email_edit">Antes de enviar o e-mail, você pode editar ou remover qualquer um desses dados.</string>
     <string name="privacy_discord_link">O app inclui um link para o servidor do LibrePods no Discord. Se você entrar nele, a política de privacidade do Discord será aplicada.</string>
     <string name="privacy_discord_data">Do Discord, recebo apenas o que estiver visível publicamente no servidor, como nome de usuário, data de entrada, servidores em comum e mensagens ou conteúdo publicado, além do que você decidir compartilhar comigo no servidor.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">Não foi possível abrir o app de e-mail. Seu rascunho continua aqui.</string>
     <string name="contact_close">Fechar</string>
     <string name="contact_open_draft">Abrir rascunho no app de e-mail</string>
+    <string name="contact_include_details">Incluir dados do dispositivo e do app</string>
 </resources>

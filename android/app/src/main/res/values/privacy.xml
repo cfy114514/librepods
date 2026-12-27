@@ -5,7 +5,7 @@
     <string name="privacy_choices">Your data stays on your device by default. If you contact me, submit a GitHub issue or make a purchase or sponsorship through a third-party platform, the service receives the information you submit.</string>
     <string name="privacy_third_party">Third Party Services</string>
     <string name="privacy_channels">LibrePods provides several ways to contact me, including email, Discord, and GitHub Issues.</string>
-    <string name="privacy_email_form">If you contact me by email, I receive your email address and any information you choose to include in your message. When using the contact form within LibrePods, your email client will open with a pre-filled email address, the subject line and body that you fill out. The body will also include LibrePods version information and device information to help with troubleshooting.</string>
+    <string name="privacy_email_form">If you contact me by email, I receive your email address and any information you choose to include in your message. When using the contact form within LibrePods, your email client will open with a pre-filled email address, the subject line and body that you fill out. Device and LibrePods version details are only added if you choose to include the information shown on the form.</string>
     <string name="privacy_email_edit">You can edit or remove any of this information before sending the email.</string>
     <string name="privacy_discord_link">The app provides a link to the LibrePods Discord server. If you choose to join the Discord server, you will be subject to Discord\'s privacy policy.</string>
     <string name="privacy_discord_data">I do not receive any information about you from Discord other than what is publicly visible in the Discord server, such as your username, joining date, common servers, and any messages or content you post in the server, unless you choose to share it with me in the Discord server.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">Couldn’t open an email app. Your draft is still here.</string>
     <string name="contact_close">Close</string>
     <string name="contact_open_draft">Open draft in email app</string>
+    <string name="contact_include_details">Include device and app details</string>
 </resources>

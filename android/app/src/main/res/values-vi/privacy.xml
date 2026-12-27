@@ -5,7 +5,7 @@
     <string name="privacy_choices">Theo mặc định, dữ liệu vẫn ở trên thiết bị của bạn. Nếu bạn liên hệ với tôi, gửi vấn đề lên GitHub, mua hàng hoặc tài trợ qua nền tảng bên thứ ba, dịch vụ đó sẽ nhận thông tin bạn gửi.</string>
     <string name="privacy_third_party">Dịch vụ bên thứ ba</string>
     <string name="privacy_channels">LibrePods cung cấp nhiều cách để liên hệ với tôi, bao gồm email, Discord và GitHub Issues.</string>
-    <string name="privacy_email_form">Nếu liên hệ với tôi qua email, tôi sẽ nhận được địa chỉ email và mọi thông tin bạn chọn đưa vào thư. Khi dùng biểu mẫu liên hệ trong LibrePods, ứng dụng email sẽ mở với địa chỉ người nhận điền sẵn cùng tiêu đề và nội dung bạn đã nhập. Nội dung cũng bao gồm thông tin về phiên bản LibrePods và thiết bị để hỗ trợ khắc phục sự cố.</string>
+    <string name="privacy_email_form">Nếu liên hệ với tôi qua email, tôi sẽ nhận được địa chỉ email và mọi thông tin bạn chọn đưa vào thư. Khi dùng biểu mẫu liên hệ trong LibrePods, ứng dụng email sẽ mở với địa chỉ người nhận điền sẵn cùng tiêu đề và nội dung bạn đã nhập. Thông tin về thiết bị và phiên bản LibrePods hiển thị trong biểu mẫu chỉ được thêm khi bạn chọn gửi kèm.</string>
     <string name="privacy_email_edit">Bạn có thể chỉnh sửa hoặc xóa bất kỳ thông tin nào trong số này trước khi gửi email.</string>
     <string name="privacy_discord_link">Ứng dụng cung cấp liên kết tới máy chủ Discord của LibrePods. Nếu tham gia máy chủ, bạn sẽ chịu sự điều chỉnh của chính sách quyền riêng tư của Discord.</string>
     <string name="privacy_discord_data">Tôi chỉ nhận từ Discord những thông tin công khai trên máy chủ như tên người dùng, ngày tham gia, máy chủ chung, tin nhắn và nội dung bạn đăng, cùng những gì bạn chọn chia sẻ với tôi trên máy chủ.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">Không mở được ứng dụng email. Bản nháp vẫn ở đây.</string>
     <string name="contact_close">Đóng</string>
     <string name="contact_open_draft">Mở bản nháp trong ứng dụng email</string>
+    <string name="contact_include_details">Đính kèm thông tin thiết bị và ứng dụng</string>
 </resources>

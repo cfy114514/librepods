@@ -5,7 +5,7 @@
     <string name="privacy_choices">既定ではデータは端末内に保存されます。私への連絡、GitHub での Issue の送信、外部プラットフォームでの購入や支援を行う場合、入力した情報は該当サービスに送信されます。</string>
     <string name="privacy_third_party">サードパーティのサービス</string>
     <string name="privacy_channels">LibrePods ではメール、Discord、GitHub Issues などから私に連絡できます。</string>
-    <string name="privacy_email_form">メールで連絡すると、私にメールアドレスとメッセージに記載した情報が届きます。LibrePods のお問い合わせフォームを使うと、宛先が設定され、入力した件名と本文が反映されたメールアプリが開きます。問題の調査のために LibrePods のバージョンと端末情報も本文に追加されます。</string>
+    <string name="privacy_email_form">メールで連絡すると、私にメールアドレスとメッセージに記載した情報が届きます。LibrePods のお問い合わせフォームを使うと、宛先が設定され、入力した件名と本文が反映されたメールアプリが開きます。フォームに表示される端末情報と LibrePods のバージョンは、含めることを選択した場合にのみ追加されます。</string>
     <string name="privacy_email_edit">これらの情報はメールを送信する前にすべて編集または削除できます。</string>
     <string name="privacy_discord_link">アプリには LibrePods の Discord サーバーへのリンクがあります。参加すると Discord のプライバシーポリシーが適用されます。</string>
     <string name="privacy_discord_data">Discord から私に届く情報は、ユーザー名、参加日、共通のサーバー、投稿したメッセージやコンテンツなどサーバー上で公開されるものと、サーバー上で私に共有することを選んだものに限られます。</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">メールアプリを開けませんでした。下書きはここに残っています。</string>
     <string name="contact_close">閉じる</string>
     <string name="contact_open_draft">メールアプリで下書きを開く</string>
+    <string name="contact_include_details">端末とアプリの情報を含める</string>
 </resources>

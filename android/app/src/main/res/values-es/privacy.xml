@@ -5,7 +5,7 @@
     <string name="privacy_choices">Tus datos se quedan en tu dispositivo de forma predeterminada. Si me contactas, envías una incidencia a GitHub, haces una compra o un patrocinio en una plataforma de terceros, ese servicio recibe la información que envías.</string>
     <string name="privacy_third_party">Servicios de terceros</string>
     <string name="privacy_channels">LibrePods permite contactarme por varios medios, como correo electrónico, Discord y GitHub Issues.</string>
-    <string name="privacy_email_form">Si me contactas por correo, recibo tu dirección y cualquier información que decidas incluir en el mensaje. Al usar el formulario de contacto de LibrePods se abre tu aplicación de correo con la dirección del destinatario ya escrita y el asunto y el texto que introduzcas. El mensaje también incluye datos de la versión de LibrePods y del dispositivo para ayudar a resolver problemas.</string>
+    <string name="privacy_email_form">Si me contactas por correo, recibo tu dirección y cualquier información que decidas incluir en el mensaje. Al usar el formulario de contacto de LibrePods se abre tu aplicación de correo con la dirección del destinatario ya escrita y el asunto y el texto que introduzcas. Los datos del dispositivo y de la versión de LibrePods solo se añaden si eliges incluir la información que aparece en el formulario.</string>
     <string name="privacy_email_edit">Puedes editar o quitar cualquiera de estos datos antes de enviar el correo.</string>
     <string name="privacy_discord_link">La aplicación incluye un enlace al servidor de Discord de LibrePods. Si te unes, se aplicará la política de privacidad de Discord.</string>
     <string name="privacy_discord_data">Solo recibo de Discord lo que es visible públicamente en el servidor, como tu nombre de usuario, fecha de incorporación, servidores en común y los mensajes o contenidos que publiques, además de lo que decidas compartir conmigo allí.</string>
@@ -30,4 +30,5 @@
     <string name="contact_email_unavailable">No se pudo abrir una aplicación de correo. Tu borrador sigue aquí.</string>
     <string name="contact_close">Cerrar</string>
     <string name="contact_open_draft">Abrir borrador en la aplicación de correo</string>
+    <string name="contact_include_details">Incluir datos del dispositivo y de la app</string>
 </resources>

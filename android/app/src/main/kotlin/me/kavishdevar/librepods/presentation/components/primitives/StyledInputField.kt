@@ -30,6 +30,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -51,7 +52,6 @@ fun StyledInputField(
     focusRequester: FocusRequester,
     placeholder: String = "",
     singleLine: Boolean = true,
-    forceApple: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -66,17 +66,18 @@ fun StyledInputField(
             TextField(
                 state = inputState,
                 keyboardOptions = keyboardOptions,
-                placeholder = {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-                    )
-                },
+                label = if (placeholder.isBlank()) null else ({ Text(placeholder) }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = colors.containerColor,
+                    unfocusedContainerColor = colors.containerColor,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                ),
+                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
                 lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .focusRequester(focusRequester)
             )
         }
 

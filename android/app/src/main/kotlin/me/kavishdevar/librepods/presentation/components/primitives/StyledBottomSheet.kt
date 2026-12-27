@@ -1,8 +1,5 @@
 package me.kavishdevar.librepods.presentation.components.primitives
 
-import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
-import me.kavishdevar.librepods.presentation.design.glassHighlight
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,81 +7,66 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import me.kavishdevar.librepods.presentation.design.glassLens
 import com.kyant.backdrop.effects.vibrancy
+import me.kavishdevar.librepods.presentation.design.LocalAccessibilitySettings
+import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
+import me.kavishdevar.librepods.presentation.design.glassHighlight
+import me.kavishdevar.librepods.presentation.design.glassLens
 
+@Composable
+internal fun sheetUsesGlass() = LocalGlassEffects.current &&
+    !LocalAccessibilitySettings.current.increaseContrast && LocalDensity.current.fontScale <= 1.3f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StyledBottomSheet(
+internal fun StyledBottomSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     backdrop: LayerBackdrop,
-    content: @Composable (innerBackdrop: LayerBackdrop, progress: Float) -> Unit
+    content: @Composable () -> Unit
 ) {
-    val glassEnabled = LocalGlassEffects.current
     if (!visible) return
-
-    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val sheetState = rememberModalBottomSheetState(false) // move this to parent composable
-
-    val isExpanded =  sheetState.targetValue == SheetValue.Expanded
-
-    val progress by animateFloatAsState(
-        targetValue = if (isExpanded) 1f else 0f,
-        label = "sheetProgress"
-    )
-
-    val animatedCorner = lerp(48.dp, 42.dp, progress)
-
+    val glass = sheetUsesGlass()
+    val surface = MaterialTheme.colorScheme.surfaceContainer
+    val shape = RoundedCornerShape(32.dp)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Transparent,
-        dragHandle = { },
-        shape = RoundedCornerShape(animatedCorner),
-        scrimColor = Color.Transparent,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (glass) Color.Transparent else surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = null,
+        shape = shape,
         modifier = Modifier.padding(4.dp)
     ) {
-        val innerBackdrop = rememberLayerBackdrop()
+        val effect = if (!glass) Modifier else Modifier.drawBackdrop(
+            backdrop = backdrop,
+            highlight = { glassHighlight(true) },
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(4.dp.toPx())
+                glassLens(12.dp.toPx(), 48.dp.toPx(), true)
+            },
+            onDrawSurface = { drawRect(surface.copy(alpha = 0.83f)) }
+        )
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(animatedCorner))
-                .drawBackdrop(
-                    backdrop = backdrop,
-                    highlight = { glassHighlight(glassEnabled) },
-                    exportedBackdrop = innerBackdrop,
-                    shape = { RoundedCornerShape(animatedCorner) },
-                    effects = {
-                        if (glassEnabled) vibrancy()
-                        blur(4f.dp.toPx())
-                        if (glassEnabled) glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
-                    },
-                    onDrawSurface = {
-                        drawRect(
-                            if (isDarkTheme) Color.DarkGray.copy(alpha = 0.3f) else Color(0xFFE0E0E0).copy(alpha = 0.45f)
-                        )
-                    }
-                )
-                .padding(top = 24.dp)
-                .padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxWidth().clip(shape).then(effect)
+                .padding(top = 16.dp, start = 16.dp, end = 16.dp)
         ) {
-            content(innerBackdrop, progress)
+            // Modal content has its own Android view and density. Descendants
+            // must respect the same fallback as the sheet surface.
+            CompositionLocalProvider(LocalGlassEffects provides glass) { content() }
         }
     }
 }
