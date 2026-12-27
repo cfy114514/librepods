@@ -90,7 +90,6 @@ import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.core.devices.DeviceComponent
-import me.kavishdevar.librepods.core.devices.LidHistory
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
 import me.kavishdevar.librepods.data.ListeningTarget
@@ -105,6 +104,7 @@ import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland.Event as IslandEvent
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
+import me.kavishdevar.librepods.presentation.overlays.ProximityCardState
 import me.kavishdevar.librepods.presentation.overlays.ServiceOverlays
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.WidgetUpdates
@@ -179,10 +179,7 @@ class LibrePodsService: Service() {
         launch {
             val checkpoint = getSharedPreferences("ble_popup_runtime_v2", MODE_PRIVATE)
             val boot = runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT) }.getOrNull()
-            val key = device.macAddress.value
-            val saved = checkpoint.all[key] as? String
-            val history = LidHistory(if (boot != null && saved?.startsWith("$boot:") == true)
-                saved.substringAfter(':').toIntOrNull() else null)
+            val history = CaseOpenings(checkpoint, boot, device.macAddress.value)
             combine(
                 device.state.map { it.lidReport }.distinctUntilChanged(),
                 device.settings.map { it.showBottomSheetPopup }.distinctUntilChanged(),
@@ -196,16 +193,9 @@ class LibrePodsService: Service() {
                             enabled != device.settings.value.showBottomSheetPopup ||
                             both != appDataRepository.settings.value.proximityCardSettings.requireBothBudsInCase
                         ) return@withContext
-                        val opening = history.observe(report, both)
-                        if (boot != null && (opening || (report?.open == false && checkpoint.contains(key)))) {
-                            // Only an eligible opening should suppress a replay after process death.
-                            checkpoint.edit {
-                                if (opening) putString(key, "$boot:${history.counter}") else remove(key)
-                            }
-                        }
-                        if (!enabled || report?.eligible(both) != true) {
-                            closeCard(device)
-                        } else if (opening && canShowOverlay()) {
+                        history.observe(
+                            report, enabled, both, allowed = ::canShowOverlay, hide = { closeCard(device) }
+                        ) {
                             val session = overlays.card.show(
                                 name = device.metadata.value.name,
                                 batteries = device.state.value.battery,
@@ -213,7 +203,8 @@ class LibrePodsService: Service() {
                                 onConnect = { if (devices.value[device.macAddress] === device) requestConnection(device) },
                                 airPodsConnected = device.connectionState.value == ConnectionState.CONNECTED
                             )
-                            activeCard = DeviceCard(device, session)
+                            activeCard = if (session.state == ProximityCardState.VISIBLE) DeviceCard(device, session) else null
+                            activeCard != null
                         }
                     }
                 }
@@ -1015,6 +1006,7 @@ class LibrePodsService: Service() {
                                 audioReleases.clear(mac)
                                 audioLinks.forget(mac)
                                 registry.remove(mac)
+                                getSharedPreferences("ble_popup_runtime_v2", MODE_PRIVATE).edit { remove(mac.value) }
                             }
                         }
                     }

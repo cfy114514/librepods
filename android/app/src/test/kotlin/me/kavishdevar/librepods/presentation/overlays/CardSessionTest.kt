@@ -1,6 +1,12 @@
 package me.kavishdevar.librepods.presentation.overlays
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +52,62 @@ class CardSessionTest : ComposeScreenTest() {
     private fun advance(ms: Long = 800) = advanceUiBy(ms)
 
     private fun windowCount() = WindowInspector.getGlobalWindowViews().count { it is ComposeView }
+
+    private class FaultyContext(base: Context) : ContextWrapper(base) {
+        var preparationFailure = false
+        var attachmentFailure = false
+
+        override fun getResources(): Resources {
+            if (preparationFailure) throw IllegalStateException("Display removed")
+            return super.getResources()
+        }
+
+        private val real = base.getSystemService(WindowManager::class.java)
+        private val manager = object : WindowManager by real {
+            override fun addView(view: View?, params: ViewGroup.LayoutParams?) {
+                if (attachmentFailure) throw WindowManager.BadTokenException("Window permission revoked")
+                real.addView(view, params)
+            }
+        }
+
+        override fun getSystemService(name: String): Any? =
+            if (name == WINDOW_SERVICE) manager else super.getSystemService(name)
+    }
+
+    @Test fun failedWindowPreparationCannotConsumeAFutureShowOrLeakAConnectListener() {
+        val service = FaultyContext(context)
+        val target = ProximityCardWindow(service, settings)
+        fun attempt() = target.show("Case", setOf(cell), spec, onConnect = { connects++ })
+        service.preparationFailure = true
+        val failed = attempt()
+        failed.connect()
+        assertEquals(ProximityCardState.CLOSED, failed.state)
+        assertEquals(0, windowCount())
+        service.preparationFailure = false
+        service.attachmentFailure = true
+        val revoked = attempt()
+        revoked.connect()
+        assertEquals(ProximityCardState.CLOSED, revoked.state)
+        assertEquals(0, connects)
+        assertEquals(0, windowCount())
+        service.attachmentFailure = false
+        val next = attempt()
+        advance()
+        assertEquals(ProximityCardState.VISIBLE, next.state)
+        assertEquals(1, windowCount())
+        next.connect()
+        assertEquals(1, connects)
+        service.preparationFailure = true
+        target.updateSettings(settings.copy(proximityCardSettings = settings.proximityCardSettings.copy(width = 782f)))
+        assertEquals(ProximityCardState.CLOSED, next.state)
+        next.connect()
+        assertEquals(1, connects)
+        // WindowManager.removeView posts the final detach.
+        service.preparationFailure = false
+        advance(64)
+        assertEquals(0, windowCount())
+        target.dispose()
+    }
 
     @Test fun repeatedFastReplacementsReuseOneWindowAndReleaseItAfterExit() {
         val before = windowCount()

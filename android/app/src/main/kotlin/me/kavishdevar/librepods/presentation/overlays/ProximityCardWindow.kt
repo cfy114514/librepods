@@ -139,12 +139,12 @@ class ProximityCardWindow(
     }
 
     private fun attachWindow() {
-        if (composeView == null) setupComposeView()
-        if (composeView?.parent != null) {
-            updateWindowParams()
-            return
-        }
         try {
+            if (composeView == null) setupComposeView()
+            if (composeView?.parent != null) {
+                updateWindowParams()
+                return
+            }
             lifecycleOwner?.start()
             windowManager.addView(composeView, createLayoutParams())
             composeView?.visibility = View.VISIBLE
@@ -156,9 +156,8 @@ class ProximityCardWindow(
 
     private fun updateWindowParams() {
         if (composeView?.parent != null) {
-            val params = createLayoutParams()
             try {
-                windowManager.updateViewLayout(composeView, params)
+                windowManager.updateViewLayout(composeView, createLayoutParams())
             } catch (e: RuntimeException) {
                 Log.w("ProximityCardWindow", "Overlay unavailable", e)
                 cleanupAndRemoveView()
@@ -275,12 +274,13 @@ class ProximityCardWindow(
             Log.e("ProximityCardWindow", "Error removing view: $e")
         } finally {
             composeView = null
-            lifecycleOwner?.stop()
-            lifecycleOwner = null
             if (!keepSession) {
                 current?.close()
                 current = null
             }
+            val owner = lifecycleOwner
+            lifecycleOwner = null
+            owner?.stop()
         }
     }
 }
@@ -306,9 +306,14 @@ private class ProxCardLifecycleOwner: LifecycleOwner, ViewModelStoreOwner, Saved
     }
 
     fun stop() {
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        store.clear()
+        // ComposeView can fail during construction, before ON_CREATE. Never
+        // synthesize a lifecycle for a window that did not reach that point.
+        try {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+                lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+            }
+        } finally {
+            store.clear()
+        }
     }
 }
