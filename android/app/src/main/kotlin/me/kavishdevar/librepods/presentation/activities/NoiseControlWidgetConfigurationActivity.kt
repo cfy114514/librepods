@@ -98,7 +98,11 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
             val current = service.takeIf { started == true }
             val devices = key(current) { current?.devices?.collectAsStateWithLifecycle()?.value }.orEmpty()
             val loading = key(current) { current?.loadingDevices?.collectAsStateWithLifecycle()?.value } == true
-            val failed = key(current) { current?.deviceReadFailed?.collectAsStateWithLifecycle()?.value } == true
+            val failed = key(current) {
+                val stored = current?.deviceReadFailed?.collectAsStateWithLifecycle()
+                val paired = current?.inventoryIncomplete?.collectAsStateWithLifecycle()
+                stored?.value == true || paired?.value == true
+            }
             val bluetooth = key(current) { current?.bluetoothEnabled?.collectAsStateWithLifecycle()?.value } == true
             var delayed by remember(current, started) { mutableStateOf(false) }
             LaunchedEffect(current, started) {

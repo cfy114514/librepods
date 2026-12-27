@@ -43,7 +43,10 @@ class AccessoryInventoryTest {
                 else -> ControlReport.AVAILABLE
             }
         },
-        deliver = { name, profile, result, cached -> calls += "deliver $name $profile $result $cached" },
+        deliver = { name, profile, result, cached ->
+            if (name == "retired") throw IllegalStateException()
+            calls += "deliver $name $profile $result $cached"
+        },
         failed = { errors.add(it) }, io = io
     )
 
@@ -115,6 +118,16 @@ class AccessoryInventoryTest {
         assertEquals(listOf("read before false", "read after false", "deliver after false null AVAILABLE"), calls)
     }
 
+    @Test fun aNewBondSupersedesThePrePairReadAndRetainsAnAttachedProfile() {
+        inventory.discover(a, "unpaired", fromProfile = true)
+        main.runCurrent()
+        jobs.removeFirst().run()
+        inventory.paired(a, "paired")
+        drain()
+        assertEquals(listOf("read unpaired false", "read paired false", "deliver paired true null AVAILABLE"), calls)
+        assertEquals(listOf(true, false), busy)
+    }
+
     @Test fun newerEmptySnapshotRetiresAnEarlierDeviceReadEvenWithoutAnUnpairBroadcast() {
         inventory.discover(a, "ghost", fromProfile = true)
         main.runCurrent()
@@ -150,17 +163,63 @@ class AccessoryInventoryTest {
     @Test fun aFailedReadNeverLooksLikeAnEmptyAdapterAndDoesNotStopOtherAddresses() {
         inventory.refresh({ throw SecurityException() }) { screens += it }
         drain()
+        assertTrue(inventory.incomplete.value)
         inventory.refresh({ null }) { screens += it }
+        assertFalse(inventory.incomplete.value)
         drain()
+        assertTrue(inventory.incomplete.value)
         assertTrue(screens.isEmpty())
         refresh(a to "inaccessible", b to "unpaired", c to "available")
         drain()
         assertEquals(2, errors.size)
+        assertTrue(inventory.incomplete.value)
         assertEquals(listOf("deliver available false null AVAILABLE"), calls.filter { it.startsWith("deliver") })
         assertFalse(busy.last())
         refresh()
         drain()
+        assertFalse(inventory.incomplete.value)
         assertTrue(screens.last().isEmpty())
+    }
+
+    @Test fun retryKeepsExistingOwnersAndOnlyRecoversTheMissingPair() {
+        tracked += a
+        refresh(a to "unchanged", b to "retired")
+        drain()
+        assertTrue(inventory.incomplete.value)
+        assertFalse(busy.last())
+        assertEquals(1, errors.size)
+        refresh(a to "unchanged", b to "restored")
+        drain()
+        assertFalse(inventory.incomplete.value)
+        assertEquals(listOf("read retired false", "read restored false", "deliver restored false null AVAILABLE"), calls)
+        inventory.discover(c, "inaccessible")
+        drain()
+        assertTrue(inventory.incomplete.value)
+        inventory.reset()
+        assertFalse(inventory.incomplete.value)
+    }
+
+    @Test fun anExceptionFromARetiredReadDoesNotPutTheNewSessionInAnErrorState() {
+        inventory.discover(a, "inaccessible")
+        main.runCurrent()
+        jobs.removeFirst().run()
+        inventory.reset()
+        refresh(b to "new")
+        drain()
+        assertFalse(inventory.incomplete.value)
+        assertTrue(errors.isEmpty())
+        assertEquals("deliver new false null AVAILABLE", calls.last())
+    }
+
+    @Test fun aFailedSupersededSnapshotCannotReopenTheRetryPrompt() {
+        inventory.refresh({ throw SecurityException() }) { screens += it }
+        main.runCurrent()
+        jobs.removeFirst().run()
+        refresh(b to "new")
+        drain()
+        assertFalse(inventory.incomplete.value)
+        assertTrue(errors.isEmpty())
+        assertEquals(listOf(setOf(b)), screens)
     }
 
     @Test fun verifiedCacheSkipsASecondBinderTripAndRetiresAnAlreadyRunningRead() {

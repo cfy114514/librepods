@@ -6,6 +6,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,15 +38,22 @@ internal class AccessoryInventory<T : Any>(
 
     private var batch: Batch? = null
     private val pending = mutableMapOf<MacAddress, Pending>()
+    private val _incomplete = MutableStateFlow(false)
+    val incomplete = _incomplete.asStateFlow()
 
     private fun updateLoading() = loading(batch != null || pending.isNotEmpty())
 
-    private suspend fun <V> background(block: () -> V?): V? = try {
-        withContext(io) { block() }
+    private inline fun <V> CoroutineScope.tryRead(block: () -> V): V? = try {
+        block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: RuntimeException) {
-        if (current()) failed(e)
+        // A failed Binder call can still resume a cancelled child with the
+        // original exception. The service itself may already own a new session.
+        if (isActive && current()) {
+            _incomplete.value = true
+            failed(e)
+        }
         null
     }
 
@@ -56,11 +65,16 @@ internal class AccessoryInventory<T : Any>(
         batch = snapshot
         previous?.job?.cancel()
         updateLoading()
+        _incomplete.value = false
         snapshot.job = main.launch {
             try {
                 // A failed snapshot says nothing about the existing pairings.
-                val pairs = background(readPairs) ?: return@launch
+                val pairs = tryRead { withContext(io) { readPairs() } }
                 if (batch !== snapshot || !current()) return@launch
+                if (pairs == null) {
+                    _incomplete.value = true
+                    return@launch
+                }
                 // Newer broadcasts win, both when adding and when removing a pair.
                 val retained = pairs.keys + snapshot.changed
                 for (address in pending.keys - retained) pending.remove(address)?.job?.cancel()
@@ -75,6 +89,15 @@ internal class AccessoryInventory<T : Any>(
                 }
             }
         }
+    }
+
+    @MainThread fun paired(address: MacAddress, peer: T) {
+        if (!main.isActive || !current()) return
+        // A read started during pairing may already have observed BOND_BONDING.
+        // Keep the profile event, but require service evidence for the new bond.
+        val previous = pending.remove(address)
+        previous?.job?.cancel()
+        discover(address, peer, fromProfile = previous?.profile == true)
     }
 
     @MainThread
@@ -92,7 +115,7 @@ internal class AccessoryInventory<T : Any>(
             // A manual check already verified the bond and cached service on IO.
             // Registered owners recheck pairing on IO before opening a socket.
             pending.remove(address)?.job?.cancel()
-            deliver(peer, fromProfile || existing?.profile == true, result, ControlReport.AVAILABLE)
+            main.tryRead { deliver(peer, fromProfile || existing?.profile == true, result, ControlReport.AVAILABLE) }
             updateLoading()
             return
         }
@@ -107,10 +130,11 @@ internal class AccessoryInventory<T : Any>(
         updateLoading()
         request.job = main.launch {
             try {
-                val cached = background { read(peer, result == ControlReport.AVAILABLE) } ?: return@launch
+                val cached = tryRead { withContext(io) { read(peer, result == ControlReport.AVAILABLE) } }
+                    ?: return@launch
                 if (pending[address] !== request || !current()) return@launch
                 // Start any Room restore before ending this device's loading state.
-                deliver(peer, request.profile, request.result, cached)
+                tryRead { deliver(peer, request.profile, request.result, cached) }
             } finally {
                 if (pending[address] === request) {
                     pending.remove(address)
@@ -139,6 +163,7 @@ internal class AccessoryInventory<T : Any>(
         val old = pending.values.toList()
         pending.clear()
         old.forEach { it.job?.cancel() }
+        _incomplete.value = false
         updateLoading()
     }
 }

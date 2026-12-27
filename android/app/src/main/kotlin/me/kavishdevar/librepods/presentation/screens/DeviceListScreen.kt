@@ -80,6 +80,7 @@ fun DeviceListScreen(
     val isPremium by BillingManager.provider.isPremium.collectAsStateWithLifecycle()
     val loading = active?.loadingDevices?.collectAsStateWithLifecycle()?.value ?: true
     val failed = active?.deviceReadFailed?.collectAsStateWithLifecycle()?.value == true
+    val incomplete = active?.inventoryIncomplete?.collectAsStateWithLifecycle()?.value == true
     val unsaved = active?.deviceWriteFailures?.collectAsStateWithLifecycle()?.value?.isNotEmpty() == true
     val enabled = active?.bluetoothEnabled?.collectAsStateWithLifecycle()?.value ?: true
     val reconnects = active?.audioReconnects?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -91,6 +92,7 @@ fun DeviceListScreen(
         failed -> DeviceListPrompt.STORAGE
         unsaved -> DeviceListPrompt.UNSAVED
         !enabled -> DeviceListPrompt.BLUETOOTH
+        incomplete -> DeviceListPrompt.INCOMPLETE
         devices.isNotEmpty() -> null
         loading -> DeviceListPrompt.LOADING
         else -> DeviceListPrompt.PAIR
@@ -108,7 +110,7 @@ fun DeviceListScreen(
         showCompatibilityWarning = prompt == DeviceListPrompt.PAIR && !isCompatibleDevice() &&
             hasCompatibilityOverride(context.getSharedPreferences("settings", Context.MODE_PRIVATE)),
         guideAction = {
-            if (prompt == DeviceListPrompt.STORAGE) active?.retryDeviceLoad()
+            if (prompt == DeviceListPrompt.STORAGE || prompt == DeviceListPrompt.INCOMPLETE) active?.retryDeviceLoad()
             else if (prompt == DeviceListPrompt.UNSAVED) active?.retryDeviceSave()
             else runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                 .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }

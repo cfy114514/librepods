@@ -671,7 +671,13 @@ class LibrePodsService: Service() {
     internal fun retryDeviceSave() = deviceSaves.retry()
     internal val loadingDevices get() = registry.loading
     internal val deviceReadFailed get() = registry.readFailed
-    internal fun retryDeviceLoad() = registry.retry()
+    internal val inventoryIncomplete get() = inventory.incomplete
+    internal fun retryDeviceLoad() {
+        registry.retry()
+        if (inventory.incomplete.value && bluetoothEnabled.value) {
+            getSystemService(BluetoothManager::class.java).adapter?.let(::refreshInventory)
+        }
+    }
 
     private val accessoryServices = AccessoryServices(mainScope)
     private val inventory = AccessoryInventory(
@@ -691,7 +697,8 @@ class LibrePodsService: Service() {
     /** Empty list only. Recheck paired audio without starting a scan or connecting a new profile. */
     internal fun checkConnectedAudio() {
         if (!bluetoothEnabled.value || devices.value.isNotEmpty() || registry.loading.value ||
-            registry.readFailed.value || (application as LibrePodsApplication).activeService.value !== this) return
+            registry.readFailed.value || inventory.incomplete.value ||
+            (application as LibrePodsApplication).activeService.value !== this) return
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter
         audioLinks.deviceCheck.start(
             read = { profile ->
@@ -868,11 +875,16 @@ class LibrePodsService: Service() {
 
     private fun loadDevices() {
         val adapter = getSystemService(BluetoothManager::class.java).adapter ?: return
+        val alreadyEnabled = _bluetoothEnabled.value
         _bluetoothEnabled.value = runCatching { adapter.isEnabled }.getOrDefault(false)
         if (!_bluetoothEnabled.value) return
         // Start profile tracking before waiting for Android's list of bonds.
         // A connection broadcast during the read must survive the snapshot.
-        audioLinks.start(this, adapter) { discoverFromAudio(it) }
+        if (!alreadyEnabled) audioLinks.start(this, adapter) { discoverFromAudio(it) }
+        refreshInventory(adapter)
+    }
+
+    private fun refreshInventory(adapter: BluetoothAdapter) {
         inventory.refresh(
             readPairs = { adapter.bondedDevices?.associateBy { MacAddress(it.address) } },
             reconcile = registry::reconcile
@@ -961,7 +973,7 @@ class LibrePodsService: Service() {
                     BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                         val mac = MacAddress(bluetoothDevice.address)
                         when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)) {
-                            BluetoothDevice.BOND_BONDED -> discover(bluetoothDevice)
+                            BluetoothDevice.BOND_BONDED -> inventory.paired(mac, bluetoothDevice)
                             BluetoothDevice.BOND_NONE -> {
                                 serviceCoroutineScope.launch {
                                     runTimerTask { (application as LibrePodsApplication).sleepTimers.cancel(mac) }

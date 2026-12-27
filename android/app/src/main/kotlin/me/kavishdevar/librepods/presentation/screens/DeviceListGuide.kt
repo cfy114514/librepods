@@ -29,6 +29,7 @@ import me.kavishdevar.librepods.services.AudioCheckStatus
 internal enum class DeviceListPrompt(val title: Int, val detail: Int? = null, val button: Int? = null) {
     LOADING(R.string.devices_loading),
     STORAGE(R.string.devices_load_failed, R.string.devices_load_detail, R.string.storage_retry),
+    INCOMPLETE(R.string.devices_load_failed, R.string.devices_check_incomplete, R.string.storage_retry),
     UNSAVED(R.string.devices_save_failed, R.string.devices_save_detail, R.string.storage_retry),
     BLUETOOTH(R.string.devices_bluetooth_off, R.string.devices_bluetooth_detail, R.string.devices_settings),
     PAIR(R.string.devices_pair, R.string.devices_pair_detail, R.string.devices_settings)
