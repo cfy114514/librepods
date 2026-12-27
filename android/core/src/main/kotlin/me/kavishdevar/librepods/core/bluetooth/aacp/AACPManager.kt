@@ -156,10 +156,11 @@ class AACPManager(
                 if (!valid()) return@synchronized false
                 val accepted = updateCheck.request(scope, expected, target) { begin ->
                     synchronized(writeLock) {
+                        val beforeWrite = { valid() && begin() }
                         when {
-                            !valid() || !begin() -> false
-                            choice == null -> sendNotificationRequest(owner)
-                            else -> sendPacket(ControlCommandPacket.create(choice.command()), owner)
+                            !valid() -> false
+                            choice == null -> sendNotificationRequest(owner, beforeWrite)
+                            else -> sendPacket(ControlCommandPacket.create(choice.command()), owner, beforeWrite)
                         }
                     }
                 }
@@ -819,7 +820,7 @@ class AACPManager(
         return sendPacket(packet, owner)
     }
 
-    private fun sendNotificationRequest(owner: BluetoothSocket): Boolean {
+    private fun sendNotificationRequest(owner: BluetoothSocket, beforeWrite: (() -> Boolean)? = null): Boolean {
         // note to self #1: third byte is 0xfd when ear detection is disabled
         // note to self #2: this can be sent any time, not just at the start of the aacp connection
         val payload = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte())
@@ -828,7 +829,7 @@ class AACPManager(
             payload
         )
 
-        return sendPacket(packet, owner)
+        return sendPacket(packet, owner, beforeWrite)
     }
 
     // todo: implement adaptive volume

@@ -243,6 +243,48 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
     }
 
+    @Test fun controlRefreshCannotStartWhenTheStreamOnlyOpensAfterTheDeadline() =
+        blockedRequest(microphone = false)
+
+    @Test fun microphoneWriteCannotStartWhenTheStreamOnlyOpensAfterTheDeadline() =
+        blockedRequest(microphone = true)
+
+    private fun blockedRequest(microphone: Boolean) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Busy", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val controls = peer.aacp
+        val output = LinkedBlockingQueue<ByteArray>()
+        val entered = CountDownLatch(1)
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            val owner = controls.sessionId
+            Link.onOutput = {
+                Link.onOutput = null
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5))
+                entered.countDown()
+            }
+            if (microphone) {
+                assertTrue(controls.requestMicrophone(owner, null, MicrophoneMode.LEFT))
+            } else {
+                assertTrue(controls.requestControlUpdates(owner))
+            }
+            assertTrue(entered.await(4, TimeUnit.SECONDS))
+            // Wait for the same writer lock with an independent valid command.
+            val id = ControlCommandIdentifier.CHIME_VOLUME
+            controls.queueControl(id, byteArrayOf(44), owner)
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0, 9, 0, id.value, 44, 0, 0, 0),
+                output.poll(4, TimeUnit.SECONDS))
+            withTimeout(4_000) { controls.controlUpdates.first { it?.status == ControlUpdateStatus.NOT_SENT } }
+            assertTrue(output.isEmpty())
+        } finally {
+            Link.onOutput = null
+            peer.linkLost(controls.linkId)
+            Link.capture = null
+        }
+    }
+
     @Test fun aNewerTapAndElapsedDeadlineBothWinAtTheSocket() = runBlocking {
         val clock = TestCoroutineScheduler()
         Link.clock = clock
