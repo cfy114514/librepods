@@ -38,6 +38,7 @@ class AttExchangeTest {
     @Test fun shortReadIgnoresNotificationsAndCloses() = runBlocking {
         val channel = Fake(byteArrayOf(0x1b, 0x18, 0, 1), byteArrayOf(0x0b, 1))
         val result = AttExchange { channel }.exchange(loud, null, null) { true }
+        assertFalse(result.verifiedWrite)
         assertEquals(AttStatus.READY, result.status)
         assertArrayEquals(on, result.bytes())
         assertArrayEquals(byteArrayOf(0x0a, 0x1b, 0), channel.writes.single())
@@ -47,6 +48,7 @@ class AttExchangeTest {
     @Test fun writeRequiresFreshBaselineAcknowledgementAndReadback() = runBlocking {
         val channel = Fake(byteArrayOf(11, 0), byteArrayOf(19), byteArrayOf(11, 1))
         val result = AttExchange { channel }.exchange(loud, off, on) { true }
+        assertTrue(result.verifiedWrite)
         assertEquals(AttStatus.READY, result.status)
         assertEquals(listOf(10, 18, 10), channel.writes.map { it.first().toInt() })
         assertArrayEquals(byteArrayOf(18, 27, 0, 1), channel.writes[1])
@@ -62,9 +64,18 @@ class AttExchangeTest {
             val channel = Fake(byteArrayOf(11, 0), reply, byteArrayOf(11, 0))
             val result = AttExchange { channel }.exchange(loud, off, on) { true }
             assertEquals(AttStatus.UNVERIFIED, result.status)
+            assertFalse(result.verifiedWrite)
             assertNull(result.bytes())
             assertEquals(1, channel.closes)
         }
+    }
+
+    @Test fun aNoOpConfirmsTheBaselineWithoutClaimingItWroteAnything() = runBlocking {
+        val channel = Fake(byteArrayOf(11, 0))
+        val result = AttExchange { channel }.exchange(loud, off, off) { true }
+        assertEquals(AttStatus.READY, result.status)
+        assertFalse(result.verifiedWrite)
+        assertEquals(1, channel.writes.size)
     }
 
     @Test fun invalidInputAndExpiredAccessCannotSend() = runBlocking {
@@ -125,6 +136,38 @@ class AttExchangeTest {
     }
 
     private fun aidFrame() = byteArrayOf(2, 2, 0x64, 0) + ByteArray(100) + byteArrayOf(22, 33)
+
+    @Test fun editingOneValueLeavesAllOtherWordsAndFirmwareBytesIntact() {
+        for (handle in listOf(aid, custom)) {
+            val raw = if (handle == aid) aidFrame() else ByteArray(109)
+            val words = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+            if (handle == custom) words.putFloat(0, -0f)
+            words.putFloat(4, 120f) // An existing band outside the editor's input range.
+            words.putFloat(44, -0f)
+            words.putFloat(52, 13.4567f)
+            words.putFloat(92, -0f)
+            words.putFloat(100, 0.123f)
+            val profile = checkNotNull(decodeHearingSettings(handle, raw))
+            val draft = profile.copy(left = profile.left.copy(tone = 0.375f))
+            val expected = raw.copyOf()
+            ByteBuffer.wrap(expected).order(ByteOrder.LITTLE_ENDIAN).putFloat(40, 0.375f)
+            assertArrayEquals(expected, encodeHearingSettings(handle, raw, draft))
+        }
+    }
+
+    @Test fun retainExistingOutOfRangeBandsButRejectNewOutOfRangeInputs() {
+        val raw = aidFrame()
+        ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).putFloat(4, -10f)
+        val profile = checkNotNull(decodeHearingSettings(aid, raw))
+        for (value in listOf(-0.1f, 100.01f, Float.NaN, Float.NEGATIVE_INFINITY)) {
+            val draft = profile.copy(right = profile.right.copy(eq = profile.right.eq.copyOf().apply { set(7, value) }))
+            assertNull(encodeHearingSettings(aid, raw, draft))
+        }
+        val draft = profile.copy(right = profile.right.copy(eq = FloatArray(8) { 100f }))
+        val saved = checkNotNull(decodeHearingSettings(aid, checkNotNull(encodeHearingSettings(aid, raw, draft))))
+        assertEquals(-10f, saved.left.eq.first())
+        assertTrue(saved.right.eq.all { it == 100f })
+    }
 
     @Test fun preserveDistinctEarsAndFirmwareDataWithoutMutatingInput() {
         val original = aidFrame()

@@ -36,7 +36,11 @@ enum class ATTHandle(val value: Int) {
 
 enum class AttStatus { READING, READY, SAVING, UNAVAILABLE, CHANGED, UNVERIFIED }
 
-class AttReading internal constructor(val status: AttStatus, private val data: ByteArray? = null) {
+class AttReading internal constructor(
+    val status: AttStatus,
+    private val data: ByteArray? = null,
+    val verifiedWrite: Boolean = false
+) {
     fun bytes(): ByteArray? = data?.copyOf()
     val busy get() = status == AttStatus.READING || status == AttStatus.SAVING
 }
@@ -134,6 +138,6 @@ internal class AttExchange(private val open: () -> AttChannel) {
         request(update) ?: return null
         val verified = request(null) ?: return null
         if (!verified.contentEquals(update)) return null
-        return AttReading(AttStatus.READY, verified)
+        return AttReading(AttStatus.READY, verified, verifiedWrite = true)
     }
 }

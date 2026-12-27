@@ -58,6 +58,10 @@ private fun HearingChannel.valid(): Boolean =
 private fun HearingSettings.valid(): Boolean = left.valid() && right.valid() &&
     ownVoiceAmplification?.isFinite() != false
 
+private fun HearingChannel.validChangesFrom(original: HearingChannel) = eq.indices.all { band ->
+    eq[band] == original.eq[band] || eq[band] in 0f..100f
+}
+
 /** Reject partial frames before JNI. Earlier transparency firmware omits the last float. */
 fun decodeHearingSettings(handle: ATTHandle, data: ByteArray): HearingSettings? {
     val aid = handle == ATTHandle.HEARING_AID
@@ -83,7 +87,18 @@ fun encodeHearingSettings(handle: ATTHandle, original: ByteArray, settings: Hear
     if (!settings.valid() || (baseline.ownVoiceAmplification == null) != (settings.ownVoiceAmplification == null)) return null
     if (baseline == settings) return original.copyOf()
     val aid = handle == ATTHandle.HEARING_AID
+    if (aid && (!settings.left.validChangesFrom(baseline.left) ||
+            !settings.right.validChangesFrom(baseline.right))) return null
     val encoded = NativeHearing.encode(if (aid) original else null, settings)
+    // Flags are float words on the wire. Their Boolean representation loses
+    // the sign of zero, so leave an untouched field byte-for-byte identical.
+    fun preserveFlag(word: Int) {
+        val start = word * Float.SIZE_BYTES
+        original.copyInto(encoded, start, start, start + Float.SIZE_BYTES)
+    }
+    if (!aid && settings.enabled == baseline.enabled) preserveFlag(0)
+    if (settings.left.conversationBoost == baseline.left.conversationBoost) preserveFlag(11)
+    if (settings.right.conversationBoost == baseline.right.conversationBoost) preserveFlag(23)
     return original.copyOf().also { result -> encoded.copyInto(result) }
 }
 
