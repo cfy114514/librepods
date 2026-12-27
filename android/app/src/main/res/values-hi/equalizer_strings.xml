@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_no_report">अभी इक्वलाइज़र की जानकारी नहीं मिली। कस्टम मोड में तीनों बैंड 50 से शुरू होते हैं।</string>
+    <string name="eq_unconfirmed">ये सेटिंग हेडफ़ोन को भेजी गई हैं। अभी इनकी पुष्टि नहीं मिली है।</string>
+</resources>

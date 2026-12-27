@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_no_report">イヤホンからの応答がありません。カスタムでは3つの帯域がすべて50から始まります。</string>
+    <string name="eq_unconfirmed">この設定をイヤホンに送信しました。まだ確認の応答はありません。</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_no_report">还没收到耳机的均衡器设置。选择“自定义”时，三个频段会从 50 开始。</string>
+    <string name="eq_unconfirmed">已将这些设置发给耳机，尚未收到确认。</string>
+</resources>

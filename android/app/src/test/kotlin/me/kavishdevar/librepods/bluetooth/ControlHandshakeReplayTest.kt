@@ -14,6 +14,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.CustomEqPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.BatteryComponent
@@ -340,6 +341,83 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             peer.linkLost(controls.linkId)
             Link.capture = null
         }
+    }
+
+    private fun withEqualizer(block: suspend AppleDevice.(LinkedBlockingQueue<ByteArray>) -> Unit) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("EQ", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            peer.reportEq(CustomEq(2, 34, 78, 56), 2)
+            peer.block(output)
+        } finally {
+            Link.onOutput = null
+            peer.linkLost(peer.aacp.linkId)
+            Link.capture = null
+        }
+    }
+
+    private suspend fun AppleDevice.reportEq(curve: CustomEq, marker: Int) {
+        Link.incoming.add(CustomEqPacket.create(curve).rawPacket)
+        afterSensorReads(marker)
+        assertEquals(curve, state.value.customEq)
+        assertNull(state.value.requestedEq)
+    }
+
+    @Test fun aReconnectDoesNotCarryAnOldEqOrWriteBandsOverAnUnknownCurve() = withEqualizer { output ->
+        assertTrue(linkLost(aacp.linkId))
+        assertTrue(connect(aacp.sessionId))
+        assertNull(state.value.customEq)
+        assertNull(state.value.requestedEq)
+        setCustomEq(90, 91, 92, aacp.sessionId)
+        aacp.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(3))
+        assertEquals(9, output.poll(4, TimeUnit.SECONDS)?.get(4)?.toInt())
+        assertTrue(output.isEmpty())
+    }
+
+    @Test fun aCurveSentLocallyIsNotAReportFromTheHeadphones() = withEqualizer { output ->
+        val reported = state.value.customEq
+        setCustomEq(33, 44, 55, aacp.sessionId)
+        aacp.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(3))
+        assertEquals(CustomEq(2, 33, 44, 55), CustomEqPacket.parse(output.poll(4, TimeUnit.SECONDS)!!).customEq)
+        assertEquals(9, output.poll(4, TimeUnit.SECONDS)?.get(4)?.toInt())
+        assertEquals(reported, state.value.customEq)
+        assertEquals(CustomEq(2, 33, 44, 55), state.value.requestedEq)
+        reportEq(CustomEq(2, 33, 44, 55), 3)
+    }
+
+    @Test fun anUnknownEqModeCannotReplaceTheEditableCurve() = withEqualizer {
+        val saved = state.value.customEq
+        Link.incoming.add(CustomEqPacket.create(CustomEq(9, 88, 77, 66)).rawPacket)
+        afterSensorReads(3)
+        assertEquals(saved, state.value.customEq)
+    }
+
+    @Test fun expiredEqualizerCannotWriteAfterTheEditorRestoresItsBaseline() = withEqualizer { output ->
+        Link.onOutput = {
+            Link.onOutput = null
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
+            aacp.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(3))
+        }
+        setCustomEq(23, 76, 32, aacp.sessionId)
+        assertEquals(9, output.poll(4, TimeUnit.SECONDS)?.get(4)?.toInt())
+        assertNull(state.value.requestedEq)
+    }
+
+    @Test fun anIncomingEqDuringAStreamWaitPreventsTheStaleCurve() = withEqualizer { output ->
+        val newer = CustomEq(1, 99, 77, 55)
+        Link.onOutput = {
+            Link.onOutput = null
+            runBlocking { reportEq(newer, 3) }
+        }
+        setCustomEq(28, 78, 56, aacp.sessionId)
+        aacp.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(4))
+        assertEquals(9, output.poll(4, TimeUnit.SECONDS)?.get(4)?.toInt())
+        assertEquals(newer, state.value.customEq)
+        assertTrue(output.isEmpty())
     }
 
     @Test fun aCancelledChoiceCannotCrossAStreamWait() = runBlocking {

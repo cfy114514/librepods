@@ -49,6 +49,8 @@ class EqualizerUiTest : ComposeScreenTest() {
     private var visible by mutableStateOf(true)
     private var session by mutableStateOf<Long?>(1L)
     private var eq by mutableStateOf(CustomEq(2, 18, 50, 85))
+    private var hasReport by mutableStateOf(true)
+    private var requested by mutableStateOf<CustomEq?>(null)
     private val modes = mutableListOf<Boolean>()
     private val writes = mutableListOf<CustomEq>()
 
@@ -56,7 +58,8 @@ class EqualizerUiTest : ComposeScreenTest() {
         render(system) {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 if (visible) EqualizerScreen(
-                    AppleUiState(state = AppleState(customEq = eq)), {}, { modes.add(it) },
+                    AppleUiState(state = AppleState(customEq = eq.takeIf { hasReport }, requestedEq = requested)),
+                    {}, { modes.add(it) },
                     { low, mid, high -> writes.add(CustomEq(2, low, mid, high)) }, session
                 )
             }
@@ -79,6 +82,26 @@ class EqualizerUiTest : ComposeScreenTest() {
         compose.runOnIdle { visible = false }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
+    }
+
+    @Test fun distinguishesMissingAndUnconfirmedCurvesFromFreshReports() {
+        hasReport = false
+        show()
+        row(R.string.eq_no_report).assertIsDisplayed()
+        band(R.string.eq_mid).assertDoesNotExist()
+        row(R.string.custom).performClick()
+        assertEquals(listOf(true), modes)
+        compose.runOnIdle { requested = CustomEq(2, 50, 50, 50) }
+        row(R.string.eq_no_report).assertDoesNotExist()
+        row(R.string.eq_unconfirmed).assertIsDisplayed()
+        assertEquals(50f, value(R.string.eq_high), 0f)
+        snapshot("eq-not-confirmed")
+        compose.runOnIdle { hasReport = true; requested = null }
+        row(R.string.eq_unconfirmed).assertDoesNotExist()
+        assertEquals(85f, value(R.string.eq_high), 0f)
+        leave()
+        assertEquals(listOf(true), modes)
+        assertTrue(writes.isEmpty())
     }
 
     @Test fun anIncomingReportMergesUntouchedBandsAndDoesNotReplayOnTimeout() {

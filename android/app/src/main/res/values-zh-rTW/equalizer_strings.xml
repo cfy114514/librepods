@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_no_report">尚未收到耳機的等化器設定。選擇「自訂」時，三個頻段都會從 50 開始。</string>
+    <string name="eq_unconfirmed">這些設定已傳送至耳機，尚未收到確認。</string>
+</resources>

@@ -634,11 +634,12 @@ class AACPManager(
 
             MessageOpcode.CUSTOM_EQ -> {
                 try {
-                    val customEqPacket = CustomEqPacket.parse(packet)
-
-                    val customEq = customEqPacket.customEq
-
-                    device.updateState { it.copy(customEq = customEq) }
+                    val curve = CustomEqPacket.parse(packet).customEq
+                    if (curve.state !in 1..2) {
+                        reports?.invalid()
+                        return
+                    }
+                    device.updateState { it.copy(customEq = curve, requestedEq = null) }
                 } catch (e: Exception) {
                     reports?.invalid()
                     Log.e(TAG, "Failed to parse custom EQ packet", e)
@@ -1061,6 +1062,8 @@ class AACPManager(
                 conversationAwarenessState = 0,
                 characteristics = emptyMap(),
                 controlStates = emptyMap(),
+                customEq = null,
+                requestedEq = null,
                 headTrackingState = BuddyState.INACTIVE,
                 hrmState = BuddyState.INACTIVE,
                 currentHeartRate = null
@@ -1070,22 +1073,36 @@ class AACPManager(
     }
 
     internal fun updateCustomEq(expected: Long, slider: Boolean, transform: (CustomEq) -> CustomEq) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        val initial = device.state.value
+        val source = initial.editableEq
+        val report = initial.customEq
+        if (slider && source?.isEnabled() != true) return
         enqueue(expected, if (slider) CustomEq::class else null) { owner ->
-            if ((device.metadata.value.firmwareMajor ?: 0) < 9) return@enqueue
-            val current = device.state.value.customEq
-            if (slider && !current.isEnabled()) return@enqueue
-            val next = transform(current)
-            if (next != current) sendCustomEq(next, owner)
-        }
-    }
+            val state = device.state.value
+            val current = state.editableEq
+            // Each EQ frame contains all three bands. A stale slider would
+            // overwrite newer settings, including bands the user never touched.
+            val changed = state.customEq != report && current != source
+            if (slider && (current?.isEnabled() != true || changed)) return@enqueue
+            fun valid(): Boolean {
+                if ((device.metadata.value.firmwareMajor ?: 0) < 9 ||
+                    device.state.value.editableEq != current) return false
+                return !slider || (uiWrites?.canFinish(CustomEq::class) == true &&
+                    android.os.SystemClock.elapsedRealtime() - started in 0L until LEVEL_CONFIRMATION_MS)
+            }
+            if (!valid()) return@enqueue
+            val next = transform(current ?: CustomEq(1, 50, 50, 50))
+            if (next == current || !sendPacket(CustomEqPacket.create(next), owner, ::valid)) return@enqueue
 
-    private fun sendCustomEq(customEq: CustomEq, owner: BluetoothSocket): Boolean {
-        if (!sendPacket(CustomEqPacket.create(customEq), owner)) return false
-        synchronized(lifecycleLock) {
-            if (socket !== owner) return false
-            device.updateState { it.copy(customEq = customEq) }
+            synchronized(lifecycleLock) {
+                if (socket !== owner) return@enqueue
+                device.updateState {
+                    // A report can arrive before flush returns.
+                    if (it.editableEq == current) it.copy(requestedEq = next) else it
+                }
+            }
         }
-        return true
     }
 
     private val recordings = RecordingStream { recording, microphone ->

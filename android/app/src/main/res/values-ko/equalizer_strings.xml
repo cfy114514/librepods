@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_no_report">아직 이퀄라이저 정보를 받지 못했습니다. 사용자 설정에서는 세 대역이 모두 50부터 시작합니다.</string>
+    <string name="eq_unconfirmed">헤드폰에 이 설정을 보냈습니다. 아직 확인 응답이 없습니다.</string>
+</resources>

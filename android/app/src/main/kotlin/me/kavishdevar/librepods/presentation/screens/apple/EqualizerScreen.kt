@@ -38,6 +38,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
@@ -74,7 +77,8 @@ internal fun EqualizerScreen(
     setCustomEq: (Int, Int, Int) -> Unit,
     session: Long?
 ) {
-    val eq = uiState.state.customEq
+    val known = uiState.state.editableEq
+    val eq = known ?: CustomEq(1, 50, 50, 50)
     val custom = eq.isEnabled()
     val canEdit = session != null && custom
     val write by rememberUpdatedState(setCustomEq)
@@ -90,10 +94,10 @@ internal fun EqualizerScreen(
             StyledList {
                 styledListItem(
                     contentText = stringResource(R.string.recommended),
-                    selected = !custom,
+                    selected = known != null && !custom,
                     enabled = session != null,
                     onClick = {
-                        if (custom && session != null) {
+                        if ((custom || known == null) && session != null) {
                             edit.flush()
                             setCustomEqEnabled(false)
                         }
@@ -104,6 +108,21 @@ internal fun EqualizerScreen(
                     selected = custom,
                     enabled = session != null,
                     onClick = { if (!custom && session != null) setCustomEqEnabled(true) }
+                )
+            }
+            val hint = when {
+                session == null -> R.string.att_unsupported
+                uiState.state.requestedEq != null -> R.string.eq_unconfirmed
+                known == null -> R.string.eq_no_report
+                else -> null
+            }
+            if (hint != null) {
+                Text(
+                    stringResource(hint),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
             AnimatedVisibility(visible = custom) {

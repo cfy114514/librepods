@@ -41,7 +41,9 @@ data class AppleState(
 
     val characteristics: Map<ATTHandle, AttReading> = emptyMap(),
 
-    val customEq: CustomEq = CustomEq(1, 50, 50, 50),
+    // Last report and last unconfirmed local request for this connection only.
+    val customEq: CustomEq? = null,
+    val requestedEq: CustomEq? = null,
 
     val microphoneState: MicrophoneState = MicrophoneState(),
     val microphoneReport: MicrophoneReport? = null,
@@ -61,6 +63,7 @@ data class AppleState(
     val heartRateInterval: Duration = 1.seconds,
 
 ): DeviceState {
+    val editableEq get() = requestedEq ?: customEq
     val owns get() = ownership?.local != false
     val loudSoundReductionEnabled: Boolean
         get() = characteristics[ATTHandle.LOUD_SOUND_REDUCTION]?.bytes()?.firstOrNull()?.toInt() == 1
