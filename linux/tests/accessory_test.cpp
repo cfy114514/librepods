@@ -289,6 +289,78 @@ private slots:
         QVERIFY(device.batteryStatus().isEmpty());
     }
 
+    void advertisementsExpirePerPartEvenWhenLevelsAreUnchanged()
+    {
+        qint64 now = 0;
+        Battery battery(nullptr, [&] { return now; });
+        QSignalSpy updates(&battery, &Battery::batteryStatusChanged);
+        QVERIFY(battery.parseEncryptedPacket(payload(0x80, 82, 60), true, true, false));
+        QVERIFY(battery.isLeftPodCharging());
+        QCOMPARE(battery.accessoryLevel(), 0);
+        now = 20'000;
+        QVERIFY(battery.parseEncryptedPacket(payload(0xff, 82, 60), true, false, false));
+        QCOMPARE(updates.size(), 1);
+        now = 29'999;
+        battery.expireAdvertisements();
+        QVERIFY(battery.isCaseAvailable());
+        QVERIFY(!battery.parseEncryptedPacket(payload(0xff, 101, 0xff), true, true, false));
+        now = 30'000;
+        battery.expireAdvertisements();
+        QCOMPARE(updates.size(), 2);
+        QVERIFY(!battery.isLeftPodAvailable());
+        QVERIFY(!battery.isLeftPodCharging());
+        QVERIFY(!battery.isCaseAvailable());
+        QCOMPARE(battery.accessoryLevel(), 82);
+
+        now = 50'000;
+        battery.expireAdvertisements();
+        QCOMPARE(updates.size(), 3);
+        QCOMPARE(battery.displayLevel(), -1);
+        QCOMPARE(battery.getPrimaryPod(), Battery::Component::Unknown);
+        battery.expireAdvertisements();
+        QCOMPARE(updates.size(), 3);
+    }
+
+    void anOldAdvertisementCannotInvalidateANewerControlReport()
+    {
+        qint64 now = 1000;
+        Battery battery(nullptr, [&] { return now; });
+        QVERIFY(battery.parseEncryptedPacket(payload(45, 77, 100), true, true, false));
+        now += 10'000;
+        QVERIFY(battery.parsePacket(report("0104012d0201"))); // Same value from the control link.
+        // A malformed partial update cannot extend the right battery's lifetime.
+        QVERIFY(!battery.parsePacket(report("0202014d02010401ff0201")));
+        now += 30'000;
+        battery.expireAdvertisements();
+        QCOMPARE(battery.accessoryLevel(), 45);
+        QVERIFY(!battery.isRightPodAvailable());
+        QVERIFY(!battery.isCaseAvailable());
+        battery.reset();
+        QVERIFY(battery.parseEncryptedPacket(payload(0x80, 0xff, 0xff), false, false, true));
+        QVERIFY(battery.isHeadsetCharging());
+        now += 30'000;
+        battery.expireAdvertisements();
+        QCOMPARE(battery.displayLevel(), -1);
+        QVERIFY(!battery.isHeadsetCharging());
+    }
+
+    void droppedOrLateTimerCannotKeepAnotherComponentAlive()
+    {
+        qint64 now = 1;
+        Battery battery(nullptr, [&] { return now; });
+        QVERIFY(battery.parseEncryptedPacket(payload(100, 30, 23), false, true, false));
+        now += 90'000;
+        QVERIFY(battery.parseEncryptedPacket(payload(100, 0xff, 0xff), false, false, false));
+        QCOMPARE(battery.displayLevel(), 100);
+        QVERIFY(!battery.isCaseAvailable());
+        battery.reset();
+        QVERIFY(battery.parsePacket(report("010201130101")));
+        now += 90'000;
+        battery.expireAdvertisements();
+        QCOMPARE(battery.displayLevel(), 19);
+        QVERIFY(battery.isRightPodCharging());
+    }
+
     void repeatedReportsOnlyRefreshChangedBatteryProperties()
     {
         Battery battery;

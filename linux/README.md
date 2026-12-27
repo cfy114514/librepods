@@ -97,6 +97,13 @@ For a desktop shortcut, you can also use the absolute path to `librepods-ctl`.
 - **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
+When the control link closes, LibrePods clears its readings. Paired headphones can
+still send battery levels over Bluetooth Low Energy. Each broadcast reading
+expires after 30 seconds without an update for that component. For example, a
+report from the right earbud alone does not renew the case's charging indicator.
+This timeout only applies to broadcasts. Connected headphones may send a control
+report only when the level changes.
+
 The pairing QR code contains private device keys. Open it only when transferring them to a trusted device.
 
 ## Troubleshooting

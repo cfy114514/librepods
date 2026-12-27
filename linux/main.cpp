@@ -496,9 +496,14 @@ public slots:
             LOG_INFO("Stopping BLE scan before going to sleep");
             m_bleManager->stopScan();
         }
+        if (!areAirpodsConnected())
+            m_deviceInfo->clearReports();
     }
     void onSystemWakingUp()
     {
+        // The monotonic broadcast timer may have stopped during suspend.
+        if (!areAirpodsConnected())
+            m_deviceInfo->clearReports();
         updateBleScan();
 
         // Check if AirPods are already connected and activate A2DP profile
@@ -951,7 +956,8 @@ private slots:
 
     void bleDeviceFound(const BleInfo &device)
     {
-        if (areAirpodsConnected() || !BLEUtils::isValidIrkRpa(m_deviceInfo->magicAccIRK(), device.address))
+        if (areAirpodsConnected() || !m_bleManager->isScanning() ||
+            !BLEUtils::isValidIrkRpa(m_deviceInfo->magicAccIRK(), device.address))
             return;
         const auto payload = BLEUtils::decryptLastBytes(device.encryptedPayload, m_deviceInfo->magicAccEncKey());
         if (payload.size() != 16)

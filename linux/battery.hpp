@@ -1,11 +1,15 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDeadlineTimer>
 #include <QMap>
 #include <QString>
 #include <QObject>
 #include <QSet>
 #include <QStringList>
+#include <QTimer>
+#include <functional>
+#include <utility>
 
 #include "airpods_packets.h"
 #include "logger.h"
@@ -28,15 +32,24 @@ class Battery : public QObject
     Q_PROPERTY(bool caseAvailable READ isCaseAvailable NOTIFY batteryStatusChanged)
 
 public:
-    explicit Battery(QObject *parent = nullptr) : QObject(parent)
+    using Clock = std::function<qint64()>;
+
+    explicit Battery(QObject *parent = nullptr,
+                     Clock now = [] { return QDeadlineTimer::current(Qt::PreciseTimer).deadline(); })
+        : QObject(parent), m_now(std::move(now))
     {
-        reset();
+        m_expiry.setSingleShot(true);
+        m_expiry.setTimerType(Qt::PreciseTimer);
+        connect(&m_expiry, &QTimer::timeout, this, &Battery::expireAdvertisements);
     }
 
     void reset()
     {
+        m_validUntil.clear();
         publish({}, Component::Unknown);
     }
+
+    void expireAdvertisements() { publish(states, primaryPod); }
 
     // Enum for AirPods components
     enum class Component
@@ -129,6 +142,10 @@ public:
             if (first == Component::Unknown && primaryPod != Component::Headset)
                 first = primaryPod;
         }
+        // A fresh control report supersedes the broadcast lifetime even when
+        // its percentage and charging state have not changed.
+        for (const auto component : std::as_const(seen))
+            m_validUntil.remove(component);
         publish(next, first);
         return true;
     }
@@ -163,6 +180,9 @@ public:
         if (isHeadset || primaryPod == Component::Headset)
             next.clear();
         next.insert(readings);
+        const auto deadline = m_now() + broadcastLifetimeMs;
+        for (auto it = readings.cbegin(); it != readings.cend(); ++it)
+            m_validUntil.insert(it.key(), deadline);
         publish(next, isHeadset ? Component::Headset : primary);
         return true;
     }
@@ -257,8 +277,30 @@ private:
         return {state.level, state.status == BatteryStatus::Charging || state.status == BatteryStatus::OptimizedCharging};
     }
 
-    void publish(const QMap<Component, BatteryState> &next, Component primary)
+    void publish(QMap<Component, BatteryState> next, Component primary)
     {
+        if (!m_validUntil.isEmpty()) {
+            const auto now = m_now();
+            auto earliest = now + broadcastLifetimeMs;
+            for (auto it = m_validUntil.begin(); it != m_validUntil.end();) {
+                if (it.value() <= now || !next.contains(it.key())) {
+                    next.remove(it.key());
+                    it = m_validUntil.erase(it);
+                } else {
+                    earliest = qMin(earliest, it.value());
+                    ++it;
+                }
+            }
+            // All new deadlines are later than an already armed timer. Let
+            // that wake-up recheck the latest readings instead of polling.
+            if (!m_validUntil.isEmpty() && !m_expiry.isActive())
+                m_expiry.start(int(earliest - now));
+            if (next.isEmpty())
+                primary = Component::Unknown;
+        }
+        if (m_validUntil.isEmpty())
+            m_expiry.stop();
+
         const bool changed = states != next;
         if (changed) states = next;
         setPrimary(primary);
@@ -280,6 +322,11 @@ private:
         emit primaryChanged();
     }
 
+    // Three discovery windows (4s scanning, 6s idle) without a fresh report.
+    static constexpr int broadcastLifetimeMs = 30'000;
+    const Clock m_now;
+    QMap<Component, qint64> m_validUntil;
+    QTimer m_expiry;
     QMap<Component, BatteryState> states;
     Component primaryPod = Component::Unknown;
 };
