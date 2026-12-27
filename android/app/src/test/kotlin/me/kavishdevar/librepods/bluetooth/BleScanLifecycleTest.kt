@@ -116,6 +116,105 @@ class BleScanLifecycleTest {
     }
 
     @Config(shadows = [CountingScanner::class])
+    @Test fun darkGraceLimitsEmptyBatchRequestsWithoutAnotherRegistration() {
+        manager.start()
+        val bound = scanner as CountingScanner
+        val first = scanner.scanCallbacks.single()
+        screen(false)
+        elapse(15_999L)
+        assertSame(first, scanner.scanCallbacks.single())
+        assertEquals(16, bound.requests)
+        elapse(1L)
+        assertNotSame(first, scanner.scanCallbacks.single())
+        assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        elapse(3_600_000L)
+        assertEquals(16, bound.requests)
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun wakeDuringGraceRestoresFastDeliveryWithoutPostponingAnImminentRequest() {
+        manager.start()
+        val bound = scanner as CountingScanner
+        val first = scanner.scanCallbacks.single()
+        screen(false)
+        elapse(500L)
+        assertEquals(1, bound.requests)
+        screen(true)
+        elapse(249L)
+        assertEquals(1, bound.requests)
+        elapse(1L)
+        assertEquals(2, bound.requests)
+        screen(false)
+        elapse(250L)
+        assertEquals(3, bound.requests)
+        elapse(900L)
+        screen(true)
+        elapse(100L)
+        assertEquals(4, bound.requests)
+        elapse(1_000L)
+        assertEquals(8, bound.requests)
+        assertSame(first, scanner.scanCallbacks.single())
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun onlyFreshSignalsKeepFastDeliveryInDarkGrace() {
+        manager.start()
+        val bound = scanner as CountingScanner
+        val first = scanner.scanCallbacks.single()
+        first.onScanResult(0, result(buds()))
+        screen(false)
+        repeat(20) { elapse(250L) }
+        assertEquals(20, bound.requests)
+        first.onScanResult(0, result(buds().copyOf(5)))
+        manager.configure(BLEManager.Options(slowIdleChecks = true))
+        elapse(500L)
+        assertEquals(20, bound.requests)
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 40, 4 to 33, 5 to 99)
+        first.onScanResult(0, result(case))
+        elapse(1_000L)
+        assertEquals(24, bound.requests)
+        assertSame(first, scanner.scanCallbacks.single())
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun waitingForTheRegistrationBudgetInTheDarkDoesNotRestoreFastDelivery() {
+        repeat(4) {
+            manager.start()
+            manager.stop()
+        }
+        manager.start()
+        val bound = scanner as CountingScanner
+        val fifth = scanner.scanCallbacks.single()
+        screen(false)
+        repeat(120) { elapse(250L) }
+        assertSame(fifth, scanner.scanCallbacks.single())
+        assertEquals(30, bound.requests)
+        elapse(1L)
+        assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        elapse(5_000L)
+        assertEquals(30, bound.requests)
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun briefSleepDoesNotSpeedUpLongBatchesOrAddPollingToImmediateDelivery() {
+        val bound = scanner as CountingScanner
+        manager.configure(BLEManager.Options(reportDelay = 1_500L))
+        manager.start()
+        screen(false)
+        elapse(3_000L)
+        assertEquals(2, bound.requests)
+        screen(true)
+        manager.stop()
+        manager.configure(BLEManager.Options(reportDelay = 0L))
+        manager.start()
+        screen(false)
+        elapse(3_000L)
+        screen(true)
+        elapse(3_000L)
+        assertEquals(2, bound.requests)
+    }
+
+    @Config(shadows = [CountingScanner::class])
     @Test fun slowIdleChecksUseOneTimerWithoutRestartingTheRadio() {
         manager.configure(BLEManager.Options(slowIdleChecks = true))
         manager.start()

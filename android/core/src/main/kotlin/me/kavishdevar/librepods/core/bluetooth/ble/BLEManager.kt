@@ -303,6 +303,9 @@ class BLEManager(
                         pauseUntilWake()
                         return
                     }
+                    // The radio profile may have to wait for the grace period or
+                    // registration budget. Local batch requests need not wait.
+                    batches?.displayChanged(awake)
                     val now = SystemClock.elapsedRealtime()
                     // Handler delays pause during deep sleep, but scan timestamps keep advancing.
                     // Reconcile before the profile check, even if both scan profiles are identical.
@@ -443,21 +446,48 @@ class BLEManager(
         private val callback: ScanCallback,
         private val interval: Long
     ) {
-        private var lastSignal = SystemClock.elapsedRealtimeNanos()
-        private var quiet = false
+        private var displayOn = isInteractive()
+        private var lastSignal = -1L
+        private var idleSince = SystemClock.elapsedRealtimeNanos()
+        private var slowRequestAt = 0L
         private var job = start()
 
         fun stop() = job.cancel()
 
         // Called under the same monitor as registration changes and the flush below.
         fun active(received: Long) {
-            if (received < lastSignal) return
+            if (received <= lastSignal) return
             lastSignal = received
-            if (quiet) {
-                quiet = false
-                job.cancel()
-                job = start()
-            }
+            resumeFastDelivery()
+        }
+
+        fun displayChanged(awake: Boolean) {
+            displayOn = awake
+            if (awake && !shouldSlow()) resumeFastDelivery()
+        }
+
+        fun resetIdle() {
+            idleSince = SystemClock.elapsedRealtimeNanos()
+            if (displayOn) resumeFastDelivery()
+        }
+
+        private fun shouldSlow(): Boolean {
+            if (interval >= QUIET_INTERVAL_MS) return false
+            if (displayOn && !options.slowIdleChecks) return false
+            val now = SystemClock.elapsedRealtimeNanos()
+            if (!displayOn) return lastSignal < 0L || now - lastSignal >= PRESENCE_NANOS
+            return now - maxOf(lastSignal, idleSince) >= QUIET_AFTER_NANOS
+        }
+
+        private fun resumeFastDelivery() {
+            if (slowRequestAt == 0L) return
+            // A delay follows uptime, unlike the radio timestamps. Never postpone a
+            // request already due sooner, even during rapid notification wakes.
+            val remaining = slowRequestAt - SystemClock.uptimeMillis()
+            slowRequestAt = 0L
+            if (remaining <= interval) return
+            job.cancel()
+            job = start()
         }
 
         private fun start() = scope.launch {
@@ -466,9 +496,8 @@ class BLEManager(
                 delay(wait)
                 synchronized(this@BLEManager) {
                     if (!isActive || current !== callback) return@launch
-                    quiet = options.slowIdleChecks && interval < QUIET_INTERVAL_MS &&
-                        SystemClock.elapsedRealtimeNanos() - lastSignal >= QUIET_AFTER_NANOS
-                    wait = if (quiet) QUIET_INTERVAL_MS else interval
+                    wait = if (shouldSlow()) QUIET_INTERVAL_MS else interval
+                    slowRequestAt = if (wait > interval) SystemClock.uptimeMillis() + wait else 0L
                     try {
                         scanner.flushPendingScanResults(callback)
                     } catch (e: RuntimeException) {
@@ -542,7 +571,7 @@ class BLEManager(
         val next = settings.normalized()
         if (next == options) return@changeScan
         val before = profile()
-        if (next.slowIdleChecks != options.slowIdleChecks) batches?.active(SystemClock.elapsedRealtimeNanos())
+        if (next.slowIdleChecks != options.slowIdleChecks) batches?.resetIdle()
         options = next
         if (!requested || !hasTarget()) return@changeScan
         if (next.pauseWhenScreenOff && !isInteractive()) {
