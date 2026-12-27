@@ -16,10 +16,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.presentation.components.primitives.MaterialButtonStyle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
+import me.kavishdevar.librepods.services.AudioCheckStatus
 
 internal enum class DeviceListPrompt(val title: Int, val detail: Int? = null, val button: Int? = null) {
     LOADING(R.string.devices_loading),
@@ -33,8 +38,19 @@ internal enum class DeviceListPrompt(val title: Int, val detail: Int? = null, va
 internal fun DeviceListGuide(
     prompt: DeviceListPrompt,
     showCompatibilityWarning: Boolean = false,
+    audioCheck: AudioCheckStatus = AudioCheckStatus.IDLE,
+    checkAudio: (() -> Unit)? = null,
     action: () -> Unit
 ) {
+    val check = checkAudio?.takeIf { prompt == DeviceListPrompt.PAIR }
+    val status = if (check != null) audioCheck else AudioCheckStatus.IDLE
+    val detail = when (status) {
+        AudioCheckStatus.IDLE -> prompt.detail
+        AudioCheckStatus.CHECKING -> R.string.devices_checking
+        AudioCheckStatus.NO_AUDIO -> R.string.devices_check_no_audio
+        AudioCheckStatus.NO_SERVICE -> R.string.devices_check_no_service
+        AudioCheckStatus.INCOMPLETE -> R.string.devices_check_incomplete
+    }
     Column(
         modifier = Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(28.dp))
@@ -42,8 +58,8 @@ internal fun DeviceListGuide(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (prompt == DeviceListPrompt.LOADING) {
-            CircularProgressIndicator(modifier = Modifier.size(32.dp))
+        if (prompt == DeviceListPrompt.LOADING || status == AudioCheckStatus.CHECKING) {
+            CircularProgressIndicator(modifier = Modifier.size(if (check == null) 32.dp else 64.dp))
         } else {
             Icon(
                 painterResource(R.drawable.ic_airpods),
@@ -52,10 +68,13 @@ internal fun DeviceListGuide(
                 modifier = Modifier.size(64.dp)
             )
         }
-        Text(stringResource(prompt.title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        prompt.detail?.let {
+        val title = if (status == AudioCheckStatus.IDLE) prompt.title else R.string.bluetooth
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        detail?.let {
             Text(
-                stringResource(it), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                stringResource(it),
+                modifier = if (check != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -68,7 +87,16 @@ internal fun DeviceListGuide(
             )
         }
         prompt.button?.let { button ->
-            StyledButton(onClick = action) { Text(stringResource(button)) }
+            StyledButton(onClick = action) { Text(stringResource(button), textAlign = TextAlign.Center) }
+        }
+        if (check != null) {
+            StyledButton(
+                onClick = check,
+                enabled = status != AudioCheckStatus.CHECKING,
+                materialButtonStyle = MaterialButtonStyle.Normal
+            ) {
+                Text(stringResource(R.string.devices_check), textAlign = TextAlign.Center)
+            }
         }
     }
 }

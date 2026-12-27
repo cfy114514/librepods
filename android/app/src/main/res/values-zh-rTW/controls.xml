@@ -191,4 +191,9 @@
     <string name="conversation_volume_unconfirmed">無法確認手機音量是否已調整。請用這副耳機播放音樂，再試著說話。</string>
     <string name="conversation_volume_background">無法確認手機音量是否已調整。重新啟動或更新後，請先開啟 LibrePods，再播放音樂並試著說話。</string>
     <string name="conversation_restore_volume">回復原本的音量</string>
+    <string name="devices_check">檢查已連線的耳機</string>
+    <string name="devices_checking">正在檢查已配對且已連線媒體或通話音訊的裝置…</string>
+    <string name="devices_check_no_audio">沒有已連線的配對音訊裝置。請為 AirPods 啟用媒體或通話音訊，然後再試一次。</string>
+    <string name="devices_check_no_service">音訊已連線，但未偵測到 AirPods 控制服務。請在藍牙設定中重新連接 AirPods，然後再試一次。</string>
+    <string name="devices_check_incomplete">檢查未完成。請確認已開啟藍牙，並允許應用程式存取附近的裝置。</string>
 </resources>

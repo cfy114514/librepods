@@ -194,4 +194,9 @@
     <string name="conversation_volume_unconfirmed">Your phone didn’t confirm the volume change. Try speaking again while music plays through these headphones.</string>
     <string name="conversation_volume_background">Your phone didn’t confirm the volume change. After a restart or update, open LibrePods and try speaking again while music plays.</string>
     <string name="conversation_restore_volume">Restore previous volume</string>
+    <string name="devices_check">Check connected headphones</string>
+    <string name="devices_checking">Checking paired devices connected for media or calls…</string>
+    <string name="devices_check_no_audio">No paired audio device was connected. Connect your AirPods for media or calls, then try again.</string>
+    <string name="devices_check_no_service">Audio is connected, but no device reported the AirPods control service. Reconnect your AirPods in Bluetooth settings and try again.</string>
+    <string name="devices_check_incomplete">Couldn’t finish the check. Make sure Bluetooth is on and Nearby devices access is allowed.</string>
 </resources>

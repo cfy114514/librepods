@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.billing.BillingManager
@@ -57,6 +58,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.styledListIte
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.services.AudioCheckStatus
 import me.kavishdevar.librepods.services.Reconnect
 import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import me.kavishdevar.librepods.utils.isCompatibleDevice
@@ -92,6 +94,7 @@ fun DeviceListScreen(
         loading -> DeviceListPrompt.LOADING
         else -> DeviceListPrompt.PAIR
     }
+    val check = if (prompt == DeviceListPrompt.PAIR) active?.audioCheck?.collectAsStateWithLifecycle()?.value else null
     DeviceListContent(
         devices = remember(devices) { devices.values.filterIsInstance<AppleDevice>() },
         splitPane = splitPane,
@@ -99,6 +102,8 @@ fun DeviceListScreen(
         isPremium = isPremium,
         reconnects = reconnects,
         prompt = prompt,
+        audioCheck = check ?: AudioCheckStatus.IDLE,
+        checkAudio = if (check != null) active?.let { it::checkConnectedAudio } else null,
         showCompatibilityWarning = prompt == DeviceListPrompt.PAIR && !isCompatibleDevice() &&
             hasCompatibilityOverride(context.getSharedPreferences("settings", Context.MODE_PRIVATE)),
         guideAction = {
@@ -129,6 +134,8 @@ internal fun DeviceListContent(
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
     navigateToFinder: (MacAddress) -> Unit,
     reconnects: Map<MacAddress, Reconnect> = emptyMap(),
+    audioCheck: AudioCheckStatus = AudioCheckStatus.IDLE,
+    checkAudio: (() -> Unit)? = null,
     releaseNotice: (@Composable () -> Unit)? = null
 ) {
     val design = LocalDesign.current
@@ -175,7 +182,7 @@ internal fun DeviceListContent(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             if (prompt != null) item(key = "guide") {
-                DeviceListGuide(prompt, showCompatibilityWarning, guideAction)
+                DeviceListGuide(prompt, showCompatibilityWarning, audioCheck, checkAudio, guideAction)
             }
             if (releaseNotice != null) item(key = "release") { releaseNotice() }
             items(devices, key = { it.macAddress.value }) { device ->

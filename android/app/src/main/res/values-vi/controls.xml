@@ -155,4 +155,9 @@
     <string name="conversation_volume_unconfirmed">Điện thoại chưa xác nhận thay đổi âm lượng. Hãy thử nói lại khi đang nghe nhạc bằng tai nghe này.</string>
     <string name="conversation_volume_background">Điện thoại chưa xác nhận thay đổi âm lượng. Sau khi khởi động lại hoặc cập nhật, hãy mở LibrePods và thử nói lại khi đang nghe nhạc.</string>
     <string name="conversation_restore_volume">Khôi phục âm lượng trước đó</string>
+    <string name="devices_check">Kiểm tra tai nghe đã kết nối</string>
+    <string name="devices_checking">Đang kiểm tra các thiết bị đã ghép đôi và đang kết nối để phát nội dung hoặc gọi điện…</string>
+    <string name="devices_check_no_audio">Không có thiết bị âm thanh đã ghép đôi nào đang kết nối. Hãy kết nối AirPods để phát nội dung hoặc gọi điện, rồi thử lại.</string>
+    <string name="devices_check_no_service">Âm thanh đã kết nối nhưng không có thiết bị nào báo có dịch vụ điều khiển AirPods. Hãy kết nối lại AirPods trong phần cài đặt Bluetooth rồi thử lại.</string>
+    <string name="devices_check_incomplete">Không thể hoàn tất kiểm tra. Hãy bật Bluetooth và cho phép truy cập thiết bị ở gần.</string>
 </resources>

@@ -6,12 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import kotlin.time.Instant
 import me.kavishdevar.librepods.R
@@ -29,6 +32,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import me.kavishdevar.librepods.services.AudioCheckStatus
 import me.kavishdevar.librepods.services.Reconnect
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -97,6 +101,57 @@ class DeviceListUiTest : AccessoryScreenTest() {
     }
 
     private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
+
+    @Test @Config(qualifiers = "zh-rCN-w360dp-h720dp-hdpi")
+    fun checkConnectedAudioInApple() = checkAudio(DesignSystem.Apple, 1f)
+
+    @Test @Config(qualifiers = "w320dp-h500dp-hdpi")
+    fun checkConnectedAudioWithLargeTextInMaterial() = checkAudio(DesignSystem.Material, 1.5f)
+
+    private fun checkAudio(design: DesignSystem, scale: Float) {
+        val prompt = mutableStateOf<DeviceListPrompt?>(DeviceListPrompt.PAIR)
+        val state = mutableStateOf(AudioCheckStatus.IDLE)
+        var checks = 0
+        var settings = 0
+        render(design, scale) {
+            DeviceListContent(
+                devices = emptyList(), splitPane = false, isPremium = true,
+                prompt = prompt.value, showCompatibilityWarning = false,
+                guideAction = { settings++ },
+                navigateToAppSettings = {}, navigateToDevice = {},
+                navigateToHeartRateScreen = {}, toggleConnection = { _, _, _ -> }, navigateToFinder = {},
+                audioCheck = state.value, checkAudio = {
+                    checks++
+                    state.value = AudioCheckStatus.CHECKING
+                }
+            )
+        }
+        row(R.string.devices_pair).assertIsDisplayed()
+        row(R.string.devices_check).performScrollTo().assertIsDisplayed().performClick()
+        row(R.string.devices_checking).performScrollTo().assertIsDisplayed()
+        row(R.string.devices_check).assertIsNotEnabled()
+        row(R.string.devices_settings).performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertEquals(1, checks)
+            assertEquals(1, settings)
+        }
+        for ((result, message) in listOf(
+            AudioCheckStatus.NO_AUDIO to R.string.devices_check_no_audio,
+            AudioCheckStatus.INCOMPLETE to R.string.devices_check_incomplete,
+            AudioCheckStatus.NO_SERVICE to R.string.devices_check_no_service,
+        )) {
+            compose.runOnIdle { state.value = result }
+            row(message).performScrollTo().assertIsDisplayed()
+            row(R.string.devices_pair_detail).assertDoesNotExist()
+            row(R.string.devices_check).performScrollTo().assertIsEnabled().assertIsDisplayed()
+        }
+        snapshot("device-check-$design")
+        for (other in DeviceListPrompt.entries.filter { it != DeviceListPrompt.PAIR } + null) {
+            compose.runOnIdle { prompt.value = other }
+            row(R.string.devices_check).assertDoesNotExist()
+            row(R.string.devices_check_no_service).assertDoesNotExist()
+        }
+    }
 
     @Test @Config(qualifiers = "zh-rCN-w390dp-h860dp-hdpi")
     fun deviceCardUsesTheLocalHeartRateFormatOnlyUntilTheReadingExpires() {

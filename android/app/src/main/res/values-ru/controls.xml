@@ -200,4 +200,9 @@
     <string name="conversation_volume_unconfirmed">Телефон не подтвердил изменение громкости. Включите музыку в этих наушниках и попробуйте заговорить ещё раз.</string>
     <string name="conversation_volume_background">Телефон не подтвердил изменение громкости. После перезапуска или обновления откройте LibrePods, включите музыку и попробуйте заговорить ещё раз.</string>
     <string name="conversation_restore_volume">Вернуть прежнюю громкость</string>
+    <string name="devices_check">Проверить подключённые наушники</string>
+    <string name="devices_checking">Проверяем сопряжённые устройства, подключённые для музыки или звонков…</string>
+    <string name="devices_check_no_audio">Нет подключённых аудиоустройств среди сопряжённых. Подключите AirPods для музыки или звонков и повторите попытку.</string>
+    <string name="devices_check_no_service">Звук подключён, но ни одно устройство не сообщило о службе управления AirPods. Заново подключите AirPods в настройках Bluetooth и повторите попытку.</string>
+    <string name="devices_check_incomplete">Не удалось завершить проверку. Включите Bluetooth и разрешите доступ к устройствам поблизости.</string>
 </resources>

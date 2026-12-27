@@ -157,4 +157,9 @@
     <string name="conversation_volume_unconfirmed">Das Smartphone hat die Lautstärkeänderung nicht bestätigt. Sprich noch einmal, während Musik über diese Kopfhörer läuft.</string>
     <string name="conversation_volume_background">Das Smartphone hat die Lautstärkeänderung nicht bestätigt. Öffne LibrePods nach einem Neustart oder Update und sprich erneut, während Musik läuft.</string>
     <string name="conversation_restore_volume">Vorherige Lautstärke wiederherstellen</string>
+    <string name="devices_check">Verbundene Kopfhörer prüfen</string>
+    <string name="devices_checking">Gekoppelte Geräte mit aktiver Medien- oder Anrufverbindung werden geprüft…</string>
+    <string name="devices_check_no_audio">Kein gekoppeltes Audiogerät war verbunden. Verbinde deine AirPods für Medien oder Anrufe und versuche es erneut.</string>
+    <string name="devices_check_no_service">Eine Audioverbindung besteht, aber kein Gerät meldet den AirPods-Steuerdienst. Verbinde deine AirPods in den Bluetooth-Einstellungen erneut und versuche es noch einmal.</string>
+    <string name="devices_check_incomplete">Prüfung unvollständig. Aktiviere Bluetooth und erlaube den Zugriff auf Geräte in der Nähe.</string>
 </resources>

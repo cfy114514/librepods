@@ -5,6 +5,10 @@ import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.os.Parcel
 import android.os.ParcelUuid
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import org.junit.Assert.*
 import org.junit.Test
@@ -70,6 +74,67 @@ class AccessoryServicesTest {
         assertFalse(check(cached = arrayOf(audio)))
         assertTrue(check(cached = arrayOf(aacp), result = Intent(BluetoothDevice.ACTION_UUID)))
         assertEquals(listOf(left), requests)
+    }
+
+    @Test fun manualCheckCanRefreshAPartialCacheWithoutStartingAPassiveLoop() = runTest {
+        assertFalse(check(cached = arrayOf(audio)))
+        assertTrue(requests.isEmpty())
+        val first = async { services.recheck(left) { requests += left; true } }
+        runCurrent()
+        assertFalse(check(cached = arrayOf(audio))) // An ACL broadcast must not retire the lookup.
+        val second = async { services.recheck(left) { error("duplicate query") } }
+        runCurrent()
+        assertFalse(first.isCompleted)
+        val result = Intent(BluetoothDevice.ACTION_UUID).putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(audio, aacp))
+        assertTrue(check(result = result, cached = arrayOf(audio)))
+        assertEquals(ControlReport.AVAILABLE, first.await())
+        assertEquals(ControlReport.AVAILABLE, second.await())
+        assertEquals(listOf(left), requests)
+    }
+
+    @Test fun manualCheckSharesAnAutomaticLookupAndItsOriginalDeadline() = runTest {
+        assertFalse(check())
+        now = 14_900
+        val late = async { services.recheck(left) { error("extra query") } }
+        runCurrent()
+        assertFalse(late.isCompleted)
+        assertEquals(ControlReport.UNKNOWN, late.await())
+        assertEquals(100L, testScheduler.currentTime)
+        assertEquals(listOf(left), requests)
+        now = 15_000
+        assertEquals(ControlReport.UNKNOWN, services.recheck(left) { false })
+        assertFalse(check())
+        assertEquals(listOf(left, left), requests)
+    }
+
+    @Test fun broadcastBeforeBinderReturnsCannotLoseTheAnswerOrCancelALaterCheck() = runTest {
+        val sent = CompletableDeferred<Boolean>()
+        val first = async { services.recheck(left) { sent.await() } }
+        runCurrent()
+        val other = Intent(BluetoothDevice.ACTION_UUID).putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(audio))
+        assertFalse(check(result = other))
+        val next = async { services.recheck(left) { true } }
+        runCurrent()
+        sent.complete(false)
+        assertEquals(ControlReport.NOT_LISTED, first.await())
+        assertFalse(next.isCompleted)
+        assertFalse(check(result = other))
+        assertEquals(ControlReport.NOT_LISTED, next.await())
+    }
+
+    @Test fun cancellationFailedBroadcastAndAdapterResetAreNotEvidenceOfMissingSupport() = runTest {
+        val one = async { services.recheck(left) { true } }
+        val two = async { services.recheck(right) { true } }
+        runCurrent()
+        assertFalse(check(result = Intent(BluetoothDevice.ACTION_UUID)))
+        assertEquals(ControlReport.UNKNOWN, one.await())
+        assertFalse(two.isCompleted)
+        services.reset()
+        assertEquals(ControlReport.UNKNOWN, two.await())
+        val last = async { services.recheck(left) { true } }
+        runCurrent()
+        services.forget(left)
+        assertEquals(ControlReport.UNKNOWN, last.await())
     }
 
     @Test fun disconnectionAndRejectedQueriesDoNotPoisonTheNextAttempt() {

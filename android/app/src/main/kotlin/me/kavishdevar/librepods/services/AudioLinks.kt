@@ -51,6 +51,17 @@ internal class AudioLinks(
     private val checks = mutableMapOf<MacAddress, Check>()
     @Volatile private var generation = 0L
     private var onDiscovered: ((BluetoothDevice) -> Unit)? = null
+    val deviceCheck = ConnectedAudioCheck(main, clock) { address, profile, at ->
+        // A manual positive result can repair a missed connection broadcast.
+        // A missing device must never release an existing link.
+        val evidence = HealthProfileEvidence(CONNECTED, at)
+        val peers = states.getValue(profile)
+        if ((peers[address]?.observedAt ?: -1L) <= at) {
+            peers[address] = evidence
+            clear(address)
+            report(address, profile, evidence)
+        }
+    }
 
     private fun report(address: MacAddress, profile: Int, evidence: HealthProfileEvidence) {
         observed(address, if (profile == A2DP) HealthAudioProfile.MEDIA else HealthAudioProfile.CALLS, evidence)
@@ -129,6 +140,7 @@ internal class AudioLinks(
     }
 
     fun forget(address: MacAddress) {
+        deviceCheck.changed(address)
         clear(address)
         parked.remove(address)
         // Mark this address absent even if a startup snapshot is still in flight.
@@ -138,6 +150,7 @@ internal class AudioLinks(
     }
 
     fun reset() {
+        deviceCheck.reset()
         generation++
         onDiscovered = null
         checks.values.forEach { it.timer?.cancel() }
@@ -157,6 +170,7 @@ internal class AudioLinks(
             STATE_DISCONNECTING -> DISCONNECTING
             else -> return
         }
+        deviceCheck.changed(address)
         val evidence = HealthProfileEvidence(state, clock())
         if (state == DISCONNECTED && profile in sampled) known.remove(address) else known[address] = evidence
         report(address, profile, evidence)

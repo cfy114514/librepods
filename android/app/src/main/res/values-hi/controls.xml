@@ -194,4 +194,9 @@
     <string name="conversation_volume_unconfirmed">फ़ोन ने वॉल्यूम में बदलाव की पुष्टि नहीं की। इन हेडफ़ोन पर संगीत चलाकर फिर से बोलें।</string>
     <string name="conversation_volume_background">फ़ोन ने वॉल्यूम में बदलाव की पुष्टि नहीं की। रीस्टार्ट या अपडेट के बाद LibrePods खोलें और संगीत चलाकर फिर से बोलें।</string>
     <string name="conversation_restore_volume">पिछला वॉल्यूम बहाल करें</string>
+    <string name="devices_check">कनेक्ट किए गए हेडफ़ोन जाँचें</string>
+    <string name="devices_checking">मीडिया या कॉल के लिए कनेक्ट किए गए, पहले से जुड़े डिवाइस जाँचे जा रहे हैं…</string>
+    <string name="devices_check_no_audio">कोई भी जोड़ा गया ऑडियो डिवाइस कनेक्ट नहीं था। मीडिया या कॉल के लिए अपने AirPods कनेक्ट करें और फिर कोशिश करें।</string>
+    <string name="devices_check_no_service">ऑडियो कनेक्ट है, लेकिन किसी डिवाइस ने AirPods की कंट्रोल सेवा की जानकारी नहीं दी। ब्लूटूथ सेटिंग में AirPods दोबारा कनेक्ट करें और फिर कोशिश करें।</string>
+    <string name="devices_check_incomplete">जाँच पूरी नहीं हुई। ब्लूटूथ चालू करें और आस-पास के डिवाइस का ऐक्सेस दें।</string>
 </resources>

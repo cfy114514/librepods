@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.bluetooth
 
 import android.app.Application
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile.A2DP
 import android.bluetooth.BluetoothProfile.HEADSET
@@ -29,6 +30,9 @@ import me.kavishdevar.librepods.presentation.screens.settings.supportDevice
 import me.kavishdevar.librepods.data.HealthBackgroundPolicy
 import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.services.AudioLinks
+import me.kavishdevar.librepods.services.AudioCheckStatus
+import me.kavishdevar.librepods.services.ControlReport
+import me.kavishdevar.librepods.services.bondedAudio
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -148,6 +152,62 @@ class InitialAudioProfilesTest {
         assertEquals(HealthStatus.STALE, health(HealthRowKind.CALLS))
         assertEquals(HealthStatus.UNKNOWN, health(HealthRowKind.MEDIA))
         assertTrue(radio.acquired.isEmpty())
+    }
+
+    private fun recheck(): Map<Int, AudioProfileLifecycleTest.Binding> {
+        links.deviceCheck.start({ app.bondedAudio(adapter, it) }) { peer, current ->
+            assertSame(main.thread, Thread.currentThread())
+            assertTrue(current())
+            found.add(peer.value)
+            ControlReport.NOT_LISTED
+        }
+        shadowOf(main).idle()
+        return List(2) { checkNotNull(radio.acquired.poll(5, SECONDS)) }.associateBy { it.profile }
+    }
+
+    @Test fun manualInventoryRepairsAMissedEventAndOnlyInspectsBondedPeers() {
+        links.seed(A2DP, emptyList())
+        links.seed(HEADSET, emptyList())
+        shadowOf(device).setBondState(BluetoothDevice.BOND_BONDED)
+        val unpaired = adapter.getRemoteDevice("00:11:22:33:44:77")
+        shadowOf(unpaired).setBondState(BluetoothDevice.BOND_NONE)
+        val bindings = recheck()
+        for (profile in listOf(A2DP, HEADSET)) {
+            val binding = bindings.getValue(profile)
+            assertNotSame(main.thread, binding.caller)
+            var query: Thread? = null
+            val proxy = Profile(connected = {
+                query = Thread.currentThread()
+                listOf(unpaired, device, device)
+            })
+            binding.deliver(proxy)
+            awaitClose(proxy)
+            assertNotSame(main.thread, query)
+            assertTrue(proxy.actions.isEmpty())
+        }
+        assertTrue(links.attached(address, A2DP))
+        assertTrue(links.attached(address, HEADSET))
+        assertFalse(links.attached(MacAddress(unpaired.address)))
+        assertEquals(listOf(address.value), found)
+        assertEquals(AudioCheckStatus.NO_SERVICE, links.deviceCheck.status.value)
+    }
+
+    @Test fun expiredCheckClosesLateProxiesWithoutReadingDevicesOrPublishingResults() {
+        val bindings = recheck()
+        shadowOf(main).idleFor(6, SECONDS)
+        assertEquals(AudioCheckStatus.INCOMPLETE, links.deviceCheck.status.value)
+        var reads = 0
+        for (binding in bindings.values) {
+            val proxy = Profile(connected = {
+                reads++
+                listOf(device)
+            })
+            binding.deliver(proxy)
+            awaitClose(proxy)
+        }
+        assertEquals(0, reads)
+        assertTrue(found.isEmpty())
+        assertFalse(links.attached(address))
     }
 
     private fun boot(): Map<Int, AudioProfileLifecycleTest.Binding> {

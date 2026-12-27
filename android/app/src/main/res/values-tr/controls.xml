@@ -157,4 +157,9 @@
     <string name="conversation_volume_unconfirmed">Telefon ses düzeyi değişikliğini doğrulamadı. Bu kulaklıkla müzik dinlerken tekrar konuşmayı deneyin.</string>
     <string name="conversation_volume_background">Telefon ses düzeyi değişikliğini doğrulamadı. Yeniden başlatma veya güncelleme sonrasında LibrePods’u açın ve müzik dinlerken tekrar konuşmayı deneyin.</string>
     <string name="conversation_restore_volume">Önceki ses düzeyine dön</string>
+    <string name="devices_check">Bağlı kulaklıkları kontrol et</string>
+    <string name="devices_checking">Medya veya aramalar için bağlı eşlenmiş cihazlar kontrol ediliyor…</string>
+    <string name="devices_check_no_audio">Eşlenmiş bir ses cihazı bağlı değildi. AirPods’u medya veya aramalar için bağlayıp tekrar deneyin.</string>
+    <string name="devices_check_no_service">Ses bağlantısı var ancak hiçbir cihaz AirPods denetim hizmetini bildirmedi. Bluetooth ayarlarından AirPods’u yeniden bağlayıp tekrar deneyin.</string>
+    <string name="devices_check_incomplete">Kontrol tamamlanamadı. Bluetooth’u açın ve yakındaki cihazlara erişime izin verin.</string>
 </resources>

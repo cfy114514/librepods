@@ -157,4 +157,9 @@
     <string name="conversation_volume_unconfirmed">音量の変更を確認できませんでした。このイヤホンで音楽を再生しながら、もう一度話してみてください。</string>
     <string name="conversation_volume_background">音量の変更を確認できませんでした。再起動やアップデートの後は LibrePods を開き、音楽を再生しながらもう一度話してみてください。</string>
     <string name="conversation_restore_volume">元の音量に戻す</string>
+    <string name="devices_check">接続中のヘッドフォンを確認</string>
+    <string name="devices_checking">メディア再生または通話用に接続されているペアリング済みのデバイスを確認中…</string>
+    <string name="devices_check_no_audio">ペアリング済みのオーディオ機器が接続されていませんでした。メディア再生または通話用に AirPods を接続し、もう一度お試しください。</string>
+    <string name="devices_check_no_service">音声は接続されていますが、AirPods の制御サービスを通知したデバイスはありません。Bluetooth 設定で AirPods を接続し直して、もう一度お試しください。</string>
+    <string name="devices_check_incomplete">確認を完了できませんでした。Bluetooth をオンにして、付近のデバイスへのアクセスを許可してください。</string>
 </resources>

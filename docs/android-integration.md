@@ -67,6 +67,21 @@ A successful socket write means that the transport accepted the bytes. Device re
 
 Motion and heart rate reports can cross Bluetooth reads or share a read. The receiver uses the RTBuddy length field to separate these reports and preserves a following control message at the declared boundary. Each socket keeps at most one partial report with up to 16 KiB of payload. It rejects continuations after two seconds. A fresh control header at the start of a read takes precedence over a truncated report. Ordinary messages keep their original read boundary.
 
+## When Android plays audio but the device list is empty
+
+Tap **Check connected headphones** on the empty list. LibrePods reads
+Android’s connected media and call profiles and checks paired devices for
+the AirPods control service. It can refresh an incomplete service list once
+per device, even if both profiles report the same pair. This action does
+not start a device scan, pair with anything or change your audio route.
+
+- If no paired audio device was connected, enable media or calls for your
+  AirPods in **Bluetooth settings** and check again.
+- If audio was connected but no control service was reported, reconnect your
+  AirPods in Bluetooth settings. A Bluetooth name alone cannot identify a pair.
+- If the check was incomplete, verify Bluetooth and the **Nearby devices**
+  permission. An incomplete result cannot establish compatibility.
+
 ## Checking Conversation Awareness
 
 Start a track through the headphones, enable Conversation Awareness and speak.

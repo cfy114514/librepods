@@ -668,6 +668,24 @@ class LibrePodsService: Service() {
     internal fun retryDeviceLoad() = registry.retry()
 
     private val accessoryServices = AccessoryServices()
+    internal val audioCheck get() = audioLinks.deviceCheck.status
+
+    /** Empty list only. Recheck paired audio without starting a scan or connecting a new profile. */
+    internal fun checkConnectedAudio() {
+        if (!bluetoothEnabled.value || devices.value.isNotEmpty() || registry.loading.value ||
+            registry.readFailed.value || (application as LibrePodsApplication).activeService.value !== this) return
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+        audioLinks.deviceCheck.start(
+            read = { profile ->
+                if (adapter == null || !hasBluetoothAccess()) null else bondedAudio(adapter, profile)
+            },
+            inspect = inspect@{ address, current ->
+                val pair = adapter?.getRemoteDevice(address.value) ?: return@inspect ControlReport.UNKNOWN
+                if (!audioLinks.attached(address)) return@inspect ControlReport.UNKNOWN
+                accessoryServices.inspect(this, pair, current) { discoverFromAudio(pair) }
+            }
+        )
+    }
 
     private fun discover(bluetoothDevice: BluetoothDevice, fromProfile: Boolean = false, result: Intent? = null) {
         if (bluetoothDevice.bondState != BluetoothDevice.BOND_BONDED) return
@@ -851,7 +869,10 @@ class LibrePodsService: Service() {
                         val profileId = if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET
                         (devices.value[address] as? AppleDevice)?.audioProfiles?.profileChanged(profileId, status)
                         reconnects.changed(address, profileId, status) { discoverFromAudio(bluetoothDevice) }
-                        if (!audioLinks.attached(address)) registry.disconnected(address)
+                        if (!audioLinks.attached(address)) {
+                            accessoryServices.forget(address)
+                            registry.disconnected(address)
+                        }
                         val device = devices.value[address] as? AppleDevice ?: return
                         if (mediaProfile && status == BluetoothProfile.STATE_CONNECTED) {
                             if (device.connectionState.value == ConnectionState.CONNECTED &&
@@ -964,6 +985,7 @@ class LibrePodsService: Service() {
     }
 
     private fun publishDevice(device: AppleDevice, scope: CoroutineScope) {
+        audioLinks.deviceCheck.reset()
         val channel = NotificationChannel(
             "device_${device.macAddress}", device.metadata.value.name, NotificationManager.IMPORTANCE_LOW
         )
