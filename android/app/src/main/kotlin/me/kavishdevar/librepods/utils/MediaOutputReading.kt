@@ -26,7 +26,7 @@ private fun String.usableAddress(): Boolean =
     this != "02:00:00:00:00:00" && this != "00:00:00:00:00:00" && this != "FF:FF:FF:FF:FF:FF" &&
         BluetoothAdapter.checkBluetoothAddress(this)
 
-private fun AudioDeviceInfo.destination(peer: String): MediaDestination = when (type) {
+internal fun AudioDeviceInfo.destination(peer: String): MediaDestination = when (type) {
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
     AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> MediaDestination.PHONE

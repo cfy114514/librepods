@@ -100,6 +100,9 @@ import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.data.listeningTarget
 import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
+import me.kavishdevar.librepods.media.CurveStore
+import me.kavishdevar.librepods.media.MediaAssist
+import me.kavishdevar.librepods.media.MediaControl
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland
 import me.kavishdevar.librepods.presentation.overlays.ConnectionIsland.Event as IslandEvent
@@ -268,6 +271,26 @@ class LibrePodsService: Service() {
 
     private val serviceCoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mainScope = CoroutineScope(serviceCoroutineScope.coroutineContext + Dispatchers.Main.immediate)
+
+    private fun ownsMediaEq(owner: AudioOwner): Boolean {
+        val device = devices.value[owner.address] as? AppleDevice ?: return false
+        return serviceCoroutineScope.isActive && bluetoothEnabled.value &&
+            (application as LibrePodsApplication).activeService.value === this &&
+            device.aacp.sessionId == owner.session && device.connectionState.value == ConnectionState.CONNECTED
+    }
+
+    // The editor can leave the screen while music keeps playing. A new
+    // connection, even to the same pair, always starts with processing off.
+    private val mediaEqDelegate = lazy {
+        val processor = MediaAssist(applicationContext, ::ownsMediaEq, interrupted = { owner ->
+            val device = devices.value[owner.address] as? AppleDevice
+            media.callActive.value || device == null || device.state.value.hasActiveCall()
+        })
+        MediaControl(mainScope, ::ownsMediaEq, CurveStore(applicationContext), processor).also { control ->
+            mainScope.launch { media.callActive.collect { control.checkPlayback() } }
+        }
+    }
+    internal val mediaEq get() = mediaEqDelegate.value
     private lateinit var audioReleases: AudioReleases
     private val audioLinks = AudioLinks(
         mainScope,
@@ -642,6 +665,7 @@ class LibrePodsService: Service() {
         }
         activeCard?.owner?.let(::closeCard)
         connectionIsland.clear()
+        if (mediaEqDelegate.isInitialized()) mediaEq.close()
         if (started) media.close()
         reconnects.reset()
         audioLinks.reset()
@@ -923,6 +947,7 @@ class LibrePodsService: Service() {
                         bleManager.stop()
                         activeCard?.owner?.let(::closeCard)
                         connectionIsland.clear()
+                        if (mediaEqDelegate.isInitialized()) devices.value.keys.forEach(mediaEq::sessionChanged)
                         media.release()
                         accessoryServices.reset()
                         reconnects.reset()
@@ -1101,6 +1126,7 @@ class LibrePodsService: Service() {
         audioLinks.forget(mac)
         media.release(mac)
         _devices.update { it - mac }
+        if (mediaEqDelegate.isInitialized()) mediaEq.sessionChanged(mac)
         _listeningTargets.update { it - mac }
         connectionIsland.forget(mac)
         closeCard(device)
@@ -1155,6 +1181,7 @@ class LibrePodsService: Service() {
                 withContext(Dispatchers.Main.immediate) {
                     if (devices.value[device.macAddress] !== device || generation != device.connectionNumber.value ||
                         state != device.connectionState.value) return@withContext
+                    if (mediaEqDelegate.isInitialized()) mediaEq.sessionChanged(device.macAddress)
                     activeCard?.takeIf { it.owner === device }?.session
                         ?.updateConnectionState(state == ConnectionState.CONNECTED)
                     refreshIsland(device)
@@ -1202,6 +1229,9 @@ class LibrePodsService: Service() {
 
                 val keysChanged = state.magicKeys != previousState.magicKeys
                 if (keysChanged) withContext(Dispatchers.Main.immediate) { updateScanKeys(device) }
+                if (mediaEqDelegate.isInitialized() && state.hasActiveCall() != previousState.hasActiveCall()) {
+                    withContext(Dispatchers.Main.immediate) { mediaEq.checkPlayback() }
+                }
 
                 val batteryChanged = !state.battery.hasSameState(previousState.battery)
                 if (batteryChanged) widgetRefresh.request()
