@@ -1379,12 +1379,12 @@ class LibrePodsService: Service() {
                 val resumed = audioLinks.resumeIfNeeded(
                     device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE
                 )
+                if (resumed) {
+                    // A setting change can also end the temporary removal.
+                    device.audioProfiles.restoreAfterRemoval { mayChangeWearAudio(device, link) }
+                }
                 if (ears && next != presence) {
                     processComponentStateChange(device, update.owner, link, presence, next, settings.disconnectWhenNotWearing, local)
-                } else if (resumed) {
-                    // A setting can end the exemption without a new in-ear report.
-                    device.enableAudio()
-                    device.connectA2dp()
                 }
                 detecting = ears
                 presence = next
@@ -1393,6 +1393,12 @@ class LibrePodsService: Service() {
                 speech = phase
             }
         }
+    }
+
+    private fun mayChangeWearAudio(device: AppleDevice, link: Long): Boolean {
+        val state = device.state.value
+        return serviceCoroutineScope.isActive && devices.value[device.macAddress] === device &&
+            device.aacp.linkId == link && state.owns && !state.hasActiveCall() && !media.callActive.value
     }
 
     private fun processComponentStateChange(
@@ -1407,17 +1413,18 @@ class LibrePodsService: Service() {
         when {
             old == EarPresence.NONE -> {
                 refreshIsland(device, IslandEvent.INSERTED)
-                device.enableAudio()
-                device.connectA2dp()
                 if (localPlayback) media.inserted(owner)
             }
             new == EarPresence.NONE -> {
                 connectionIsland.removed(device.macAddress)
                 if (localPlayback) media.removed(owner)
-                if (disconnectWhenNotWearing) {
+                if (disconnectWhenNotWearing && mayChangeWearAudio(device, link)) {
                     audioLinks.park(device.macAddress, link)
-                    device.disableAudio()
-                    device.disconnectAudio()
+                    device.audioProfiles.parkForRemoval {
+                        val settings = device.settings.value
+                        settings.earDetectionEnabled && settings.disconnectWhenNotWearing &&
+                            mayChangeWearAudio(device, link)
+                    }
                 }
             }
             localPlayback && new == EarPresence.FULL -> media.inserted(owner)

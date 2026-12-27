@@ -58,13 +58,18 @@ class AudioProfileLifecycleTest {
 
     class Profile(
         private val connected: () -> List<BluetoothDevice> = { emptyList() },
+        private val state: () -> Int = { BluetoothProfile.STATE_DISCONNECTED },
+        private val acceptsDisconnect: Boolean = true,
         private val beforeDisconnect: () -> Unit = {}
     ) : BluetoothProfile {
         val actions = mutableListOf<String>()
         var thread: Thread? = null
         override fun getConnectedDevices(): List<BluetoothDevice> = connected()
         override fun getDevicesMatchingConnectionStates(states: IntArray): List<BluetoothDevice> = emptyList()
-        override fun getConnectionState(device: BluetoothDevice) = BluetoothProfile.STATE_DISCONNECTED
+        override fun getConnectionState(device: BluetoothDevice) = state()
+
+        @Suppress("unused")
+        fun setConnectionPolicy(device: BluetoothDevice, policy: Int) = actions.add("policy $policy " + device.address)
 
         @Suppress("unused")
         fun connect(device: BluetoothDevice): Boolean {
@@ -76,7 +81,8 @@ class AudioProfileLifecycleTest {
         fun disconnect(device: BluetoothDevice): Boolean {
             beforeDisconnect()
             thread = Thread.currentThread()
-            return actions.add("disconnect " + device.address)
+            actions.add("disconnect " + device.address)
+            return acceptsDisconnect
         }
     }
 

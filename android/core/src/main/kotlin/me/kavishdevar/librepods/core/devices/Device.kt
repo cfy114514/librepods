@@ -38,24 +38,6 @@ sealed interface Device<S: DeviceState, T: DeviceSettings, M: DeviceMetadata> {
         psm = psm
     )
 
-    fun disableAudio() {
-        disableA2dp()
-        disableHeadset()
-    }
-
-    fun disableA2dp() = audioProfiles.policy(BluetoothProfile.A2DP, false)
-
-    fun disableHeadset() = audioProfiles.policy(BluetoothProfile.HEADSET, false)
-
-    fun enableAudio() {
-        enableA2dp()
-        enableHeadset()
-    }
-
-    fun enableA2dp() = audioProfiles.policy(BluetoothProfile.A2DP, true)
-
-    fun enableHeadset() = audioProfiles.policy(BluetoothProfile.HEADSET, true)
-
     fun connectAudio() {
         connectA2dp()
         connectHeadset()

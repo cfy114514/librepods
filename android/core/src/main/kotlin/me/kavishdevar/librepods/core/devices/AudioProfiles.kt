@@ -1,11 +1,11 @@
 package me.kavishdevar.librepods.core.devices
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothProfile.A2DP
 import android.bluetooth.BluetoothProfile.HEADSET
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,33 +14,55 @@ import me.kavishdevar.librepods.services.PendingProfileRequests
 
 /** Android may accept getProfileProxy and never call either listener method. */
 class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
-    private enum class Purpose { POLICY, CONNECTION }
     internal class Request<T>(
         private val generation: Int,
         private val created: Long,
+        val discard: () -> Unit = {},
         private val action: (T) -> Unit
     ) {
         fun deliver(proxy: T, state: ConnectionState, currentGeneration: Int, now: Long) {
             // The generation advances on the next successful connection, not on disconnect.
             // Ear detection can drop both audio profiles while its control link is still live.
             if (state == ConnectionState.CONNECTED && generation == currentGeneration &&
-                now - created in 0L..8_000L) action(proxy)
+                now - created in 0L..8_000L) action(proxy) else discard()
         }
     }
-    private val pending = PendingProfileRequests<Int, Purpose, Request<BluetoothProfile>>(
-        setOf(A2DP, HEADSET), Purpose.entries.toSet()
-    )
+    private val wear = mapOf(A2DP to WearRoute(), HEADSET to WearRoute())
+    private val pending = PendingProfileRequests<Int, Unit, Request<BluetoothProfile>>(wear.keys, setOf(Unit)) {
+        it.discard()
+    }
     private val adapter get() = device.bluetoothAdapter
 
-    internal fun policy(profile: Int, enabled: Boolean) {
-        val permission = if (profile == HEADSET) "android.permission.MODIFY_PHONE_STATE"
-            else "android.permission.BLUETOOTH_PRIVILEGED"
-        if (device.context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return
-        submit(profile, Purpose.POLICY) { proxy ->
-            proxy.javaClass.getMethod("setConnectionPolicy", BluetoothDevice::class.java, Int::class.java)
-                .invoke(proxy, device.bluetoothDevice, if (enabled) 100 else 0)
+    /** Temporary profile operations must never edit Android's saved audio preferences. */
+    fun parkForRemoval(permitted: () -> Boolean) = wearChange(true, permitted)
+    fun restoreAfterRemoval(permitted: () -> Boolean) = wearChange(false, permitted)
+
+    @SuppressLint("MissingPermission")
+    @Synchronized private fun wearChange(removed: Boolean, permitted: () -> Boolean) {
+        if (pending.isClosed || device.connectionState.value != ConnectionState.CONNECTED) return
+        val generation = device.connectionNumber.value
+        for ((profile, route) in wear) {
+            val change = route.request(generation, removed) ?: continue
+            if (profile == A2DP) cancelReconnect()
+            submit(profile, generation, discard = { route.finish(change) }) { proxy ->
+                fun current() = !pending.isClosed && device.connectionNumber.value == generation &&
+                    device.connectionState.value == ConnectionState.CONNECTED && route.current(change) && permitted()
+                var accepted = false
+                try {
+                    if (!current()) return@submit
+                    val state = proxy.getConnectionState(device.bluetoothDevice)
+                    if (!current() || !route.begin(change, state)) return@submit
+                    accepted = proxy.setConnected(!change.remove)
+                } finally {
+                    route.finish(change, accepted)
+                }
+            }
         }
     }
+
+    private fun BluetoothProfile.setConnected(connect: Boolean) =
+        javaClass.getMethod(if (connect) "connect" else "disconnect", BluetoothDevice::class.java)
+            .invoke(this, device.bluetoothDevice) == true
 
     private val handler = Handler(Looper.getMainLooper())
     private var reconnect: Runnable? = null
@@ -48,6 +70,7 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
 
     @Synchronized internal fun close() {
         pending.close()
+        wear.values.forEach { it.clear() }
         cancelReconnect()
     }
 
@@ -58,12 +81,14 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     }
 
     @Synchronized internal fun reconnectA2dp() {
-        cancelReconnect()
         val session = device.connectionNumber.value
+        val route = wear.getValue(A2DP)
+        if (route.parked(session)) return
+        route.clear()
+        cancelReconnect()
         val change = a2dpChange
-        submit(A2DP, Purpose.CONNECTION) { proxy ->
-            proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java)
-                .invoke(proxy, device.bluetoothDevice)
+        submit(A2DP, session) { proxy ->
+            proxy.setConnected(false)
             synchronized(this) {
                 // A later explicit route change can arrive while the system
                 // disconnect call is blocked. It supersedes this delayed reconnect.
@@ -83,16 +108,16 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     }
 
     @Synchronized internal fun connection(profile: Int, connect: Boolean) {
+        wear.getValue(profile).clear()
         if (profile == A2DP) cancelReconnect()
-        submit(profile, Purpose.CONNECTION) { proxy ->
-            proxy.javaClass.getMethod(if (connect) "connect" else "disconnect", BluetoothDevice::class.java)
-                .invoke(proxy, device.bluetoothDevice)
-        }
+        submit(profile, device.connectionNumber.value) { it.setConnected(connect) }
     }
 
-    private fun submit(profile: Int, purpose: Purpose, action: (BluetoothProfile) -> Unit) {
-        val request = Request(device.connectionNumber.value, SystemClock.elapsedRealtime(), action)
-        val offer = pending.offer(profile, purpose, request) ?: return
+    private fun submit(
+        profile: Int, generation: Int, discard: () -> Unit = {}, action: (BluetoothProfile) -> Unit
+    ) {
+        val request = Request(generation, SystemClock.elapsedRealtime(), discard, action)
+        val offer = pending.offer(profile, Unit, request) ?: return
         if (offer.acquire) acquire(offer.ticket)
     }
 
