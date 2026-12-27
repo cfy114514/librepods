@@ -83,6 +83,7 @@ import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.AudioOwnership
+import me.kavishdevar.librepods.core.devices.WearRelease
 import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -257,6 +258,9 @@ class LibrePodsService: Service() {
         clock = SystemClock::elapsedRealtime,
         observed = { address, profile, evidence ->
             (devices.value[address] as? AppleDevice)?.aacp?.profileChanged(profile, evidence)
+        },
+        wearRelease = { address, profile ->
+            (devices.value[address] as? AppleDevice)?.audioProfiles?.releaseState(profile) ?: WearRelease.NONE
         },
         released = ::onDeviceDisconnected
     )
@@ -810,6 +814,7 @@ class LibrePodsService: Service() {
                         val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                         val mediaProfile = action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED
                         val profileId = if (mediaProfile) BluetoothProfile.A2DP else BluetoothProfile.HEADSET
+                        (devices.value[address] as? AppleDevice)?.audioProfiles?.profileChanged(profileId, status)
                         reconnects.changed(address, profileId, status) { discoverFromAudio(bluetoothDevice) }
                         if (!audioLinks.attached(address)) registry.disconnected(address)
                         val device = devices.value[address] as? AppleDevice ?: return
@@ -1379,12 +1384,19 @@ class LibrePodsService: Service() {
                 val pauseFirst = phase != speech && ConversationLevel.speaking(phase) &&
                     settings.conversationAwarenessPauseMusicEnabled
                 if (local && pauseFirst) media.conversation(update.owner, phase, settings)
-                val resumed = audioLinks.resumeIfNeeded(
+                val afterRemoval = audioLinks.afterRemoval(
                     device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE
                 )
-                if (resumed) {
-                    // A setting change can also end the temporary removal.
-                    device.audioProfiles.restoreAfterRemoval { mayChangeWearAudio(device, link) }
+                when (afterRemoval) {
+                    AudioLinks.AfterRemoval.NO_CHANGE -> Unit
+                    AudioLinks.AfterRemoval.CANCEL -> {
+                        device.audioProfiles.cancelRemoval()
+                        media.release(device.macAddress)
+                    }
+                    AudioLinks.AfterRemoval.RESTORE -> {
+                        // A setting change can also end the temporary removal.
+                        device.audioProfiles.restoreAfterRemoval { mayChangeWearAudio(device, link) }
+                    }
                 }
                 if (ears && next != presence) {
                     processComponentStateChange(device, update.owner, link, presence, next, settings.disconnectWhenNotWearing, local)
@@ -1421,8 +1433,8 @@ class LibrePodsService: Service() {
             new == EarPresence.NONE -> {
                 connectionIsland.removed(device.macAddress)
                 if (localPlayback) media.removed(owner)
-                if (disconnectWhenNotWearing && mayChangeWearAudio(device, link)) {
-                    audioLinks.park(device.macAddress, link)
+                if (disconnectWhenNotWearing && mayChangeWearAudio(device, link) &&
+                    audioLinks.park(device.macAddress, link)) {
                     device.audioProfiles.parkForRemoval {
                         val settings = device.settings.value
                         settings.earDetectionEnabled && settings.disconnectWhenNotWearing &&

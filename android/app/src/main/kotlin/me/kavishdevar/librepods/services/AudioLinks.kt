@@ -19,6 +19,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AudioProfileListener
+import me.kavishdevar.librepods.core.devices.WearRelease
 import me.kavishdevar.librepods.data.HealthAudioProfile
 import me.kavishdevar.librepods.data.HealthProfileEvidence
 import me.kavishdevar.librepods.data.HealthProfileState.CONNECTED
@@ -36,11 +37,13 @@ internal class AudioLinks(
     private val session: (MacAddress) -> Long?,
     private val clock: () -> Long,
     private val observed: (MacAddress, HealthAudioProfile, HealthProfileEvidence) -> Unit = { _, _, _ -> },
+    private val wearRelease: (MacAddress, Int) -> WearRelease = { _, _ -> WearRelease.NONE },
     private val released: (MacAddress, Long) -> Unit,
 ) {
     private val states = listOf(A2DP, HEADSET).associateWith { mutableMapOf<MacAddress, HealthProfileEvidence>() }
     private val sampled = mutableSetOf<Int>()
-    private val parked = mutableMapOf<MacAddress, Long>()
+    private class Removal(val owner: Long, var lastProfile: Int? = null)
+    private val parked = mutableMapOf<MacAddress, Removal>()
     // A null timer means grace has elapsed but at least one initial snapshot is outstanding.
     private class Check(val owner: Long) {
         var timer: Job? = null
@@ -92,27 +95,37 @@ internal class AudioLinks(
         checks.remove(address)?.timer?.cancel()
     }
 
-    fun park(address: MacAddress, owner: Long) {
-        // Ear detection intentionally drops the audio profiles but needs the control
-        // socket to observe reinsertion. This exemption ends with that exact session.
-        if (session(address) != owner) return
-        parked[address] = owner
-        clear(address)
+    fun park(address: MacAddress, owner: Long): Boolean {
+        // If Android dropped the last profile first, the user may have disconnected
+        // from settings. A later ear event must not claim that loss or its deadline.
+        if (session(address) != owner || checks[address]?.owner == owner) return false
+        parked[address] = Removal(owner)
+        return true
     }
 
-    fun resumeIfNeeded(
+    enum class AfterRemoval { NO_CHANGE, RESTORE, CANCEL }
+
+    fun afterRemoval(
         address: MacAddress,
         owner: Long,
         detecting: Boolean,
         disconnectWhenNotWearing: Boolean,
         wearing: Boolean
-    ): Boolean {
-        if (detecting && disconnectWhenNotWearing && !wearing) return false
-        if (parked[address] != owner || session(address) != owner || !main.isActive) return false
+    ): AfterRemoval {
+        if (detecting && disconnectWhenNotWearing && !wearing) return AfterRemoval.NO_CHANGE
+        val removal = parked[address]
+        if (removal?.owner != owner || session(address) != owner || !main.isActive) return AfterRemoval.NO_CHANGE
         parked.remove(address)
+        val last = removal.lastProfile
+        if (last != null && !attached(address) && wearRelease(address, last) == WearRelease.NONE) {
+            // A manual final loss overrides an earlier automatic loss of the other
+            // profile. Keep Android's original release deadline even on rapid insertion.
+            return AfterRemoval.CANCEL
+        }
+        clear(address)
         // Restoring a profile may fail without a broadcast, e.g. on an unprivileged install.
         checkAfterGrace(address, owner)
-        return true
+        return AfterRemoval.RESTORE
     }
 
     fun forget(address: MacAddress) {
@@ -150,7 +163,11 @@ internal class AudioLinks(
         // Only redundant loss broadcasts preserve the deadline. A real transition
         // (including the first answer for an unknown profile) starts a fresh grace period.
         if (!absent || status != STATE_DISCONNECTED) clear(address)
-        if (status == STATE_DISCONNECTED) session(address)?.let { checkAfterGrace(address, it) }
+        parked[address]?.let { removal ->
+            if (state == DISCONNECTING || state == DISCONNECTED && !absent) removal.lastProfile = profile
+            if (state == CONNECTED && removal.lastProfile == profile) removal.lastProfile = null
+        }
+        if (state == DISCONNECTED) session(address)?.let { checkAfterGrace(address, it) }
     }
 
     // Only for a connection started by Android's audio profiles. The last profile may have
@@ -158,7 +175,7 @@ internal class AudioLinks(
     fun connectedFromProfile(address: MacAddress, owner: Long) = checkAfterGrace(address, owner)
 
     private fun checkAfterGrace(address: MacAddress, owner: Long) {
-        if (!main.isActive || attached(address) || parked[address] == owner || session(address) != owner) return
+        if (!main.isActive || attached(address) || session(address) != owner) return
         if (checks[address]?.owner == owner) return
         clear(address)
         val check = Check(owner)
@@ -174,7 +191,7 @@ internal class AudioLinks(
     private fun finishCheck(address: MacAddress, check: Check) {
         if (checks[address] !== check || check.timer != null) return
         val owner = check.owner
-        if (!main.isActive || session(address) != owner || parked[address] == owner || attached(address)) {
+        if (!main.isActive || session(address) != owner || attached(address)) {
             clear(address)
             return
         }
@@ -182,6 +199,11 @@ internal class AudioLinks(
         if (states.any { (id, peers) -> id !in sampled && address !in peers }) return
         checks.remove(address)
         if (states.values.all { (it[address]?.state ?: DISCONNECTED) == DISCONNECTED }) {
+            // Android may broadcast the loss before returning from disconnect(). Wait
+            // until grace expires and require acceptance for this exact final profile.
+            val removal = parked[address]?.takeIf { it.owner == owner }
+            if (removal?.lastProfile?.let { wearRelease(address, it) } == WearRelease.ACCEPTED) return
+            if (removal != null) parked.remove(address)
             released(address, owner)
         }
     }

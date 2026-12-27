@@ -13,6 +13,7 @@ import me.kavishdevar.librepods.bluetooth.AudioProfileLifecycleTest.Binding
 import me.kavishdevar.librepods.bluetooth.AudioProfileLifecycleTest.Profile
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.core.devices.WearRelease
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.After
 import org.junit.Assert.*
@@ -90,6 +91,53 @@ class EarAudioProfileTest {
         val restore = acquire()
         assertEquals(A2DP, restore.profile)
         assertTrue(restore.use(Profile(state = { STATE_CONNECTING })).isEmpty())
+        assertNull(radio.acquired.poll(150, MILLISECONDS))
+    }
+
+    @Test fun aManualLossWhileTheProfileProxyIsBusyCancelsBothTheRequestAndTheRestore() {
+        val bindings = remove()
+        val profiles = device.audioProfiles
+        val proxy = Profile(state = {
+            profiles.profileChanged(A2DP, STATE_DISCONNECTED)
+            STATE_CONNECTED
+        })
+        assertTrue(bindings.getValue(A2DP).use(proxy).isEmpty())
+        assertTrue(bindings.getValue(HEADSET).use(Profile()).isEmpty())
+        assertEquals(WearRelease.NONE, profiles.releaseState(A2DP))
+        insert()
+        assertNull(radio.acquired.poll(150, MILLISECONDS))
+    }
+
+    @Test fun aRejectedCallProfileAndAReconnectedMediaProfileCannotRetainControlOrRestoreAudio() {
+        val requests = remove()
+        val profiles = device.audioProfiles
+        for ((profile, request) in requests) {
+            val proxy = Profile(
+                state = { STATE_CONNECTED },
+                acceptsDisconnect = profile == A2DP,
+                beforeDisconnect = { profiles.profileChanged(profile, STATE_DISCONNECTED) }
+            )
+            assertEquals(listOf("disconnect $address"), request.use(proxy))
+            assertEquals(if (profile == A2DP) WearRelease.ACCEPTED else WearRelease.NONE, profiles.releaseState(profile))
+        }
+        profiles.profileChanged(A2DP, STATE_CONNECTED)
+        profiles.profileChanged(A2DP, STATE_DISCONNECTED)
+        assertEquals(WearRelease.NONE, profiles.releaseState(A2DP))
+        insert()
+        assertNull(radio.acquired.poll(150, MILLISECONDS))
+    }
+
+    @Test fun cancellingTheRemovalRetiresTheEarlierGrantAndAnyQueuedRequest() {
+        val requests = remove()
+        val profiles = device.audioProfiles
+        requests.getValue(A2DP).use(Profile(state = { STATE_CONNECTED }))
+        profiles.profileChanged(A2DP, STATE_DISCONNECTED)
+        assertEquals(WearRelease.ACCEPTED, profiles.releaseState(A2DP))
+        profiles.profileChanged(HEADSET, STATE_DISCONNECTING)
+        profiles.cancelRemoval()
+        assertTrue(requests.getValue(HEADSET).use(Profile(state = { STATE_CONNECTED })).isEmpty())
+        assertEquals(WearRelease.NONE, profiles.releaseState(A2DP))
+        insert()
         assertNull(radio.acquired.poll(150, MILLISECONDS))
     }
 

@@ -37,6 +37,17 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     fun parkForRemoval(permitted: () -> Boolean) = wearChange(true, permitted)
     fun restoreAfterRemoval(permitted: () -> Boolean) = wearChange(false, permitted)
 
+    fun profileChanged(profile: Int, state: Int) {
+        wear[profile]?.profileChanged(device.connectionNumber.value, state)
+    }
+
+    fun releaseState(profile: Int): WearRelease =
+        wear[profile]?.releaseState(device.connectionNumber.value) ?: WearRelease.NONE
+
+    @Synchronized fun cancelRemoval() {
+        wear.values.forEach { it.clear() }
+    }
+
     @SuppressLint("MissingPermission")
     @Synchronized private fun wearChange(removed: Boolean, permitted: () -> Boolean) {
         if (pending.isClosed || device.connectionState.value != ConnectionState.CONNECTED) return
@@ -70,7 +81,7 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
 
     @Synchronized internal fun close() {
         pending.close()
-        wear.values.forEach { it.clear() }
+        cancelRemoval()
         cancelReconnect()
     }
 

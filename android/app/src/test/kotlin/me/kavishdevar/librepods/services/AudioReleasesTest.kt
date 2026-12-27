@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.devices.WearRelease
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,7 +93,12 @@ class AudioReleasesTest {
         val scope = TestScope()
         try {
             val releases = load()
-            val links = AudioLinks(scope, { if (it == a) 2L else 3L }, scope.testScheduler::currentTime) { address, _ ->
+            val links = AudioLinks(
+                scope, { if (it == a) 2L else 3L }, scope.testScheduler::currentTime,
+                wearRelease = { address, profile ->
+                    if (address == b && profile == BluetoothProfile.HEADSET) WearRelease.ACCEPTED else WearRelease.NONE
+                }
+            ) { address, _ ->
                 releases.remember(address, true)
             }
             links.seed(BluetoothProfile.A2DP, listOf(a))

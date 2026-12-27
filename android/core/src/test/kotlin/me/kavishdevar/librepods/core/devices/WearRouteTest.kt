@@ -11,6 +11,54 @@ class WearRouteTest {
     private val route = WearRoute()
     private val states = listOf(-1, STATE_CONNECTED, STATE_CONNECTING, STATE_DISCONNECTED, STATE_DISCONNECTING)
 
+    @Test fun aBroadcastBeforeTheSystemCallCancelsStaleConnectedReplies() {
+        for (state in listOf(STATE_DISCONNECTING, STATE_DISCONNECTED)) {
+            route.clear()
+            val request = checkNotNull(route.request(7, true))
+            route.profileChanged(7, state)
+            assertFalse(route.current(request))
+            assertFalse(route.begin(request, STATE_CONNECTED))
+            route.finish(request, true)
+            assertEquals(WearRelease.NONE, route.releaseState(7))
+            assertNull(route.request(7, false))
+        }
+    }
+
+    @Test fun aLossMustMatchAnAcceptedDisconnectInTheSameSessionRegardlessOfOrder() {
+        for (lossFirst in listOf(true, false)) for (accepted in listOf(true, false)) {
+            route.clear()
+            val request = checkNotNull(route.request(8, true))
+            assertTrue(route.begin(request, STATE_CONNECTED))
+            if (lossFirst) route.profileChanged(8, STATE_DISCONNECTED)
+            assertEquals(if (lossFirst) WearRelease.IN_FLIGHT else WearRelease.NONE, route.releaseState(8))
+            route.finish(request, accepted)
+            if (!lossFirst) {
+                route.profileChanged(7, STATE_DISCONNECTED)
+                assertEquals(WearRelease.NONE, route.releaseState(8))
+                route.profileChanged(8, STATE_DISCONNECTED)
+            }
+            assertEquals(WearRelease.NONE, route.releaseState(7))
+            assertEquals(if (accepted) WearRelease.ACCEPTED else WearRelease.NONE, route.releaseState(8))
+            assertEquals(accepted, route.request(8, false) != null)
+            assertEquals(WearRelease.NONE, route.releaseState(8))
+        }
+    }
+
+    @Test fun anIndependentReconnectConsumesTheGrantEvenIfTheSystemReplyComesLater() {
+        for (late in listOf(true, false)) {
+            route.clear()
+            val request = checkNotNull(route.request(8, true))
+            assertTrue(route.begin(request, STATE_CONNECTED))
+            route.profileChanged(8, STATE_DISCONNECTING)
+            if (!late) route.finish(request, true)
+            route.profileChanged(8, STATE_CONNECTED)
+            if (late) route.finish(request, true)
+            route.profileChanged(8, STATE_DISCONNECTED)
+            assertEquals(WearRelease.NONE, route.releaseState(8))
+            assertNull(route.request(8, false))
+        }
+    }
+
     @Test fun onlyAnAcceptedReleaseOfAnActiveProfileAuthorizesASingleRestore() {
         for (before in states) for (after in states) for (accepted in listOf(true, false)) {
             route.clear()
