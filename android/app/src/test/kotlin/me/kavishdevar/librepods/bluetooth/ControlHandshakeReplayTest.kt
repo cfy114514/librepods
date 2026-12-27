@@ -342,6 +342,75 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
     }
 
+    @Test fun aCancelledChoiceCannotCrossAStreamWait() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Cancelled", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        val controls = peer.aacp
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            peer.afterSensorReads(2)
+            var valid = true
+            Link.onOutput = { valid = false }
+            assertFalse(controls.selectListeningMode(3, controls.sessionId, cycleFrom = 2) { valid })
+            assertTrue(output.isEmpty())
+
+            // The user changed mode on the stem while this tile was waiting for output.
+            Link.onOutput = { runBlocking { peer.afterSensorReads(3) } }
+            assertFalse(controls.selectListeningMode(4, controls.sessionId, cycleFrom = 2))
+            assertTrue(output.isEmpty())
+        } finally {
+            Link.onOutput = null
+            peer.linkLost(controls.linkId)
+            Link.capture = null
+        }
+    }
+
+    @Test fun sendingLevelsDoesNotForgeAccessoryReports() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Levels", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        val controls = peer.aacp
+        val volume = ControlCommandIdentifier.CHIME_VOLUME
+        val adaptive = ControlCommandIdentifier.AUTO_ANC_STRENGTH
+        fun report(id: ControlCommandIdentifier, level: Byte) =
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, id.value, level, 0, 0, 0))
+        fun level(id: ControlCommandIdentifier) = peer.state.value.controlStates[id]?.firstOrNull()?.toInt()
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            report(volume, 62)
+            report(adaptive, 31)
+            peer.afterSensorReads(4)
+            val owner = controls.sessionId
+            controls.queueControl(volume, byteArrayOf(84, 80), owner)
+            controls.queueControl(adaptive, byteArrayOf(55), owner)
+            // A later command on the same writer ensures both flushes have finished.
+            controls.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(2), owner)
+            for (id in listOf(volume, adaptive, ControlCommandIdentifier.LISTENING_MODE)) {
+                assertEquals(id.value, output.poll(4, TimeUnit.SECONDS)?.get(6))
+            }
+            assertEquals(62, level(volume))
+            assertEquals(31, level(adaptive))
+            report(volume, -1)
+            report(adaptive, 108)
+            peer.afterSensorReads(2)
+            assertEquals(62, level(volume))
+            assertEquals(31, level(adaptive))
+            report(volume, 84)
+            report(adaptive, 0)
+            peer.afterSensorReads(4)
+            assertEquals(84, level(volume))
+            assertEquals(0, level(adaptive))
+        } finally {
+            peer.linkLost(controls.linkId)
+            Link.capture = null
+        }
+    }
+
     @Test fun writingAModeNeverReplacesTheLastHeadphoneReport() = runBlocking {
         val clock = TestCoroutineScheduler()
         Link.clock = clock

@@ -472,10 +472,10 @@ class AACPManager(
                 val valid = when (controlCommand.identifier) {
                     ControlCommandIdentifier.MIC_MODE -> MicrophoneMode.from(controlCommand) != null
                     ControlCommandIdentifier.LISTENING_MODE -> controlCommand.value.singleOrNull()?.toInt() in 1..4
-                    else -> true
+                    else -> !controlCommand.identifier.isLevel || controlCommand.value.firstOrNull()?.toInt() in 0..100
                 }
                 if (!valid) {
-                    // An unknown mode cannot satisfy a refresh or justify a shorter startup.
+                    // An invalid report cannot satisfy a refresh or justify a shorter startup.
                     reports?.invalid()
                     return
                 }
@@ -673,15 +673,19 @@ class AACPManager(
         queued: ListeningChanges.Request?
     ): Boolean = synchronized(writeLock) {
         val owner = socket ?: return false
-        val target = listeningTarget(device.macAddress, sessionId, device.metadata.value, device.state.value)
-        if (target.sessionId != session || mode !in target.modes ||
-            (cycleFrom != null && target.current != cycleFrom) ||
-            device.connectionState.value != ConnectionState.CONNECTED || !stillRequested()) return false
+        fun valid(): Boolean {
+            if (sessionId != session || device.connectionState.value != ConnectionState.CONNECTED) return false
+            val target = listeningTarget(device.macAddress, session, device.metadata.value, device.state.value)
+            return mode in target.modes && (cycleFrom == null || target.current == cycleFrom) && stillRequested()
+        }
+        if (!valid()) return false
         val choice = queued ?: modeChanges.request(session, mode) ?: return false
         if (!modeChanges.canSend(choice)) return false
         val identifier = ControlCommandIdentifier.LISTENING_MODE
         this.session.supersede(identifier)
-        val sent = writeControl(identifier, byteArrayOf(mode.toByte()), owner) { modeChanges.canSend(choice) }
+        val sent = writeControl(identifier, byteArrayOf(mode.toByte()), owner) {
+            valid() && modeChanges.canSend(choice)
+        }
         if (!sent) modeChanges.unconfirmed(choice)
         sent
     }
@@ -696,6 +700,9 @@ class AACPManager(
         }
         if (!accepted) Log.w(TAG, "Dropped an expired or excess UI command")
     }
+
+    private val ControlCommandIdentifier.isLevel: Boolean
+        get() = this == ControlCommandIdentifier.AUTO_ANC_STRENGTH || this == ControlCommandIdentifier.CHIME_VOLUME
 
     /** New slider positions and listening choices supersede older values from the same control. */
     fun queueControl(
@@ -717,18 +724,17 @@ class AACPManager(
             return
         }
         val bytes = value.copyOf()
-        val slider = when (id) {
-            ControlCommandIdentifier.AUTO_ANC_STRENGTH, ControlCommandIdentifier.CHIME_VOLUME -> id
-            else -> null
-        }
-        enqueue(expected, slider) { owner ->
-            if (!permitted()) return@enqueue
-            if (id == ControlCommandIdentifier.AUTO_ANC_STRENGTH) {
+        if (id.isLevel && bytes.firstOrNull()?.toInt() !in 0..100) return
+        enqueue(expected, id.takeIf { it.isLevel }) { owner ->
+            fun valid(): Boolean {
+                if (!permitted()) return false
+                if (id != ControlCommandIdentifier.AUTO_ANC_STRENGTH) return true
                 val target = listeningTarget(device.macAddress, expected, device.metadata.value, device.state.value)
-                if (4 !in target.modes || (bytes.singleOrNull()?.toInt() ?: -1) !in 0..100) return@enqueue
+                return bytes.size == 1 && 4 in target.modes
             }
+            if (!valid()) return@enqueue
             session.supersede(id)
-            writeControl(id, bytes, owner)
+            writeControl(id, bytes, owner, ::valid)
         }
     }
 
@@ -792,10 +798,9 @@ class AACPManager(
     ): Boolean {
         val packet = ControlCommandPacket.create(ControlCommand(id, value))
         if (!sendPacket(packet, owner, beforeWrite)) return false
-        // The accessory may decline a mode (e.g. with only one earbud in).
-        // A successful flush is not a report. It can even race a different
-        // physical selection that has already arrived on the reader.
-        if (id == ControlCommandIdentifier.LISTENING_MODE) return true
+        // Level editors own a short-lived draft. A flush cannot confirm it or
+        // override a different physical selection that just arrived on the reader.
+        if (id == ControlCommandIdentifier.LISTENING_MODE || id.isLevel) return true
         synchronized(lifecycleLock) {
             if (socket !== owner) return false
             device.updateState { it.copy(controlStates = it.controlStates + (id to value)) }
