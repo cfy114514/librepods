@@ -199,6 +199,32 @@ class AccessoryPlaybackTest {
         assertNotNull(audio.volumeRestore.value)
     }
 
+    @Test fun aVolumeScaleChangeMidFadeCannotReuseThePreviousStepSize() {
+        level = 100
+        maximum = 150
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        maximum = 100
+        drain()
+        assertEquals(1, writes.size)
+        assertNull(audio.volumeRestore.value)
+        audio.finish(buds)
+        drain()
+        assertEquals(1, writes.size)
+    }
+
+    @Test fun aSmallerScaleDuringRestoreNeverReceivesTheOldTarget() {
+        audio.conversation(buds, 1, settings)
+        drain()
+        assertTrue(audio.restoreVolume(requireNotNull(audio.volumeRestore.value)))
+        audio.tick()
+        maximum = 6
+        drain()
+        assertEquals(6, level)
+        assertEquals(listOf(9, 8, 7, 6, 5, 6), writes)
+        assertTrue(keys.isEmpty())
+    }
+
     @Test fun noRestoreButtonWithoutALoweredConfirmedVolume() {
         val quiet = settings.copy(relativeConversationAwarenessVolumeEnabled = false)
         level = 2

@@ -110,6 +110,37 @@ class MediaControllerTest {
         assertNull(controller.volumeRestore.value)
     }
 
+    @Test fun losingTheProfileDuringARestoreCancelsAllRemainingSteps() {
+        controller.restoreConversationVolume(lowerMusic())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(6, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        // AudioManager still reports the previous A2DP route.
+        a2dpReady = false
+        settle()
+        assertEquals(6, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        a2dpReady = true
+        controller.conversation(owner, 3, AppleSettings())
+        settle()
+        assertEquals(6, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun neitherSpeechEndNorCallInterruptionRestoresToAStaleProfile() {
+        lowerMusic()
+        a2dpReady = false
+        controller.conversation(owner, 3, AppleSettings())
+        settle()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        a2dpReady = true
+        lowerMusic()
+        a2dpReady = false
+        controller.phoneCallChanged(true)
+        settle()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertNull(controller.volumeRestore.value)
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
     @Test fun profileLossAndSpeakerChangesRejectTheRestore() {
         val first = lowerMusic()
         a2dpReady = false

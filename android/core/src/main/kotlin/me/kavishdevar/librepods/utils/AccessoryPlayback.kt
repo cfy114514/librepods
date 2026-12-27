@@ -75,12 +75,15 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             ConversationRestore(active.owner) else null
     }
 
+    // AudioManager may name an A2DP device after the profile has already
+    // disconnected. Revalidate both the link and the range on each step.
+    private fun Fade.stillRouted() = output.readyToResume(owner) && output.maximum() == scale
+
     /** Some headphones never report the end of speech. Only a user can end it early. */
     fun restoreVolume(request: ConversationRestore): Boolean {
         val current = fade ?: return false
         if (offered.value !== request) return false
-        if (!output.readyToResume(current.owner) || output.maximum() != current.scale ||
-            output.volume() != current.expected) {
+        if (!current.stillRouted() || output.volume() != current.expected) {
             manualOverride(current.owner)
             return false
         }
@@ -155,7 +158,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             }
             return
         }
-        if (!output.routedTo(owner)) return
+        if (!output.readyToResume(owner)) return
         if (fade?.owner != owner) {
             fade = null
             if (!output.playing()) return
@@ -194,16 +197,11 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             }
         }
         val current = fade?.takeIf { it.owner == owner && !it.restoring } ?: return
-        if (!output.routedTo(owner) || !acceptsVolume(current, output.volume())) {
+        if (!current.stillRouted() || !acceptsVolume(current, output.volume())) {
             fade = null
             return
         }
-        val maximum = output.maximum()
-        if (maximum != current.scale) {
-            fade = null
-            return
-        }
-        val plan = VolumeRampPlan(NativeConversationVolume.restore(current.expected, maximum, current.base))
+        val plan = VolumeRampPlan(NativeConversationVolume.restore(current.expected, current.scale, current.base))
         fade = if (current.expected == plan.target && !current.awaitingChange) null
             else current.copy(target = plan.target, restoring = true)
     }
@@ -227,7 +225,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
 
     fun tick() {
         val current = fade ?: return
-        if (!output.routedTo(current.owner)) {
+        if (!current.stillRouted()) {
             fade = null
             return
         }
@@ -255,10 +253,8 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
     private fun releaseVolume() {
         val active = fade ?: return
         fade = null
-        if (output.routedTo(active.owner) && output.volume() == active.expected && active.expected != active.base) {
-            val maximum = output.maximum()
-            if (maximum == active.scale) output.adjust(active.base)
-        }
+        if (active.expected != active.base && active.stillRouted() && output.volume() == active.expected)
+            output.adjust(active.base)
     }
 
     /** Disconnect and service shutdown may restore volume on the same route, never start playback. */
