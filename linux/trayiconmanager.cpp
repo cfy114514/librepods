@@ -96,14 +96,15 @@ void TrayIconManager::showNotification(const QString &title, const QString &mess
     trayIcon->showMessage(title, message, QSystemTrayIcon::Information, 3000);
 }
 
-void TrayIconManager::updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio)
+void TrayIconManager::updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio, bool offAllowed)
 {
     caToggleAction->setVisible(adaptiveAudio);
-    caToggleAction->setEnabled(connected);
+    caToggleAction->setEnabled(connected && adaptiveAudio);
     for (auto *action : noiseControlGroup->actions()) {
-        const bool adaptive = action->data().toInt() == int(NoiseControlMode::Adaptive);
-        action->setVisible(noiseControl && (!adaptive || adaptiveAudio));
-        action->setEnabled(connected);
+        const auto mode = NoiseControlMode(action->data().toInt());
+        const bool available = noiseControl && (mode != NoiseControlMode::Adaptive || adaptiveAudio);
+        action->setVisible(available);
+        action->setEnabled(connected && available && (mode != NoiseControlMode::Off || offAllowed));
     }
 }
 

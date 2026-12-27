@@ -181,7 +181,7 @@ private slots:
         QCOMPARE(requests, (QList<QByteArray>{"cycle:12", "cycle:12", "cycle:2301"}));
     }
 
-    void cycleHonorsEveryModeOrderAndSkipsUnavailableAdaptive()
+    void cycleHonorsEveryModeOrderAndSkipsDisabledOrUnavailableModes()
     {
         const QStringList names = {"off", "anc", "transparency", "adaptive"};
         QByteArray order = "0123";
@@ -197,22 +197,24 @@ private slots:
                     choices << names.at(digit - '0');
                 const QByteArray request = cycleRequest(choices);
                 QCOMPARE(request, "cycle:" + sequence);
-                QCOMPARE(nextNoiseMode(request, -1, true), -1);
-                QCOMPARE(nextNoiseMode(request, 4, true), -1);
+                QCOMPARE(nextNoiseMode(request, -1, true, true), -1);
+                QCOMPARE(nextNoiseMode(request, 4, true, true), -1);
                 for (bool adaptive : {true, false}) {
-                    QList<int> supported;
-                    for (char digit : sequence)
-                        if (adaptive || digit != '3')
-                            supported << (digit - '0');
-                    for (int current = 0; current < 4; ++current) {
-                        int expected = -1;
-                        if (supported.size() >= 2) {
-                            expected = supported.front();
-                            for (int i = 1; i < supported.size(); ++i)
-                                if (supported[i - 1] == current)
-                                    expected = supported[i];
+                    for (bool off : {true, false}) {
+                        QList<int> supported;
+                        for (char digit : sequence)
+                            if ((adaptive || digit != '3') && (off || digit != '0'))
+                                supported << (digit - '0');
+                        for (int current = 0; current < 4; ++current) {
+                            int expected = -1;
+                            if (supported.size() >= 2) {
+                                expected = supported.front();
+                                for (int i = 1; i < supported.size(); ++i)
+                                    if (supported[i - 1] == current)
+                                        expected = supported[i];
+                            }
+                            QCOMPARE(nextNoiseMode(request, current, adaptive, off), expected);
                         }
-                        QCOMPARE(nextNoiseMode(request, current, adaptive), expected);
                     }
                 }
             }

@@ -75,6 +75,40 @@ private slots:
         }
     }
 
+    void offRestrictionsArePerConnectionAndDoNotChangeTheReportedMode()
+    {
+        DeviceInfo device;
+        const QString address("02:00:00:00:00:01");
+        device.prepareConnection(address);
+        QSignalSpy changes(&device, &DeviceInfo::offAllowedChanged);
+        QVERIFY(device.canSelectNoiseMode(NoiseControlMode::Off));
+        QVERIFY(!device.canSelectNoiseMode(NoiseControlMode(255)));
+        device.receiveNoiseControlMode(NoiseControlMode::Off);
+        device.setOffAllowed(false);
+        device.setOffAllowed(false);
+        QCOMPARE(changes.count(), 1);
+        QVERIFY(device.reportedNoiseMode() == NoiseControlMode::Off);
+        QVERIFY(!device.canSelectNoiseMode(NoiseControlMode::Off));
+        QVERIFY(device.canSelectNoiseMode(NoiseControlMode::NoiseCancellation));
+        QVERIFY(device.canSelectNoiseMode(NoiseControlMode::Transparency));
+        device.setModel(AirPodsModel::AirPodsPro);
+        QVERIFY(!device.canSelectNoiseMode(NoiseControlMode::Adaptive));
+        device.prepareConnection(address);
+        QCOMPARE(changes.count(), 2);
+        QVERIFY(device.offAllowed());
+        QVERIFY(!device.reportedNoiseMode());
+        // The restriction may arrive before the first mode report.
+        device.setOffAllowed(false);
+        device.clearReports();
+        QVERIFY(device.offAllowed());
+        device.setOffAllowed(false);
+        device.prepareConnection("02:00:00:00:00:02");
+        QVERIFY(device.offAllowed());
+        device.setModel(AirPodsModel::AirPods3);
+        for (int mode = 0; mode < 4; ++mode)
+            QVERIFY(!device.canSelectNoiseMode(NoiseControlMode(mode)));
+    }
+
     void onlyCurrentReportsSelectANoiseControl()
     {
         DeviceInfo device;

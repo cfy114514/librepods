@@ -9,6 +9,8 @@ Control {
     required property var model
     required property color foreground
     property int currentIndex: 0
+    // Keep the reported selection and number shortcuts in their original slots.
+    property int firstSelectable: 0
     signal activated(int index)
 
     // Some platform palettes use black on a dark blue highlight. Respect
@@ -62,6 +64,8 @@ Control {
                 required property int index
                 required property string modelData
                 readonly property bool selected: root.currentIndex === index
+                enabled: index >= root.firstSelectable
+                opacity: enabled || selected ? 1 : 0.5
                 text: modelData
                 objectName: "noiseMode" + index
                 focusPolicy: Qt.NoFocus
@@ -95,7 +99,7 @@ Control {
 
                 onClicked: {
                     root.forceActiveFocus(Qt.MouseFocusReason)
-                    if (!selected)
+                    if (enabled && !selected)
                         root.activated(index)
                 }
             }
@@ -107,14 +111,14 @@ Control {
         let target
         if (key === Qt.Key_Left || key === Qt.Key_Right) {
             const forward = (key === Qt.Key_Right) !== root.mirrored
-            target = root.currentIndex < 0 ? (forward ? 0 : root.model.length - 1)
+            target = root.currentIndex < 0 ? (forward ? root.firstSelectable : root.model.length - 1)
                                          : root.currentIndex + (forward ? 1 : -1)
         } else if (!root.singleRow && (key === Qt.Key_Up || key === Qt.Key_Down)) {
             const down = key === Qt.Key_Down
-            target = root.currentIndex < 0 ? (down ? 0 : root.model.length - 1)
+            target = root.currentIndex < 0 ? (down ? root.firstSelectable : root.model.length - 1)
                                          : root.currentIndex + (down ? grid.columns : -grid.columns)
         } else if (key === Qt.Key_Home || key === Qt.Key_End) {
-            target = key === Qt.Key_Home ? 0 : root.model.length - 1
+            target = key === Qt.Key_Home ? root.firstSelectable : root.model.length - 1
         } else if (key >= Qt.Key_1 && key <= Qt.Key_9) {
             target = key - Qt.Key_1
         } else {
@@ -122,7 +126,7 @@ Control {
         }
         if (target >= 0 && target < root.model.length) {
             event.accepted = true
-            if (target !== root.currentIndex)
+            if (target >= root.firstSelectable && target !== root.currentIndex)
                 root.activated(target)
         }
     }

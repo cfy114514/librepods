@@ -23,6 +23,7 @@ class DeviceInfo : public QObject
     Q_PROPERTY(bool oneBudANCMode READ oneBudANCMode WRITE setOneBudANCMode NOTIFY oneBudANCModeChanged)
     Q_PROPERTY(AirPodsModel model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(bool supportsNoiseControl READ supportsNoiseControl NOTIFY modelChanged)
+    Q_PROPERTY(bool offAllowed READ offAllowed NOTIFY offAllowedChanged)
     Q_PROPERTY(bool supportsAdaptiveAudio READ supportsAdaptiveAudio NOTIFY modelChanged)
     Q_PROPERTY(bool supportsHearingAid READ supportsHearingAid NOTIFY modelChanged)
     Q_PROPERTY(bool supportsOneBudAnc READ supportsOneBudAnc NOTIFY modelChanged)
@@ -212,13 +213,29 @@ public:
 
     bool adaptiveModeActive() const { return m_reportedNoiseMode == NoiseControlMode::Adaptive; }
 
+    bool offAllowed() const { return m_offAllowed; }
+    void setOffAllowed(bool allowed)
+    {
+        if (allowed == m_offAllowed)
+            return;
+        m_offAllowed = allowed;
+        emit offAllowedChanged();
+    }
+
+    bool canSelectNoiseMode(NoiseControlMode mode) const
+    {
+        return supportsNoiseControl() && mode <= NoiseControlMode::MaxValue &&
+               (mode != NoiseControlMode::Adaptive || supportsAdaptiveAudio()) &&
+               (mode != NoiseControlMode::Off || offAllowed());
+    }
+
     EarDetection *getEarDetection() const { return m_earDetection; }
 
     // The control socket can close while BlueZ still has the audio link.
     // Keep its address until BlueZ disconnects so retries can be cancelled.
     void clearReports()
     {
-        clearReportedNoiseMode();
+        clearNoiseReports();
         m_battery->reset();
         setNoiseControlMode(NoiseControlMode::Off);
         setAdaptiveNoiseLevel(defaultAdaptiveLevel);
@@ -237,7 +254,7 @@ public:
     void prepareConnection(const QString &address)
     {
         // A retry with the same address still has a new control socket.
-        clearReportedNoiseMode();
+        clearNoiseReports();
         // Disconnects keep the paired model and keys for its BLE broadcasts.
         // Never apply a previous accessory's readings or keys to a new one.
         if (address != m_lastAddress) {
@@ -297,6 +314,7 @@ signals:
     void noiseControlModeChanged(NoiseControlMode mode);
     void noiseControlModeChangedInt(int mode);
     void reportedNoiseModeChanged();
+    void offAllowedChanged();
     void conversationalAwarenessChanged(bool enabled);
     void hearingAidEnabledChanged(bool enabled);
     void adaptiveNoiseLevelChanged(int level);
@@ -309,12 +327,14 @@ signals:
     void lastAddressChanged(const QString &address);
 
 private:
-    void clearReportedNoiseMode()
+    void clearNoiseReports()
     {
-        if (!m_reportedNoiseMode)
-            return;
-        m_reportedNoiseMode.reset();
-        emit reportedNoiseModeChanged();
+        if (m_reportedNoiseMode) {
+            m_reportedNoiseMode.reset();
+            emit reportedNoiseModeChanged();
+        }
+        // Only an explicit restriction on the current socket removes Off.
+        setOffAllowed(true);
     }
 
     void setLastAddress(const QString &address)
@@ -328,6 +348,7 @@ private:
     QString m_batteryStatus;
     NoiseControlMode m_noiseControlMode = NoiseControlMode::Transparency;
     std::optional<NoiseControlMode> m_reportedNoiseMode;
+    bool m_offAllowed = true;
     bool m_conversationalAwareness = false;
     bool m_hearingAidEnabled = false;
     static constexpr int defaultAdaptiveLevel = 50;

@@ -506,6 +506,37 @@ private slots:
         QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
     }
 
+    void offRestrictionAppliesToMouseKeyboardAndNewConnections()
+    {
+        Desktop d;
+        d.app.insert("airpodsConnected", true);
+        d.device.setOffAllowed(false);
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseMode0"));
+        auto *modes = d.item("noiseModes");
+        auto *off = d.item("noiseMode0");
+        QVERIFY(!off->isEnabled());
+        d.click("noiseMode0");
+        modes->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_1);
+        QVERIFY(d.app.selected.isEmpty());
+        QTest::keyClick(d.window, Qt::Key_Right);
+        QCOMPARE(d.app.selected, QList<int>{1});
+        QTest::keyClick(d.window, Qt::Key_Left);
+        QCOMPARE(d.app.selected, QList<int>{1});
+        d.device.receiveNoiseControlMode(NoiseControlMode::Off);
+        QCOMPARE(modes->property("currentIndex").toInt(), 0);
+        QVERIFY(off->property("selected").toBool());
+        QVERIFY(!off->isEnabled());
+        QTest::keyClick(d.window, Qt::Key_Home);
+        QCOMPARE(d.app.selected, QList<int>({1, 1}));
+        d.device.prepareConnection(d.device.bluetoothAddress());
+        QTRY_VERIFY(off->isEnabled());
+        d.click("noiseMode0");
+        QCOMPARE(d.app.selected, QList<int>({1, 1, 0}));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
     void newConnectionStartsUnselected()
     {
         Desktop d;

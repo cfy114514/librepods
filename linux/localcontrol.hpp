@@ -66,13 +66,15 @@ inline bool validCommand(const QByteArray &command)
     return command == "reopen" || noiseMode(command) >= 0 || isCycle(command);
 }
 
-inline int nextNoiseMode(const QByteArray &command, int current, bool supportsAdaptive)
+inline int nextNoiseMode(const QByteArray &command, int current, bool supportsAdaptive, bool allowOff)
 {
     if (!isCycle(command) || current < 0 || current > 3)
         return -1;
     QByteArray modes = command.mid(6);
     if (!supportsAdaptive)
         modes.replace("3", "");
+    if (!allowOff)
+        modes.replace("0", "");
     if (modes.size() < 2)
         return -1;
     const auto at = modes.indexOf(char('0' + current));

@@ -31,7 +31,7 @@ public:
                              const QString &controlAddress = {});
     void clearRecentReports();
 
-    void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio);
+    void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio, bool offAllowed);
 
     void updateNoiseControlState(std::optional<AirpodsTrayApp::Enums::NoiseControlMode> mode);
 

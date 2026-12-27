@@ -189,9 +189,10 @@ private:
         });
         const auto updateControls = [this]() {
             trayManager->updateAvailableControls(areAirpodsConnected(), m_deviceInfo->supportsNoiseControl(),
-                                                 m_deviceInfo->supportsAdaptiveAudio());
+                                                 m_deviceInfo->supportsAdaptiveAudio(), m_deviceInfo->offAllowed());
         };
         connect(m_deviceInfo, &DeviceInfo::modelChanged, this, updateControls);
+        connect(m_deviceInfo, &DeviceInfo::offAllowedChanged, this, updateControls);
         connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, updateControls);
         updateControls();
         connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
@@ -259,8 +260,7 @@ public slots:
 
     bool setNoiseControlMode(NoiseControlMode mode)
     {
-        if (!areAirpodsConnected() || !m_deviceInfo->supportsNoiseControl() ||
-            (mode == NoiseControlMode::Adaptive && !m_deviceInfo->supportsAdaptiveAudio()))
+        if (!areAirpodsConnected() || !m_deviceInfo->canSelectNoiseMode(mode))
             return false;
         if (m_deviceInfo->reportedNoiseMode() == mode)
         {
@@ -290,7 +290,7 @@ public slots:
         if (!current || !areAirpodsConnected() || !m_deviceInfo->supportsNoiseControl())
             return false;
         const int next = LocalControl::nextNoiseMode(
-            command, static_cast<int>(*current), m_deviceInfo->supportsAdaptiveAudio());
+            command, static_cast<int>(*current), m_deviceInfo->supportsAdaptiveAudio(), m_deviceInfo->offAllowed());
         return next >= 0 && setNoiseControlModeInt(next);
     }
 
@@ -803,6 +803,11 @@ private slots:
                 m_deviceInfo->setHearingAidEnabled(result.value());
                 LOG_INFO("Hearing aid state received: " << m_deviceInfo->hearingAidEnabled());
             }
+        }
+        else if (data.startsWith(AirPodsPackets::AllowOffOption::HEADER))
+        {
+            if (auto allowed = AirPodsPackets::AllowOffOption::parseState(data))
+                m_deviceInfo->setOffAllowed(*allowed);
         }
         // Noise Control Mode
         else if (data.startsWith(AirPodsPackets::NoiseControl::HEADER))

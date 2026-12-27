@@ -153,6 +153,34 @@ private slots:
         QCOMPARE(text.count('\n'), 9);
     }
 
+    void forbiddenOffActionKeepsTheReportedCheckAndCannotSend()
+    {
+        using AirpodsTrayApp::Enums::NoiseControlMode;
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray && tray->contextMenu());
+        QMap<int, QAction *> modes;
+        for (auto *action : tray->contextMenu()->actions())
+            if (action->data().isValid())
+                modes.insert(action->data().toInt(), action);
+        QCOMPARE(modes.keys(), QList<int>({0, 1, 2, 3}));
+        auto *off = modes[0];
+        manager.updateNoiseControlState(NoiseControlMode::Off);
+        manager.updateAvailableControls(true, true, false, false);
+        QVERIFY(off->isVisible() && off->isChecked() && !off->isEnabled());
+        QVERIFY(modes[1]->isEnabled() && modes[2]->isEnabled());
+        QVERIFY(!modes[3]->isVisible() && !modes[3]->isEnabled());
+        QSignalSpy requests(&manager, &TrayIconManager::noiseControlChanged);
+        off->trigger();
+        QCOMPARE(requests.count(), 0);
+        manager.updateAvailableControls(true, true, true, true);
+        QVERIFY(off->isEnabled() && off->isChecked());
+        QVERIFY(modes[3]->isVisible() && modes[3]->isEnabled());
+        manager.updateAvailableControls(false, true, true, true);
+        for (auto *action : modes)
+            QVERIFY(!action->isEnabled());
+    }
+
     void switchingDevicesClearsTheNoiseSelection()
     {
         using AirpodsTrayApp::Enums::NoiseControlMode;

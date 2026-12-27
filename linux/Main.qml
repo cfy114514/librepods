@@ -310,6 +310,7 @@ ApplicationWindow {
                                ? [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency"), qsTr("Adaptive")]
                                : [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency")]
                         currentIndex: airPodsTrayApp.deviceInfo.reportedNoiseModeIndex
+                        firstSelectable: airPodsTrayApp.deviceInfo.offAllowed ? 0 : 1
                         onActivated: index => airPodsTrayApp.setNoiseControlModeInt(index)
                         visible: home.connected && airPodsTrayApp.deviceInfo.supportsNoiseControl
                     }

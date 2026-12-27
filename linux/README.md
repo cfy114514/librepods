@@ -294,9 +294,13 @@ the last command as the action. Choose from `anc`, `transparency`, `adaptive` an
 
 The cycle starts from the last mode reported by the headphones on this connection.
 If the current mode is outside your list, the first supported entry comes next.
-LibrePods skips Adaptive on models known to lack it. The command fails if fewer
-than two choices remain or if the headphones have yet to report their mode after
-reconnecting. Pressing the key again before a new report requests the same mode.
+LibrePods skips Adaptive on models known to lack it. When the headphones disable
+Off, the cycle skips it too. The window and tray keep showing the last reported
+mode and disable Off. A direct `noise:off` command then fails without sending a
+request. LibrePods checks this preference again on each connection.
+
+A cycle requires at least two available modes and a mode report on the current
+connection. Pressing the key again before a new report requests the same mode.
 
 ## Hearing Aid
 
