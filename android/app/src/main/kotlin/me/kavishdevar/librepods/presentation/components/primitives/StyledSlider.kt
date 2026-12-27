@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
@@ -50,6 +49,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,7 +59,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -68,11 +71,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -82,14 +81,14 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastRoundToInt
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -224,12 +223,27 @@ class MomentumAnimation(
 }
 
 @Composable
+private fun SliderEndpoints(
+    start: String?,
+    end: String?,
+    modifier: Modifier = Modifier,
+    material: Boolean = false
+) {
+    val style = if (material) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+    val color = if (material) Color.Unspecified else MaterialTheme.colorScheme.onSurface
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (start != null) Text(start, Modifier.weight(1f), color = color, style = style)
+        if (end != null) Text(end, Modifier.weight(1f), color = color, style = style, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
 fun StyledSlider(
     label: String? = null,
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
-    backdrop: Backdrop = rememberLayerBackdrop(),
+    backdrop: Backdrop? = null,
     snapPoints: List<Float> = emptyList(),
     snapThreshold: Float = 0.05f,
     startImageVector: ImageVector? = null,
@@ -245,9 +259,9 @@ fun StyledSlider(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
+    ),
+    progressDescription: String? = null
 ) {
-    val glassEnabled = LocalGlassEffects.current
     val design = LocalDesign.current
 
     when (design.system) {
@@ -307,25 +321,7 @@ fun StyledSlider(
                             }
 
                             if (startLabel != null || endLabel != null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    startLabel?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-
-                                    Spacer(Modifier.weight(1f))
-
-                                    endLabel?.let {
-                                        Text(
-                                            text = it,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                }
+                                SliderEndpoints(startLabel, endLabel, material = true)
                             }
                         }
                     },
@@ -349,6 +345,7 @@ fun StyledSlider(
                                 Slider(
                                     modifier = Modifier.weight(1f).semantics {
                                         if (!label.isNullOrBlank()) contentDescription = label
+                                        if (progressDescription != null) stateDescription = progressDescription
                                     },
                                     value = value,
                                     onValueChange = { newValue ->
@@ -416,21 +413,20 @@ fun StyledSlider(
 
             val sliderBackdrop = rememberLayerBackdrop()
             val trackWidthState = remember { mutableFloatStateOf(0f) }
-            val trackPositionState = remember { mutableFloatStateOf(0f) }
-            val startIconWidthState = remember { mutableFloatStateOf(0f) }
-            val density = LocalDensity.current
-            val haptics = LocalHapticFeedback.current
-            var lastDragValue by remember { mutableFloatStateOf(value) }
-            val ticks = remember(snapPoints) { SliderTicks(snapPoints, value) }
-
-            val momentumAnimation = rememberMomentumAnimation(maxScale = 1.5f)
+            val thumb = if (enabled && span > 0f) {
+                val background = if (backdrop == null) sliderBackdrop else rememberCombinedBackdrop(backdrop, sliderBackdrop)
+                Modifier
+                    .sliderDrag(value, valueRange, trackWidthState, snapPoints, snapThreshold, onValueChange)
+                    .sliderThumb(background)
+            } else Modifier.background(trackColor, RoundedCornerShape(28.dp))
 
             val content = @Composable {
-                Box(
+                Column(
                     Modifier
                         .fillMaxWidth(if (startImageVector == null && endImageVector == null) 0.95f else 1f)
                         .semantics {
                             if (!label.isNullOrBlank()) contentDescription = label
+                            if (progressDescription != null) stateDescription = progressDescription
                             progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(valueRange), valueRange)
                             if (!enabled || span <= 0f) disabled()
                             else setProgress { requested ->
@@ -441,282 +437,70 @@ fun StyledSlider(
                                 true
                             }
                         }
+                        .padding(vertical = 12.dp)
                 ) {
-                    Box(
-                        Modifier
-                            .padding(vertical = 4.dp)
-                            .layerBackdrop(sliderBackdrop)
-                            .fillMaxWidth()
+                    if (startLabel != null || endLabel != null) {
+                        SliderEndpoints(startLabel, endLabel, modifier = Modifier.padding(horizontal = 8.dp))
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (startImageVector == null && endImageVector == null) Modifier.padding(horizontal = 8.dp)
+                            else Modifier
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth(1f)
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        startImageVector?.let {
+                            Icon(it, contentDescription = null, tint = accentColor,
+                                modifier = Modifier.padding(horizontal = 12.dp).size(24.dp))
+                        }
+                        // Place both children in the actual space between the icons. Text can wrap,
+                        // change size or disappear without moving the thumb relative to its track.
+                        Box(
+                            Modifier.weight(1f).onSizeChanged { trackWidthState.floatValue = it.width.toFloat() },
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            if (startLabel != null || endLabel != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = startLabel ?: "",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = endLabel ?: "",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            Column(
-                                modifier = Modifier
+                            Spacer(
+                                Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .then(
-                                        if (startImageVector == null && endImageVector == null) Modifier.padding(
-                                            horizontal = 8.dp
-                                        ) else Modifier
-                                    ),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(0.dp)
-                                ) {
-                                    startImageVector?.let{
-                                        Icon(
-                                            imageVector = it,
-                                            contentDescription = null,
-                                            tint = accentColor,
-                                            modifier = Modifier
-                                                .padding(horizontal = 12.dp)
-                                                .size(24.dp)
-                                                .onGloballyPositioned { coordinates ->
-                                                    startIconWidthState.floatValue =
-                                                        coordinates.size.width.toFloat()
-                                                }
-                                        )
-                                    }
-                                    Box(
-                                        Modifier
-                                            .weight(1f)
-                                            .onSizeChanged {
-                                                trackWidthState.floatValue = it.width.toFloat()
-                                            }
-                                            .onGloballyPositioned {
-                                                trackPositionState.floatValue =
-                                                    it.positionInParent().y + it.size.height / 2f
-                                            }
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .clip(RoundedCornerShape(28.dp))
-                                                .background(trackColor)
-                                                .height(6f.dp)
-                                                .fillMaxWidth()
-                                        )
-
-                                        Box(
-                                            Modifier
-                                                .clip(RoundedCornerShape(28.dp))
-                                                .background(accentColor)
-                                                .height(6f.dp)
-                                                .layout { measurable, constraints ->
-                                                    val placeable = measurable.measure(constraints)
-                                                    val width =
-                                                        (fraction * constraints.maxWidth).fastRoundToInt()
-                                                    layout(width, placeable.height) {
-                                                        placeable.place(0, 0)
-                                                    }
-                                                }
-                                        )
-                                    }
-                                    if (endImageVector != null) {
-                                        Icon(
-                                            imageVector = endImageVector,
-                                            contentDescription = null,
-                                            tint = accentColor,
-                                            modifier = Modifier
-                                                .padding(horizontal = 12.dp)
-                                                .size(24.dp)
-                                        )
-                                    }
-                                }
-                                if (snapPoints.isNotEmpty() && startLabel != null && endLabel != null) Spacer(
-                                    modifier = Modifier.height(4.dp)
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    if (snapPoints.isNotEmpty()) {
-                                        val trackWidth =
-                                            if (startImageVector != null && endImageVector != null) trackWidthState.floatValue - with(
-                                                density
-                                            ) { 6.dp.toPx() } * 2 else trackWidthState.floatValue - with(
-                                                density
-                                            ) { 22.dp.toPx() }
-                                        val startOffset =
-                                            if (startImageVector != null) startIconWidthState.floatValue + with(
-                                                density
-                                            ) { 34.dp.toPx() } else with(density) { 14.dp.toPx() }
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                        ) {
-                                            snapPoints.forEach { point ->
-                                                val pointFraction = if (span > 0f) ((point - valueRange.start) / span)
-                                                    .coerceIn(0f, 1f) else 0f
-                                                Box(
-                                                    Modifier
-                                                        .graphicsLayer {
-                                                            translationX =
-                                                                direction * (startOffset + pointFraction * trackWidth - 4.dp.toPx())
-                                                        }
-                                                        .size(2.dp)
-                                                        .background(
-                                                            trackColor,
-                                                            CircleShape
-                                                        )
-                                                )
-                                            }
+                                    .height(24.dp)
+                                    .layerBackdrop(sliderBackdrop)
+                                    .drawBehind {
+                                        val radius = 3.dp.toPx()
+                                        val corner = CornerRadius(radius)
+                                        val top = center.y - radius
+                                        drawRoundRect(trackColor, Offset(0f, top), Size(size.width, 2 * radius), corner)
+                                        val width = size.width * fraction
+                                        if (width > 0f) {
+                                            val x = if (rtl) size.width - width else 0f
+                                            drawRoundRect(accentColor, Offset(x, top), Size(width, 2 * radius), corner)
+                                        }
+                                        val dot = 1.dp.toPx()
+                                        for (point in snapPoints) {
+                                            if (point !in valueRange || span <= 0f) continue
+                                            val at = (point - valueRange.start) / span
+                                            val x = (if (rtl) 1f - at else at) * (size.width - 2 * dot) + dot
+                                            drawCircle(trackColor, dot, Offset(x, size.height - dot))
                                         }
                                     }
-                                }
-                            }
+                            )
+                            Box(
+                                Modifier
+                                    .graphicsLayer {
+                                        val inset = size.width / 4f
+                                        val travel = (trackWidthState.floatValue - 2 * inset).coerceAtLeast(0f)
+                                        val center = (fraction * trackWidthState.floatValue).coerceIn(inset, inset + travel)
+                                        translationX = direction * (center - size.width / 2f)
+                                    }
+                                    .then(thumb)
+                                    .size(40.dp, 24.dp)
+                            )
+                        }
+                        endImageVector?.let {
+                            Icon(it, contentDescription = null, tint = accentColor,
+                                modifier = Modifier.padding(horizontal = 12.dp).size(24.dp))
                         }
                     }
-
-                    Box(
-                        Modifier
-                            .graphicsLayer {
-                                val startOffset =
-                                    if (startImageVector != null)
-                                        startIconWidthState.floatValue + with(density) { 24.dp.toPx() }
-                                    else if (endImageVector == null)
-                                        with(density) { 8.dp.toPx() }
-                                    else 0f
-
-                                translationX = direction *
-                                    (startOffset + fraction * trackWidthState.floatValue - size.width / 2f)
-                                        .fastCoerceIn(
-                                            startOffset - size.width / 4f,
-                                            startOffset + trackWidthState.floatValue - size.width * 3f / 4f
-                                        )
-                                translationY =
-                                    if (startLabel != null || endLabel != null) trackPositionState.floatValue + with(
-                                        density
-                                    ) { 26.dp.toPx() } + size.height / 2f else trackPositionState.floatValue + with(
-                                        density
-                                    ) { 8.dp.toPx() }
-                            }
-                            .then(
-                                if (enabled && span > 0f) {
-                                    Modifier
-                                        .draggable(
-                                            rememberDraggableState { delta ->
-                                                val trackWidth = trackWidthState.floatValue
-                                                if (trackWidth > 0f) {
-                                                    val targetFraction =
-                                                        (lastDragValue - valueRange.start) / span + delta / trackWidth
-                                                    val targetValue =
-                                                        lerp(
-                                                            valueRange.start,
-                                                            valueRange.endInclusive,
-                                                            targetFraction
-                                                        )
-                                                            .fastCoerceIn(
-                                                                valueRange.start,
-                                                                valueRange.endInclusive
-                                                            )
-                                                    lastDragValue = targetValue
-                                                    val snappedValue =
-                                                        if (snapPoints.isNotEmpty()) snapIfClose(
-                                                            targetValue,
-                                                            snapPoints,
-                                                            snapThreshold,
-                                                        ) else targetValue
-                                                    if (snapPoints.isNotEmpty() && ticks.move(snappedValue)) {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                    }
-                                                    onValueChange(snappedValue)
-                                                }
-                                            },
-                                            Orientation.Horizontal,
-                                            reverseDirection = rtl,
-                                            startDragImmediately = true,
-                                            onDragStarted = {
-                                                lastDragValue = value
-                                                ticks.value = value
-                                            },
-                                            onDragStopped = {
-                                                // A frame can contain several deltas before the parent recomposes.
-                                                val final = snapIfClose(lastDragValue, snapPoints, snapThreshold)
-                                                val rounded = ((final * 100).roundToInt() / 100f).coerceIn(valueRange)
-                                                if (rounded != final) onValueChange(rounded)
-                                            }
-                                        )
-                                        .then(momentumAnimation.modifier)
-                                        .drawBackdrop(
-                                            rememberCombinedBackdrop(backdrop, sliderBackdrop),
-                                            { RoundedCornerShape(28.dp) },
-                                            highlight = {
-                                                val progress = momentumAnimation.progress
-                                                glassHighlight(glassEnabled, Highlight.Ambient).copy(alpha = progress)
-                                            },
-                                            shadow = {
-                                                Shadow(
-                                                    radius = 4f.dp,
-                                                    color = Color.Black.copy(0.05f)
-                                                )
-                                            },
-                                            innerShadow = {
-                                                val progress = momentumAnimation.progress
-                                                InnerShadow(
-                                                    radius = 4f.dp * progress,
-                                                    alpha = progress
-                                                )
-                                            },
-                                            layerBlock = {
-                                                scaleX = momentumAnimation.scaleX
-                                                scaleY = momentumAnimation.scaleY
-                                                val velocity = momentumAnimation.velocity / 5000f
-                                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(
-                                                    -0.15f,
-                                                    0.15f
-                                                )
-                                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(
-                                                    -0.15f,
-                                                    0.15f
-                                                )
-                                            },
-                                            onDrawSurface = {
-                                                val progress = momentumAnimation.progress
-                                                drawRect(Color.White.copy(alpha = 1f - progress))
-                                            },
-                                            effects = {
-                                                val progress = momentumAnimation.progress
-                                                blur(8f.dp.toPx() * (1f - progress))
-                                                if (glassEnabled) glassLens(
-                                                    refractionHeight = 6f.dp.toPx() * progress,
-                                                    refractionAmount = size.height / 2f * progress,
-                                                    depthEffect = true,
-                                                    chromaticAberration = true
-                                                )
-                                            }
-                                        )
-                                } else {
-                                    Modifier.background(trackColor, RoundedCornerShape(28.dp))
-                                }
-                            )
-                            .size(40f.dp, 24f.dp)
-                    )
                 }
             }
 
@@ -769,6 +553,77 @@ fun StyledSlider(
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.sliderDrag(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    trackWidth: FloatState,
+    snapPoints: List<Float>,
+    snapThreshold: Float,
+    onValueChange: (Float) -> Unit
+): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val ticks = remember(snapPoints) { SliderTicks(snapPoints, value) }
+    var lastValue by remember { mutableFloatStateOf(value) }
+    return draggable(
+        state = rememberDraggableState { delta ->
+            val width = trackWidth.floatValue
+            if (width <= 0f) return@rememberDraggableState
+            // Keep the unsnapped value across deltas, including several in one frame.
+            val span = range.endInclusive - range.start
+            lastValue = (lastValue + span * delta / width).coerceIn(range)
+            val next = snapIfClose(lastValue, snapPoints, snapThreshold).coerceIn(range)
+            if (snapPoints.isNotEmpty() && ticks.move(next)) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+            onValueChange(next)
+        },
+        orientation = Orientation.Horizontal,
+        reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
+        startDragImmediately = true,
+        onDragStarted = {
+            lastValue = value
+            ticks.value = value
+        },
+        onDragStopped = {
+            val final = snapIfClose(lastValue, snapPoints, snapThreshold).coerceIn(range)
+            val rounded = ((final * 100).roundToInt() / 100f).coerceIn(range)
+            if (rounded != final) onValueChange(rounded)
+        }
+    )
+}
+
+@Composable
+private fun Modifier.sliderThumb(backdrop: Backdrop): Modifier {
+    val glassEnabled = LocalGlassEffects.current
+    val motion = rememberMomentumAnimation(maxScale = 1.5f)
+    return then(motion.modifier).drawBackdrop(
+        backdrop, { RoundedCornerShape(28.dp) },
+        highlight = { glassHighlight(glassEnabled, Highlight.Ambient).copy(alpha = motion.progress) },
+        shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(0.05f)) },
+        innerShadow = {
+            val progress = motion.progress
+            InnerShadow(radius = 4.dp * progress, alpha = progress)
+        },
+        layerBlock = {
+            val velocity = motion.velocity / 5000f
+            scaleX = motion.scaleX / (1f - (velocity * 0.75f).fastCoerceIn(-0.15f, 0.15f))
+            scaleY = motion.scaleY * (1f - (velocity * 0.25f).fastCoerceIn(-0.15f, 0.15f))
+        },
+        onDrawSurface = { drawRect(Color.White.copy(alpha = 1f - motion.progress)) },
+        effects = {
+            val progress = motion.progress
+            blur(8.dp.toPx() * (1f - progress))
+            if (glassEnabled) glassLens(
+                refractionHeight = 6.dp.toPx() * progress,
+                refractionAmount = size.height / 2f * progress,
+                depthEffect = true,
+                chromaticAberration = true
+            )
+        }
+    )
 }
 
 private fun snapIfClose(value: Float, points: List<Float>, threshold: Float = 0.05f): Float {

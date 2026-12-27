@@ -16,7 +16,9 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import android.provider.Settings
 import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import me.kavishdevar.librepods.services.requiredBluetoothPermissions
@@ -989,6 +991,21 @@ class ControlsUiTest {
             settings.value = saved
         }
         snapshot("conversation-maximum-$system")
+        fun stage(label: Int, amount: Int) = compose.onNodeWithContentDescription(activity.getString(label, amount))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$amount%"))
+        compose.onNodeWithText("100%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("43%").performScrollTo().assertIsDisplayed()
+        stage(R.string.conversation_reduced, 20).performSemanticsAction(SemanticsActions.SetProgress) { it(92f) }
+        compose.runOnIdle { assertEquals(43f, settings.value.conversationAwarenessReducedVolume) }
+        stage(R.string.conversation_initial, 43).performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        compose.onNodeWithText("15%").performScrollTo().assertIsDisplayed()
+        stage(R.string.conversation_reduced, 15).assertExists()
+        compose.runOnIdle { assertEquals(15f, settings.value.conversationAwarenessReducedVolume) }
+        stage(R.string.conversation_initial, 15).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.onNodeWithText("15%").assertDoesNotExist()
+        compose.onNodeWithContentDescription(activity.getString(R.string.conversation_reduced, 15)).assertDoesNotExist()
+        stage(R.string.conversation_initial, 0).performSemanticsAction(SemanticsActions.SetProgress) { it(43f) }
+        stage(R.string.conversation_reduced, 0).performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
         compose.onNodeWithText(before).performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle { assertTrue(settings.value.relativeConversationAwarenessVolumeEnabled) }
         val hint = activity.getString(if (Build.VERSION.SDK_INT >= 37) R.string.conversation_volume_background

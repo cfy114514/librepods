@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
@@ -34,6 +36,7 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
+import java.text.NumberFormat
 
 @Composable
 fun AudioSettings(
@@ -152,9 +155,17 @@ internal fun ConversationControls(
                     onClick = { if (relative) update { it.copy(relativeConversationAwarenessVolumeEnabled = false) } }
                 )
             }
+            val locale = LocalConfiguration.current.locales[0]
+            val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
+            val zero = remember(percent) { percent.format(0) }
+            val full = remember(percent) { percent.format(1) }
+            val initial = remember(percent, normal) { percent.format(normal / 100.0) }
             StyledSlider(
                 independent = true,
                 label = stringResource(R.string.conversation_initial, normal),
+                startLabel = zero,
+                endLabel = full,
+                progressDescription = initial,
                 description = if (normal == 0) stringResource(R.string.conversation_restore_hint) else null,
                 value = normal.toFloat(),
                 valueRange = 0f..100f,
@@ -172,6 +183,10 @@ internal fun ConversationControls(
                 StyledSlider(
                     independent = true,
                     label = stringResource(R.string.conversation_reduced, reduced),
+                    startLabel = zero,
+                    endLabel = initial,
+                    // 20 out of 43 is 20% volume, even though the thumb is 47% along the track.
+                    progressDescription = remember(percent, reduced) { percent.format(reduced / 100.0) },
                     description = stringResource(R.string.conversation_restore_hint),
                     value = reduced.toFloat(),
                     valueRange = 0f..normal.toFloat(),

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -42,12 +43,14 @@ class StyledSliderDirectionTest {
     private val enabled = mutableStateOf(true)
     private val slider get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
 
-    private fun render(system: DesignSystem) {
+    private fun render(system: DesignSystem, labelled: Boolean = false) {
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         activity.get().setContent {
             LibrePodsTheme(design = Design(system = system)) {
                 CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
                     StyledSlider(label = "Tone", independent = true, value = value.value, onValueChange = { value.value = it },
+                        startLabel = if (labelled) "Very\nquiet\nsurroundings" else null,
+                        endLabel = if (labelled) "Loud" else null,
                         enabled = enabled.value, valueRange = 0f..100f, snapPoints = listOf(50f))
                 }
             }
@@ -75,6 +78,23 @@ class StyledSliderDirectionTest {
                 swipe(Offset(width * start, centerY), Offset(width * (1f - start), centerY), 320)
             }
             compose.runOnIdle { assertTrue("$system $layout value ${value.value}", value.value in 60f..90f) }
+        }
+    }
+
+    @Test fun wrappedEndpointLabelsKeepAppleDragsAtTheVisibleTrack() {
+        render(DesignSystem.Apple, labelled = true)
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            compose.runOnIdle {
+                value.value = 25f
+                direction.value = layout
+            }
+            // The track is near the bottom, beneath three lines of text.
+            slider.performTouchInput {
+                val y = bottom - 24.dp.toPx()
+                val start = if (layout == LayoutDirection.Ltr) 0.25f else 0.75f
+                swipe(Offset(width * start, y), Offset(width * (1f - start), y), 320)
+            }
+            compose.runOnIdle { assertTrue("$layout value ${value.value}", value.value in 60f..90f) }
         }
     }
 
