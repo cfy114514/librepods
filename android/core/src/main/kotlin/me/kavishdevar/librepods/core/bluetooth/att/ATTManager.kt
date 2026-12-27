@@ -19,10 +19,13 @@
 package me.kavishdevar.librepods.core.bluetooth.att
 
 import android.os.ParcelUuid
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.data.decodeHearingSettings
 
 /** Read on demand. A permanent ATT connection can cause some models to drop AACP. */
 class ATTManager internal constructor(private val device: AppleDevice) {
@@ -42,6 +45,18 @@ class ATTManager internal constructor(private val device: AppleDevice) {
     }
 
     internal fun disconnect() = transport.disconnect()
+
+    /** A one-shot read for a local curve. Leave the hearing editor's baseline,
+     * pending changes and cached device state untouched. */
+    suspend fun readHearingLevels(owner: Long, allowed: () -> Boolean): List<Float>? =
+        withContext(Dispatchers.IO) {
+            requests.withLock {
+                transport.readHearingLevels {
+                    device.aacp.sessionId == owner && device.connectionState.value == ConnectionState.CONNECTED &&
+                        ATTHandle.HEARING_AID.supportedBy(device.metadata.value.model) && allowed()
+                }
+            }
+        }
 
     suspend fun request(
         handle: ATTHandle,
@@ -76,4 +91,12 @@ class ATTManager internal constructor(private val device: AppleDevice) {
             }
         }
     }
+}
+
+internal suspend fun AttExchange.readHearingLevels(valid: () -> Boolean): List<Float>? {
+    val handle = ATTHandle.HEARING_AID
+    val result = exchange(handle, baseline = null, update = null, valid = valid)
+    if (result.status != AttStatus.READY || !valid()) return null
+    val profile = decodeHearingSettings(handle, result.bytes() ?: return null) ?: return null
+    return (profile.left.eq + profile.right.eq).toList()
 }

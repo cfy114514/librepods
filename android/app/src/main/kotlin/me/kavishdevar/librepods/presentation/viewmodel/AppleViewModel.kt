@@ -43,6 +43,7 @@ import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.database.app.AppStateEntity
+import me.kavishdevar.librepods.media.MediaCurve
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.RecordingRepository
@@ -172,6 +173,12 @@ class AppleViewModel(
 
     fun saveCharacteristic(handle: ATTHandle, expected: AttReading, data: ByteArray) {
         viewModelScope.launch { device.att.request(handle, expected, data) { canAccess(handle) } }
+    }
+
+    internal suspend fun importMediaCurve(session: Long): MediaCurve? {
+        val levels = device.att.readHearingLevels(session) { canAccess(ATTHandle.HEARING_AID) } ?: return null
+        if (device.aacp.sessionId != session) return null
+        return MediaCurve.flat.importThresholds(levels)
     }
 
     fun startRecording() {

@@ -146,6 +146,30 @@ class AttExchangeTest {
 
     private fun reply(value: ByteArray) = byteArrayOf(0x0b) + value
 
+    @Test fun localMediaImportGetsOnlySixteenLevelsFromOneRead() = runBlocking {
+        val raw = aidFrame()
+        val values = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+        for (band in 0..7) {
+            values.putFloat(4 + 4 * band, band.toFloat())
+            values.putFloat(52 + 4 * band, (8 + band).toFloat())
+        }
+        val channel = Fake(reply(raw))
+        assertEquals(List(16) { it.toFloat() }, AttExchange { channel }.readHearingLevels { true })
+        assertArrayEquals(byteArrayOf(0x0a, 0x2a, 0), channel.writes.single())
+        assertEquals(1, channel.closes)
+    }
+
+    @Test fun localMediaImportRejectsStaleAccessAndIncompleteProfiles() = runBlocking {
+        assertNull(AttExchange { error("No connection expected") }.readHearingLevels { false })
+        for (value in listOf(aidFrame().copyOf(103), aidFrame().thresholds(2f, Float.NaN))) {
+            val channel = Fake(reply(value))
+            assertNull(AttExchange { channel }.readHearingLevels { true })
+            assertArrayEquals(byteArrayOf(0x0a, 0x2a, 0), channel.writes.single())
+        }
+        val channel = Fake(reply(aidFrame()))
+        assertNull(AttExchange { channel }.readHearingLevels { channel.closes == 0 })
+    }
+
     @Test fun anAcknowledgedAudiogramCanAppearOneEarAtATimeWithoutASecondWrite() = runBlocking {
         val original = aidFrame()
         val edited = original.thresholds(10f, 25f)
