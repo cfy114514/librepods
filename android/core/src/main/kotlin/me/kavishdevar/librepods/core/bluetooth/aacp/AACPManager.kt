@@ -81,6 +81,7 @@ import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.mergeAacpReadings
+import me.kavishdevar.librepods.core.devices.withControl
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import java.nio.ByteBuffer
@@ -412,14 +413,8 @@ class AACPManager(
                 reports?.commands?.add(controlCommand.identifier)
                 controlCommand.value.firstOrNull()?.let { session.report(controlCommand.identifier, it) }
 
-                device.updateState {
-                    it.copy(
-                        controlStates = it.controlStates + (controlCommand.identifier to controlCommand.value),
-                        owns = if (controlCommand.identifier == ControlCommandIdentifier.OWNS_CONNECTION) {
-                            controlCommand.value[0] == 1.toByte()
-                        } else it.owns
-                    )
-                }
+                val receivedAt = android.os.SystemClock.elapsedRealtime()
+                device.updateState { it.withControl(controlCommand, sessionId, receivedAt) }
             }
 
             MessageOpcode.EAR_DETECTION -> {
@@ -921,6 +916,7 @@ class AACPManager(
                     )
                 }.toSet(),
                 audioSource = AudioSource.NONE,
+                ownership = null,
                 connectedDevices = emptyList(),
                 componentState = emptySet(),
                 conversationAwarenessState = 0,

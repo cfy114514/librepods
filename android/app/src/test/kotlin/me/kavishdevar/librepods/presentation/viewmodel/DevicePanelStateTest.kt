@@ -8,6 +8,7 @@ import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.data.recording.RecordingError
 import me.kavishdevar.librepods.core.data.recording.RecordingState
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.AudioOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,7 +41,7 @@ class DevicePanelStateTest {
             val active = idle.copy(recordingState = RecordingState(isRecording = true))
             for (packet in 1..10_000) {
                 emit(active.copy(
-                    owns = packet < 5_000,
+                    ownership = AudioOwnership(1L, local = packet < 5_000),
                     microphoneState = MicrophoneState(true, packet.toLong(), durationMs = packet * 50L)
                 ))
             }

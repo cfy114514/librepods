@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 data class AppleState(
     val isLocallyConnected: Boolean = false,
 
-    val owns: Boolean = true,
+    val ownership: AudioOwnership? = null,
 
     val state: AccessoryState = AccessoryState.Unknown, // from BLE
     val lidReport: LidReport? = null,
@@ -59,6 +59,7 @@ data class AppleState(
     val heartRateInterval: Duration = 1.seconds,
 
 ): DeviceState {
+    val owns get() = ownership?.local != false
     val loudSoundReductionEnabled: Boolean
         get() = characteristics[ATTHandle.LOUD_SOUND_REDUCTION]?.bytes()?.firstOrNull()?.toInt() == 1
     val caseLidOpen get() = lidReport?.open == true

@@ -355,6 +355,91 @@ class MediaControllerTest {
         controller.inserted(owner)
     }
 
+    @Test fun verifiedHandoffPausesMediaAndDoesNotImmediatelyTakeItBack() {
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        controller.start()
+        media(true)
+        settle()
+        assertTrue(controller.handoff(owner, SystemClock.elapsedRealtime()) { true })
+        val events = shadow.dispatchedMediaKeyEvents
+        assertEquals(listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP), events.map { it.action })
+        assertTrue(events.all { it.keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE })
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        media(false)
+        media(true)
+        repeat(6) { settle() }
+        assertEquals(0, starts)
+        assertFalse(controller.canTakeOver())
+        media(false)
+        repeat(3) { settle() }
+        media(true)
+        settle()
+        assertEquals(1, starts)
+    }
+
+    @Test fun noHandoffKeyForCallsStaleReportsUnrelatedRoutesOrOldSessions() {
+        controller.start()
+        media(true)
+        settle()
+        fun send(age: Long = 0, valid: Boolean = true) =
+            controller.handoff(owner, SystemClock.elapsedRealtime() - age) { valid }
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "01:02:03:04:05:99")
+        assertFalse(send())
+        route(AudioDeviceInfo.TYPE_BLE_HEADSET, owner.address.value)
+        assertFalse(send(1_001))
+        assertFalse(send(-1))
+        assertFalse(send(valid = false))
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        assertFalse(send())
+        audio.mode = AudioManager.MODE_NORMAL
+        controller.phoneCallChanged(true)
+        assertFalse(send())
+        controller.phoneCallChanged(false)
+        assertFalse(send())
+        settle()
+        media(false)
+        assertFalse(send())
+        media(true)
+        controller.close()
+        assertFalse(send())
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+    }
+
+    @Test fun stalePlaybackCallbackCannotPauseSpeechOrAnotherSound() {
+        route(AudioDeviceInfo.TYPE_BLE_HEADSET, owner.address.value)
+        controller.start()
+        media(true)
+        settle()
+        val speech = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        shadow.setActivePlaybackConfigurationsFor(listOf(speech), false)
+        assertFalse(controller.handoff(owner, SystemClock.elapsedRealtime()) { true })
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+        shadow.setActivePlaybackConfigurationsFor(listOf(music), false)
+        assertTrue(controller.handoff(owner, SystemClock.elapsedRealtime()) { true })
+    }
+
+    @Test fun losingOwnershipWhileWaitingForTheRouteCancelsAutomaticResume() {
+        reinsertBeforeAudioReroutes()
+        assertFalse(controller.handoff(owner, SystemClock.elapsedRealtime()) { true })
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        settle()
+        controller.routeReady(owner)
+        assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
+    }
+
+    @Test fun handoffOfAnotherPairCannotCancelTheOriginalResume() {
+        reinsertBeforeAudioReroutes()
+        val other = owner.copy(address = MacAddress("01:02:03:04:05:99"))
+        assertFalse(controller.handoff(other, SystemClock.elapsedRealtime()) { true })
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
     @Test fun delayedAudioRouteResumesOnceEvenWithoutAProfileChange() {
         reinsertBeforeAudioReroutes()
         repeat(3) { settle() }

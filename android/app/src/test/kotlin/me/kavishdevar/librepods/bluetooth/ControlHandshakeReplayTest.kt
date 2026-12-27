@@ -31,6 +31,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             lateinit var clock: TestCoroutineScheduler
             val requests = mutableListOf<Pair<Long, Int>>()
             var partial = false
+            lateinit var incoming: LinkedBlockingQueue<ByteArray>
         }
 
         private var passes = 0
@@ -62,13 +63,42 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
                 }
             }
         }
-        @Implementation fun connect() { open = true }
+        @Implementation fun connect() {
+            incoming = frames
+            open = true
+        }
         @Implementation fun isConnected(): Boolean = open
         @Implementation fun getInputStream(): InputStream = source
         @Implementation fun getOutputStream(): OutputStream = sink
         @Implementation fun close() {
             open = false
             frames.offer(byteArrayOf())
+        }
+    }
+
+    @Test fun ownershipLossSurvivesBurstsButCannotCrossAPhysicalReconnect() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Replay", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        fun report(value: Byte) {
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 6, value, 0, 0, 0))
+        }
+        repeat(3) {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            try {
+                assertNull(peer.state.value.ownership)
+                report(0)
+                val first = withTimeout(5_000) { peer.state.first { !it.owns } }
+                assertEquals(peer.aacp.sessionId, first.ownership?.session)
+                assertNull(first.ownership?.lostAt)
+                report(1)
+                repeat(20) { report(0) }
+                val lost = withTimeout(5_000) { peer.state.first { it.ownership?.lostAt != null } }
+                assertFalse(lost.owns)
+            } finally {
+                assertTrue(peer.linkLost(peer.aacp.linkId))
+            }
+            assertNull(peer.state.value.ownership)
         }
     }
 

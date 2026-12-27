@@ -82,6 +82,7 @@ import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.AudioOwnership
 import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -1414,6 +1415,7 @@ class LibrePodsService: Service() {
     private fun CoroutineScope.observeAudio(device: AppleDevice) {
         launch(Dispatchers.Main.immediate) {
             var owner: AudioOwner? = null
+            var lastHandoff: AudioOwnership? = null
             var presence = EarPresence.NONE
             var speech = 0
             var detecting = false
@@ -1434,6 +1436,7 @@ class LibrePodsService: Service() {
                 if (current != owner) {
                     if (owner != null) media.release(device.macAddress)
                     owner = current
+                    lastHandoff = null
                     speech = 0
                     presence = EarPresence.NONE
                     detecting = false
@@ -1441,18 +1444,33 @@ class LibrePodsService: Service() {
                 if (update == null) return@collect
 
                 val (_, link, report, settings, phase) = update
+                val ownership = report.ownership
+                if (ownership != device.state.value.ownership ||
+                    ownership != null && ownership.session != update.owner.session) return@collect
+                val loss = ownership?.lostAt
+                if (loss != null && lastHandoff !== ownership) {
+                    lastHandoff = ownership
+                    media.handoff(update.owner, loss) {
+                        val live = device.state.value
+                        devices.value[device.macAddress] === device && device.audioOwner() == update.owner &&
+                            live.ownership === ownership && !live.hasActiveCall()
+                    }
+                }
+                // Keep monitoring profile policy and wear state. While another host
+                // owns playback, speech and ear changes must not create new resumes.
+                val local = loss == null
                 val ears = settings.earDetectionEnabled && report.earDetection
                 val next = report.presence
                 if (!ears && detecting) media.stopEarDetection(update.owner)
                 // If putting a bud back also enables speech pause, claim the pause before
                 // insertion can resume. On removal, process the ear pause before restoring.
                 val pauseFirst = phase != speech && phase in 1..3 && settings.conversationAwarenessPauseMusicEnabled
-                if (pauseFirst) media.conversation(update.owner, phase, settings)
+                if (local && pauseFirst) media.conversation(update.owner, phase, settings)
                 val resumed = audioLinks.resumeIfNeeded(
                     device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE
                 )
                 if (ears && next != presence) {
-                    processComponentStateChange(device, update.owner, link, presence, next, settings.disconnectWhenNotWearing)
+                    processComponentStateChange(device, update.owner, link, presence, next, settings.disconnectWhenNotWearing, local)
                 } else if (resumed) {
                     // A setting can end the exemption without a new in-ear report.
                     device.enableAudio()
@@ -1461,7 +1479,7 @@ class LibrePodsService: Service() {
                 detecting = ears
                 presence = next
 
-                if (phase != speech && !pauseFirst) media.conversation(update.owner, phase, settings)
+                if (local && phase != speech && !pauseFirst) media.conversation(update.owner, phase, settings)
                 speech = phase
             }
         }
@@ -1473,26 +1491,27 @@ class LibrePodsService: Service() {
         link: Long,
         old: EarPresence,
         new: EarPresence,
-        disconnectWhenNotWearing: Boolean
+        disconnectWhenNotWearing: Boolean,
+        localPlayback: Boolean
     ) {
         when {
             old == EarPresence.NONE -> {
                 showIsland(device = device, type = IslandType.CONNECTED)
                 device.enableAudio()
                 device.connectA2dp()
-                media.inserted(owner)
+                if (localPlayback) media.inserted(owner)
             }
             new == EarPresence.NONE -> {
                 if (appDataRepository.settings.value.islandSettings.keepCompactVisible) closeIsland(device)
-                media.removed(owner)
+                if (localPlayback) media.removed(owner)
                 if (disconnectWhenNotWearing) {
                     audioLinks.park(device.macAddress, link)
                     device.disableAudio()
                     device.disconnectAudio()
                 }
             }
-            new == EarPresence.FULL -> media.inserted(owner)
-            old == EarPresence.FULL -> media.removed(owner)
+            localPlayback && new == EarPresence.FULL -> media.inserted(owner)
+            localPlayback && old == EarPresence.FULL -> media.removed(owner)
         }
     }
 

@@ -177,11 +177,23 @@ internal class MediaController(
         true
     }
 
-    private fun key(code: Int) = safely(false) {
+    private fun key(code: Int, ignoreFor: Long = 800L) = safely(false) {
         handler.removeCallbacks(onStart)
-        ignoreUntil = SystemClock.elapsedRealtime() + 800
+        ignoreUntil = maxOf(ignoreUntil, SystemClock.elapsedRealtime() + ignoreFor)
         dispatchMediaPress(code, audio::dispatchMediaKeyEvent)
         true
+    }
+
+    /** Revoke a pending resume even if Android has already changed outputs. Only pause
+     * live media still routed to this pair, and never acquire a matching play request. */
+    fun handoff(owner: AudioOwner, receivedAt: Long, current: () -> Boolean): Boolean {
+        if (closed || !isCurrent(owner)) return false
+        playback.release(owner.address)
+        if (!active || !playing() || !normalMode() ||
+            !safely(false) { hasMedia(audio.activePlaybackConfigurations) } ||
+            !routedTo(owner) || calls.blocks(receivedAt) || !current() ||
+            SystemClock.elapsedRealtime() - receivedAt !in 0L..1_000L) return false
+        return key(KeyEvent.KEYCODE_MEDIA_PAUSE, ignoreFor = 3_000L)
     }
 
     fun canStartHeadMedia(owner: AudioOwner) =

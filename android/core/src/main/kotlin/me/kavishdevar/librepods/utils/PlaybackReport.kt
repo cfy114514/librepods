@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.AudioOwnership
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.DeviceComponentState
@@ -15,7 +16,8 @@ enum class EarPresence { NONE, PARTIAL, FULL }
 data class PlaybackReport(
     private val components: Set<DeviceComponentState>,
     val earDetection: Boolean,
-    private val speech: Int
+    private val speech: Int,
+    val ownership: AudioOwnership? = null
 ) {
     val presence: EarPresence
         get() = when (components.count { it.status == ComponentStatus.IN_EAR }) {
@@ -42,6 +44,7 @@ fun Flow<AppleState>.playbackReports(): Flow<PlaybackReport> = map { state ->
     PlaybackReport(
         state.componentState,
         state.enabled(ControlCommandIdentifier.EAR_DETECTION_CONFIG),
-        if (state.enabled(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG)) state.conversationAwarenessState else 0
+        if (state.enabled(ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG)) state.conversationAwarenessState else 0,
+        state.ownership
     )
 }.distinctUntilChanged()
