@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">İki mod arasında geçiş yapmak için LibrePods simgesini basılı tutun. Seçim yalnızca bu kulaklık için geçerlidir.</string>
     <string name="listening_shortcut_pin">Ana ekrana ekle</string>
     <string name="listening_shortcut_pin_unavailable">Kısayol eklenemedi. LibrePods simgesini basılı tutun.</string>
+    <string name="listening_mode_waiting">Kulaklıktan “%1$s” için onay bekleniyor…</string>
+    <string name="listening_mode_unconfirmed">Kulaklık “%1$s” modunu onaylamadı. Son bildirdiği mod seçili görünüyor.</string>
 </resources>

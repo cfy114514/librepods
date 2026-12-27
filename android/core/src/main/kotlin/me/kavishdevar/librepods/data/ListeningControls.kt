@@ -9,11 +9,15 @@ import me.kavishdevar.librepods.core.devices.BaseCapability
 import me.kavishdevar.librepods.core.devices.ComponentStatus
 
 /** Display order differs from the wire values. Off requires the device's explicit permission. */
-fun availableListeningModes(capabilities: Set<BaseCapability>, allowOff: Boolean) = buildList {
-    if (BaseCapability.LISTENING_MODE !in capabilities) return@buildList
+fun availableListeningModes(capabilities: Set<BaseCapability>, allowOff: Boolean): List<Int> {
+    if (BaseCapability.LISTENING_MODE !in capabilities) return emptyList()
+    return listeningModeOptions(allowOff, BaseCapability.ADAPTIVE_AUDIO in capabilities)
+}
+
+fun listeningModeOptions(allowOff: Boolean, supportsAdaptive: Boolean) = buildList {
     if (allowOff) add(1)
     add(3)
-    if (BaseCapability.ADAPTIVE_AUDIO in capabilities) add(4)
+    if (supportsAdaptive) add(4)
     add(2)
 }
 

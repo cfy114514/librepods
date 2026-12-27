@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">Нажмите и удерживайте значок LibrePods, затем выберите «Сменить режим». Для каждой пары наушников сохраняются свои режимы.</string>
     <string name="listening_shortcut_pin">Добавить на главный экран</string>
     <string name="listening_shortcut_pin_unavailable">Не удалось добавить ярлык в этой оболочке. Попробуйте нажать и удерживать значок LibrePods.</string>
+    <string name="listening_mode_waiting">Ждём подтверждения режима «%1$s» от наушников…</string>
+    <string name="listening_mode_unconfirmed">Наушники не подтвердили режим «%1$s». Показан последний режим по данным наушников.</string>
 </resources>

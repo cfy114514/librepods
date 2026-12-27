@@ -20,14 +20,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.data.app.AccessibilitySettings
+import me.kavishdevar.librepods.data.app.Design
+import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.data.app.IslandSettings
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
@@ -52,11 +57,17 @@ class IslandInteractionTest : ComposeScreenTest() {
     private var opaque by mutableStateOf(false)
     private var opened = 0
     private val changes = mutableListOf<IslandState>()
+    private val modeChanges = mutableListOf<Int>()
     private val title get() = compose.onNodeWithText("Studio")
 
-    private fun show(state: IslandState = IslandState.EXPANDED, name: String = "Studio", scale: Float = 1f) {
+    private fun show(
+        state: IslandState = IslandState.EXPANDED,
+        name: String = "Studio",
+        scale: Float = 1f,
+        design: Design = Design()
+    ) {
         renderRaw(scale) {
-            LibrePodsTheme(accessibilitySettings = AccessibilitySettings(reduceTransparency = opaque)) {
+            LibrePodsTheme(design = design, accessibilitySettings = AccessibilitySettings(reduceTransparency = opaque)) {
                 Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                     IslandContent(
                         name = name, model = AirPodsModel.AIRPODS_PRO_3, type = IslandType.CONNECTED,
@@ -64,11 +75,29 @@ class IslandInteractionTest : ComposeScreenTest() {
                         islandSettings = settings, islandState = state,
                         openApp = { opened++ }, changeState = { next -> changes.add(next) },
                         showOffListeningMode = false, noiseControlModeValue = 2,
-                        onNoiseControlModeChanged = {}, onAdaptiveStrengthChanged = {}
+                        onNoiseControlModeChanged = { modeChanges.add(it) },
+                        onAdaptiveStrengthChanged = { error("Unexpected adaptive edit") }
                     )
                 }
             }
         }
+    }
+
+    @Test fun expandedControlsLeaveVerticalSwipesToTheIsland() {
+        settings = settings.copy(showListeningModeControl = true)
+        show(design = Design(system = DesignSystem.Apple))
+        val from = compose.onNodeWithContentDescription(host.get().getString(R.string.noise_cancellation))
+        val to = compose.onNodeWithContentDescription(host.get().getString(R.string.transparency))
+        val delta = to.fetchSemanticsNode().boundsInRoot.center - from.fetchSemanticsNode().boundsInRoot.center
+        from.performTouchInput { swipe(center, center + delta, 360) }
+        compose.waitForIdle()
+        assertEquals(listOf(3), modeChanges)
+        assertTrue(changes.isEmpty())
+        from.performTouchInput { swipe(center, center - Offset(0f, 200f), 300) }
+        compose.waitForIdle()
+        assertEquals(listOf(IslandState.COMPACT), changes)
+        assertEquals(listOf(3), modeChanges)
+        assertEquals(0, opened)
     }
 
     @Test @Config(qualifiers = "w390dp-h800dp-xxxhdpi")

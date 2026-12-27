@@ -9,4 +9,6 @@
     <string name="listening_shortcut_description">Long press the LibrePods icon and choose “Switch mode”. Each pair of headphones remembers its own modes.</string>
     <string name="listening_shortcut_pin">Add to home screen</string>
     <string name="listening_shortcut_pin_unavailable">This launcher could not add the shortcut. Try holding the LibrePods icon.</string>
+    <string name="listening_mode_waiting">Waiting for the headphones to confirm %1$s…</string>
+    <string name="listening_mode_unconfirmed">The headphones haven’t confirmed %1$s. The selected mode follows their last report.</string>
 </resources>

@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">LibrePods アイコンを長押しして2つのモードを切り替えます。この選択はこのイヤホンにのみ適用されます。</string>
     <string name="listening_shortcut_pin">ホーム画面に追加</string>
     <string name="listening_shortcut_pin_unavailable">追加できませんでした。LibrePods アイコンを長押ししてください。</string>
+    <string name="listening_mode_waiting">ヘッドフォンが「%1$s」を確認するのを待っています…</string>
+    <string name="listening_mode_unconfirmed">ヘッドフォンから「%1$s」の確認が届いていません。最後に報告されたモードを表示しています。</string>
 </resources>

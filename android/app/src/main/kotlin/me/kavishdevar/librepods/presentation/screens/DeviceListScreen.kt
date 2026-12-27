@@ -48,6 +48,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.apple.BatterySummary
+import me.kavishdevar.librepods.presentation.components.apple.ListeningModeFeedback
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -266,7 +267,9 @@ private fun DeviceRow(
         }
 
         if (state == ConnectionState.CONNECTED) {
-            DeviceQuickControls(device, spec, row, owner, isPremium, navigateToHeartRateScreen)
+            key(owner) {
+                DeviceQuickControls(device, spec, row, owner, isPremium, navigateToHeartRateScreen)
+            }
         }
     }
 }
@@ -311,22 +314,25 @@ private fun DeviceQuickControls(
         if (listening) {
             styledListItem(
                 content = {
-                    NoiseControlSettings(
-                        modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
-                        supportsAdaptive = BaseCapability.ADAPTIVE_AUDIO in spec.baseCapabilities,
-                        showOffListeningMode = row.allowOff,
-                        noiseControlModeValue = row.mode,
-                        onNoiseControlModeChanged = { mode ->
-                            controls.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(mode.toByte()), owner)
-                        },
-                        adaptiveStrength = row.adaptiveStrength,
-                        onAdaptiveStrengthChanged = { strength ->
-                            controls.queueControl(
-                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, byteArrayOf(strength.toByte()), owner
-                            ) { BillingManager.provider.isPremium.value }
-                        },
-                        showLabels = false
-                    )
+                    Column {
+                        NoiseControlSettings(
+                            modifier = Modifier.padding(vertical = 8.dp).height(64.dp),
+                            supportsAdaptive = BaseCapability.ADAPTIVE_AUDIO in spec.baseCapabilities,
+                            showOffListeningMode = row.allowOff,
+                            noiseControlModeValue = row.mode,
+                            onNoiseControlModeChanged = { mode ->
+                                controls.queueControl(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(mode.toByte()), owner)
+                            },
+                            adaptiveStrength = row.adaptiveStrength,
+                            onAdaptiveStrengthChanged = if (!isPremium) null else { strength ->
+                                controls.queueControl(
+                                    ControlCommandIdentifier.AUTO_ANC_STRENGTH, byteArrayOf(strength.toByte()), owner
+                                ) { BillingManager.provider.isPremium.value }
+                            },
+                            showLabels = false
+                        )
+                        ListeningModeFeedback(controls, owner)
+                    }
                 }
             )
         }

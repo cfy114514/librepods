@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">Halte das LibrePods-Symbol gedrückt, um zwischen zwei Modi zu wechseln. Die Auswahl gilt nur für diese Kopfhörer.</string>
     <string name="listening_shortcut_pin">Zum Startbildschirm hinzufügen</string>
     <string name="listening_shortcut_pin_unavailable">Die Verknüpfung konnte nicht hinzugefügt werden. Halte das LibrePods-Symbol gedrückt.</string>
+    <string name="listening_mode_waiting">Bestätigung für „%1$s“ wird abgewartet…</string>
+    <string name="listening_mode_unconfirmed">Die Kopfhörer haben „%1$s“ nicht bestätigt. Ausgewählt bleibt der zuletzt gemeldete Modus.</string>
 </resources>

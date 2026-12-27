@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">LibrePods 아이콘을 길게 눌러 두 모드 사이를 전환합니다. 선택한 설정은 이 이어폰에만 적용됩니다.</string>
     <string name="listening_shortcut_pin">홈 화면에 추가</string>
     <string name="listening_shortcut_pin_unavailable">바로가기를 추가할 수 없습니다. LibrePods 아이콘을 길게 누르세요.</string>
+    <string name="listening_mode_waiting">헤드폰에서 ‘%1$s’ 모드를 확인하는 중…</string>
+    <string name="listening_mode_unconfirmed">헤드폰에서 ‘%1$s’ 모드를 확인하지 않았습니다. 마지막으로 보고된 모드가 표시됩니다.</string>
 </resources>

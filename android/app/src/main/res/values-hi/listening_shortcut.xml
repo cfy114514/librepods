@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">LibrePods के आइकॉन को दबाकर रखें और “मोड बदलें” चुनें। हर जोड़ी के मोड अलग से याद रखे जाते हैं।</string>
     <string name="listening_shortcut_pin">होम स्क्रीन पर जोड़ें</string>
     <string name="listening_shortcut_pin_unavailable">लॉन्चर शॉर्टकट नहीं जोड़ सका। LibrePods का आइकॉन दबाकर रखें।</string>
+    <string name="listening_mode_waiting">हेडफ़ोन से “%1$s” की पुष्टि का इंतज़ार है…</string>
+    <string name="listening_mode_unconfirmed">हेडफ़ोन ने “%1$s” की पुष्टि नहीं की है। पिछली बार बताया गया मोड ही चुना हुआ दिख रहा है।</string>
 </resources>

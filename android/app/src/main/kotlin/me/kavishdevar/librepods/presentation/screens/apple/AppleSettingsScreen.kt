@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,6 +85,7 @@ import me.kavishdevar.librepods.presentation.components.apple.CallControlSetting
 import me.kavishdevar.librepods.presentation.components.apple.ConnectionSettings
 import me.kavishdevar.librepods.presentation.components.apple.ConversationControls
 import me.kavishdevar.librepods.presentation.components.apple.HearingHealthSettings
+import me.kavishdevar.librepods.presentation.components.apple.ListeningModeFeedback
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.apple.PressAndHoldSettings
 import me.kavishdevar.librepods.presentation.components.apple.RepeatedPressSettings
@@ -95,7 +97,6 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffol
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
 import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
-import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.screens.live.LiveAudioLinks
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
@@ -257,7 +258,6 @@ fun AppleSettingsScreen(
             applyScene, { showScenes.value = false }
         )
     }
-    val design = LocalDesign.current
     val debugMode = LocalDebugMode.current
 
     StyledScaffold(
@@ -360,29 +360,28 @@ fun AppleSettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
                 item(key = "listening_mode") {
-                    NoiseControlSettings(
-                        supportsAdaptive = BaseCapability.ADAPTIVE_AUDIO in baseCapabilities,
-                        modifier = Modifier.height(100.dp),
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
-                        noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 0,
-                        onNoiseControlModeChanged = {
-                            setControlCommandInt(
-                                ControlCommandIdentifier.LISTENING_MODE, it
-                            )
-                        },
-                        adaptiveStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
-                        onAdaptiveStrengthChanged = {
-                            setControlCommandInt(
-                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, it
-                            )
+                    key(controls, controlSession) {
+                        NoiseControlSettings(
+                            supportsAdaptive = BaseCapability.ADAPTIVE_AUDIO in baseCapabilities,
+                            modifier = Modifier.heightIn(min = 100.dp),
+                            showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
+                            noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 0,
+                            onNoiseControlModeChanged = {
+                                setControlCommandInt(
+                                    ControlCommandIdentifier.LISTENING_MODE, it
+                                )
+                            },
+                        )
+                        if (controls != null && controlSession != null) {
+                            ListeningModeFeedback(controls, controlSession, Modifier.padding(horizontal = 16.dp))
                         }
-                    )
+                    }
                 }
 
                 if (baseCapabilities.contains(BaseCapability.ADAPTIVE_AUDIO)) {
                     item(key = "adaptive_strength") {
                         val active = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]
-                            ?.firstOrNull()?.toInt() == 4 && design.system == DesignSystem.Material
+                            ?.firstOrNull()?.toInt() == 4
                         AnimatedVisibility(
                             visible = active,
                             enter = remember {
@@ -402,6 +401,7 @@ fun AppleSettingsScreen(
                             }
 
                             StyledSlider(
+                                label = stringResource(R.string.customize_adaptive_audio),
                                 value = 100f - strength.value,
                                 onValueChange = { if (owner != null) strength.change(100f - it) },
                                 valueRange = 0f..100f,

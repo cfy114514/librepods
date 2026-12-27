@@ -10,10 +10,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.TestAppleSettings
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
@@ -37,10 +42,10 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
     private val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
     private val slider get() = compose.onNode(progress)
 
-    private fun show() {
+    private fun show(system: DesignSystem = DesignSystem.Material) {
         val peer = device("AirPods Pro 3")
         val metadata = peer.metadata.value
-        render {
+        render(system) {
             if (visible) {
                 val controls = buildMap {
                     put(ControlCommandIdentifier.LISTENING_MODE, byteArrayOf(4))
@@ -65,6 +70,38 @@ class AdaptiveStrengthUiTest : AccessoryScreenTest() {
     }
 
     private fun value() = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+
+    @Test fun appleModeSwipeBelongsToThePairThatReceivedTheDownEvent() {
+        show(DesignSystem.Apple)
+        val active = compose.onNodeWithContentDescription(host.get().getString(R.string.adaptive))
+        val target = compose.onNodeWithContentDescription(host.get().getString(R.string.transparency))
+        val delta = target.fetchSemanticsNode().boundsInRoot.center - active.fetchSemanticsNode().boundsInRoot.center
+        active.performTouchInput { down(center); moveTo(center + delta, 180) }
+        advanceUiBy(100)
+        compose.runOnIdle { session = 102L }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun appleUsesTheSameAccessibleLevelAndCancelsOnReconnect() {
+        show(DesignSystem.Apple)
+        assertEquals(40f, value(), 0f)
+        snapshot("adaptive-slider-apple")
+        compose.mainClock.autoAdvance = false
+        change(33f)
+        compose.runOnIdle { session = 102L }
+        advanceUiBy(160)
+        assertTrue(writes.isEmpty())
+        assertEquals(40f, value(), 0f)
+        change(97f)
+        advanceUiBy(180)
+        assertEquals(listOf(3), writes)
+        compose.runOnIdle { premium = false }
+        compose.mainClock.autoAdvance = true
+        slider.assertIsNotEnabled()
+    }
 
     @Test fun exitDuringDebounceWritesOnlyTheLastUserChoice() {
         show()

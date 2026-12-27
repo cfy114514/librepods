@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">长按 LibrePods 图标，选择「切换模式」。每副耳机可单独设置。</string>
     <string name="listening_shortcut_pin">添加到桌面</string>
     <string name="listening_shortcut_pin_unavailable">当前桌面无法添加快捷方式，可尝试长按 LibrePods 图标。</string>
+    <string name="listening_mode_waiting">正在等待耳机确认“%1$s”…</string>
+    <string name="listening_mode_unconfirmed">耳机尚未确认“%1$s”。选中项以耳机上报为准。</string>
 </resources>

@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">Mantenha o ícone do LibrePods pressionado para alternar entre dois modos. A escolha só vale para estes fones.</string>
     <string name="listening_shortcut_pin">Adicionar à tela inicial</string>
     <string name="listening_shortcut_pin_unavailable">Não foi possível adicionar o atalho. Mantenha o ícone do LibrePods pressionado.</string>
+    <string name="listening_mode_waiting">Aguardando a confirmação de “%1$s” pelos fones…</string>
+    <string name="listening_mode_unconfirmed">Os fones não confirmaram “%1$s”. O último modo informado continua selecionado.</string>
 </resources>

@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">Mantén pulsado el icono de LibrePods para alternar entre dos modos. La selección solo se aplica a estos auriculares.</string>
     <string name="listening_shortcut_pin">Añadir a la pantalla de inicio</string>
     <string name="listening_shortcut_pin_unavailable">No se pudo añadir el acceso directo. Mantén pulsado el icono de LibrePods.</string>
+    <string name="listening_mode_waiting">Esperando a que los auriculares confirmen «%1$s»…</string>
+    <string name="listening_mode_unconfirmed">Los auriculares no han confirmado «%1$s». Se muestra el último modo que indicaron.</string>
 </resources>

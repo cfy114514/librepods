@@ -8,4 +8,6 @@
     <string name="listening_shortcut_description">Tieni premuta l’icona di LibrePods e scegli «Cambia modalità». Ogni paio di cuffie memorizza le proprie modalità.</string>
     <string name="listening_shortcut_pin">Aggiungi alla schermata Home</string>
     <string name="listening_shortcut_pin_unavailable">Il launcher non è riuscito ad aggiungere la scorciatoia. Prova a tenere premuta l’icona di LibrePods.</string>
+    <string name="listening_mode_waiting">In attesa della conferma di «%1$s» dalle cuffie…</string>
+    <string name="listening_mode_unconfirmed">Le cuffie non hanno confermato «%1$s». Resta selezionata l’ultima modalità segnalata.</string>
 </resources>
