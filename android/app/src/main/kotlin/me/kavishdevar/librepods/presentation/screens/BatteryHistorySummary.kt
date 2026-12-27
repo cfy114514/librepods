@@ -1,11 +1,20 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,19 +24,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.DisplayBattery
+import me.kavishdevar.librepods.presentation.icons.LocalIcons
 
 @Composable
-internal fun BatteryHistorySummary(device: AppleDevice) {
+internal fun reportedBatteries(device: AppleDevice): List<DisplayBattery> {
     val settings by device.settings.collectAsStateWithLifecycle()
-    if (!settings.showBatteryHistory) return
+    if (!settings.showBatteryHistory) return emptyList()
     val days = settings.batteryHistoryDays
     val app = LocalContext.current.applicationContext as? LibrePodsApplication
     val clock = app?.clockChanges?.collectAsStateWithLifecycle()?.value
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    key(device, days, lifecycle, clock) {
+    return key(device, days, lifecycle, clock) {
         val history by produceState<List<DisplayBattery>>(emptyList()) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 try {
@@ -41,19 +53,68 @@ internal fun BatteryHistorySummary(device: AppleDevice) {
                 }
             }
         }
-        if (history.any { it.level != null }) {
-            Text(stringResource(R.string.battery_history), style = MaterialTheme.typography.labelMedium)
-            for (part in history) {
-                val level = part.level ?: continue
-                val seen = part.observedAt ?: continue
-                val name = when (part.component) {
-                    BatteryComponent.LEFT -> R.string.left
-                    BatteryComponent.RIGHT -> R.string.right
-                    BatteryComponent.HEADSET -> R.string.headphones
-                    else -> R.string.case_alt
-                }
-                val reported = stringResource(R.string.battery_history_reading, level, reportTime(seen))
-                Text(stringResource(name) + " " + reported, style = MaterialTheme.typography.bodySmall)
+        history
+    }
+}
+
+@Composable
+internal fun BatteryHistorySummary(device: AppleDevice) {
+    val history = reportedBatteries(device)
+    if (history.none { it.level != null }) return
+    Text(stringResource(R.string.battery_history), style = MaterialTheme.typography.labelMedium)
+    HistoryRows(history)
+}
+
+@Composable
+internal fun NearbyBatteryCard(history: List<DisplayBattery>, spec: AirPodsSpec) {
+    if (history.none { it.level != null }) return
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(stringResource(R.string.battery_history), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium)
+            HistoryRows(history, spec)
+        }
+    }
+}
+
+@Composable
+private fun HistoryRows(history: List<DisplayBattery>, spec: AirPodsSpec? = null) {
+    for (part in history) {
+        val level = part.level ?: continue
+        val seen = part.observedAt ?: continue
+        val name = stringResource(when (part.component) {
+            BatteryComponent.LEFT -> R.string.left
+            BatteryComponent.RIGHT -> R.string.right
+            BatteryComponent.HEADSET -> R.string.headphones
+            else -> R.string.case_alt
+        })
+        val reported = stringResource(R.string.battery_history_reading, level, reportTime(seen))
+        if (spec == null) {
+            Text("$name $reported", style = MaterialTheme.typography.bodySmall)
+            continue
+        }
+        Row(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val icons = LocalIcons.current
+            val icon = when (part.component) {
+                BatteryComponent.LEFT -> icons.LeftCircleFill
+                BatteryComponent.RIGHT -> icons.RightCircleFill
+                BatteryComponent.HEADSET -> icons.fromName(spec.genericIconName) ?: icons.Headphones
+                else -> spec.components.firstOrNull { it.type == DeviceComponent.CASE }
+                    ?.let { icons.fromName(it.iconName) } ?: icons.AirPodsPro3Case
+            }
+            Icon(icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Text(name, style = MaterialTheme.typography.labelLarge)
+                Text(reported, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

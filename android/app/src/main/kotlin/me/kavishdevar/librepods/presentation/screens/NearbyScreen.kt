@@ -69,6 +69,7 @@ import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.DeviceComponent
+import me.kavishdevar.librepods.data.DisplayBattery
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 
@@ -86,6 +87,7 @@ internal fun NearbyRoute(device: AppleDevice, navigateBack: (() -> Unit)?) {
             enabled = service?.bluetoothEnabled?.collectAsStateWithLifecycle()?.value ?: true,
             status = service?.scanState?.collectAsStateWithLifecycle()?.value,
             navigateBack = navigateBack,
+            history = key(metadata.model) { reportedBatteries(device) },
             openBluetooth = {
                 runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                     .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
@@ -102,6 +104,7 @@ internal fun NearbyScreen(
     enabled: Boolean,
     status: ScanStatus?,
     navigateBack: (() -> Unit)?,
+    history: List<DisplayBattery> = emptyList(),
     openBluetooth: () -> Unit
 ) {
     val message = when {
@@ -139,6 +142,7 @@ internal fun NearbyScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+                NearbyBatteryCard(history, spec)
             }
         }
     }
