@@ -11,7 +11,9 @@
 #include <QFont>
 #include <QColor>
 #include <QActionGroup>
+#include <QRegularExpression>
 #include <cmath>
+#include <utility>
 
 using namespace AirpodsTrayApp::Enums;
 
@@ -40,8 +42,12 @@ QColor batteryTextColor(const QPalette &palette, bool charging)
 }
 }
 
-TrayIconManager::TrayIconManager(QObject *parent) : QObject(parent)
+TrayIconManager::TrayIconManager(QObject *parent, Clock now) : QObject(parent), m_now(std::move(now))
 {
+    m_expiry.setSingleShot(true);
+    m_expiry.setTimerType(Qt::PreciseTimer);
+    connect(&m_expiry, &QTimer::timeout, this, &TrayIconManager::updateTooltip);
+
     // Initialize tray icon
     trayIcon = new QSystemTrayIcon(QIcon(":/icons/assets/airpods.png"), this);
     trayMenu = new QMenu();
@@ -164,32 +170,154 @@ void TrayIconManager::setupMenuActions()
     connect(quitAction, &QAction::triggered, qApp, &QApplication::quit);
 }
 
-void TrayIconManager::updateBatteryStatus(const QString &status, int level, bool charging)
+QString TrayIconManager::displayName(QString name)
 {
+    // BlueZ may fall back to the Bluetooth address for an unnamed accessory.
+    // Keep the panel tooltip plain text and one line per name.
+    static const QRegularExpression address(
+        QStringLiteral("(?:[0-9a-fA-F]{2}[:_-]){5}[0-9a-fA-F]{2}|^[0-9a-fA-F]{12}$"));
+    static const QRegularExpression controls(QStringLiteral("[\\p{Cc}\\p{Cf}]"));
+    name.replace(controls, " ");
+    name = name.simplified();
+    if (name.isEmpty() || name.contains(address))
+        return tr("Headphones");
+    name.replace('<', QChar(0x2039)).replace('>', QChar(0x203a));
+    if (name.size() > 48) {
+        name.truncate(name.at(47).isHighSurrogate() ? 47 : 48);
+        name.append(QChar(0x2026));
+    }
+    return name;
+}
+
+void TrayIconManager::setConnectedAccessories(const ConnectedAccessories &devices)
+{
+    const bool lostSelection = m_devices.contains(m_selected) && !devices.contains(m_selected);
+    m_devices = devices;
+    if (lostSelection)
+        m_selected.clear();
+    if (lostSelection || (!devices.isEmpty() && m_selected.isEmpty()))
+        resetTrayIcon();
+    else
+        updateTooltip();
+}
+
+void TrayIconManager::selectAccessory(const QString &address)
+{
+    if (address == m_selected)
+        return;
+    m_selected = address;
+    resetTrayIcon();
+}
+
+void TrayIconManager::clearRecentReports()
+{
+    m_recent.clear();
+    updateTooltip();
+}
+
+void TrayIconManager::updateBatteryStatus(const QString &status, int level, bool charging,
+                                         const QString &controlAddress)
+{
+    if (!controlAddress.isEmpty() && controlAddress != m_selected)
+        return;
     if (level < 0 || level > 100) {
         resetTrayIcon();
         return;
     }
-    auto tooltip = tr("Battery Status: ") + status;
-    if (charging)
-        tooltip += QStringLiteral("\n") + tr("Charging");
-    if (trayIcon->toolTip() != tooltip)
-        trayIcon->setToolTip(tooltip);
-    if (m_batteryLevel == level && m_charging == charging)
+    // Without a control address this is a proximity reading. Never attach it
+    // to another pair, even between a BlueZ connection and the handshake.
+    if (!m_devices.isEmpty() && !m_devices.contains(controlAddress))
         return;
+    if (!controlAddress.isEmpty() && m_devices.contains(controlAddress))
+        m_recent.insert(controlAddress, {status, m_now() + 5 * 60 * 1000});
+
+    const bool repaint = m_batteryLevel != level || m_charging != charging;
+    m_status = status;
     m_batteryLevel = level;
     m_charging = charging;
-    redrawBatteryIcon();
+    updateTooltip();
+    if (repaint)
+        redrawBatteryIcon();
 }
 
 void TrayIconManager::resetTrayIcon()
 {
-    if (m_batteryLevel < 0)
-        return;
+    const bool repaint = m_batteryLevel >= 0;
+    m_status.clear();
     m_batteryLevel = -1;
     m_charging = false;
-    trayIcon->setIcon(QIcon(":/icons/assets/airpods.png"));
-    trayIcon->setToolTip({});
+    if (repaint)
+        trayIcon->setIcon(QIcon(":/icons/assets/airpods.png"));
+    updateTooltip();
+}
+
+void TrayIconManager::updateTooltip()
+{
+    // A short in-memory fallback for a pair that is still connected to
+    // BlueZ while another pair owns the control socket. Never use it as a
+    // source for the numeric icon, charging flag or system battery provider.
+    const auto now = m_now();
+    qint64 next = 0;
+    for (auto it = m_recent.begin(); it != m_recent.end();) {
+        if (it->until <= now || !m_devices.contains(it.key())) {
+            it = m_recent.erase(it);
+        } else {
+            if (!next || it->until < next)
+                next = it->until;
+            ++it;
+        }
+    }
+    if (next)
+        m_expiry.start(int(next - now));
+    else
+        m_expiry.stop();
+
+    QString tooltip;
+    if (m_devices.size() <= 1 && !m_status.isEmpty()) {
+        tooltip = tr("Battery Status: ") + m_status;
+        if (m_charging)
+            tooltip += QStringLiteral("\n") + tr("Charging");
+    } else {
+        QMap<QString, QString> names;
+        QMap<QString, int> counts;
+        for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+            const auto name = displayName(it->name);
+            names.insert(it.key(), name);
+            ++counts[name];
+        }
+
+        QMap<QString, int> index;
+        QStringList entries;
+        for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+            const auto &address = it.key();
+            auto name = names.value(address);
+            // Assign numbers in stable address order, before promoting the active pair.
+            if (counts.value(name) > 1)
+                name += QStringLiteral(" #%1").arg(++index[name]);
+            const bool selected = address == m_selected;
+            QString reading;
+            if (selected && !m_status.isEmpty()) {
+                name += QStringLiteral(" · ") + tr("Active");
+                reading = m_status;
+                if (m_charging)
+                    reading += QStringLiteral(" · ") + tr("Charging");
+            } else if (it->systemBattery >= 0 && it->systemBattery <= 100) {
+                reading = tr("System: %1%").arg(it->systemBattery);
+            } else if (m_recent.contains(address)) {
+                reading = tr("Last reported: %1").arg(m_recent.value(address).text);
+            } else {
+                reading = tr("No battery report");
+            }
+            auto entry = name + QStringLiteral("\n") + reading;
+            if (selected)
+                entries.prepend(entry);
+            else
+                entries.append(entry);
+        }
+        tooltip = entries.join('\n');
+    }
+    if (trayIcon->toolTip() != tooltip)
+        trayIcon->setToolTip(tooltip);
 }
 
 void TrayIconManager::redrawBatteryIcon()

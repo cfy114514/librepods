@@ -50,6 +50,109 @@ class TrayIconTest : public QObject
 private slots:
     void cleanup() { QApplication::setPalette(initialPalette); }
 
+    void selectedPairOwnsTheIconAndOtherReadingsAreQualified()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        const auto initial = tray->icon().pixmap(32).toImage();
+        ConnectedAccessories devices{{"a", {"Office", 0}}, {"b", {"Train", 100}}};
+        manager.setConnectedAccessories(devices);
+        manager.selectAccessory("b");
+        manager.updateBatteryStatus("Left: 67%, Right: 85%", 67, true, "b");
+        const auto key = tray->icon().cacheKey();
+        const auto expected = "Train · Active\nLeft: 67%, Right: 85% · Charging\nOffice\nSystem: 0%";
+        QCOMPARE(tray->toolTip(), expected);
+        // Late packets and anonymous nearby reports cannot replace the active reading.
+        manager.updateBatteryStatus("Headset: 91%", 91, false, "a");
+        manager.updateBatteryStatus("Case: 33%", 33);
+        QCOMPARE(tray->toolTip(), expected);
+        devices["a"].systemBattery = 9;
+        manager.setConnectedAccessories(devices);
+        QVERIFY(tray->toolTip().endsWith("Office\nSystem: 9%"));
+        QCOMPARE(tray->icon().cacheKey(), key);
+
+        manager.selectAccessory("a");
+        QCOMPARE(tray->icon().pixmap(32).toImage(), initial);
+        QVERIFY(!tray->toolTip().contains("Charging"));
+        QVERIFY(tray->toolTip().contains("Train\nSystem: 100%"));
+        manager.updateBatteryStatus("Headset: 15%", 15, false, "a");
+        const auto activeIcon = tray->icon().cacheKey();
+        devices["b"].systemBattery = -1;
+        manager.setConnectedAccessories(devices);
+        QVERIFY(tray->toolTip().startsWith("Office · Active\nHeadset: 15%"));
+        QVERIFY(tray->toolTip().endsWith("Train\nLast reported: Left: 67%, Right: 85%"));
+        QVERIFY(!tray->toolTip().contains("Charging"));
+        devices.remove("b");
+        manager.setConnectedAccessories(devices);
+        QCOMPARE(tray->toolTip(), "Battery Status: Headset: 15%");
+        QCOMPARE(tray->icon().cacheKey(), activeIcon);
+        devices.insert("b", {"Home", -1});
+        manager.setConnectedAccessories(devices);
+        QVERIFY(tray->toolTip().endsWith("Home\nNo battery report"));
+        devices.remove("a");
+        manager.setConnectedAccessories(devices);
+        QCOMPARE(tray->icon().pixmap(32).toImage(), initial);
+        QVERIFY(!tray->toolTip().contains("15%"));
+        manager.updateBatteryStatus("Headset: 16%", 16, false, "a");
+        QVERIFY(!tray->toolTip().contains("16%"));
+        manager.setConnectedAccessories({});
+        QVERIFY(tray->toolTip().isEmpty());
+        manager.updateBatteryStatus("Case: 28%", 28); // Nearby, no connected pair.
+        QVERIFY(tray->toolTip().endsWith("Case: 28%"));
+        manager.resetTrayIcon();
+        QVERIFY(tray->toolTip().isEmpty());
+    }
+
+    void onlyRecentReportsFromTheSameConnectionCanBeRemembered()
+    {
+        qint64 now = 1;
+        TrayIconManager manager(nullptr, [&] { return now; });
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        const ConnectedAccessories devices{{"a", {"Desk"}}, {"b", {"Home"}}};
+        manager.updateBatteryStatus("Case: 34%", 34);
+        manager.setConnectedAccessories(devices);
+        QVERIFY(!tray->toolTip().contains("34%"));
+        manager.selectAccessory("a");
+        manager.updateBatteryStatus("Left: 82%", 82, true, "a");
+        now += 299999;
+        manager.selectAccessory("b");
+        manager.updateBatteryStatus("Left: 14%", 14, false, "b");
+        QVERIFY(tray->toolTip().contains("Last reported: Left: 82%"));
+        const auto icon = tray->icon().cacheKey();
+        ++now;
+        // Let the real single-shot timer remove the expired entry.
+        QTRY_VERIFY_WITH_TIMEOUT(!tray->toolTip().contains("82%"), 1200);
+        QVERIFY(tray->toolTip().contains("Desk\nNo battery report"));
+        QCOMPARE(tray->icon().cacheKey(), icon);
+        manager.selectAccessory("a");
+        QVERIFY(tray->toolTip().contains("Last reported: Left: 14%"));
+        manager.clearRecentReports();
+        QVERIFY(!tray->toolTip().contains("14%"));
+    }
+
+    void duplicateAndUntrustedNamesRemainDistinctPlainText()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        manager.setConnectedAccessories({{"a", {"My pods"}}, {"b", {"My pods"}},
+                                         {"c", {"<b>Hi</b>\n\tNew line\u202e"}},
+                                         {"d", {"AA-BB-CC-DD-EE-FF"}}, {"e", {QString(2000, 'X')}}});
+        manager.selectAccessory("b");
+        manager.updateBatteryStatus("Left: 10%", 10, false, "b");
+        const auto text = tray->toolTip();
+        QVERIFY(text.startsWith("My pods #2 · Active"));
+        QVERIFY(text.contains("My pods #1\n"));
+        QVERIFY(!text.contains("<b>"));
+        QVERIFY(!text.contains(QChar(0x202e)));
+        QVERIFY(!text.contains("AA-BB"));
+        QVERIFY(text.contains("Headphones\n"));
+        QVERIFY(text.size() < 300);
+        QCOMPARE(text.count('\n'), 9);
+    }
+
     void switchingDevicesClearsTheNoiseSelection()
     {
         using AirpodsTrayApp::Enums::NoiseControlMode;

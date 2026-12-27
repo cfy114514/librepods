@@ -74,6 +74,11 @@ public:
         mediaController->followMediaChanges();
 
         monitor = new BluetoothMonitor(this);
+        if (trayManager) {
+            connect(monitor, &BluetoothMonitor::connectedAccessoriesChanged, trayManager, [this]() {
+                trayManager->setConnectedAccessories(monitor->connectedAccessories());
+            });
+        }
         connect(this, &AirPodsTrayApp::shareBatteryChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, &AirPodsTrayApp::updateSystemBattery);
         connect(m_deviceInfo, &DeviceInfo::batteryStatusChanged, this, &AirPodsTrayApp::updateSystemBattery);
@@ -190,7 +195,12 @@ private:
         connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, updateControls);
         updateControls();
         connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
-        connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager, &TrayIconManager::updateBatteryStatus);
+        connect(m_deviceInfo, &DeviceInfo::bluetoothAddressChanged, trayManager, &TrayIconManager::selectAccessory);
+        connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager,
+                [this](const QString &status, int level, bool charging) {
+            const auto source = areAirpodsConnected() ? m_deviceInfo->bluetoothAddress() : QString{};
+            trayManager->updateBatteryStatus(status, level, charging, source);
+        });
         connect(m_deviceInfo, &DeviceInfo::reportedNoiseModeChanged, this, syncNoiseSelection);
         syncNoiseSelection();
         connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
@@ -500,6 +510,8 @@ public slots:
     void onSystemGoingToSleep()
     {
         mediaController->restoreConversationVolume();
+        if (trayManager)
+            trayManager->clearRecentReports();
         if (m_bleManager->isScanning())
         {
             LOG_INFO("Stopping BLE scan before going to sleep");
@@ -511,6 +523,8 @@ public slots:
     void onSystemWakingUp()
     {
         m_batteryHistory->refresh();
+        if (trayManager)
+            trayManager->clearRecentReports();
         // The monotonic broadcast timer may have stopped during suspend.
         if (!areAirpodsConnected())
             m_deviceInfo->clearReports();

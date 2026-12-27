@@ -130,7 +130,25 @@ Hiding the app or changing pairing data also dismisses the code.
 - **Remember battery levels for 7 days** is off by default. When enabled, the next report starts a local snapshot for the last paired device. The snapshot contains its Bluetooth address, the latest percentage for each part and the time that part reported it. Repeated readings at the same level within one minute share a timestamp. Turning this option off or switching to another device clears the snapshot.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
-When the control link closes, LibrePods clears its readings. Paired headphones can
+### Multiple headphones in the tray
+
+Hover over the tray icon to see the headphones connected through BlueZ.
+LibrePods controls one pair at a time. Its current readings appear first,
+marked **Active** when more than one pair is connected. Only the current
+reading can change the number and charging indicator on the icon. To make
+two identical names easier to follow, give them distinct aliases in Bluetooth
+settings.
+
+- **System** shows a battery percentage from another BlueZ source. This works
+  even with battery sharing off.
+- **Last reported** shows the most recent control reading for up to five
+  minutes while that pair stays connected to BlueZ. This temporary copy
+  lives in memory and clears on disconnection, sleep or exit.
+- **No battery report** means neither source has a reading for that pair.
+
+### Nearby and saved battery readings
+
+When the control link closes, LibrePods clears its live readings. Paired headphones can
 still send battery levels over Bluetooth Low Energy. Each broadcast reading
 expires after 30 seconds without an update for that component. For example, a
 report from the right earbud alone does not renew the case's charging indicator.

@@ -188,6 +188,26 @@
         <source>Quit</source>
         <translation>종료</translation>
     </message>
+    <message>
+        <source>Active</source>
+        <translation>사용 중</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>헤드폰</translation>
+    </message>
+    <message>
+        <source>No battery report</source>
+        <translation>배터리 정보 없음</translation>
+    </message>
+    <message>
+        <source>Last reported: %1</source>
+        <translation>마지막 보고: %1</translation>
+    </message>
+    <message>
+        <source>System: %1%</source>
+        <translation>시스템: %1%</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

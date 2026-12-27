@@ -188,6 +188,26 @@
         <source>Quit</source>
         <translation>Çıkış</translation>
     </message>
+    <message>
+        <source>Active</source>
+        <translation>Etkin</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>Kulaklık</translation>
+    </message>
+    <message>
+        <source>No battery report</source>
+        <translation>Pil bilgisi yok</translation>
+    </message>
+    <message>
+        <source>Last reported: %1</source>
+        <translation>Son bildirilen: %1</translation>
+    </message>
+    <message>
+        <source>System: %1%</source>
+        <translation>Sistem: %%1</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

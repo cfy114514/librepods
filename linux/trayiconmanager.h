@@ -1,9 +1,13 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QObject>
 #include <QSystemTrayIcon>
+#include <QTimer>
+#include <functional>
 #include <optional>
 
+#include "connectedaccessory.hpp"
 #include "enums.h"
 
 class QMenu;
@@ -16,10 +20,16 @@ class TrayIconManager : public QObject
     Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled WRITE setNotificationsEnabled NOTIFY notificationsEnabledChanged)
 
 public:
-    explicit TrayIconManager(QObject *parent = nullptr);
+    using Clock = std::function<qint64()>;
+    explicit TrayIconManager(QObject *parent = nullptr,
+                             Clock now = [] { return QDeadlineTimer::current(Qt::PreciseTimer).deadline(); });
     ~TrayIconManager() override;
 
-    void updateBatteryStatus(const QString &status, int level, bool charging = false);
+    void setConnectedAccessories(const ConnectedAccessories &devices);
+    void selectAccessory(const QString &address);
+    void updateBatteryStatus(const QString &status, int level, bool charging = false,
+                             const QString &controlAddress = {});
+    void clearRecentReports();
 
     void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio);
 
@@ -54,6 +64,16 @@ private slots:
     void onTrayIconActivated(QSystemTrayIcon::ActivationReason reason);
 
 private:
+    struct RecentReport {
+        QString text;
+        qint64 until;
+    };
+    Clock m_now;
+    QTimer m_expiry;
+    ConnectedAccessories m_devices;
+    QMap<QString, RecentReport> m_recent;
+    QString m_selected;
+    QString m_status;
     QSystemTrayIcon *trayIcon;
     QMenu *trayMenu;
     QAction *caToggleAction;
@@ -64,6 +84,8 @@ private:
     int m_batteryLevel = -1;
 
     void setupMenuActions();
+    static QString displayName(QString name);
+    void updateTooltip();
     void redrawBatteryIcon();
 
 signals:

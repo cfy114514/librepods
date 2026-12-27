@@ -188,6 +188,26 @@
         <source>Quit</source>
         <translation>結束</translation>
     </message>
+    <message>
+        <source>Active</source>
+        <translation>使用中</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>耳機</translation>
+    </message>
+    <message>
+        <source>No battery report</source>
+        <translation>暫無電量資訊</translation>
+    </message>
+    <message>
+        <source>Last reported: %1</source>
+        <translation>上次回報：%1</translation>
+    </message>
+    <message>
+        <source>System: %1%</source>
+        <translation>系統電量：%1%</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

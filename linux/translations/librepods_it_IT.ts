@@ -188,6 +188,26 @@
         <source>Quit</source>
         <translation>Esci</translation>
     </message>
+    <message>
+        <source>Active</source>
+        <translation>In uso</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>Cuffie</translation>
+    </message>
+    <message>
+        <source>No battery report</source>
+        <translation>Livello batteria non disponibile</translation>
+    </message>
+    <message>
+        <source>Last reported: %1</source>
+        <translation>Ultimo rilevamento: %1</translation>
+    </message>
+    <message>
+        <source>System: %1%</source>
+        <translation>Sistema: %1%</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

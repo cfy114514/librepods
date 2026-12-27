@@ -49,6 +49,12 @@ private slots:
         QVERIFY(!translator.translate("Main", "Use theme color for tray battery").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Charging").isEmpty());
+        for (const auto *text : {"Active", "Headphones", "No battery report", "Last reported: %1", "System: %1%"}) {
+            const auto label = translator.translate("TrayIconManager", text);
+            QVERIFY2(!label.isEmpty(), text);
+            if (QString::fromLatin1(text).contains("%1"))
+                QVERIFY(label.arg(42).contains("42"));
+        }
         for (const auto *part : {"Headset: %1%", "Left: %1%", "Right: %1%", "Case: %1%"}) {
             const auto formatted = translator.translate("DeviceInfo", part).arg(42);
             QVERIFY(formatted.contains("42%") || formatted.contains("%42"));
