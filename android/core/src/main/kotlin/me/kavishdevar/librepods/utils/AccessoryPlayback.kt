@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.utils
 
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import kotlin.math.abs
 
@@ -99,9 +100,9 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
     }
 
     fun conversation(owner: AudioOwner, phase: Int, settings: AppleSettings) {
-        when (phase) {
-            1, 2, 3 -> lower(owner, phase, settings)
-            0, 6, 7, 8, 9 -> finish(owner)
+        when {
+            ConversationLevel.speaking(phase) -> lower(owner, phase, settings)
+            ConversationLevel.finished(phase) -> finish(owner)
         }
     }
 

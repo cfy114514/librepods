@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.utils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.AudioOwnership
@@ -31,7 +32,7 @@ data class PlaybackReport(
 
     fun conversationPhase(bothBudsOnly: Boolean): Int {
         // Never suppress a restore. Losing a bud mid-phrase also ends any local adjustment.
-        if (!bothBudsOnly || speech == 0 || speech in 6..9) return speech
+        if (!bothBudsOnly || ConversationLevel.finished(speech)) return speech
         return if (worn(DeviceComponent.LEFT) && worn(DeviceComponent.RIGHT)) speech else 0
     }
 }

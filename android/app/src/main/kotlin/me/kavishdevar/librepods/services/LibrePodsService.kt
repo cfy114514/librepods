@@ -71,6 +71,7 @@ import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AppleCache
@@ -1464,7 +1465,8 @@ class LibrePodsService: Service() {
                 if (!ears && detecting) media.stopEarDetection(update.owner)
                 // If putting a bud back also enables speech pause, claim the pause before
                 // insertion can resume. On removal, process the ear pause before restoring.
-                val pauseFirst = phase != speech && phase in 1..3 && settings.conversationAwarenessPauseMusicEnabled
+                val pauseFirst = phase != speech && ConversationLevel.speaking(phase) &&
+                    settings.conversationAwarenessPauseMusicEnabled
                 if (local && pauseFirst) media.conversation(update.owner, phase, settings)
                 val resumed = audioLinks.resumeIfNeeded(
                     device.macAddress, link, ears, settings.disconnectWhenNotWearing, next != EarPresence.NONE

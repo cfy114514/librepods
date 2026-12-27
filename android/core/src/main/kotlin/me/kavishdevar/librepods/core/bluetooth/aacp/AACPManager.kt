@@ -424,11 +424,12 @@ class AACPManager(
             }
 
             MessageOpcode.CONVERSATION_AWARENESS -> {
-                if (packet.size < 10) {
+                val level = ConversationLevel.decode(packet)
+                if (level == null) {
                     reports?.invalid()
                     return
                 }
-                device.updateState { it.copy(conversationAwarenessState = packet[9].toInt()) }
+                device.updateState { it.copy(conversationAwarenessState = level) }
             }
 
             MessageOpcode.BUDDY_COMMAND -> {

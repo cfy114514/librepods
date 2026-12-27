@@ -452,6 +452,22 @@ class MediaControllerTest {
             shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
     }
 
+    @Test fun conversationEndsAtLevelThreeWithoutWaitingForANoiseModeChange() {
+        val pause = AppleSettings(conversationAwarenessPauseMusicEnabled = true)
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        controller.conversation(owner, 2, pause)
+        media(false)
+        controller.conversation(owner, 3, pause)
+        controller.conversation(owner, 9, pause)
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+        media(true)
+        controller.conversation(owner, 3, pause)
+        assertEquals(4, shadow.dispatchedMediaKeyEvents.size)
+    }
+
     @Test fun reinsertedWhileSpeakingWaitsForBothTheEndAndTheOriginalRoute() {
         val pause = AppleSettings(conversationAwarenessPauseMusicEnabled = true)
         controller.start()

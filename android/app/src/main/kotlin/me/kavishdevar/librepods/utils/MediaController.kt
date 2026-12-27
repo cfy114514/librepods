@@ -32,6 +32,7 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.services.PhoneCallWindow
 
@@ -250,7 +251,7 @@ internal class MediaController(
     }
 
     fun conversation(owner: AudioOwner, phase: Int, settings: AppleSettings) {
-        if (closed || callActive.value || (phase in 1..3 && !normalMode())) return
+        if (closed || callActive.value || (ConversationLevel.speaking(phase) && !normalMode())) return
         playback.conversation(owner, phase, settings)
         if (playback.ramping && !handler.hasCallbacks(step)) handler.post(step)
         scheduleRouteCheck(owner)

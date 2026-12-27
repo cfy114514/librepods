@@ -33,7 +33,7 @@ class PlaybackReportTest {
                 for (phase in 0..9) {
                     val report = PlaybackReport(components, true, phase)
                     assertEquals(phase, report.conversationPhase(false))
-                    assertEquals(if (both || phase >= 6) phase else 0, report.conversationPhase(true))
+                    assertEquals(if (both || phase == 3 || phase >= 6) phase else 0, report.conversationPhase(true))
                 }
             }
         }

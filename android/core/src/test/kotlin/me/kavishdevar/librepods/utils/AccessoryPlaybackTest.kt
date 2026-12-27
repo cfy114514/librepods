@@ -49,6 +49,51 @@ class AccessoryPlaybackTest {
         fail("fade did not settle")
     }
 
+    @Test fun stoppedSpeakingCanBeTheLastReportWithoutAnyNoiseControlChange() {
+        for (speech in listOf(1, 2)) {
+            audio.conversation(buds, speech, settings)
+            drain()
+            assertTrue(level < 10)
+            audio.conversation(buds, 3, settings)
+            drain()
+            assertEquals(10, level)
+        }
+        assertTrue(keys.isEmpty())
+    }
+
+    @Test fun stoppedSpeakingCannotInitiateAPauseAndOnlyReleasesAnExistingOne() {
+        val pause = settings.copy(conversationAwarenessPauseMusicEnabled = true)
+        audio.conversation(buds, 3, pause)
+        assertTrue(keys.isEmpty())
+        audio.conversation(buds, 2, pause)
+        assertEquals(listOf("pause"), keys)
+        audio.conversation(buds, 3, pause)
+        assertEquals(listOf("pause", "play"), keys)
+        audio.conversation(buds, 3, pause)
+        audio.conversation(buds, 9, pause)
+        assertEquals(listOf("pause", "play"), keys)
+    }
+
+    @Test fun endingAfterManualVolumeChangeOrRouteChangeNeverRaisesVolume() {
+        audio.conversation(buds, 1, settings)
+        drain()
+        level = 4
+        audio.conversation(buds, 3, settings)
+        drain()
+        assertEquals(4, level)
+        audio.conversation(buds, 2, settings)
+        drain()
+        val ducked = level
+        route = other
+        audio.conversation(buds, 3, settings)
+        drain()
+        assertEquals(ducked, level)
+        route = buds
+        audio.conversation(buds, 9, settings)
+        drain()
+        assertEquals(ducked, level)
+    }
+
     @Test fun bothSpeechStagesUseTheOriginalVolume() {
         for (phase in listOf(1, 1, 2, 3, 8, 9)) {
             audio.conversation(buds, phase, settings)
