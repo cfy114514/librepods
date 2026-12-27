@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
-import me.kavishdevar.librepods.presentation.design.glassHighlight
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -60,10 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,7 +77,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import me.kavishdevar.librepods.presentation.design.glassLens
@@ -123,8 +119,7 @@ fun StyledSwitch(
     val thumbHeight = 24.dp
     val thumbWidth = 39.dp
 
-    val backdrop = rememberLayerBackdrop()
-    val switchBackdrop = rememberLayerBackdrop()
+    val switchBackdrop = if (glassEnabled) rememberLayerBackdrop() else null
     val trackWidthPx = remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
@@ -138,25 +133,22 @@ fun StyledSwitch(
         targetValue = drag ?: position,
         animationSpec = if (dragging) snap() else progressAnimationSpec
     )
-    val progressAnimation = remember { Animatable(0f) }
-    val innerShadowLayer = rememberGraphicsLayer().apply {
-        compositingStrategy = CompositingStrategy.Offscreen
-    }
+    val progressAnimation = if (glassEnabled) remember { Animatable(0f) } else null
     val targetColor = if (checked) onColor else offColor
     val animatedTrackColor by animateColorAsState(targetColor)
     var previous by remember { mutableStateOf(checked) }
-    LaunchedEffect(checked, dragging) {
+    LaunchedEffect(checked, dragging, progressAnimation) {
         if (dragging) {
-            progressAnimation.animateTo(1f, progressAnimationSpec)
+            progressAnimation?.animateTo(1f, progressAnimationSpec)
         } else {
             if (previous != checked) {
                 previous = checked
                 haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                if (progressAnimation.value == 0f) {
+                if (progressAnimation?.value == 0f) {
                     progressAnimation.animateTo(1f, tween(175, easing = FastOutSlowInEasing))
                 }
             }
-            progressAnimation.animateTo(0f, tween(175, easing = FastOutSlowInEasing))
+            progressAnimation?.animateTo(0f, tween(175, easing = FastOutSlowInEasing))
         }
     }
 
@@ -195,7 +187,7 @@ fun StyledSwitch(
     ) {
         Box(
             modifier = Modifier
-                .layerBackdrop(switchBackdrop)
+                .then(if (switchBackdrop == null) Modifier else Modifier.layerBackdrop(switchBackdrop))
                 .clip(RoundedCornerShape(trackHeight / 2))
                 .background(animatedTrackColor)
                 .width(trackWidth)
@@ -241,88 +233,62 @@ fun StyledSwitch(
                 }
             }
         }
+        val thumbShape = RoundedCornerShape(thumbHeight / 2)
+        val thumbSurface = if (switchBackdrop == null || progressAnimation == null) {
+            // Skip offscreen layers, backdrop sampling and render effects on the opaque path.
+            Modifier.background(thumbColor, thumbShape)
+        } else {
+            val radius = with(density) { 4.dp.toPx() }
+            val blur = remember(radius) { BlurEffect(radius, radius, TileMode.Decal) }
+            val innerShadowLayer = rememberGraphicsLayer().apply {
+                compositingStrategy = CompositingStrategy.Offscreen
+                renderEffect = blur
+            }
+            Modifier.drawBackdrop(
+                switchBackdrop, { thumbShape },
+                highlight = { Highlight.Ambient.copy(alpha = progressAnimation.value.fastCoerceIn(0f, 1f)) },
+                shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(0.05f)) },
+                layerBlock = {
+                    val scale = lerp(1f, 1.5f, progressAnimation.value)
+                    scaleX = scale
+                    scaleY = scale
+                },
+                onDrawBackdrop = { drawScope ->
+                    drawRect(backgroundColor)
+                    scale(0.7f) { drawScope() }
+                },
+                onDrawSurface = {
+                    val progress = progressAnimation.value.fastCoerceIn(0f, 1f)
+                    if (progress > 0f) {
+                        val outline = thumbShape.createOutline(size, layoutDirection, this)
+                        innerShadowLayer.alpha = progress
+                        innerShadowLayer.record {
+                            drawOutline(outline, Color.Black.copy(0.2f))
+                            translate(0f, radius) {
+                                drawOutline(outline, Color.Transparent, blendMode = BlendMode.Clear)
+                            }
+                        }
+                        drawLayer(innerShadowLayer)
+                    }
+                    drawRect(thumbColor.copy(1f - progress))
+                },
+                effects = {
+                    glassLens(
+                        refractionHeight = 6.dp.toPx(),
+                        refractionAmount = size.height / 2f,
+                        depthEffect = true,
+                        chromaticAberration = true
+                    )
+                }
+            )
+        }
         Box(
             modifier = Modifier
                 .padding(horizontal = 2.dp)
                 .graphicsLayer {
                     translationX = animatedFraction * direction * travel
                 }
-                .drawBackdrop(
-                    rememberCombinedBackdrop(backdrop, switchBackdrop),
-                    { RoundedCornerShape(thumbHeight / 2) },
-                    highlight = {
-                        val progress = progressAnimation.value
-                        glassHighlight(glassEnabled, Highlight.Ambient).copy(
-                            alpha = progress
-                        )
-                    },
-                    shadow = {
-                        Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(0.05f)
-                        )
-                    },
-                    layerBlock = {
-                        val progress = progressAnimation.value
-                        val scale = lerp(1f, 1.5f, progress)
-                        scaleX = scale
-                        scaleY = scale
-                    },
-                    onDrawBackdrop = { drawScope ->
-                        drawIntoCanvas { canvas ->
-                            canvas.save()
-                            canvas.drawRect(
-                                left = 0f,
-                                top = 0f,
-                                right = size.width,
-                                bottom = size.height,
-                                paint = Paint().apply {
-                                    color = backgroundColor
-                                }
-                            )
-                            scale(0.7f) {
-                                drawScope()
-                            }
-                        }
-                    },
-                    onDrawSurface = {
-                        val progress = progressAnimation.value.fastCoerceIn(0f, 1f)
-
-                        val shape = RoundedCornerShape(thumbHeight / 2)
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        val innerShadowOffset = 4f.dp.toPx()
-                        val innerShadowBlurRadius = 4f.dp.toPx()
-
-                        innerShadowLayer.alpha = progress
-                        innerShadowLayer.renderEffect =
-                            BlurEffect(
-                                innerShadowBlurRadius,
-                                innerShadowBlurRadius,
-                                TileMode.Decal
-                            )
-                        innerShadowLayer.record {
-                            drawOutline(outline, Color.Black.copy(0.2f))
-                            translate(0f, innerShadowOffset) {
-                                drawOutline(
-                                    outline,
-                                    Color.Transparent,
-                                    blendMode = BlendMode.Clear
-                                )
-                            }
-                        }
-                        drawLayer(innerShadowLayer)
-
-                        drawRect(thumbColor.copy(1f - progress))
-                    },
-                    effects = {
-                        if (glassEnabled) glassLens(
-                            refractionHeight = 6f.dp.toPx(),
-                            refractionAmount = size.height / 2f,
-                            depthEffect = true,
-                            chromaticAberration = true
-                        )
-                    }
-                )
+                .then(thumbSurface)
                 .width(thumbWidth)
                 .height(thumbHeight)
         )
