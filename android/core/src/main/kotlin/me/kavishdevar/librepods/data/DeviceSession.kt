@@ -10,13 +10,14 @@ import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 import me.kavishdevar.librepods.core.devices.BatteryComponent as Component
 import me.kavishdevar.librepods.core.devices.BatteryStatus as DeviceStatus
 
+internal fun Component.sessionComponent(): Int = when (this) {
+    Component.LEFT -> BatteryComponent.LEFT
+    Component.RIGHT -> BatteryComponent.RIGHT
+    Component.CASE -> BatteryComponent.CASE
+    Component.HEADSET -> BatteryComponent.HEADSET
+}
+
 internal fun Set<DeviceBattery>.sessionBatteries(): List<Battery> = map { reading ->
-    val part = when (reading.component) {
-        Component.LEFT -> BatteryComponent.LEFT
-        Component.RIGHT -> BatteryComponent.RIGHT
-        Component.CASE -> BatteryComponent.CASE
-        Component.HEADSET -> BatteryComponent.HEADSET
-    }
     val status = when (reading.status) {
         DeviceStatus.CHARGING -> BatteryStatus.CHARGING
         DeviceStatus.NOT_CHARGING -> BatteryStatus.NOT_CHARGING
@@ -24,7 +25,7 @@ internal fun Set<DeviceBattery>.sessionBatteries(): List<Battery> = map { readin
         DeviceStatus.OPTIMIZED_CHARGING -> BatteryStatus.OPTIMIZED_CHARGING
         DeviceStatus.UNKNOWN -> 0
     }
-    Battery(part, reading.level, status)
+    Battery(reading.component.sessionComponent(), reading.level, status)
 }
 
 /** The model takes precedence over unrelated cached parts. A lone live report can arrive first. */
@@ -98,6 +99,15 @@ internal class DeviceSession(private val device: AppleDevice) {
     }
 
     val historyUpdates get() = history.snapshots
+
+    // Nearby reports can fill the display cache. They never start a session
+    // or count as samples for discharge estimates.
+    fun recordNearby(readings: Set<DeviceBattery>) {
+        if (readings.isEmpty() || AirPodsSpecs.getSpec(device.metadata.value.model).isHeadset) return
+        val accepted = device.state.value.battery
+        val visible = if (accepted.containsAll(readings)) readings else readings.intersect(accepted)
+        if (visible.isNotEmpty()) history.recordNearby(device.macAddress.value, visible)
+    }
 
     fun record(readings: Set<DeviceBattery>, complete: Boolean) {
         val now = SystemClock.elapsedRealtime()

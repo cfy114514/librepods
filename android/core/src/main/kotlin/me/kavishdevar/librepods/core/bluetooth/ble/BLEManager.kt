@@ -698,6 +698,7 @@ class BLEManager(
                     current.componentState else components
             )
         }
+        device.aacp.recordNearbyBattery(updates)
         if (device.metadata.value.color != color) device.updateMetadata { it.copy(color = color) }
         device.markAvailable()
     }
@@ -716,6 +717,7 @@ class BLEManager(
             val updates = batteryOrder.accept(publicMac, received, batteries)
             if (updates.isNotEmpty()) {
                 device.updateState { it.copy(battery = it.battery.mergeBleReadings(updates)) }
+                device.aacp.recordNearbyBattery(updates)
             }
             return
         }

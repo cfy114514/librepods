@@ -57,6 +57,12 @@ The first-parent history shows two early commits and two PR merges. The first tw
 
 A successful socket write means that the transport accepted the bytes. Device reports and readback provide stronger evidence. This distinction matters for rename, mode changes, hearing settings and scenes.
 
+## Battery readings from nearby devices
+
+The last known levels for a paired set of earbuds and its case can come from Bluetooth advertisements as well as a control connection. Each component keeps its own observation time. A delayed batch can fill a missing slot without replacing a newer reading. A change to 0% counts. For an unchanged level, advertisements refresh the stored time at most once every 30 seconds.
+
+Historical levels are for display only. They cannot indicate active charging, start a discharge estimate or trigger a connection. Hiding history on a device also hides its saved readings in widgets.
+
 ## Nearby search
 
 If the app opens a connected device’s settings, go back to the device list. Choose **Find nearby** under the pair you misplaced. The button appears once LibrePods has the pairing information needed to recognize its Bluetooth broadcasts. You can search while audio is disconnected.

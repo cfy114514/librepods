@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.edit
 import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
+import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 
 internal class BatteryHistoryStore(context: Context, address: String) : Closeable {
     private val repository = BatteryHistoryRepositories.open(context.applicationContext, address)
@@ -15,6 +16,9 @@ internal class BatteryHistoryStore(context: Context, address: String) : Closeabl
     fun snapshot(): BatteryHistorySnapshot = repository.snapshot()
     fun loadedSnapshot(): BatteryHistorySnapshot = repository.loadedSnapshot()
     fun record(address: String, batteries: List<Battery>) { lease.record(address, batteries) }
+    fun recordNearby(address: String, batteries: Set<DeviceBattery>) {
+        lease.recordNearby(address, batteries)
+    }
     fun flush() { lease.flush() }
     override fun close() { lease.close() }
 }

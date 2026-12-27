@@ -80,6 +80,7 @@ import me.kavishdevar.librepods.core.data.apple.BuddyState
 import me.kavishdevar.librepods.core.data.audio.MicrophoneFrame
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.mergeAacpReadings
 import me.kavishdevar.librepods.core.devices.withControl
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -146,6 +147,7 @@ class AACPManager(
 
     private val session = me.kavishdevar.librepods.data.DeviceSession(device)
     fun widgetReadings() = session.widgetReadings()
+    internal fun recordNearbyBattery(readings: Set<Battery>) = session.recordNearby(readings)
     val historyChanges = session.historyUpdates.map { Unit }
     fun historicalReadings(days: Int) = session.historicalReadings(days)
     val batterySessions = session.snapshots

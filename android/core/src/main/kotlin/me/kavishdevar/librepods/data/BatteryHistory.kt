@@ -1,9 +1,14 @@
 package me.kavishdevar.librepods.data
 
+import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.isUsable
+
 private val earbudSlots = listOf(BatteryComponent.LEFT, BatteryComponent.RIGHT, BatteryComponent.CASE)
 private val headsetSlot = listOf(BatteryComponent.HEADSET)
 internal val batteryComponents = earbudSlots + headsetSlot
 internal const val DEFAULT_BATTERY_HISTORY_AGE_MS = 7L * 24 * 60 * 60 * 1000
+private const val UNCHANGED_HISTORY_INTERVAL_MS = 30_000L
 
 internal data class BatteryHistoryReading(val level: Int, val observedAt: Long)
 internal data class BatteryHistorySnapshot(
@@ -20,6 +25,42 @@ internal data class BatteryHistorySnapshot(
                     put(battery.component, BatteryHistoryReading(battery.level, now))
             }
         })
+    }
+
+    /** BLE batches report radio time. Keep more recent cells, even within a mixed frame. */
+    fun mergeNearby(address: String, batteries: Set<DeviceBattery>, now: Long): BatteryHistorySnapshot {
+        var changed: MutableMap<Int, BatteryHistoryReading>? = null
+        for (cell in batteries) {
+            val part = cell.component.sessionComponent()
+            if (part !in earbudSlots || cell.source == BatterySource.AACP || !cell.isUsable()) continue
+            val observedAt = cell.timestamp
+            if (observedAt <= 0 || observedAt > now) continue
+            val previous = (changed ?: readings)[part]
+            if (previous != null && previous.observedAt <= now) {
+                val delta = observedAt - previous.observedAt
+                if (delta <= 0L || (previous.level == cell.level && delta < UNCHANGED_HISTORY_INTERVAL_MS)) continue
+            }
+            if (changed == null) changed = readings.toMutableMap()
+            changed[part] = BatteryHistoryReading(cell.level, observedAt)
+        }
+        // Repeated advertisements skip both the native identity check and the disk queue.
+        if (changed == null) return this
+        val identity = batteryHistoryIdentity(address) ?: return this
+        if (this.address.isNotEmpty() && this.address != identity) return this
+        return BatteryHistorySnapshot(identity, changed)
+    }
+
+    /** The file can finish loading after a delayed advertisement. */
+    fun mergeInitial(disk: BatteryHistorySnapshot, now: Long): BatteryHistorySnapshot {
+        if (address != disk.address) return this
+        val merged = disk.readings.toMutableMap()
+        for ((part, sample) in readings) {
+            val saved = merged[part]
+            if (saved == null || saved.observedAt > now || sample.observedAt >= saved.observedAt) {
+                merged[part] = sample
+            }
+        }
+        return copy(readings = merged)
     }
 }
 
@@ -128,7 +169,7 @@ internal object NativeBatteryHistory {
 }
 
 /** Persist at level changes and at most once per interval for unchanged reports. */
-internal class BatteryHistoryPersistence(private val intervalMs: Long = 30_000) {
+internal class BatteryHistoryPersistence(private val intervalMs: Long = UNCHANGED_HISTORY_INTERVAL_MS) {
     private var lastSaved: BatteryHistorySnapshot? = null
     private var lastSavedAt = Long.MIN_VALUE
 

@@ -1033,6 +1033,59 @@ class BleScanLifecycleTest {
         assertEquals(ConnectionState.DISCONNECTED, device.connectionState.value)
     }
 
+    // History is process-wide. A delayed report must not compete with a later
+    // observation made on the shared fixture by a different test.
+    private fun withHistoryPeer(address: String, verify: (AppleDevice) -> Unit) {
+        val peer = AppleDevice(app, adapter, adapter.getRemoteDevice(address), ConnectionState.DISCONNECTED)
+        devices[peer.macAddress] = peer
+        try {
+            manager.updateEncKeyMap(mapOf(peer.macAddress to key))
+            verify(peer)
+        } finally {
+            manager.forget(peer.macAddress)
+            peer.aacp.stopMonitoring()
+        }
+    }
+
+    @Test fun afterExpiryWidgetsAndDeviceHistoryKeepTheLastReportedLevelsAndRadioTime() = withHistoryPeer("02:11:22:33:44:71") { peer ->
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val observed = SystemClock.elapsedRealtimeNanos()
+        callback.onScanResult(0, result(buds(right = 36), observed - 4_000_000_000L, peer))
+        callback.onScanResult(0, result(buds(right = 0), observed - 2_000_000_000L, peer))
+        val lastTime = peer.state.value.battery.single { it.component == BatteryComponent.RIGHT }.timestamp
+        assertEquals(ConnectionState.AVAILABLE, peer.connectionState.value)
+        val levels = listOf(80, 0, 61)
+        assertEquals(levels, peer.aacp.widgetReadings().map { it.level })
+        scope.runCurrent()
+        elapse(3_000)
+        assertEquals(ConnectionState.DISCONNECTED, peer.connectionState.value)
+        val stored = peer.aacp.historicalReadings(7)
+        assertEquals(levels, stored.map { it.level })
+        assertTrue(stored.all { it.historical && !it.charging })
+        assertEquals(lastTime, stored[1].observedAt)
+        assertEquals(stored, peer.aacp.widgetReadings())
+        peer.updateSettings { it.copy(showBatteryHistory = false) }
+        assertTrue(peer.aacp.widgetReadings().all { it.level == null })
+    }
+
+    @Test fun aCaseOnlyUpdateCanRefreshHistoryWithoutRevivingTheAudioRoute() = withHistoryPeer("02:11:22:33:44:72") { peer ->
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val observed = SystemClock.elapsedRealtimeNanos()
+        callback.onScanResult(0, result(buds(right = 29), observed - 4_000_000_000L, peer))
+        scope.runCurrent()
+        elapse(1_000)
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 0, 4 to 0x7f, 5 to 0xff)
+        callback.onScanResult(0, result(case, owner = peer))
+        assertEquals(ConnectionState.DISCONNECTED, peer.connectionState.value)
+        assertEquals(listOf(80, 29, 0), peer.aacp.widgetReadings().map { it.level })
+        assertTrue(peer.aacp.widgetReadings().all { it.historical && !it.charging })
+        assertTrue(manager.getCandidateDevicesForProxConnect().isEmpty())
+    }
+
     @Test fun lateCaseReportsCannotOverwriteNewerBudsReadings() {
         manager.start()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(5))

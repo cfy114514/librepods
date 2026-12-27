@@ -1,6 +1,10 @@
 package me.kavishdevar.librepods.data
 
 import me.kavishdevar.librepods.QueuedTestDispatcher
+import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
+import me.kavishdevar.librepods.core.devices.BatteryComponent as Part
+import me.kavishdevar.librepods.core.devices.BatterySource
+import me.kavishdevar.librepods.core.devices.BatteryStatus as Status
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Test
@@ -9,6 +13,8 @@ class BatteryHistoryRepositoryTest {
     private val first = "AA:BB:CC:DD:EE:FF"
     private val second = "11:22:33:44:55:66"
     private fun left(level: Int) = listOf(Battery(BatteryComponent.LEFT, level, BatteryStatus.NOT_CHARGING))
+    private fun nearby(level: Int, time: Long, part: Part = Part.LEFT) =
+        DeviceBattery(part, level, Status.NOT_CHARGING, BatterySource.BUDS_ADVERT, time)
     private class Clock { var elapsed = 0L; var wall = 1_000_000L }
     private var activeRepository: BatteryHistoryRepository? = null
     private fun repository(
@@ -103,6 +109,119 @@ class BatteryHistoryRepositoryTest {
         repeat(500) { assertEquals(BatteryHistorySnapshot(), repo.snapshot()) }
         assertEquals(0, loads); dispatcher.drain(); assertEquals(1, loads)
         assertEquals(savedLeft, repo.snapshot()); assertEquals(savedLeft, repo.snapshots.value)
+    }
+
+    @Test fun delayedNearbyReportsCannotRegressFreshComponentsButCanFillGaps() {
+        val repo = repository()
+        val writer = repo.claim()
+        val at = clock.wall
+        assertTrue(writer.record(first, left(71)))
+        val mixed = setOf(nearby(24, at - 400), nearby(0, at - 800, Part.CASE))
+        assertTrue(writer.recordNearby(first, mixed))
+        assertEquals(BatteryHistoryReading(71, at), repo.snapshot().readings[BatteryComponent.LEFT])
+        assertEquals(BatteryHistoryReading(0, at - 800), repo.snapshot().readings[BatteryComponent.CASE])
+        assertFalse(writer.recordNearby(first, setOf(nearby(10, at - 900, Part.CASE))))
+        assertFalse(writer.recordNearby(first, setOf(nearby(24, at))))
+        assertFalse(writer.recordNearby(first, setOf(nearby(24, at + 10))))
+        assertFalse(writer.recordNearby(first, setOf(nearby(24, 0))))
+        assertFalse(writer.recordNearby(second, setOf(nearby(24, at))))
+        assertEquals(first, repo.snapshot().address)
+        assertFalse(writer.recordNearby(first, setOf(nearby(81, at, Part.HEADSET))))
+        dispatcher.drain()
+        assertEquals(listOf(repo.snapshot()), writes)
+    }
+
+    @Test fun aSlowInitialReadProtectsNewerLevelsWithoutLosingOtherNearbyComponents() {
+        val disk = BatteryHistorySnapshot().merge(first, left(76), clock.wall - 100)
+        val repo = repository(load = { disk })
+        val writer = repo.claim()
+        val radioTime = clock.wall - 3_000
+        val delayed = setOf(nearby(20, radioTime), nearby(14, radioTime, Part.CASE))
+        assertTrue(writer.recordNearby(first, delayed))
+        dispatcher.drain()
+        assertEquals(disk.readings[BatteryComponent.LEFT], repo.snapshot().readings[BatteryComponent.LEFT])
+        assertEquals(BatteryHistoryReading(14, radioTime), repo.snapshot().readings[BatteryComponent.CASE])
+        assertEquals(listOf(repo.snapshot()), writes)
+    }
+
+    @Test fun onlyAvailableAdvertisedComponentsGetTheirOwnReportTime() {
+        val repo = repository()
+        val writer = repo.claim()
+        val at = clock.wall
+        val report = setOf(
+            nearby(0, at - 300, Part.RIGHT),
+            nearby(12, at - 600),
+            nearby(80, at - 800),
+            nearby(41, at - 500, Part.CASE).copy(source = BatterySource.CASE_ADVERT, status = Status.CHARGING)
+        )
+        assertFalse(writer.recordNearby("?", report))
+        assertTrue(writer.recordNearby(first, report))
+        val expected = mapOf(
+            BatteryComponent.LEFT to BatteryHistoryReading(12, at - 600),
+            BatteryComponent.RIGHT to BatteryHistoryReading(0, at - 300),
+            BatteryComponent.CASE to BatteryHistoryReading(41, at - 500)
+        )
+        assertEquals(expected, repo.snapshot().readings)
+        assertFalse(writer.recordNearby(first, setOf(
+            nearby(1, at).copy(source = BatterySource.AACP),
+            nearby(90, at).copy(status = Status.DISCONNECTED),
+            nearby(72, at).copy(status = Status.UNKNOWN),
+            nearby(127, at, Part.RIGHT),
+            nearby(-1, at, Part.CASE)
+        )))
+        dispatcher.drain()
+        assertEquals(expected, writes.single().readings)
+    }
+
+    @Test fun aNewLeaseKeepsTheLatestNearbySnapshotAndRejectsRetiredWriters() {
+        val repo = repository()
+        val old = repo.claim()
+        repeat(100_000) {
+            assertTrue(old.recordNearby(first, setOf(nearby(it % 101, ++clock.wall))))
+        }
+        val current = repo.claim()
+        assertFalse(old.recordNearby(first, setOf(nearby(10, ++clock.wall))))
+        assertTrue(current.recordNearby(first, setOf(nearby(12, ++clock.wall))))
+        current.close()
+        dispatcher.drain()
+        assertEquals(BatteryHistoryReading(12, clock.wall), writes.single().readings[BatteryComponent.LEFT])
+    }
+
+    @Test fun stableNearbyLevelsDoNotPublishOrQueueAWriteOnEveryAdvertisement() {
+        val repo = repository()
+        val writer = repo.claim()
+        assertTrue(writer.recordNearby(first, setOf(nearby(75, clock.wall))))
+        dispatcher.drain()
+        val before = repo.snapshot()
+        repeat(29_999) {
+            clock.wall++
+            clock.elapsed++
+            assertFalse(writer.recordNearby(first, setOf(nearby(75, clock.wall))))
+        }
+        dispatcher.drain()
+        assertSame(before, repo.snapshot())
+        assertEquals(listOf(before), writes)
+        clock.wall++
+        clock.elapsed++
+        assertTrue(writer.recordNearby(first, setOf(nearby(75, clock.wall))))
+        dispatcher.drain()
+        assertEquals(2, writes.size)
+        assertEquals(clock.wall, writes.last().readings[BatteryComponent.LEFT]?.observedAt)
+        clock.wall++
+        assertTrue(writer.recordNearby(first, setOf(nearby(74, clock.wall))))
+        dispatcher.drain()
+        assertEquals(74, writes.last().readings[BatteryComponent.LEFT]?.level)
+        writer.close()
+        assertFalse(writer.recordNearby(first, setOf(nearby(72, ++clock.wall))))
+    }
+
+    @Test fun aClockCorrectionCanRepairAnImpossibleFutureReading() {
+        val repo = repository()
+        val writer = repo.claim()
+        writer.record(first, left(92))
+        clock.wall -= 60_000
+        assertTrue(writer.recordNearby(first, setOf(nearby(70, clock.wall - 500))))
+        assertEquals(BatteryHistoryReading(70, clock.wall - 500), repo.snapshot().readings[BatteryComponent.LEFT])
     }
 
     @Test fun claimingBeforeColdLoadDoesNotRewriteAnUnchangedFile() {

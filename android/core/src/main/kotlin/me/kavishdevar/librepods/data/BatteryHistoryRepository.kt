@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import me.kavishdevar.librepods.core.devices.Battery as DeviceBattery
 import me.kavishdevar.librepods.utils.KeyedWorkSession
 
 /** Shared display-only state and one pending disk write; no disk operation owns the state lock. */
@@ -71,8 +72,7 @@ internal class BatteryHistoryRepository(
                     if (disk.address.isNotBlank()) persistence.saved(disk, elapsed())
                     val merged = when {
                         latest.address.isBlank() -> disk
-                        canMergeInitial && latest.address == disk.address ->
-                            latest.copy(readings = disk.readings + latest.readings)
+                        canMergeInitial -> latest.mergeInitial(disk, wallTime())
                         else -> latest
                     }
                     loaded = true
@@ -101,7 +101,12 @@ internal class BatteryHistoryRepository(
 
     internal class Lease(private val parent: BatteryHistoryRepository) : Closeable {
         private var closed = false
-        @Synchronized fun record(address: String, batteries: List<Battery>): Boolean = !closed && parent.record(this, address, batteries)
+        @Synchronized fun record(address: String, batteries: List<Battery>): Boolean =
+            !closed && parent.record(this) { current, now -> current.merge(address, batteries, now) }
+
+        @Synchronized fun recordNearby(address: String, batteries: Set<DeviceBattery>): Boolean =
+            !closed && parent.record(this) { current, now -> current.mergeNearby(address, batteries, now) }
+
         @Synchronized fun flush(): Boolean = !closed && parent.flush(this)
         @Synchronized override fun close() { closed = true }
     }
@@ -120,8 +125,10 @@ internal class BatteryHistoryRepository(
         return lease
     }
 
-    private fun record(lease: Lease, address: String, batteries: List<Battery>): Boolean = withWriter(lease) {
-        val updated = latest.merge(address, batteries, wallTime())
+    private inline fun record(
+        lease: Lease, merge: (BatteryHistorySnapshot, Long) -> BatteryHistorySnapshot
+    ): Boolean = withWriter(lease) {
+        val updated = merge(latest, wallTime())
         if (updated == latest) return false
         if (!loaded && latest.address.isNotBlank() && latest.address != updated.address) canMergeInitial = false
         state.value = updated
