@@ -245,7 +245,9 @@ private slots:
         QVERIFY(d.window->setProperty("font", font));
         QVERIFY(d.window->setProperty("locale", locale));
         QTRY_VERIFY(d.onScreen("liveBattery"));
-        QTRY_VERIFY(d.visible("noiseMode3") && d.bounds("noiseMode3").top() > d.bounds("noiseMode1").bottom());
+        // The four short Chinese labels may still fit in a single row. Check
+        // the real layout here and force the two-row keyboard case separately.
+        QTRY_VERIFY(d.visible("noiseMode3") && d.bounds("noiseModes").width() <= 288);
         QCOMPARE(d.item("deviceTitle")->property("textFormat").toInt(), int(Qt::PlainText));
         QVERIFY(!d.bounds("settingsButton").intersects(d.bounds("deviceTitle")));
         const auto modes = d.bounds("noiseModes");
@@ -253,15 +255,14 @@ private slots:
             const auto name = QStringLiteral("noiseMode%1").arg(i);
             const auto r = d.bounds(name);
             QVERIFY2(!r.isEmpty() && modes.contains(r), qPrintable(name));
+            const auto *text = d.item(name)->property("contentItem").value<QQuickItem *>();
+            QVERIFY(text);
+            QTRY_VERIFY(text->height() + 1 >= text->implicitHeight());
+            QVERIFY(!text->property("truncated").toBool());
             for (int j = 0; j < i; ++j)
                 QVERIFY(!r.intersects(d.bounds(QStringLiteral("noiseMode%1").arg(j))));
         }
         QVERIFY(d.capture(language + "-controls"));
-        d.item("noiseModes")->forceActiveFocus();
-        QTest::keyClick(d.window, Qt::Key_Up);
-        QCOMPARE(d.app.selected, QList<int>({1}));
-        QTest::keyClick(d.window, Qt::Key_Down);
-        QCOMPARE(d.app.selected, QList<int>({1, 3}));
         d.item("hearingSwitch")->forceActiveFocus(Qt::TabFocusReason);
         QTRY_VERIFY(d.onScreen("hearingSwitch"));
         QVERIFY(d.onScreen("settingsButton"));
@@ -296,6 +297,24 @@ private slots:
         d.item("rememberBattery")->forceActiveFocus();
         QTest::keyClick(d.window, Qt::Key_Space);
         QTRY_VERIFY(!d.history.enabled());
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void verticalKeysInTwoRowLayout()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        auto *modes = d.item("noiseModes");
+        QVERIFY(modes);
+        const QString phrase = QStringLiteral("A deliberately long translated listening mode");
+        QVERIFY(modes->setProperty("model", QStringList{phrase, phrase, phrase, phrase}));
+        QTRY_VERIFY(d.visible("noiseMode3") && d.bounds("noiseMode3").top() > d.bounds("noiseMode1").bottom());
+        modes->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Up);
+        QCOMPARE(d.app.selected, QList<int>({1}));
+        QTest::keyClick(d.window, Qt::Key_Down);
+        QCOMPARE(d.app.selected, QList<int>({1, 3}));
         QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
     }
 
