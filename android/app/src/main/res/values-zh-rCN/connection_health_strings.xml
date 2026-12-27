@@ -78,4 +78,6 @@
     <string name="media_output_other">Android 当前选择了其他输出设备。请在媒体控制面板中选择 AirPods。</string>
     <string name="media_output_unknown">无法确定唯一的输出设备。请查看 Android 的媒体控制面板。</string>
     <string name="media_output_silent">媒体已静音或音量为零。播放时可按音量键调整。</string>
+    <string name="connection_health_repeated">过去 2 分钟内至少重连了 3 次，手动重连也会计入。</string>
+    <string name="support_repeated">保持蓝牙开启，先不要手动重连。2 分钟后刷新，看看哪些连接仍在反复断开和恢复。</string>
 </resources>

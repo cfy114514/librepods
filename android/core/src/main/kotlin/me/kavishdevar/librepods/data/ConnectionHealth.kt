@@ -5,6 +5,8 @@ enum class HealthAudioProfile { MEDIA, CALLS }
 enum class HealthProfileState { DISCONNECTED, CONNECTING, CONNECTED, DISCONNECTING }
 enum class HealthServiceState { STARTING, STARTED, STOPPED }
 
+internal const val RECONNECT_WINDOW_MS = 120_000L
+
 data class HealthProfileEvidence(val state: HealthProfileState, val observedAt: Long)
 data class HealthControlEvidence(
     val connected: Boolean,
@@ -20,6 +22,8 @@ data class ConnectionHealthSnapshot(
     val observedAt: Long,
     val profiles: Map<HealthAudioProfile, HealthProfileEvidence> = emptyMap(),
     val control: HealthControlEvidence? = null,
+    /** First loss of the last three completed reconnects for each link, if still recent. */
+    val repeatedSince: Map<HealthRowKind, Long> = emptyMap(),
 )
 
 data class HealthPlatformEvidence(
@@ -43,6 +47,7 @@ data class ConnectionHealthRow(
     val status: HealthStatus,
     val observedAt: Long? = null,
     val lastProfileState: HealthProfileState? = null,
+    val repeatedReconnects: Boolean = false,
 )
 
 data class ConnectionHealthReport(
@@ -89,14 +94,28 @@ fun connectionHealthReport(
     )
     val showEvidence = summary and NativeConnectionHealth.EVIDENCE_VISIBLE != 0
     fun status(kind: HealthRowKind) = HealthStatus.entries[(summary ushr (4 * kind.ordinal)) and 0xf]
+    fun repeated(kind: HealthRowKind, lastChange: Long?): Boolean {
+        val first = owned?.repeatedSince?.get(kind) ?: return false
+        // The UI clock can advance while the view still holds the previous sample.
+        if (!showEvidence || owned.service != HealthServiceState.STARTED || lastChange == null ||
+            first < 0 || first > lastChange || lastChange > owned.observedAt || owned.observedAt > now ||
+            now - first > RECONNECT_WINDOW_MS) return false
+        return when (status(kind)) {
+            HealthStatus.CONNECTED, HealthStatus.DISCONNECTED, HealthStatus.CONNECTING,
+            HealthStatus.DISCONNECTING, HealthStatus.WAITING_FOR_DATA, HealthStatus.RECEIVING_DATA -> true
+            else -> false
+        }
+    }
     fun profileRow(kind: HealthRowKind, evidence: HealthProfileEvidence?): ConnectionHealthRow {
         val shown = evidence.takeIf { showEvidence }
-        return ConnectionHealthRow(kind, status(kind), shown?.observedAt, shown?.state)
+        return ConnectionHealthRow(kind, status(kind), shown?.observedAt, shown?.state,
+            repeated(kind, shown?.observedAt))
     }
     return ConnectionHealthReport(peer,
         listOf(profileRow(HealthRowKind.MEDIA, media), profileRow(HealthRowKind.CALLS, calls),
             ConnectionHealthRow(HealthRowKind.CONTROL, status(HealthRowKind.CONTROL),
-                if (showEvidence) control?.lastPacketAt ?: control?.changedAt else null),
+                if (showEvidence) control?.lastPacketAt ?: control?.changedAt else null,
+                repeatedReconnects = repeated(HealthRowKind.CONTROL, control?.changedAt)),
             ConnectionHealthRow(HealthRowKind.SERVICE, status(HealthRowKind.SERVICE), snapshot?.observedAt)),
         HealthBackgroundPolicy.entries[(summary ushr 16) and 3],
         summary and NativeConnectionHealth.PERMISSION_REQUIRED != 0,

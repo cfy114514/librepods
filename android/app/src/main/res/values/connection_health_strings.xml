@@ -78,4 +78,6 @@
     <string name="media_output_other">Android selected another output. Choose your AirPods in the media controls.</string>
     <string name="media_output_unknown">Could not identify a single output. Check the media controls in Android.</string>
     <string name="media_output_silent">Media volume is muted or at zero. Use the volume buttons during playback.</string>
+    <string name="connection_health_repeated">Reconnected at least 3 times in the last 2 minutes. Manual reconnections count too.</string>
+    <string name="support_repeated">Leave Bluetooth on for 2 minutes without reconnecting manually. Refresh to see which links keep reconnecting.</string>
 </resources>

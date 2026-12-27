@@ -78,4 +78,6 @@
     <string name="media_output_other">Android вибрав інший аудіовихід. Виберіть AirPods на панелі керування відтворенням.</string>
     <string name="media_output_unknown">Не вдалося визначити єдиний аудіовихід. Перевірте панель керування відтворенням в Android.</string>
     <string name="media_output_silent">Звук медіа вимкнено або гучність на нулі. Скористайтеся кнопками гучності під час відтворення.</string>
+    <string name="connection_health_repeated">За останні 2 хвилини зв’язок відновлювався щонайменше 3 рази, зокрема вручну.</string>
+    <string name="support_repeated">Залиште Bluetooth увімкненим на 2 хвилини й не підключайтеся вручну. Оновіть дані, щоб побачити, які з’єднання далі перериваються й відновлюються.</string>
 </resources>

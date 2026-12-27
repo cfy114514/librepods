@@ -78,4 +78,6 @@
     <string name="media_output_other">O Android selecionou outra saída. Escolha os AirPods nos controles de mídia.</string>
     <string name="media_output_unknown">Não foi possível identificar uma única saída. Verifique os controles de mídia do Android.</string>
     <string name="media_output_silent">A mídia está no mudo ou com o volume zerado. Use os botões de volume durante a reprodução.</string>
+    <string name="connection_health_repeated">Pelo menos 3 reconexões nos últimos 2 minutos, incluindo as manuais.</string>
+    <string name="support_repeated">Deixe o Bluetooth ligado por 2 minutos sem reconectar manualmente. Atualize para ver quais conexões continuam sendo restabelecidas.</string>
 </resources>

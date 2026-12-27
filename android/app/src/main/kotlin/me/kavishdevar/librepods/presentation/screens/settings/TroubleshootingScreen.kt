@@ -43,6 +43,7 @@ import me.kavishdevar.librepods.presentation.components.healthStatus
 import me.kavishdevar.librepods.presentation.components.healthTitle
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.openConnectionHealthSettings
@@ -167,8 +168,14 @@ internal fun TroubleshootingScreen(
                 report.devices.forEachIndexed { index, device ->
                     StyledList(title = stringResource(R.string.support_device, index + 1)) {
                         device.rows.forEach { (kind, status) ->
-                            styledListItem(contentText = stringResource(healthTitle(kind)),
-                                supportingText = stringResource(healthStatus(status)))
+                            val repeated = kind in device.repeated
+                            val state = stringResource(healthStatus(status))
+                            styledListItem(
+                                contentText = stringResource(healthTitle(kind)),
+                                supportingText = if (repeated)
+                                    "$state\n${stringResource(R.string.connection_health_repeated)}" else state,
+                                orientation = StyledListItemOrientation.Vertical
+                            )
                         }
                     }
                 }
@@ -197,6 +204,7 @@ private fun SupportAdvice.message() = when (this) {
     SupportAdvice.PAIR -> R.string.devices_pair_detail
     SupportAdvice.SCAN_RETRY -> R.string.support_scan_retry
     SupportAdvice.SCAN_UNAVAILABLE -> R.string.support_scan_unavailable
+    SupportAdvice.REPEATED -> R.string.support_repeated
     SupportAdvice.RECONNECT -> R.string.support_reconnect
     SupportAdvice.WAITING -> R.string.support_waiting
     SupportAdvice.RESTRICTED -> R.string.connection_health_background_restricted

@@ -77,4 +77,6 @@
     <string name="media_output_other">Android ने दूसरा आउटपुट चुना है। मीडिया कंट्रोल में अपने AirPods चुनें।</string>
     <string name="media_output_unknown">किसी एक आउटपुट की पहचान नहीं हो सकी। Android के मीडिया कंट्रोल जाँचें।</string>
     <string name="media_output_silent">मीडिया म्यूट है या वॉल्यूम शून्य है। मीडिया चलाते समय वॉल्यूम बटन इस्तेमाल करें।</string>
+    <string name="connection_health_repeated">पिछले 2 मिनट में कम से कम 3 बार फिर से कनेक्ट हुआ। इसमें मैन्युअल कनेक्शन भी शामिल हैं।</string>
+    <string name="support_repeated">ब्लूटूथ को 2 मिनट चालू रखें और इस बीच खुद दोबारा कनेक्ट न करें। फिर रीफ़्रेश करके देखें कि कौन से कनेक्शन बार-बार बन रहे हैं।</string>
 </resources>

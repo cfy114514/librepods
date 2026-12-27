@@ -17,6 +17,16 @@ The card samples every five seconds while its lifecycle is STARTED and it remain
 
 Open the selected AirPods and scroll to **Connection health**. Each device has its own monitor. The initial media and call rows can use Android's existing startup profile queries. A positive result keeps the time at which the query began, even if restoring settings delays the device card. A broadcast that arrived during the query takes precedence. A missing device in the initial list leaves that row unknown. Turning Bluetooth off discards earlier observations.
 
+### Repeated reconnections
+
+When a link disconnects and reconnects at least three times in two minutes, its row shows a note alongside the current status. For example, **Call audio** may keep reconnecting while **Media audio** stays connected. You can also check the rows from the troubleshooting screen after a disconnect.
+
+Manual changes and taking out the earbuds can contribute. Leave Bluetooth on, keep the earbuds in place and wait two minutes without reconnecting manually. Refresh the report to see which links still show repeated changes. The note cannot determine the cause.
+
+Each link uses only existing profile or control events. The app keeps the start times of the last three completed cycles in memory. Initial connections, repeated broadcasts and attempts that never connect do not count. The note expires when the oldest qualifying loss leaves the two-minute window. Turning off Bluetooth or removing the pair clears its history. Saving a support report adds a flag such as `calls.repeated_reconnects=true` for each affected link. The saved report omits event times.
+
+### Checking media output
+
 If Android shows a connection but the player is silent, tap **Check media output**. The result describes the device Android selected for media. It cannot confirm audible playback in a particular player.
 
 - If Android selected the phone or a different output, choose these AirPods in the media controls.

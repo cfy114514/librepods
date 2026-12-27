@@ -78,4 +78,6 @@
     <string name="media_output_other">Android başka bir çıkış seçti. Medya denetimlerinden AirPods’unuzu seçin.</string>
     <string name="media_output_unknown">Tek bir çıkış belirlenemedi. Android medya denetimlerini kontrol edin.</string>
     <string name="media_output_silent">Medya sesi kapalı veya sıfırda. Oynatma sırasında ses düğmelerini kullanın.</string>
+    <string name="connection_health_repeated">Son 2 dakikada en az 3 kez yeniden bağlandı. Elle yapılan bağlantılar da sayılır.</string>
+    <string name="support_repeated">Bluetooth’u 2 dakika açık bırakın ve elle yeniden bağlanmayın. Hangi bağlantıların tekrar kurulduğunu görmek için durumu yenileyin.</string>
 </resources>

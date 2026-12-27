@@ -4,6 +4,8 @@ import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile.A2DP
 import android.bluetooth.BluetoothProfile.HEADSET
+import android.bluetooth.BluetoothProfile.STATE_CONNECTED
+import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Context
 import android.os.Looper
@@ -22,6 +24,10 @@ import me.kavishdevar.librepods.data.HealthRowKind
 import me.kavishdevar.librepods.data.HealthStatus
 import me.kavishdevar.librepods.data.connectionHealthReport
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import me.kavishdevar.librepods.presentation.screens.settings.SupportReport
+import me.kavishdevar.librepods.presentation.screens.settings.supportDevice
+import me.kavishdevar.librepods.data.HealthBackgroundPolicy
+import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.services.AudioLinks
 import org.junit.After
 import org.junit.Assert.*
@@ -69,6 +75,38 @@ class InitialAudioProfilesTest {
         return connectionHealthReport(address.value, checkNotNull(published).aacp.healthSnapshot(),
             HealthPlatformEvidence(now, bluetoothPermission = true, bluetoothEnabled = true), now
         ).rows.single { it.kind == kind }.status
+    }
+
+    @Test fun onlyFlappingCallAudioAppearsInTheSupportPreviewWithoutAnExtraBluetoothQuery() {
+        publish()
+        val peer = requireNotNull(published)
+        fun preview(): String {
+            val now = SystemClock.elapsedRealtime()
+            val sample = supportDevice(
+                peer.metadata.value, peer.connectionState.value, address.value, peer.aacp.healthSnapshot(),
+                HealthPlatformEvidence(now, bluetoothPermission = true, bluetoothEnabled = true), now
+            )
+            return SupportReport(37, true, true, true, HealthBackgroundPolicy.UNRESTRICTED,
+                true, null, LoadStatus.READY, listOf(sample)).text()
+        }
+        links.changed(address, A2DP, STATE_CONNECTED)
+        links.changed(address, HEADSET, STATE_CONNECTED)
+        repeat(3) {
+            shadowOf(main).idleFor(10, SECONDS)
+            repeat(100) { links.changed(address, HEADSET, STATE_DISCONNECTED) }
+            links.changed(address, HEADSET, STATE_CONNECTING)
+            assertFalse(preview().contains("repeated_reconnects"))
+            shadowOf(main).idleFor(1, SECONDS)
+            repeat(100) { links.changed(address, HEADSET, STATE_CONNECTED) }
+        }
+        val text = preview()
+        assertEquals(listOf("calls.repeated_reconnects=true"),
+            text.lines().filter { "repeated_reconnects" in it })
+        assertTrue("media=CONNECTED" in text && "calls=CONNECTED" in text)
+        assertFalse(address.value in text)
+        shadowOf(main).idleFor(98, SECONDS)
+        assertFalse(preview().contains("repeated_reconnects"))
+        assertTrue(radio.acquired.isEmpty())
     }
 
     @Test fun knownDeviceConsumesOnlyPositiveEvidenceFromTheTwoExistingQueries() {

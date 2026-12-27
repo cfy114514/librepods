@@ -78,4 +78,6 @@
     <string name="media_output_other">Android hat eine andere Ausgabe ausgewählt. Wähle deine AirPods in der Mediensteuerung aus.</string>
     <string name="media_output_unknown">Die Ausgabe ist nicht eindeutig. Prüfe die Mediensteuerung von Android.</string>
     <string name="media_output_silent">Medienton stumm oder auf null. Ändere die Lautstärke während der Wiedergabe mit den Tasten.</string>
+    <string name="connection_health_repeated">Mindestens 3 erneute Verbindungen in den letzten 2 Minuten. Manuelle Verbindungen zählen mit.</string>
+    <string name="support_repeated">Lass Bluetooth 2 Minuten lang eingeschaltet, ohne die Verbindung manuell wiederherzustellen. Aktualisiere dann die Anzeige, um zu sehen, welche Verbindungen sich erneut aufbauen.</string>
 </resources>

@@ -153,6 +153,11 @@ fun ConnectionHealthCard(
                     if (!showOutput || row.status != HealthStatus.CONNECTED) {
                         Text(stringResource(healthDetail(row)), style = MaterialTheme.typography.bodySmall)
                     }
+                    if (row.repeatedReconnects) {
+                        Text(stringResource(R.string.connection_health_repeated),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.tertiary)
+                    }
                     val lastState = row.lastProfileState
                     if (row.status == HealthStatus.STALE && lastState != null) {
                         Text(stringResource(R.string.connection_health_last_profile,

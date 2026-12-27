@@ -58,6 +58,21 @@ class SupportReportTest {
         assertEquals(SupportAdvice.RECONNECT, report.copy(devices = listOf(device)).advice)
     }
 
+    @Test fun aReconnectingControlLinkExportsOnlyAnAllowlistedFlagAndCannotOverridePermissionAdvice() {
+        val repeated = snapshot.copy(repeatedSince = mapOf(HealthRowKind.CONTROL to 678L))
+        fun sample(snapshot: ConnectionHealthSnapshot) = supportDevice(
+            AppleMetadata(), ConnectionState.CONNECTED, address, snapshot, platform, 1000
+        )
+        val before = report.copy(devices = listOf(sample(snapshot)))
+        val after = report.copy(devices = listOf(sample(repeated)))
+        assertEquals(SupportAdvice.REPEATED, after.advice)
+        assertEquals(SupportAdvice.PERMISSION, after.copy(connect = false).advice)
+        assertEquals(SupportAdvice.BLUETOOTH, after.copy(enabled = false).advice)
+        assertEquals(before.text(), after.text().replace("control.repeated_reconnects=true\n", ""))
+        assertFalse("678" in after.text().substringAfter("[device 1]"))
+        assertTrue("control.repeated_reconnects=true" in after.text())
+    }
+
     @Test fun adviceWorksEvenWhenServiceAndDevicesAreAbsent() {
         assertEquals(SupportAdvice.PAIR, report.advice)
         val stopped = report.copy(service = false, scanner = null)

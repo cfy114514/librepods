@@ -22,14 +22,15 @@ import me.kavishdevar.librepods.repository.LoadStatus
 
 internal enum class SupportAdvice {
     PERMISSION, BLUETOOTH, STORAGE, START_SERVICE, LOADING, PAIR, SCAN_RETRY, SCAN_UNAVAILABLE,
-    RECONNECT, WAITING, RESTRICTED, RECEIVING, UNKNOWN
+    REPEATED, RECONNECT, WAITING, RESTRICTED, RECEIVING, UNKNOWN
 }
 
 /** Only fixed enums, booleans and the SDK level may cross the export boundary. No raw snapshots. */
 internal data class SupportDevice(
     val model: AirPodsModel,
     val connection: ConnectionState,
-    val rows: Map<HealthRowKind, HealthStatus>
+    val rows: Map<HealthRowKind, HealthStatus>,
+    val repeated: Set<HealthRowKind> = emptySet(),
 )
 
 internal data class SupportReport(
@@ -52,6 +53,7 @@ internal data class SupportReport(
         devices.isEmpty() -> SupportAdvice.PAIR
         scanner == ScanStatus.RETRYING -> SupportAdvice.SCAN_RETRY
         scanner == ScanStatus.UNAVAILABLE -> SupportAdvice.SCAN_UNAVAILABLE
+        devices.any { it.repeated.isNotEmpty() } -> SupportAdvice.REPEATED
         devices.any { it.rows[HealthRowKind.CONTROL] == HealthStatus.WAITING_FOR_DATA } -> SupportAdvice.WAITING
         devices.all { it.connection == ConnectionState.DISCONNECTED || it.connection == ConnectionState.AVAILABLE } ->
             SupportAdvice.RECONNECT
@@ -78,7 +80,9 @@ internal data class SupportReport(
             appendLine("model=${device.model.name}")
             appendLine("connection=${device.connection.name}")
             for (kind in HealthRowKind.entries) {
-                appendLine("${kind.name.lowercase()}=${(device.rows[kind] ?: HealthStatus.UNKNOWN).name}")
+                val key = kind.name.lowercase()
+                appendLine("$key=${(device.rows[kind] ?: HealthStatus.UNKNOWN).name}")
+                if (kind in device.repeated) appendLine("$key.repeated_reconnects=true")
             }
         }
     }.trimEnd()
@@ -89,7 +93,8 @@ internal fun supportDevice(
     health: ConnectionHealthSnapshot?, platform: HealthPlatformEvidence, now: Long
 ): SupportDevice {
     val report = connectionHealthReport(address, health, platform, now)
-    return SupportDevice(metadata.model, connection, report.rows.associate { it.kind to it.status })
+    return SupportDevice(metadata.model, connection, report.rows.associate { it.kind to it.status },
+        report.rows.filter { it.repeatedReconnects }.mapTo(mutableSetOf()) { it.kind })
 }
 
 internal fun LibrePodsApplication.readSupportReport(): SupportReport {

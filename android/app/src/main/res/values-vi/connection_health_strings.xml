@@ -78,4 +78,6 @@
     <string name="media_output_other">Android đã chọn đầu ra khác. Hãy chọn AirPods trong bảng điều khiển nội dung nghe nhìn.</string>
     <string name="media_output_unknown">Không xác định được một đầu ra duy nhất. Hãy kiểm tra bảng điều khiển nội dung nghe nhìn của Android.</string>
     <string name="media_output_silent">Âm thanh đang bị tắt hoặc âm lượng ở mức 0. Hãy dùng nút âm lượng trong lúc phát.</string>
+    <string name="connection_health_repeated">Đã kết nối lại ít nhất 3 lần trong 2 phút qua, kể cả những lần kết nối lại thủ công.</string>
+    <string name="support_repeated">Để Bluetooth bật trong 2 phút và không kết nối lại thủ công. Làm mới để xem kết nối nào vẫn bị ngắt rồi kết nối lại.</string>
 </resources>

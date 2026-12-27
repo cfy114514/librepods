@@ -78,4 +78,6 @@
     <string name="media_output_other">Android a sélectionné une autre sortie. Choisissez vos AirPods dans les commandes multimédias.</string>
     <string name="media_output_unknown">Impossible de déterminer une sortie unique. Vérifiez les commandes multimédias d’Android.</string>
     <string name="media_output_silent">Le son multimédia est coupé ou le volume est à zéro. Utilisez les boutons de volume pendant la lecture.</string>
+    <string name="connection_health_repeated">Au moins 3 reconnexions au cours des 2 dernières minutes, y compris les reconnexions manuelles.</string>
+    <string name="support_repeated">Laissez le Bluetooth activé pendant 2 minutes sans vous reconnecter manuellement. Actualisez pour voir quelles connexions continuent de se rétablir.</string>
 </resources>

@@ -77,4 +77,6 @@
     <string name="media_output_other">Android で別の出力先が選択されています。メディア コントロールで AirPods を選択してください。</string>
     <string name="media_output_unknown">出力先を特定できません。Android のメディア コントロールをご確認ください。</string>
     <string name="media_output_silent">メディアがミュートされているか、音量がゼロです。再生中に音量ボタンで調整してください。</string>
+    <string name="connection_health_repeated">過去 2 分間に 3 回以上再接続しました。手動での再接続も含みます。</string>
+    <string name="support_repeated">Bluetooth をオンにしたまま、手動で再接続せずに 2 分待ちます。更新して、どの接続で再接続が続いているか確認してください。</string>
 </resources>
