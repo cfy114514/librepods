@@ -62,6 +62,42 @@ class DeviceRowStateTest {
         assertEquals(63, values.last().bpm)
     }
 
+    @Test fun repeatedTimestampsDoNotRefreshTheListUntilAVisibleChangeArrives() = runBlocking {
+        val left = Battery(BatteryComponent.LEFT, 83, BatteryStatus.CHARGING, BatterySource.AACP, 0L)
+        val right = left.copy(component = BatteryComponent.RIGHT, level = 85)
+        val readings = flow {
+            repeat(10_000) { index ->
+                val first = left.copy(timestamp = index.toLong())
+                val second = right.copy(timestamp = index.toLong())
+                emit(AppleState(battery = if (index % 2 == 0) setOf(first, second) else setOf(second, first)))
+            }
+        }
+        assertEquals(1, readings.deviceRowStates().toList().size)
+        val debug = readings.deviceRowStates(debug = true).toList()
+        assertEquals(10_000, debug.size)
+        assertTrue(debug.last().battery.all { it.timestamp == 9_999L })
+        val changes = flow {
+            emit(AppleState(battery = setOf(left, right)))
+            val charged = left.copy(status = BatteryStatus.NOT_CHARGING)
+            emit(AppleState(battery = setOf(charged, right)))
+            emit(AppleState(battery = setOf(charged, right.copy(level = 80))))
+            emit(AppleState(battery = setOf(charged)))
+            emit(AppleState())
+        }.deviceRowStates().toList()
+        assertEquals(5, changes.size)
+        assertTrue(changes.last().battery.isEmpty())
+
+        val controls = flow {
+            repeat(3) { i ->
+                emit(AppleState(
+                    battery = setOf(left.copy(timestamp = i.toLong())),
+                    controlStates = mapOf(ControlCommandIdentifier.LISTENING_MODE to byteArrayOf((i + 1).toByte()))
+                ))
+            }
+        }.deviceRowStates().toList()
+        assertEquals(listOf(1, 2, 3), controls.map { it.mode })
+    }
+
     @Test fun emptyControlBytesCannotInventASelectedModeOrEnabledFeature() {
         val row = AppleState(controlStates = ControlCommandIdentifier.entries.associateWith { byteArrayOf() })
             .deviceRowState()

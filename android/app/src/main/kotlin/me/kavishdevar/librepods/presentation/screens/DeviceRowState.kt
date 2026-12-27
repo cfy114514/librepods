@@ -8,6 +8,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.data.heartrate.liveHeartRate
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.Battery
+import me.kavishdevar.librepods.core.devices.hasSameState
 
 /** Matches the scanner's minimum requirement for identifying a saved accessory. */
 internal val AppleState.canFindNearby: Boolean
@@ -37,4 +38,9 @@ internal fun AppleState.deviceRowState(): DeviceRowState {
     )
 }
 
-internal fun Flow<AppleState>.deviceRowStates() = map { it.deviceRowState() }.distinctUntilChanged()
+internal fun Flow<AppleState>.deviceRowStates(debug: Boolean = false) =
+    map { it.deviceRowState() }.distinctUntilChanged { previous, next ->
+        // Only the debug view shows where and when each reading was received.
+        if (debug || previous.battery === next.battery) previous == next
+        else previous.battery.hasSameState(next.battery) && previous.copy(battery = next.battery) == next
+    }

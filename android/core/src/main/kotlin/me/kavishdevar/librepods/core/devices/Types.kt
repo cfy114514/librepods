@@ -72,12 +72,13 @@ data class Battery(
 }
 
 fun Set<Battery>.hasSameState(other: Set<Battery>): Boolean {
-    val currentByComponent = associateBy { it.component }
-    val otherByComponent = other.associateBy { it.component }
-
-    return currentByComponent.keys == otherByComponent.keys && currentByComponent.all { (component, current) ->
-        val otherBattery = otherByComponent[component] ?: return@all false
-        current.level == otherBattery.level && current.status == otherBattery.status
+    if (this === other) return true
+    if (size != other.size) return false
+    // At most four components. No maps are needed on every accessory update.
+    return BatteryComponent.entries.all { component ->
+        val old = firstOrNull { it.component == component }
+        val new = other.firstOrNull { it.component == component }
+        old?.level == new?.level && old?.status == new?.status
     }
 }
 

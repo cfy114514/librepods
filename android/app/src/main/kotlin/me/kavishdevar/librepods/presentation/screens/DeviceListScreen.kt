@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -48,6 +47,7 @@ import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.components.apple.BatterySummary
+import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.presentation.components.apple.ListeningModeFeedback
 import me.kavishdevar.librepods.presentation.components.apple.NoiseControlSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledIconButton
@@ -75,14 +75,14 @@ fun DeviceListScreen(
     releaseNotice: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val service by (context.applicationContext as LibrePodsApplication).activeService.collectAsState()
+    val service by (context.applicationContext as LibrePodsApplication).activeService.collectAsStateWithLifecycle()
     val active = service
-    val isPremium by BillingManager.provider.isPremium.collectAsState()
-    val loading = active?.loadingDevices?.collectAsState()?.value ?: true
-    val failed = active?.deviceReadFailed?.collectAsState()?.value == true
-    val unsaved = active?.deviceWriteFailures?.collectAsState()?.value?.isNotEmpty() == true
-    val enabled = active?.bluetoothEnabled?.collectAsState()?.value ?: true
-    val reconnects = active?.audioReconnects?.collectAsState()?.value.orEmpty()
+    val isPremium by BillingManager.provider.isPremium.collectAsStateWithLifecycle()
+    val loading = active?.loadingDevices?.collectAsStateWithLifecycle()?.value ?: true
+    val failed = active?.deviceReadFailed?.collectAsStateWithLifecycle()?.value == true
+    val unsaved = active?.deviceWriteFailures?.collectAsStateWithLifecycle()?.value?.isNotEmpty() == true
+    val enabled = active?.bluetoothEnabled?.collectAsStateWithLifecycle()?.value ?: true
+    val reconnects = active?.audioReconnects?.collectAsStateWithLifecycle()?.value.orEmpty()
     LifecycleResumeEffect(active, enabled, devices.isNotEmpty()) {
         if (enabled && devices.isNotEmpty()) active?.refreshAudioControls()
         onPauseOrDispose { }
@@ -207,14 +207,15 @@ private fun DeviceRow(
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
     reconnect: Reconnect?
 ) {
-    val observed = device.connectionState.collectAsState().value
+    val observed = device.connectionState.collectAsStateWithLifecycle().value
     val state = if (reconnect == Reconnect.Pending &&
         (observed == ConnectionState.DISCONNECTED || observed == ConnectionState.AVAILABLE)
     ) ConnectionState.CONNECTING else observed
-    val metadata by device.metadata.collectAsState()
-    val owner = device.aacp.sessions.collectAsState().value
-    val row by remember(device) { device.state.deviceRowStates() }
-        .collectAsState(remember(device) { device.state.value.deviceRowState() })
+    val metadata by device.metadata.collectAsStateWithLifecycle()
+    val owner = device.aacp.sessions.collectAsStateWithLifecycle().value
+    val debug = LocalDebugMode.current
+    val row by remember(device, debug) { device.state.deviceRowStates(debug) }
+        .collectAsStateWithLifecycle(remember(device, debug) { device.state.value.deviceRowState() })
     val spec = AirPodsSpecs.getSpec(metadata.model)
     val name = metadata.name.ifBlank { spec.name }
     val toggle = { toggleConnection(device, observed, owner) }

@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.presentation.screens
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHasClickAction
@@ -27,11 +28,13 @@ import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.BatteryComponent
+import me.kavishdevar.librepods.core.devices.BatterySource
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.services.AudioCheckStatus
 import me.kavishdevar.librepods.services.Reconnect
 import org.junit.Assert.assertEquals
@@ -73,6 +76,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
         assertEquals(null, max.aacp.widgetReadings().single().level)
     }
 
+    private val debug = mutableStateOf(false)
     private val rows = mutableStateOf<List<AppleDevice>>(emptyList())
     private val access = mutableStateOf<Map<MacAddress, Reconnect>>(emptyMap())
     private val opened = mutableListOf<MacAddress>()
@@ -83,20 +87,22 @@ class DeviceListUiTest : AccessoryScreenTest() {
     private fun show(design: DesignSystem, vararg devices: AppleDevice, split: Boolean = false, fontScale: Float = 1f) {
         rows.value = devices.toList()
         render(design, fontScale) {
-            DeviceListContent(
-                devices = rows.value,
-                reconnects = access.value,
-                splitPane = split,
-                isPremium = true,
-                prompt = null,
-                showCompatibilityWarning = false,
-                guideAction = {},
-                navigateToAppSettings = { settingsRequests++ },
-                navigateToDevice = { opened.add(it) },
-                navigateToFinder = { searched.add(it) },
-                navigateToHeartRateScreen = { error("Unexpected heart rate navigation") },
-                toggleConnection = { device, state, session -> toggles.add(Triple(device, state, session)) }
-            )
+            CompositionLocalProvider(LocalDebugMode provides debug.value) {
+                DeviceListContent(
+                    devices = rows.value,
+                    reconnects = access.value,
+                    splitPane = split,
+                    isPremium = true,
+                    prompt = null,
+                    showCompatibilityWarning = false,
+                    guideAction = {},
+                    navigateToAppSettings = { settingsRequests++ },
+                    navigateToDevice = { opened.add(it) },
+                    navigateToFinder = { searched.add(it) },
+                    navigateToHeartRateScreen = { error("Unexpected heart rate navigation") },
+                    toggleConnection = { device, state, session -> toggles.add(Triple(device, state, session)) }
+                )
+            }
         }
     }
 
@@ -315,6 +321,27 @@ class DeviceListUiTest : AccessoryScreenTest() {
         compose.onNodeWithText("AirPods Pro 3").performClick()
         assertEquals(listOf(first.macAddress), opened)
         assertEquals(other, toggles.single().first)
+    }
+
+    @Test fun enablingDebugRevealsTheLatestSourceEvenWhenThePercentageStayedTheSame() {
+        val battery = charge(BatteryComponent.LEFT, 72).copy(timestamp = System.currentTimeMillis())
+        val peer = device("Travel", state = AppleState(battery = setOf(battery)))
+        fun source(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
+        fun change(origin: BatterySource) {
+            val next = battery.copy(timestamp = System.currentTimeMillis(), source = origin)
+            peer.loadInitialState(peer.state.value.copy(battery = setOf(next)), peer.settings.value, peer.metadata.value)
+        }
+        show(DesignSystem.Material, peer)
+        compose.runOnIdle { change(BatterySource.BUDS_ADVERT) }
+        source("BUDS_ADVERT").assertDoesNotExist()
+        compose.runOnIdle { debug.value = true }
+        source("BUDS_ADVERT").assertIsDisplayed()
+        compose.runOnIdle { change(BatterySource.AACP) }
+        source("AACP").assertIsDisplayed()
+        source("BUDS_ADVERT").assertDoesNotExist()
+        compose.runOnIdle { debug.value = false }
+        source("AACP").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Left, 72%", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun splitPaneReservesTheAppSettingsActionForTheSidePanel() {
