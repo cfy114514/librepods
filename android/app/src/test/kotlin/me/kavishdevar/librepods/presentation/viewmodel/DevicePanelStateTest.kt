@@ -1,60 +1,68 @@
 package me.kavishdevar.librepods.presentation.viewmodel
 
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
-import me.kavishdevar.librepods.core.data.recording.Recording
-import me.kavishdevar.librepods.core.data.recording.RecordingError
-import me.kavishdevar.librepods.core.data.recording.RecordingState
-import me.kavishdevar.librepods.core.devices.AppleState
-import me.kavishdevar.librepods.core.devices.AudioOwnership
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.File
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import me.kavishdevar.librepods.bluetooth.ControlReplayFixture
+import me.kavishdevar.librepods.bluetooth.ControlReplayFixture.Link
+import me.kavishdevar.librepods.core.data.audio.MicrophoneState
+import me.kavishdevar.librepods.core.data.recording.Recording
+import org.junit.Assert.*
+import org.junit.Test
 
-class DevicePanelStateTest {
-    @Test fun anOutgoingMeterCannotConsumePacketsFromTheNextTake() = runBlocking {
-        val first = Recording(Uuid.random(), File("first.wav"), Instant.fromEpochMilliseconds(1))
-        val second = first.copy(uuid = Uuid.random(), file = File("next.wav"))
-        val stream = flow {
-            emit(AppleState(
-                recordingState = RecordingState(true, first),
-                microphoneState = MicrophoneState(true, 1)
-            ))
-            emit(AppleState(
-                recordingState = RecordingState(true, second),
-                microphoneState = MicrophoneState(true, 2)
-            ))
-        }
-        assertEquals(listOf(1L, 0L), stream.recordingLevels(first).toList().map { it.packetsReceived })
-        assertEquals(listOf(0L, 2L), stream.recordingLevels(second).toList().map { it.packetsReceived })
+class DevicePanelStateTest : ControlReplayFixture() {
+    private fun take() = Recording(Uuid.random(), File("meter.wav"), Instant.fromEpochMilliseconds(1))
+
+    @Test fun anOutgoingMeterCannotConsumePacketsFromTheNextTake() = withQuietControls { retry ->
+        assertTrue(aacp.startRecording(take(), retry.session))
+        val old = aacp.recordingInputs.receive()
+        val previous = state.value.recordingState.levels
+        aacp.recordingProgress(old, MicrophoneState(true, 1))
+        assertEquals(1L, previous.value.packetsReceived)
+        assertTrue(linkLost(aacp.linkId))
+        assertFalse(previous.value.isActive)
+
+        assertTrue(connect(aacp.sessionId))
+        assertTrue(aacp.startRecording(take(), aacp.sessionId))
+        val current = aacp.recordingInputs.receive()
+        val next = state.value.recordingState.levels
+        aacp.recordingProgress(current, MicrophoneState(true, 2))
+        aacp.recordingProgress(old, MicrophoneState(true, 3))
+        assertFalse(previous.value.isActive)
+        assertEquals(2L, next.value.packetsReceived)
     }
 
-    @Test fun meterTrafficDoesNotInvalidateSettingsButRecordingAndAccessoryChangesDo() = runBlocking {
-        val stream = flow {
-            val idle = AppleState()
-            emit(idle)
-            val active = idle.copy(recordingState = RecordingState(isRecording = true))
-            for (packet in 1..10_000) {
-                emit(active.copy(
-                    ownership = AudioOwnership(1L, local = packet < 5_000),
-                    microphoneState = MicrophoneState(true, packet.toLong(), durationMs = packet * 50L)
-                ))
+    @Test fun onlyRecordingAndAccessoryChangesReachTheWholeDevice() = withQuietControls { retry ->
+        coroutineScope {
+            var publications = 0
+            // Observe synchronously so StateFlow conflation cannot hide redundant work.
+            val listener = launch(Dispatchers.Unconfined) { state.collect { publications++ } }
+            try {
+                assertTrue(aacp.startRecording(take(), retry.session))
+                val input = aacp.recordingInputs.receive()
+                val started = state.value
+                assertEquals(2, publications)
+                repeat(10_000) { i ->
+                    aacp.recordingProgress(input, MicrophoneState(true, i + 1L, durationMs = (i + 1L) * 50))
+                }
+                assertEquals(2, publications)
+                assertSame(started, state.value)
+                assertEquals(500_000L, started.recordingState.levels.value.durationMs)
+                Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 6, 0, 0, 0, 0))
+                withTimeout(4_000) { state.first { !it.owns } }
+                assertTrue(state.value.recordingState.isRecording)
+                assertSame(started.recordingState.levels, state.value.recordingState.levels)
+                assertTrue(linkLost(aacp.linkId))
+                assertFalse(state.value.recordingState.isRecording)
+                assertFalse(started.recordingState.levels.value.isActive)
+            } finally {
+                listener.cancel()
             }
-            emit(idle.copy(recordingState = RecordingState(error = RecordingError.STORAGE)))
         }
-        val panels = stream.panelStates().toList()
-        assertEquals(4, panels.size)
-        assertEquals(listOf(false, true, true, false), panels.map { it.recordingState.isRecording })
-        assertEquals(listOf(true, true, false, true), panels.map { it.owns })
-        assertEquals(RecordingError.STORAGE, panels.last().recordingState.error)
-        assertTrue(panels.none { it.microphoneState.isActive })
-        val levels = stream.recordingLevels(null).toList()
-        assertEquals(10_002, levels.size)
-        assertEquals(10_000L, levels[10_000].packetsReceived)
     }
 }

@@ -8,7 +8,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.cbor.Cbor
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.EarDetectionResponsePacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
+import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
+import kotlin.time.Instant
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -74,13 +75,13 @@ class PlaybackReportTest {
         assertEquals(listOf(true, false, true, true), reports.map { it.earDetection })
     }
 
-    @Test fun microphoneUpdatesDoNotReachThePlaybackController() = runBlocking {
+    @Test fun heartRateUpdatesDoNotReachThePlaybackController() = runBlocking {
         val state = AppleState(componentState = setOf(left, right))
         val reports = flow {
             repeat(10_000) { index ->
                 emit(state.copy(
                     conversationAwarenessState = if (index < 5_000) 1 else 7,
-                    microphoneState = MicrophoneState(isActive = true, packetsReceived = index.toLong())
+                    currentHeartRate = HeartRateSample(85, Instant.fromEpochMilliseconds(index.toLong()))
                 ))
             }
         }.playbackReports().toList()

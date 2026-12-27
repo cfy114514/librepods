@@ -1143,8 +1143,8 @@ class AACPManager(
         }
     }
 
-    private val recordings = RecordingStream { recording, microphone ->
-        device.updateState { it.copy(recordingState = recording, microphoneState = microphone) }
+    private val recordings = RecordingStream { recording ->
+        device.updateState { it.copy(recordingState = recording) }
     }
     val recordingInputs get() = recordings.inputs
 

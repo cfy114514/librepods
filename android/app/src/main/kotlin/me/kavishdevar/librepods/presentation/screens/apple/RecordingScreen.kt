@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,10 +40,9 @@ fun RecordingScreenRoute(
         if (uiState.state.recordingState.recording == null) value = viewModel.recordings()
     }
 
-    val take = uiState.state.recordingState.recording
     RecordingScreen(
         status = uiState.state.recordingState,
-        samples = remember(viewModel, take) { viewModel.recordingLevels(take) },
+        samples = uiState.state.recordingState.levels,
         navigateBack = navigateBack,
         recordings = recordings,
         connected = connection == ConnectionState.CONNECTED,

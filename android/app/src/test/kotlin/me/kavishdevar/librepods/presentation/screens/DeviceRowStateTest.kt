@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.data.apple.BuddyState
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.core.devices.Battery
@@ -48,7 +47,7 @@ class DeviceRowStateTest {
                     hrmState = BuddyState.ACTIVE,
                     currentHeartRate = HeartRateSample(63, Instant.fromEpochMilliseconds(index.toLong()))
                 )
-                emit(state.copy(microphoneState = MicrophoneState(packetsReceived = index.toLong())))
+                emit(state.copy(lastDisconnected = index.toLong()))
             }
         }.deviceRowStates().toList()
 

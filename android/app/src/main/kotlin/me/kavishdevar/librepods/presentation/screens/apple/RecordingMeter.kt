@@ -28,6 +28,9 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.Flow
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.audio.MicrophoneState
@@ -99,7 +102,10 @@ internal fun RecordingMeterPanel(take: String, samples: Flow<MicrophoneState>) {
         save = { meter: RecordingMeter -> meter.snapshot(take) },
         restore = { RecordingMeter.restore(take, it) }
     )) { RecordingMeter() }
-    LaunchedEffect(samples, history) { samples.collect(history::accept) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, samples, history) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { samples.collect(history::accept) }
+    }
 
     val locale = LocalLocale.current.platformLocale
     val ink = MaterialTheme.colorScheme.error

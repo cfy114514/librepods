@@ -22,13 +22,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.billing.BillingManager
@@ -39,8 +36,6 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.StemAction
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
-import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -66,19 +61,6 @@ data class AppleUiState(
     val vendorIdHook: Boolean = false,
 )
 
-private val idleMeter = MicrophoneState()
-
-private fun AppleState.panelState() =
-    if (microphoneState == idleMeter) this else copy(microphoneState = idleMeter)
-
-// Keep recording transitions (including save failures) on the normal UI stream.
-// Only a visible audio meter needs to see each level measurement.
-internal fun Flow<AppleState>.panelStates() = map { it.panelState() }.distinctUntilChanged()
-internal fun Flow<AppleState>.recordingLevels(take: Recording?) = map {
-    if (it.recordingState.isRecording && it.recordingState.recording == take) it.microphoneState
-    else idleMeter
-}.distinctUntilChanged()
-
 class AppleViewModel(
     private val device: AppleDevice,
     private val appDataRepository: AppDataRepository,
@@ -99,7 +81,6 @@ class AppleViewModel(
             it?.conversationVolume(device) ?: flowOf(null)
         } ?: flowOf(null)
     }
-    fun recordingLevels(take: Recording?) = device.state.recordingLevels(take)
     private val vendorSetting = XposedRemotePrefProvider.vendorSetting
     private fun canAccess(handle: ATTHandle) = vendorSetting.readCurrent() &&
         (handle == ATTHandle.HEARING_AID || billingManager.provider.isPremium.value)
@@ -109,7 +90,7 @@ class AppleViewModel(
     suspend fun clearHeartRateHistory() = heartRateRepository.clear(device.macAddress)
 
     private val deviceDetails = combine(
-        device.state.panelStates(),
+        device.state,
         device.settings,
         device.metadata
     ) { state, settings, metadata ->
@@ -142,7 +123,7 @@ class AppleViewModel(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         AppleUiState(
-            state = device.state.value.panelState(),
+            state = device.state.value,
             settings = device.settings.value,
             metadata = device.metadata.value,
             isPremium = billingManager.provider.isPremium.value,

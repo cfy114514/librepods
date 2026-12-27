@@ -11,7 +11,6 @@ import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
 import me.kavishdevar.librepods.core.data.apple.BuddyState
-import me.kavishdevar.librepods.core.data.audio.MicrophoneState
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.core.data.recording.RecordingState
 import kotlin.time.Duration
@@ -45,7 +44,6 @@ data class AppleState(
     val customEq: CustomEq? = null,
     val requestedEq: CustomEq? = null,
 
-    val microphoneState: MicrophoneState = MicrophoneState(),
     val microphoneReport: MicrophoneReport? = null,
     val recordingState: RecordingState = RecordingState(),
 

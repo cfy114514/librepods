@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -21,10 +22,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.audio.WavWriter
@@ -58,6 +64,41 @@ class RecordingMeterUiTest : ComposeScreenTest() {
             isActive = true, packetsReceived = i.toLong(), durationMs = i * 50L,
             level = ((i * 17) % 41) / 40f
         ))
+    }
+
+    @Test fun theMeterStopsCollectingOffscreenAndResumesAtTheLatestElapsedTime() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        val levels = MutableStateFlow(MicrophoneState(true, 1, durationMs = 61_000))
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        render {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                RecordingMeterPanel("one", levels)
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(0, levels.subscriptionCount.value)
+            owner.lifecycle.currentState = Lifecycle.State.STARTED
+        }
+        compose.onNodeWithText("01:01").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, levels.subscriptionCount.value)
+            owner.lifecycle.currentState = Lifecycle.State.CREATED
+        }
+        compose.runOnIdle {
+            assertEquals(0, levels.subscriptionCount.value)
+            repeat(1_200) { i ->
+                levels.value = MicrophoneState(true, i + 2L, durationMs = 61_050L + 50L * i)
+            }
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        compose.onNodeWithText("02:01").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(1, levels.subscriptionCount.value)
+            owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+        compose.runOnIdle { assertEquals(0, levels.subscriptionCount.value) }
     }
 
     @Test fun theFirstFrameOfALargeLibraryOnlyNeedsNearbyRecordings() {
