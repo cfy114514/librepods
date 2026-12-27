@@ -12,11 +12,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -25,7 +28,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBluetoothDevice
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ControlsTestRunner::class)
 @Config(application = Application::class, sdk = [33, 37], shadows = [ConnectedServiceReadTest.Peer::class])
 class ConnectedServiceReadTest {
     @Implements(BluetoothDevice::class)
@@ -33,6 +36,19 @@ class ConnectedServiceReadTest {
         val sent = CompletableDeferred<Unit>()
         var bondReads = 0
         var revokeAfterCache = false
+        val nameReads = mutableListOf<Thread>()
+        var displayAlias: String? = "Office"
+        var localName: String? = "AirPods Pro"
+
+        @Implementation override fun getAlias(): String? {
+            nameReads.add(Thread.currentThread())
+            return displayAlias
+        }
+
+        @Implementation override fun getName(): String? {
+            nameReads.add(Thread.currentThread())
+            return localName
+        }
 
         @Implementation override fun getBondState(): Int {
             assertNotSame(Looper.getMainLooper().thread, Thread.currentThread())
@@ -66,6 +82,40 @@ class ConnectedServiceReadTest {
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
         peer.setBondState(BluetoothDevice.BOND_BONDED)
         peer.setFetchUuidsWithSdpResult(true)
+    }
+
+    @Test fun constructingTheMainThreadOwnerNeedsNoBluetoothNameReads() {
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val owner = AppleDevice(app, adapter, pair, ConnectionState.DISCONNECTED)
+        try {
+            assertTrue(peer.nameReads.isEmpty())
+        } finally {
+            owner.aacp.stopMonitoring()
+        }
+    }
+
+    @Test fun restoreKeepsSavedNamesAndOnlyLooksUpMissingNamesOffTheMainThread() = runBlocking {
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val owner = AppleDevice(app, adapter, pair, ConnectionState.DISCONNECTED)
+        try {
+            val saved = AppleMetadata(name = "Studio", version3 = "9A348")
+            assertSame(saved, owner.restoredMetadata(saved))
+            assertTrue(peer.nameReads.isEmpty())
+            assertEquals(saved.copy(name = "Office"), owner.restoredMetadata(saved.copy(name = " ")))
+            assertEquals(1, peer.nameReads.size)
+            peer.displayAlias = "  "
+            assertEquals("AirPods Pro", owner.restoredMetadata(null).name)
+            assertEquals(3, peer.nameReads.size)
+            peer.localName = null
+            assertEquals("AirPods", owner.restoredMetadata(null).name)
+            assertEquals(5, peer.nameReads.size)
+            assertTrue(peer.nameReads.none { it === Looper.getMainLooper().thread })
+            shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+            assertEquals("AirPods", owner.restoredMetadata(null).name)
+            assertEquals(5, peer.nameReads.size)
+        } finally {
+            owner.aacp.stopMonitoring()
+        }
     }
 
     @Test fun acceptsACachedControlServiceOnMainWithoutAnyServiceQuery() = runBlocking {

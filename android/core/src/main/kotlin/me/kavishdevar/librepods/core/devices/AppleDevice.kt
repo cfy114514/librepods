@@ -47,7 +47,9 @@ class AppleDevice(
     private val _settings = MutableStateFlow(AppleSettings())
     override val settings = _settings.asStateFlow()
 
-    private val _metadata = MutableStateFlow(AppleMetadata())
+    // Construction runs on the service's main thread. The service resolves
+    // the saved name or a platform fallback before publishing this owner.
+    private val _metadata = MutableStateFlow(AppleMetadata(name = "AirPods"))
     override val metadata = _metadata.asStateFlow()
 
     private val _connectionState = MutableStateFlow(currentState)
@@ -115,16 +117,6 @@ class AppleDevice(
     val headTracking = HeadTracking()
     private val previewDetector = GestureDetector()
     private val callDetector = GestureDetector()
-
-    init {
-        updateMetadata {
-            it.copy(
-                name = runCatching { bluetoothDevice.alias }.getOrNull()
-                    ?: runCatching { bluetoothDevice.name }.getOrNull() ?: "AirPods"
-            )
-        }
-
-    }
 
     private val connectionAttempt = ControlAttempts()
 

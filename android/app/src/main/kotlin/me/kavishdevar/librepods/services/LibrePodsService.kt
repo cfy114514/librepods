@@ -992,25 +992,22 @@ class LibrePodsService: Service() {
 
     private suspend fun restoreDevice(device: AppleDevice) {
         val entity = appleRepository.load(device.macAddress)
-        if (entity == null) {
+        val settings = entity?.settings ?: run {
             val previous = getSharedPreferences("settings", MODE_PRIVATE).all
-            me.kavishdevar.librepods.core.devices.legacySettings(device.macAddress.value, previous)?.let { imported ->
+            me.kavishdevar.librepods.core.devices.legacySettings(device.macAddress.value, previous)?.also { imported ->
                 appleRepository.saveSettings(device.macAddress, imported)
-                device.updateSettings { imported }
-            }
-        } else {
-            val cache = entity.cache
-            device.loadInitialState(
-                state = AppleState(
-                    capabilities = cache.capabilities,
-                    magicKeys = cache.magicKeys,
-                    controlStates = cache.controlStates
-                ),
-                settings = entity.settings,
-                metadata = entity.metadata.takeIf { it.name.isNotBlank() }
-                    ?: entity.metadata.copy(name = device.metadata.value.name)
-            )
+            } ?: device.settings.value
         }
+        val cache = entity?.cache
+        device.loadInitialState(
+            state = if (cache == null) device.state.value else AppleState(
+                capabilities = cache.capabilities,
+                magicKeys = cache.magicKeys,
+                controlStates = cache.controlStates
+            ),
+            settings = settings,
+            metadata = device.restoredMetadata(entity?.metadata)
+        )
     }
 
     private fun updateScanKeys(device: AppleDevice) {
