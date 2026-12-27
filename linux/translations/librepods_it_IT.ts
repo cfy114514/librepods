@@ -226,4 +226,23 @@
         <translation>Cuffie</translation>
     </message>
 </context>
+<context>
+    <name>KeysQRDialog</name>
+    <message>
+        <source>Magic Cloud Keys QR Code</source>
+        <translation>Codice QR delle chiavi Magic Cloud</translation>
+    </message>
+    <message>
+        <source>This code contains private pairing data. Scan it only with a trusted device you own.</source>
+        <translation>Questo codice contiene dati di abbinamento privati. Scansionalo solo con un tuo dispositivo fidato.</translation>
+    </message>
+    <message>
+        <source>Could not create the QR code.</source>
+        <translation>Impossibile creare il codice QR.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+</context>
 </TS>

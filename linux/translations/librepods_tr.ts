@@ -226,4 +226,23 @@
         <translation>Kulaklık</translation>
     </message>
 </context>
+<context>
+    <name>KeysQRDialog</name>
+    <message>
+        <source>Magic Cloud Keys QR Code</source>
+        <translation>Magic Cloud Anahtarları QR Kodu</translation>
+    </message>
+    <message>
+        <source>This code contains private pairing data. Scan it only with a trusted device you own.</source>
+        <translation>Bu kod özel eşleme verileri içerir. Yalnızca size ait güvenilir bir cihazla tarayın.</translation>
+    </message>
+    <message>
+        <source>Could not create the QR code.</source>
+        <translation>QR kodu oluşturulamadı.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+</context>
 </TS>

@@ -118,6 +118,11 @@ rows, or a number key from **1** to **4** to choose a mode by position.
 Only modes supported by your model appear. The selection updates when the
 headphones report their mode. Press **Esc** to return from Settings.
 
+Use **Show Magic Cloud Keys QR** only when pairing another trusted device
+you own. The code contains private pairing data. Avoid screen sharing or
+taking screenshots during transfer. Press **Esc** or **Close** to clear it.
+Hiding the app or changing pairing data also dismisses the code.
+
 - **Auto-Start on Login** creates an entry in your own desktop session only when you enable it. A Nix package with `.librepods-wrapped` and an executable `librepods` launcher in the same directory uses the launcher so Qt can find its modules. If you enabled this option in an earlier release, switch it off and back on to recreate the entry. Existing settings are left alone on startup.
 - **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
 - **Use theme color for tray battery** follows the desktop text color and uses a contrasting green for charging when the palette permits. Leave it off for white numbers on a dark panel. The bolt follows the percentage shown, usually the lower earbud. If both earbuds show the same level, both must be charging. The case is shown only when no earbud or headset reading is available.

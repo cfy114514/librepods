@@ -39,6 +39,10 @@ private slots:
         QVERIFY(!translator.translate("Main", "Only the latest level and time for each part are saved on this computer. Turn this off to clear them.").isEmpty());
         QVERIFY(!translator.translate("Main", "Remember battery levels for 7 days").isEmpty());
         QVERIFY(!translator.translate("Main", "Back").isEmpty());
+        QVERIFY(!translator.translate("KeysQRDialog", "Magic Cloud Keys QR Code").isEmpty());
+        QVERIFY(!translator.translate("KeysQRDialog", "This code contains private pairing data. Scan it only with a trusted device you own.").isEmpty());
+        QVERIFY(!translator.translate("KeysQRDialog", "Could not create the QR code.").isEmpty());
+        QVERIFY(!translator.translate("KeysQRDialog", "Close").isEmpty());
         QVERIFY(!translator.translate("BatteryHistoryCard", "Last reported battery").isEmpty());
         for (const auto *part : {"Left earbud", "Right earbud", "Charging case", "Headphones"})
             QVERIFY(!translator.translate("BatteryHistory", part).isEmpty());

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import QtQuick.Window 2.15
 
 ApplicationWindow {
     id: mainWindow
@@ -57,6 +58,7 @@ ApplicationWindow {
 
     StackView {
         id: stackView
+        objectName: "pages"
         anchors.fill: parent
         initialItem: mainPage
     }
@@ -375,6 +377,7 @@ ApplicationWindow {
         Page {
             id: settingsPageItem
             title: qsTr("Settings")
+            onVisibleChanged: if (!visible) keysQrDialog.close()
 
             header: Item {
                 implicitHeight: Math.max(60, settingsTitle.implicitHeight + 16)
@@ -583,16 +586,36 @@ ApplicationWindow {
                     }
 
                     Button {
+                        id: showCode
+                        objectName: "showPairingCode"
+                        width: parent.width
                         text: qsTr("Show Magic Cloud Keys QR")
+                        contentItem: Label {
+                            text: showCode.text
+                            font: showCode.font
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.Wrap
+                        }
                         enabled: airPodsTrayApp.deviceInfo.hasPairingKeys
-                        onClicked: keysQrDialog.show()
+                        onClicked: keysQrDialog.showCode()
                     }
 
-                    KeysQRDialog { id: keysQrDialog }
+                    KeysQRDialog {
+                        id: keysQrDialog
+                        transientParent: mainWindow
+                    }
 
                     Connections {
                         target: airPodsTrayApp.deviceInfo
                         function onPairingKeysChanged() { keysQrDialog.close() }
+                    }
+                    Connections {
+                        target: mainWindow
+                        function onVisibilityChanged() {
+                            if (!mainWindow.visible || mainWindow.visibility === Window.Minimized)
+                                keysQrDialog.close()
+                        }
                     }
                 }
             }

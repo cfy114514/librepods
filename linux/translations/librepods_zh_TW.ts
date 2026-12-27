@@ -226,4 +226,23 @@
         <translation>耳罩式耳機</translation>
     </message>
 </context>
+<context>
+    <name>KeysQRDialog</name>
+    <message>
+        <source>Magic Cloud Keys QR Code</source>
+        <translation>Magic Cloud 金鑰 QR 碼</translation>
+    </message>
+    <message>
+        <source>This code contains private pairing data. Scan it only with a trusted device you own.</source>
+        <translation>此 QR 碼包含私人配對資料。請只用您信任的自有裝置掃描。</translation>
+    </message>
+    <message>
+        <source>Could not create the QR code.</source>
+        <translation>無法產生 QR 碼。</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>關閉</translation>
+    </message>
+</context>
 </TS>

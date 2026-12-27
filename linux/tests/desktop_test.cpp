@@ -3,13 +3,41 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlPropertyMap>
+#include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QtTest>
+#include <cmath>
 
 Q_LOGGING_CATEGORY(librepods, "librepods")
 
 namespace {
+double luminance(const QColor &color)
+{
+    auto linear = [](double v) {
+        return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+}
+
+// Exercise the dialog lifecycle without generating or capturing pairing data.
+class SampleImage final : public QQuickImageProvider
+{
+public:
+    SampleImage() : QQuickImageProvider(Image) {}
+    QStringList requests;
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &) override
+    {
+        requests.append(id);
+        QImage image(180, 180, QImage::Format_RGB32);
+        image.fill(QColor(43, 97, 168));
+        if (size)
+            *size = image.size();
+        return image;
+    }
+};
+
 class Controls final : public QQmlPropertyMap
 {
     Q_OBJECT
@@ -152,13 +180,13 @@ public:
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, bounds(name).center().toPoint());
     }
 
-    bool capture(const QString &name)
+    bool capture(const QString &name, QQuickWindow *target = nullptr)
     {
         const auto directory = qEnvironmentVariable("LIBREPODS_TEST_IMAGE_DIR");
         if (directory.isEmpty())
             return true;
         QTest::qWait(350);
-        return window->grabWindow().save(QDir(directory).filePath(name + ".png"));
+        return (target ? target : window)->grabWindow().save(QDir(directory).filePath(name + ".png"));
     }
 };
 }
@@ -167,6 +195,87 @@ class DesktopTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void pairingCodeOnlyWhileRequested()
+    {
+        Desktop d;
+        auto *sample = new SampleImage;
+        d.engine.addImageProvider("qrcode", sample);
+        const auto dialog = []() -> QQuickWindow * {
+            for (auto *window : QGuiApplication::topLevelWindows())
+                if (window->objectName() == "pairingDialog" && window->isVisible())
+                    return qobject_cast<QQuickWindow *>(window);
+            return nullptr;
+        };
+        d.report();
+        QVERIFY(d.open());
+        d.click("settingsButton");
+        QTRY_VERIFY(d.onScreen("backButton"));
+        QTRY_VERIFY(!d.item("pages")->property("busy").toBool());
+        QTRY_VERIFY(d.reveal("settingsScroll", "showPairingCode") && d.onScreen("showPairingCode"));
+        QVERIFY(!d.item("showPairingCode")->isEnabled());
+        d.click("showPairingCode");
+        d.device.setPairingKeys(QByteArray(16, 'a'), QByteArray(16, 'b'));
+        QTRY_VERIFY(d.item("showPairingCode")->isEnabled());
+        QVERIFY(!dialog());
+        QVERIFY(sample->requests.isEmpty());
+        QSignalSpy opened(d.item("showPairingCode"), SIGNAL(clicked()));
+        d.click("showPairingCode");
+        QCOMPARE(opened.count(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog(), 2000);
+        QPointer<QQuickItem> image = d.item("pairingImage", dialog()->contentItem());
+        QVERIFY(image);
+        QCOMPARE(image->property("source").toUrl(), QUrl("image://qrcode/current"));
+        QVERIFY(!image->property("cache").toBool());
+        QCOMPARE(sample->requests, QStringList({"current"}));
+        d.window->hide();
+        QTRY_VERIFY_WITH_TIMEOUT(!dialog(), 2000);
+        QVERIFY(!image || image->property("source").toUrl().isEmpty());
+        d.window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(d.window));
+        QVERIFY(!dialog());
+        d.click("showPairingCode");
+        QCOMPARE(opened.count(), 2);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog(), 2000);
+        QVERIFY(QTest::qWaitForWindowExposed(dialog()));
+        image = d.item("pairingImage", dialog()->contentItem());
+        QVERIFY(image && image->width() > 0 && image->height() == image->width());
+        QVERIFY(image->parentItem()->width() > image->width());
+        QVERIFY(d.capture("pairing-sample", dialog()));
+        const auto *notice = d.item("pairingNotice", dialog()->contentItem());
+        QVERIFY(notice);
+        QVERIFY(notice->mapToScene(QPointF()).x() >= 16);
+        const auto *closeButton = d.item("closePairing", dialog()->contentItem());
+        QVERIFY(closeButton && closeButton->isVisible());
+        QVERIFY(closeButton->height() >= 40);
+        QVERIFY(closeButton->mapToScene(QPointF()).y() + closeButton->height() <= dialog()->height() + 1);
+        const auto ink = notice->property("color").value<QColor>();
+        QVERIFY(ink.isValid());
+        const auto screen = dialog()->grabWindow();
+        QVERIFY(!screen.isNull());
+        const auto paper = screen.pixelColor(5, 5);
+        const auto foreground = luminance(ink);
+        const auto background = luminance(paper);
+        QVERIFY2((qMax(foreground, background) + 0.05) / (qMin(foreground, background) + 0.05) >= 4.5,
+                 qPrintable(ink.name() + " on " + paper.name()));
+        d.device.setPairingKeys(QByteArray(16, 'c'), QByteArray(16, 'd'));
+        QTRY_VERIFY_WITH_TIMEOUT(!dialog(), 2000);
+        QVERIFY(!image || image->property("source").toUrl().isEmpty());
+        QTRY_VERIFY(!QGuiApplication::modalWindow());
+        QCOMPARE(sample->requests.size(), 2);
+        d.click("showPairingCode");
+        QCOMPARE(opened.count(), 3);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog(), 2000);
+        QVERIFY(QTest::qWaitForWindowExposed(dialog()));
+        QTRY_COMPARE(QGuiApplication::focusWindow(), dialog());
+        image = d.item("pairingImage", dialog()->contentItem());
+        QVERIFY(image);
+        QCOMPARE(sample->requests.size(), 3);
+        QTest::keyClick(dialog(), Qt::Key_Escape);
+        QTRY_VERIFY_WITH_TIMEOUT(!dialog(), 2000);
+        QVERIFY(!image || image->property("source").toUrl().isEmpty());
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
     void liveReportsReplaceHistoryAndDisableErasesIt()
     {
         Desktop d;

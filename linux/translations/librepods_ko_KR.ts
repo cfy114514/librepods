@@ -226,4 +226,23 @@
         <translation>헤드폰</translation>
     </message>
 </context>
+<context>
+    <name>KeysQRDialog</name>
+    <message>
+        <source>Magic Cloud Keys QR Code</source>
+        <translation>Magic Cloud 키 QR 코드</translation>
+    </message>
+    <message>
+        <source>This code contains private pairing data. Scan it only with a trusted device you own.</source>
+        <translation>이 코드에는 비공개 페어링 정보가 포함되어 있습니다. 본인이 소유하고 신뢰하는 기기로만 스캔하세요.</translation>
+    </message>
+    <message>
+        <source>Could not create the QR code.</source>
+        <translation>QR 코드를 만들 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>닫기</translation>
+    </message>
+</context>
 </TS>
