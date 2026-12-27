@@ -4,7 +4,10 @@ This branch builds the Qt desktop client and its companion tool, `librepods-ctl`
 It supports noise control on compatible models, battery status, media controls,
 Conversation Awareness, ear detection and optional handoff with Android.
 
-![LibrePods Qt desktop window](imgs/main-app.png)
+![LibrePods showing a connected pair with adaptive noise control](imgs/main-app.png)
+![The same pair disconnected, with saved readings and their report times](imgs/battery-history.png)
+
+Both screenshots use simulated battery reports.
 
 ## Get the desktop client
 
@@ -79,6 +82,16 @@ window without Bluetooth hardware. Install `dbus-run-session` before configuring
 for this set of tests. If you only want to build the binaries, use
 `-DBUILD_TESTING=OFF` and omit the window option and the `ctest` command.
 
+To inspect the real Qt views with simulated device reports, point
+`LIBREPODS_TEST_IMAGE_DIR` at an existing directory. The desktop test saves
+PNG screenshots of the controls, disconnected window, battery history and
+settings, including narrow windows with larger text in three languages.
+
+```bash
+mkdir -p build/linux/screens
+LIBREPODS_TEST_IMAGE_DIR="$PWD/build/linux/screens" ctest --test-dir build/linux -R '^desktop$' --output-on-failure
+```
+
 ### Install for your user
 
 ```bash
@@ -91,10 +104,17 @@ For a desktop shortcut, you can also use the absolute path to `librepods-ctl`.
 
 ## Qt desktop settings
 
+Press **Tab** to move between controls. When the listening modes have focus,
+use **Left** and **Right** to step through them, **Up** and **Down** to switch
+rows, or a number key from **1** to **4** to choose a mode by position.
+Only modes supported by your model appear. The selection updates when the
+headphones report their mode. Press **Esc** to return from Settings.
+
 - **Auto-Start on Login** creates an entry in your own desktop session only when you enable it. A Nix package with `.librepods-wrapped` and an executable `librepods` launcher in the same directory uses the launcher so Qt can find its modules. If you enabled this option in an earlier release, switch it off and back on to recreate the entry. Existing settings are left alone on startup.
 - **Start Hidden (Tray Only)** keeps the window closed on startup when a system tray is available. The `--hide` flag always requests hidden startup.
 - **Use theme color for tray battery** follows the desktop text color and uses a contrasting green for charging when the palette permits. Leave it off for white numbers on a dark panel. The bolt follows the percentage shown, usually the lower earbud. If both earbuds show the same level, both must be charging. The case is shown only when no earbud or headset reading is available.
 - **Share battery level with BlueZ** is off by default. When enabled, LibrePods uses the system battery provider API for connected AirPods without a native battery reading. Desktops can show the Max headset level or the lower available earbud level. The case is excluded. If BlueZ lacks the API or rejects registration, the LibrePods window and tray still work. No system Bluetooth configuration changes are required.
+- **Remember battery levels for 7 days** is off by default. When enabled, the next report starts a local snapshot for the last paired device. The snapshot contains its Bluetooth address, the latest percentage for each part and the time that part reported it. Repeated readings at the same level within one minute share a timestamp. Turning this option off or switching to another device clears the snapshot.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
 When the control link closes, LibrePods clears its readings. Paired headphones can
@@ -104,6 +124,12 @@ report from the right earbud alone does not renew the case's charging indicator.
 This timeout only applies to broadcasts. Connected headphones may send a control
 report only when the level changes.
 
+After disconnection, **Last reported battery** appears only when no recent
+Bluetooth broadcast is available. Each saved reading expires independently
+after seven days. If LibrePods was closed, it removes expired entries on the
+next start. Saved readings have no charging indicator and stay out of the tray
+and BlueZ. A fresh broadcast replaces the card with current readings.
+
 The pairing QR code contains private device keys. Open it only when transferring them to a trusted device.
 
 ## Troubleshooting
@@ -111,7 +137,7 @@ The pairing QR code contains private device keys. Open it only when transferring
 ### Bluetooth connection retries
 
 LibrePods retries a failed AirPods Bluetooth connection automatically. The
-**Bluetooth Retry Attempts** setting controls how many retries are made after
+**Bluetooth retry attempts** setting controls how many retries are made after
 the first connection attempt fails. Each new connection starts with a fresh
 retry budget, and a successful connection clears the previous retry history.
 

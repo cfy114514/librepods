@@ -28,8 +28,8 @@
         <translation>自適應</translation>
     </message>
     <message>
-        <source>Adaptive Noise Level: </source>
-        <translation>自適應噪音等級： </translation>
+        <source>Adaptive noise level</source>
+        <translation>自適應降噪等級</translation>
     </message>
     <message>
         <source>Conversational Awareness</source>
@@ -44,8 +44,8 @@
         <translation>設定</translation>
     </message>
     <message>
-        <source>Pause Behavior When Removing AirPods:</source>
-        <translation>取下 AirPods 時的暫停行為：</translation>
+        <source>Pause when removing AirPods</source>
+        <translation>取下 AirPods 時暫停</translation>
     </message>
     <message>
         <source>One Removed</source>
@@ -102,8 +102,8 @@
 （更多降噪效果，但更耗電）</translation>
     </message>
     <message>
-        <source>Bluetooth Retry Attempts:</source>
-        <translation>Bluetooth 重試次數：</translation>
+        <source>Bluetooth retry attempts</source>
+        <translation>藍牙重試次數</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -116,6 +116,34 @@
     <message>
         <source>Show Magic Cloud Keys QR</source>
         <translation>顯示 Magic Cloud Key QR 碼</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Remember battery levels for 7 days</source>
+        <translation>保留最近一次的電量紀錄 7 天</translation>
+    </message>
+    <message>
+        <source>Waiting for a battery report…</source>
+        <translation>正在等候電量資訊…</translation>
+    </message>
+    <message>
+        <source>Recent Bluetooth broadcast</source>
+        <translation>最近收到的藍牙廣播</translation>
+    </message>
+    <message>
+        <source>Open the case nearby or connect your AirPods to refresh battery levels.</source>
+        <translation>在附近打開充電盒或連接 AirPods 以更新電量。</translation>
+    </message>
+    <message>
+        <source>Connect your AirPods in Bluetooth settings to see battery levels and controls.</source>
+        <translation>請在藍牙設定中連接 AirPods，即可查看電量與使用控制功能。</translation>
+    </message>
+    <message>
+        <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
+        <translation>這台電腦只會儲存各部件最近一次的電量和回報時間。關閉此選項即可清除紀錄。</translation>
     </message>
 </context>
 <context>
@@ -170,6 +198,32 @@
     <message>
         <source>Your AirPods have been disconnected</source>
         <translation>你的 AirPods 已中斷連線</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistoryCard</name>
+    <message>
+        <source>Last reported battery</source>
+        <translation>上次回報的電量</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistory</name>
+    <message>
+        <source>Left earbud</source>
+        <translation>左耳機</translation>
+    </message>
+    <message>
+        <source>Right earbud</source>
+        <translation>右耳機</translation>
+    </message>
+    <message>
+        <source>Charging case</source>
+        <translation>充電盒</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>耳罩式耳機</translation>
     </message>
 </context>
 </TS>

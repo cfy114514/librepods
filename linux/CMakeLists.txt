@@ -51,33 +51,35 @@ qt_add_executable(librepods
     systemsleepmonitor.hpp
 )
 
+set(DESKTOP_QML
+    Main.qml
+    BatteryIndicator.qml
+    BatteryHistoryCard.qml
+    SegmentedControl.qml
+    PodColumn.qml
+    Icon.qml
+    KeysQRDialog.qml
+)
+
+set(DESKTOP_ICONS
+    assets/airpods.png
+    assets/pod.png
+    assets/pod_case.png
+    assets/pod3.png
+    assets/pod3_case.png
+    assets/pod4_case.png
+    assets/podpro.png
+    assets/podpro_case.png
+    assets/podmax.png
+    assets/fonts/SF-Symbols-6.ttf
+)
+
 qt_add_qml_module(librepods
     URI linux
     VERSION 1.0
-    QML_FILES
-        Main.qml
-        BatteryIndicator.qml
-        SegmentedControl.qml
-        PodColumn.qml
-        Icon.qml
-        KeysQRDialog.qml
+    QML_FILES ${DESKTOP_QML}
 )
-
-# Add the resource file
-qt_add_resources(librepods "resources"
-    PREFIX "/icons"
-    FILES
-        assets/airpods.png
-        assets/pod.png
-        assets/pod_case.png
-        assets/pod3.png
-        assets/pod3_case.png
-        assets/pod4_case.png
-        assets/podpro.png
-        assets/podpro_case.png
-        assets/podmax.png
-        assets/fonts/SF-Symbols-6.ttf
-)
+qt_add_resources(librepods "resources" PREFIX "/icons" FILES ${DESKTOP_ICONS})
 
 target_link_libraries(librepods
     PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
@@ -217,5 +219,25 @@ if(BUILD_TESTING)
         add_dependencies(window-test librepods librepods-ctl)
         add_test(NAME window COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:window-test>)
         set_tests_properties(window PROPERTIES ENVIRONMENT "LIBREPODS_PRIVATE_TEST_BUS=1")
+
+        add_executable(desktop-test
+            tests/desktop_test.cpp
+            batteryhistory.hpp
+            battery.hpp
+            deviceinfo.hpp
+            eardetection.hpp
+            enums.h
+        )
+        target_include_directories(desktop-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(desktop-test PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+        qt_add_resources(desktop-test "desktop_views" PREFIX "/linux" FILES ${DESKTOP_QML})
+        qt_add_resources(desktop-test "desktop_icons" PREFIX "/icons" FILES ${DESKTOP_ICONS})
+        bundle_translations(desktop-test)
+        add_test(NAME desktop COMMAND desktop-test)
+        set_tests_properties(desktop PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
+        add_test(NAME desktop-dark COMMAND desktop-test)
+        set_tests_properties(desktop-dark PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Material;QT_QUICK_CONTROLS_MATERIAL_THEME=Dark;LIBREPODS_TEST_IMAGE_DIR=")
     endif()
 endif()

@@ -1,0 +1,422 @@
+#include "batteryhistory.hpp"
+#include "translations.hpp"
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlPropertyMap>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QtTest>
+
+Q_LOGGING_CATEGORY(librepods, "librepods")
+
+namespace {
+class Controls final : public QQmlPropertyMap
+{
+    Q_OBJECT
+public:
+    explicit Controls(DeviceInfo &device) : QQmlPropertyMap(this, nullptr), device(device) {}
+    Q_INVOKABLE void setNoiseControlModeInt(int mode)
+    {
+        selected.append(mode);
+        device.receiveNoiseControlMode(static_cast<NoiseControlMode>(mode));
+    }
+    Q_INVOKABLE void setAdaptiveNoiseLevel(int value)
+    {
+        levels.append(value);
+        device.setAdaptiveNoiseLevel(value);
+    }
+
+    DeviceInfo &device;
+    QList<int> selected;
+    QList<int> levels;
+};
+
+class Desktop
+{
+public:
+    QTemporaryDir profile;
+    QSettings settings{profile.filePath("desktop.ini"), QSettings::IniFormat};
+    DeviceInfo device;
+    qint64 now = 1'792'569'600'000;
+    BatteryHistory history{settings, device, nullptr, [this] { return now; }};
+    Controls app{device};
+    QStringList warnings;
+    QQmlApplicationEngine engine;
+    QQuickWindow *window = nullptr;
+
+    Desktop()
+    {
+        device.prepareConnection("02:00:00:00:00:01");
+        device.setDeviceName("Studio AirPods");
+        device.setModel(AirPodsModel::AirPodsPro3);
+        app.insert("deviceInfo", QVariant::fromValue(&device));
+        app.insert("batteryHistory", QVariant::fromValue(&history));
+        app.insert("autoStartManager", QVariantMap{{"autoStartEnabled", false}});
+        for (auto key : {"hideOnStart", "startHidden", "crossDeviceEnabled", "shareBattery",
+                         "trayUsesThemeColor", "airpodsConnected"})
+            app.insert(key, false);
+        app.insert("notificationsEnabled", true);
+        app.insert("trayEnabled", true);
+        app.insert("retryAttempts", 3);
+        app.insert("preferredCodec", 0);
+        app.insert("earDetectionBehavior", 1);
+        engine.rootContext()->setContextProperty("airPodsTrayApp", &app);
+        engine.rootContext()->setContextProperty("PHONE_MAC_ADDRESS", QString());
+        QObject::connect(&engine, &QQmlEngine::warnings, &engine, [this](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings.append(error.toString());
+        });
+    }
+
+    void report()
+    {
+        history.setEnabled(true);
+        device.getBattery()->parsePacket(AirPodsPackets::Parse::BATTERY_STATUS
+            + QByteArray::fromHex("03040100010102014802010801640201"));
+        now += 125'000;
+        device.getBattery()->parsePacket(AirPodsPackets::Parse::BATTERY_STATUS
+            + QByteArray::fromHex("010201480201"));
+        device.getEarDetection()->overrideEarDetectionStatus(true, true);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        app.insert("airpodsConnected", true);
+    }
+
+    void disconnect()
+    {
+        device.resetConnection();
+        app.insert("airpodsConnected", false);
+    }
+
+    bool open()
+    {
+        engine.load(QUrl("qrc:/linux/Main.qml"));
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        return window && QTest::qWaitForWindowExposed(window);
+    }
+
+    QQuickItem *item(const QString &name, QQuickItem *parent = nullptr) const
+    {
+        if (!parent)
+            parent = window->contentItem();
+        for (auto *child : parent->childItems()) {
+            if (child->objectName() == name)
+                return child;
+            if (auto *match = item(name, child))
+                return match;
+        }
+        return nullptr;
+    }
+
+    bool visible(const QString &name) const
+    {
+        auto *target = item(name);
+        return target && target->isVisible() && target->width() > 0 && target->height() > 0;
+    }
+
+    QRectF bounds(const QString &name) const
+    {
+        const auto *target = item(name);
+        return target ? target->mapRectToScene(target->boundingRect()) : QRectF();
+    }
+
+    bool onScreen(const QString &name) const
+    {
+        if (!visible(name))
+            return false;
+        const auto rect = bounds(name);
+        for (auto *parent = item(name)->parentItem(); parent; parent = parent->parentItem()) {
+            if (parent->clip() || parent == window->contentItem()) {
+                const auto viewport = parent->mapRectToScene(parent->boundingRect());
+                if (!viewport.adjusted(-1, -1, 1, 1).contains(rect))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool reveal(const QString &view, const QString &name)
+    {
+        if (!visible(view) || !visible(name))
+            return false;
+        auto *content = item(view)->property("contentItem").value<QQuickItem *>();
+        if (!content)
+            return false;
+        const auto delta = bounds(name).center().y() - bounds(view).center().y();
+        const auto maximum = content->property("contentHeight").toReal() - content->height();
+        return content->setProperty("contentY", qBound(0., content->property("contentY").toReal() + delta,
+                                                        qMax(0., maximum)));
+    }
+
+    void click(const QString &name)
+    {
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, bounds(name).center().toPoint());
+    }
+
+    bool capture(const QString &name)
+    {
+        const auto directory = qEnvironmentVariable("LIBREPODS_TEST_IMAGE_DIR");
+        if (directory.isEmpty())
+            return true;
+        QTest::qWait(350);
+        return window->grabWindow().save(QDir(directory).filePath(name + ".png"));
+    }
+};
+}
+
+class DesktopTest : public QObject
+{
+    Q_OBJECT
+private slots:
+    void liveReportsReplaceHistoryAndDisableErasesIt()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("liveBattery"));
+        QTRY_VERIFY(d.onScreen("noiseModes"));
+        QVERIFY(!d.visible("batteryHistoryCard"));
+        QVERIFY(d.capture("live"));
+        QVERIFY(d.visible("hearingSwitch"));
+        if (!d.onScreen("hearingSwitch")) {
+            d.item("hearingSwitch")->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_VERIFY_WITH_TIMEOUT(d.onScreen("hearingSwitch"), 500);
+        }
+
+        d.disconnect();
+        QTRY_VERIFY(d.onScreen("savedLevel2"));
+        QVERIFY(!d.visible("liveBattery"));
+        QVERIFY(!d.visible("noiseModes"));
+        QVERIFY(!d.visible("hearingSwitch"));
+        QCOMPARE(d.item("savedLevel0")->property("text").toString(), "0%");
+        QCOMPARE(d.item("savedLevel1")->property("text").toString(), "72%");
+        QCOMPARE(d.item("savedLevel2")->property("text").toString(), "100%");
+        const auto last = QDateTime::fromMSecsSinceEpoch(d.now);
+        QCOMPARE(d.item("savedTime1")->property("text").toString(), QLocale().toString(last, QLocale::ShortFormat));
+        QVERIFY(d.capture("history"));
+
+        QByteArray payload(16, char(0xff));
+        payload[1] = 53;
+        QVERIFY(d.device.getBattery()->parseEncryptedPacket(payload, true, false, false));
+        QTRY_VERIFY(d.onScreen("liveBattery"));
+        QVERIFY(!d.visible("batteryHistoryCard"));
+        QVERIFY(!d.visible("noiseModes"));
+        d.device.getBattery()->reset();
+        QTRY_VERIFY(d.onScreen("savedLevel0"));
+        QCOMPARE(d.item("savedLevel0")->property("text").toString(), "53%");
+
+        d.click("settingsButton");
+        QTRY_VERIFY(d.onScreen("backButton"));
+        QTRY_VERIFY(d.reveal("settingsScroll", "rememberBattery") && d.onScreen("rememberBattery"));
+        QVERIFY(d.item("rememberBattery")->property("checked").toBool());
+        QVERIFY(d.capture("remember-setting"));
+        d.click("rememberBattery");
+        QTRY_VERIFY(!d.history.enabled());
+        QVERIFY(d.history.readings().isEmpty());
+        QVERIFY(d.onScreen("backButton"));
+        QTest::keyClick(d.window, Qt::Key_Escape);
+        QTRY_VERIFY(d.onScreen("emptyBattery"));
+        QVERIFY(!d.visible("batteryHistoryCard"));
+        QVERIFY(d.capture("disconnected"));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void narrowWindow_data()
+    {
+        QTest::addColumn<QString>("language");
+        QTest::newRow("Italian") << QStringLiteral("it_IT");
+        QTest::newRow("Turkish") << QStringLiteral("tr_TR");
+        QTest::newRow("Traditional Chinese") << QStringLiteral("zh_TW");
+    }
+
+    void narrowWindow()
+    {
+        QFETCH(QString, language);
+        const QLocale locale(language);
+        QTranslator translator;
+        QVERIFY(Translations::load(translator, locale));
+        QVERIFY(QCoreApplication::installTranslator(&translator));
+        Desktop d;
+        d.report();
+        d.device.setDeviceName("<b>Studio</b> & a very long device name");
+        QVERIFY(d.open());
+        d.window->resize(320, 300);
+        QFont font = QGuiApplication::font();
+        font.setPointSize(14);
+        QVERIFY(d.window->setProperty("font", font));
+        QVERIFY(d.window->setProperty("locale", locale));
+        QTRY_VERIFY(d.onScreen("liveBattery"));
+        QTRY_VERIFY(d.visible("noiseMode3") && d.bounds("noiseMode3").top() > d.bounds("noiseMode1").bottom());
+        QCOMPARE(d.item("deviceTitle")->property("textFormat").toInt(), int(Qt::PlainText));
+        QVERIFY(!d.bounds("settingsButton").intersects(d.bounds("deviceTitle")));
+        const auto modes = d.bounds("noiseModes");
+        for (int i = 0; i < 4; ++i) {
+            const auto name = QStringLiteral("noiseMode%1").arg(i);
+            const auto r = d.bounds(name);
+            QVERIFY2(!r.isEmpty() && modes.contains(r), qPrintable(name));
+            for (int j = 0; j < i; ++j)
+                QVERIFY(!r.intersects(d.bounds(QStringLiteral("noiseMode%1").arg(j))));
+        }
+        QVERIFY(d.capture(language + "-controls"));
+        d.item("noiseModes")->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Up);
+        QCOMPARE(d.app.selected, QList<int>({1}));
+        QTest::keyClick(d.window, Qt::Key_Down);
+        QCOMPARE(d.app.selected, QList<int>({1, 3}));
+        d.item("hearingSwitch")->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(d.onScreen("hearingSwitch"));
+        QVERIFY(d.onScreen("settingsButton"));
+        QVERIFY(d.capture(language + "-switches"));
+        QVERIFY(d.onScreen("hearingSwitch"));
+
+        d.disconnect();
+        QTRY_VERIFY(d.onScreen("savedLevel0") && d.visible("savedLevel2"));
+        QVERIFY(d.capture(language + "-history"));
+        QVERIFY(d.onScreen("savedLevel0"));
+        QTRY_VERIFY(d.reveal("homeScroll", "savedLevel2") && d.onScreen("savedLevel2"));
+        for (int i = 0; i < 3; ++i) {
+            const auto bounds = d.bounds(QStringLiteral("savedRow%1").arg(i));
+            const auto time = d.bounds(QStringLiteral("savedTime%1").arg(i));
+            const auto level = d.bounds(QStringLiteral("savedLevel%1").arg(i));
+            QVERIFY(bounds.contains(time));
+            QVERIFY(bounds.contains(level));
+            QVERIFY(!time.intersects(level));
+        }
+        QCOMPARE(d.item("savedTime1")->property("text").toString(),
+                 locale.toString(QDateTime::fromMSecsSinceEpoch(d.now), QLocale::ShortFormat));
+        QVERIFY(d.capture(language + "-history-bottom"));
+        QVERIFY(d.onScreen("savedLevel2"));
+        d.click("settingsButton");
+        QTRY_VERIFY(d.onScreen("backButton"));
+        QTRY_VERIFY(d.reveal("settingsScroll", "rememberBattery") && d.onScreen("rememberBattery"));
+        auto *label = d.item("rememberBattery")->property("contentItem").value<QQuickItem *>();
+        QVERIFY(label);
+        QVERIFY(label->height() >= label->implicitHeight() - 1);
+        QVERIFY(!label->property("truncated").toBool());
+        QVERIFY(d.capture(language + "-settings"));
+        d.item("rememberBattery")->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Space);
+        QTRY_VERIFY(!d.history.enabled());
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void keyboardChangesSendOnlyUserRequests()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        QVERIFY(d.app.levels.isEmpty());
+        QVERIFY(d.app.selected.isEmpty());
+        d.item("noiseLevel")->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Right);
+        QCOMPARE(d.app.levels, QList<int>({51}));
+        d.item("noiseModes")->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Left);
+        QCOMPARE(d.app.selected, QList<int>({2}));
+        QTest::keyClick(d.window, Qt::Key_Home);
+        QTest::keyClick(d.window, Qt::Key_4);
+        QTest::keyClick(d.window, Qt::Key_4);
+        QTest::keyClick(d.window, Qt::Key_End);
+        QCOMPARE(d.app.selected, QList<int>({2, 0, 3}));
+        d.device.setAdaptiveNoiseLevel(39);
+        d.disconnect();
+        QCOMPARE(d.app.levels.size(), 1);
+        QCOMPARE(d.app.selected.size(), 3);
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void tabLeavesNoFocusedSwitchBelowTheViewport()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        d.window->resize(320, 220);
+        QTRY_VERIFY(d.visible("hearingSwitch") && !d.onScreen("hearingSwitch"));
+        d.item("conversationSwitch")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(d.window, Qt::Key_Tab);
+        QTRY_COMPARE_WITH_TIMEOUT(d.window->activeFocusItem(), d.item("hearingSwitch"), 500);
+        QTRY_VERIFY_WITH_TIMEOUT(d.onScreen("hearingSwitch"), 500);
+        QVERIFY(d.onScreen("settingsButton"));
+        QTest::keyClick(d.window, Qt::Key_Backtab);
+        QTRY_VERIFY(d.onScreen("conversationSwitch"));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void themeForegroundIsLegible()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.visible("noiseMode0"));
+        const auto foreground = d.item("deviceTitle")->property("color").value<QColor>();
+        QVERIFY(foreground.isValid());
+        const auto *level = d.item("podLevelL");
+        QVERIFY(level);
+        QCOMPARE(level->property("text").toString(), "0%");
+        QCOMPARE(level->opacity(), 1.);
+        QCOMPARE(level->property("color").value<QColor>(), foreground);
+        d.device.getEarDetection()->overrideEarDetectionStatus(false, false);
+        for (const auto *item = level; item; item = item->parentItem())
+            QCOMPARE(item->opacity(), 1.);
+        for (const auto *control : {"noiseMode0", "hearingSwitch", "conversationSwitch"}) {
+            auto *label = d.item(control)->property("contentItem").value<QQuickItem *>();
+            QVERIFY(label);
+            const auto color = label->property("color").value<QColor>();
+            QVERIFY2(qAbs(color.lightness() - foreground.lightness()) < 50, control);
+        }
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void newConnectionStartsUnselected()
+    {
+        Desktop d;
+        d.app.insert("airpodsConnected", true);
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseModes"));
+        auto *modes = d.item("noiseModes");
+        QCOMPARE(modes->property("currentIndex").toInt(), -1);
+        QVERIFY(!d.visible("noiseLevel"));
+        d.click("noiseMode0");
+        QCOMPARE(d.app.selected, QList<int>({0}));
+        QCOMPARE(modes->property("currentIndex").toInt(), 0);
+        d.device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        d.device.prepareConnection(d.device.bluetoothAddress());
+        QCOMPARE(modes->property("currentIndex").toInt(), -1);
+        QVERIFY(!d.visible("noiseLevel"));
+        modes->forceActiveFocus();
+        QTest::keyClick(d.window, Qt::Key_Right);
+        QCOMPARE(d.app.selected, QList<int>({0, 0}));
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+
+    void dragCommitsOnceAndDisconnectCancels()
+    {
+        Desktop d;
+        d.report();
+        QVERIFY(d.open());
+        QTRY_VERIFY(d.onScreen("noiseLevel"));
+        const auto slider = d.bounds("noiseLevel");
+        const QPoint center = slider.center().toPoint();
+        const QPoint eightTenths = center + QPoint(qRound(slider.width() * .3), 0);
+        QTest::mouseClick(d.window, Qt::LeftButton, Qt::NoModifier, center);
+        QVERIFY(d.app.levels.isEmpty());
+        QTest::mousePress(d.window, Qt::LeftButton, Qt::NoModifier, center);
+        QTest::mouseMove(d.window, eightTenths);
+        QVERIFY(d.item("noiseLevel")->property("value").toReal() > 70);
+        QVERIFY(d.app.levels.isEmpty());
+        QTest::mouseRelease(d.window, Qt::LeftButton, Qt::NoModifier, eightTenths);
+        QCOMPARE(d.app.levels.size(), 1);
+        QCOMPARE(d.item("adaptiveLevelValue")->property("text").toString().toInt(), d.app.levels.first());
+
+        QTest::mousePress(d.window, Qt::LeftButton, Qt::NoModifier, eightTenths);
+        QTest::mouseMove(d.window, center);
+        d.disconnect();
+        QTest::mouseRelease(d.window, Qt::LeftButton, Qt::NoModifier, center);
+        QCOMPARE(d.app.levels.size(), 1);
+        QVERIFY2(d.warnings.isEmpty(), qPrintable(d.warnings.join('\n')));
+    }
+};
+
+QTEST_MAIN(DesktopTest)
+#include "desktop_test.moc"

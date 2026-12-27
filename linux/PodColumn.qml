@@ -3,37 +3,30 @@ import QtQuick 2.15
 Column {
     id: root
     property bool inEar: true
-    property string iconSource
-    property int batteryLevel: 0
-    property bool isCharging: false
+    required property string partName
+    required property string iconSource
+    required property int batteryLevel
+    required property bool isCharging
     property string indicator: ""
-    property real targetOpacity: inEar ? 1 : 0.5
-
-    Timer {
-        id: opacityTimer
-        interval: 50
-        onTriggered: root.opacity = root.targetOpacity
-    }
-
-    onInEarChanged: {
-        opacityTimer.restart()
-    }
 
     spacing: 5
 
     Image {
-        source: parent.iconSource
-        width: parent.indicator === "" ? 92 : 72
+        source: root.iconSource
+        width: Math.min(root.width, root.indicator ? 72 : 92)
         height: 72
         fillMode: Image.PreserveAspectFit
         mipmap: true
-        mirror: parent.indicator === "R"
+        mirror: root.indicator === "R"
+        opacity: root.inEar ? 1 : 0.5
         anchors.horizontalCenter: parent.horizontalCenter
     }
 
     BatteryIndicator {
-        batteryLevel: parent.batteryLevel
-        isCharging: parent.isCharging
-        indicator: parent.indicator
+        width: root.width
+        partName: root.partName
+        batteryLevel: root.batteryLevel
+        isCharging: root.isCharging
+        indicator: root.indicator
     }
 }

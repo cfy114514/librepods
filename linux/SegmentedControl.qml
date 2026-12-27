@@ -2,116 +2,128 @@ pragma ComponentBehavior: Bound
 
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 
 Control {
     id: root
-
-    // Properties
-    property var model: ["Option 1", "Option 2"] // Default model
+    required property var model
+    required property color foreground
     property int currentIndex: 0
     signal activated(int index)
 
-    // Colors using system palette
-    readonly property color backgroundColor: palette.light
-    readonly property color selectedColor: palette.highlight
-    readonly property color textColor: palette.buttonText
-    readonly property color selectedTextColor: palette.highlightedText
-
-    // System palette
-    SystemPalette {
-        id: palette
+    // Some platform palettes use black on a dark blue highlight. Respect
+    // the theme when it meets the 4.5:1 contrast target for small text.
+    function luminance(c: color): real {
+        function linear(x) {
+            return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+    readonly property color selectedText: {
+        const fg = luminance(palette.highlightedText) + 0.05
+        const bg = luminance(palette.highlight) + 0.05
+        if (Math.max(fg, bg) / Math.min(fg, bg) >= 4.5)
+            return palette.highlightedText
+        return (1.05 / bg > bg / 0.05) ? "white" : "black"
     }
 
-    // Internal properties
-    padding: 6
-    implicitHeight: 32
-    // Removed: implicitWidth: Math.max(200, model.length * 100)
+    FontMetrics { id: metrics; font: root.font }
+    readonly property bool singleRow: {
+        let width = (model.length - 1) * 4
+        for (let item of model)
+            width += Math.ceil(metrics.advanceWidth(item)) + 20
+        return width <= availableWidth
+    }
 
-    // Set focus policy to enable keyboard navigation
+    padding: 4
+    implicitHeight: implicitContentHeight + topPadding + bottomPadding
     focusPolicy: Qt.StrongFocus
     activeFocusOnTab: true
+    Accessible.role: Accessible.Grouping
+    Accessible.name: currentIndex >= 0 && currentIndex < model.length ? model[currentIndex] : ""
 
-    // Styling
     background: Rectangle {
-        radius: height / 2
-        color: root.backgroundColor
+        radius: root.singleRow ? height / 2 : 14
+        color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.08)
         border.width: root.activeFocus ? 1 : 0
-        border.color: root.selectedColor
+        border.color: root.palette.highlight
     }
 
-    contentItem: Row {
-        spacing: root.padding
+    contentItem: GridLayout {
+        id: grid
+        columns: root.singleRow ? root.model.length : root.model.length === 4 ? 2 : 1
+        columnSpacing: 4
+        rowSpacing: 4
 
         Repeater {
             model: root.model
-
             delegate: Button {
-                id: segmentButton
+                id: segment
                 required property int index
                 required property string modelData
+                readonly property bool selected: root.currentIndex === index
                 text: modelData
-                // Removed: width: (root.availableWidth - (root.model.length - 1) * root.padding) / root.model.length
-                height: root.availableHeight
-                focusPolicy: Qt.NoFocus // Let the root control handle focus
+                objectName: "noiseMode" + index
+                focusPolicy: Qt.NoFocus
+                font: root.font
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: selected
+                padding: 4
+                topInset: 0
+                bottomInset: 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: root.singleRow ? Math.ceil(metrics.advanceWidth(text)) + 20 : 1
+                implicitHeight: Math.max(30, implicitContentHeight + topPadding + bottomPadding)
 
-                // Add explicit text color
                 contentItem: Text {
-                    text: segmentButton.text
-                    font: segmentButton.font
-                    color: root.currentIndex === segmentButton.index ? root.selectedTextColor : root.textColor
+                    text: segment.text
+                    font: root.font
+                    color: segment.selected ? root.selectedText : root.foreground
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    leftPadding: 2
-                    rightPadding: 2
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
 
                 background: Rectangle {
-                    radius: height / 2
-                    color: root.currentIndex === segmentButton.index ? root.selectedColor : "transparent"
-                    border.width: 0
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 600
-                            easing.type: Easing.OutQuad
-                        }
-                    }
+                    radius: root.singleRow ? height / 2 : 10
+                    color: segment.selected ? root.palette.highlight
+                         : segment.hovered ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
+                         : "transparent"
                 }
 
                 onClicked: {
-                    if (root.currentIndex !== index) {
-                        root.activated(index);
-                    }
+                    root.forceActiveFocus(Qt.MouseFocusReason)
+                    if (!selected)
+                        root.activated(index)
                 }
             }
         }
     }
 
-    // Handle key events for navigation
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Left) {
-            if (root.currentIndex > 0) {
-                root.activated(root.currentIndex - 1);
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Right) {
-            if (root.currentIndex < root.model.length - 1) {
-                root.activated(root.currentIndex + 1);
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Home) {
-            root.activated(0);
-            event.accepted = true;
-        } else if (event.key === Qt.Key_End) {
-            root.activated(root.model.length - 1);
-            event.accepted = true;
-        } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
-            const index = event.key - Qt.Key_1;
-            if (index < root.model.length) {
-                root.activated(index);
-                event.accepted = true;
-            }
+        const key = event.key
+        let target
+        if (key === Qt.Key_Left || key === Qt.Key_Right) {
+            const forward = (key === Qt.Key_Right) !== root.mirrored
+            target = root.currentIndex < 0 ? (forward ? 0 : root.model.length - 1)
+                                         : root.currentIndex + (forward ? 1 : -1)
+        } else if (!root.singleRow && (key === Qt.Key_Up || key === Qt.Key_Down)) {
+            const down = key === Qt.Key_Down
+            target = root.currentIndex < 0 ? (down ? 0 : root.model.length - 1)
+                                         : root.currentIndex + (down ? grid.columns : -grid.columns)
+        } else if (key === Qt.Key_Home || key === Qt.Key_End) {
+            target = key === Qt.Key_Home ? 0 : root.model.length - 1
+        } else if (key >= Qt.Key_1 && key <= Qt.Key_9) {
+            target = key - Qt.Key_1
+        } else {
+            return
+        }
+        if (target >= 0 && target < root.model.length) {
+            event.accepted = true
+            if (target !== root.currentIndex)
+                root.activated(target)
         }
     }
 }

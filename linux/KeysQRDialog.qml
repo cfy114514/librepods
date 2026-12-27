@@ -41,11 +41,6 @@ Window {
                 cache: false
                 asynchronous: false
 
-                BusyIndicator {
-                    anchors.centerIn: parent
-                    running: qrCodeImage.status === Image.Loading
-                }
-
                 Label {
                     anchors.centerIn: parent
                     visible: qrCodeImage.status === Image.Error

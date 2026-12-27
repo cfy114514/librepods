@@ -26,6 +26,15 @@ private slots:
         QVERIFY(!translator.translate("Main", "Start Hidden (Tray Only)").isEmpty());
         QVERIFY(!translator.translate("Main", "Preferred audio codec").isEmpty());
         QVERIFY(!translator.translate("Main", "Share battery level with BlueZ").isEmpty());
+        QVERIFY(!translator.translate("Main", "Adaptive noise level").isEmpty());
+        QVERIFY(!translator.translate("Main", "Pause when removing AirPods").isEmpty());
+        QVERIFY(!translator.translate("Main", "Bluetooth retry attempts").isEmpty());
+        QVERIFY(!translator.translate("Main", "Only the latest level and time for each part are saved on this computer. Turn this off to clear them.").isEmpty());
+        QVERIFY(!translator.translate("Main", "Remember battery levels for 7 days").isEmpty());
+        QVERIFY(!translator.translate("Main", "Back").isEmpty());
+        QVERIFY(!translator.translate("BatteryHistoryCard", "Last reported battery").isEmpty());
+        for (const auto *part : {"Left earbud", "Right earbud", "Charging case", "Headphones"})
+            QVERIFY(!translator.translate("BatteryHistory", part).isEmpty());
         QVERIFY(!translator.translate("Main", "Use theme color for tray battery").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Charging").isEmpty());

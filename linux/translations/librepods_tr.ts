@@ -28,8 +28,8 @@
         <translation>Uyarlanabilir</translation>
     </message>
     <message>
-        <source>Adaptive Noise Level: </source>
-        <translation>Uyarlanabilir Gürültü Seviyesi: </translation>
+        <source>Adaptive noise level</source>
+        <translation>Uyarlanabilir gürültü seviyesi</translation>
     </message>
     <message>
         <source>Conversational Awareness</source>
@@ -44,8 +44,8 @@
         <translation>Ayarlar</translation>
     </message>
     <message>
-        <source>Pause Behavior When Removing AirPods:</source>
-        <translation>AirPods Çıkarıldığında Duraklatma Davranışı:</translation>
+        <source>Pause when removing AirPods</source>
+        <translation>AirPods çıkarıldığında duraklat</translation>
     </message>
     <message>
         <source>One Removed</source>
@@ -102,8 +102,8 @@
 (Daha fazla gürültü azaltma, ancak daha fazla pil kullanır)</translation>
     </message>
     <message>
-        <source>Bluetooth Retry Attempts:</source>
-        <translation>Bluetooth Yeniden Deneme Sayısı:</translation>
+        <source>Bluetooth retry attempts</source>
+        <translation>Bluetooth yeniden deneme sayısı</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -116,6 +116,34 @@
     <message>
         <source>Show Magic Cloud Keys QR</source>
         <translation>Magic Cloud Anahtarları QR&apos;ını Göster</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Geri</translation>
+    </message>
+    <message>
+        <source>Remember battery levels for 7 days</source>
+        <translation>Pil düzeylerini 7 gün boyunca hatırla</translation>
+    </message>
+    <message>
+        <source>Waiting for a battery report…</source>
+        <translation>Pil bilgisi bekleniyor…</translation>
+    </message>
+    <message>
+        <source>Recent Bluetooth broadcast</source>
+        <translation>Son Bluetooth yayını</translation>
+    </message>
+    <message>
+        <source>Open the case nearby or connect your AirPods to refresh battery levels.</source>
+        <translation>Pil düzeylerini güncellemek için kutuyu yakında açın veya AirPods’unuzu bağlayın.</translation>
+    </message>
+    <message>
+        <source>Connect your AirPods in Bluetooth settings to see battery levels and controls.</source>
+        <translation>Pil düzeylerini ve denetimleri görmek için Bluetooth ayarlarından AirPods’unuzu bağlayın.</translation>
+    </message>
+    <message>
+        <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
+        <translation>Bu bilgisayarda her parça için yalnızca son pil düzeyi ve bildirim saati saklanır. Silmek için bu seçeneği kapatın.</translation>
     </message>
 </context>
 <context>
@@ -170,6 +198,32 @@
     <message>
         <source>Your AirPods have been disconnected</source>
         <translation>AirPods&apos;unuzun bağlantısı kesildi</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistoryCard</name>
+    <message>
+        <source>Last reported battery</source>
+        <translation>Son bildirilen pil düzeyleri</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistory</name>
+    <message>
+        <source>Left earbud</source>
+        <translation>Sol kulaklık</translation>
+    </message>
+    <message>
+        <source>Right earbud</source>
+        <translation>Sağ kulaklık</translation>
+    </message>
+    <message>
+        <source>Charging case</source>
+        <translation>Şarj kutusu</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>Kulaklık</translation>
     </message>
 </context>
 </TS>

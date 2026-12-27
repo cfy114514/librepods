@@ -2,12 +2,15 @@ pragma ComponentBehavior: Bound
 
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 
 ApplicationWindow {
     id: mainWindow
     visible: !airPodsTrayApp.hideOnStart
     width: 400
-    height: 300
+    height: 424
+    minimumWidth: 320
+    minimumHeight: 220
     title: "LibrePods"
     objectName: "mainWindowObject"
 
@@ -63,130 +66,306 @@ ApplicationWindow {
         source: "qrc:/icons/assets/fonts/SF-Symbols-6.ttf"
     }
 
+    component PageScroll: ScrollView {
+        id: view
+        anchors.fill: parent
+        clip: true
+        contentWidth: availableWidth
+        leftPadding: 16
+        rightPadding: 16
+        topPadding: 8
+        bottomPadding: 14
+
+        // ScrollView doesn't follow Tab focus on every desktop style.
+        function revealFocus() {
+            const item = mainWindow.activeFocusItem
+            if (!visible || !item || !item.visible || item.focusReason === Qt.MouseFocusReason)
+                return
+            let ancestor = item.parent
+            while (ancestor && ancestor !== contentItem)
+                ancestor = ancestor.parent
+            if (!ancestor)
+                return
+            const top = item.mapToItem(contentItem, 0, 0).y
+            const bottom = top + item.height
+            if (top < 0)
+                contentItem.contentY = Math.max(0, contentItem.contentY + top)
+            else if (bottom > contentItem.height)
+                contentItem.contentY += bottom - contentItem.height
+        }
+        Connections {
+            target: mainWindow
+            function onActiveFocusItemChanged() { Qt.callLater(view.revealFocus) }
+        }
+        Connections {
+            target: view.contentItem
+            function onHeightChanged() { Qt.callLater(view.revealFocus) }
+            function onContentHeightChanged() { Qt.callLater(view.revealFocus) }
+        }
+    }
+
+    // Keep the platform switch and let translated labels take a second line.
+    component OptionSwitch: Switch {
+        id: toggle
+        width: parent.width
+        contentItem: Label {
+            text: toggle.text
+            textFormat: Text.PlainText
+            font: toggle.font
+            wrapMode: Text.Wrap
+            verticalAlignment: Text.AlignVCenter
+            leftPadding: !toggle.mirrored && toggle.indicator ? toggle.indicator.width + toggle.spacing : 0
+            rightPadding: toggle.mirrored && toggle.indicator ? toggle.indicator.width + toggle.spacing : 0
+        }
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: stackView.depth > 1
+        onActivated: stackView.pop()
+    }
+
     Component {
         id: mainPage
-        Item {
-            Column {
-                anchors.fill: parent
-                spacing: 20
-                padding: 20
+        Page {
+            id: home
+            readonly property bool connected: airPodsTrayApp.airpodsConnected
+            readonly property bool hasReport: airPodsTrayApp.deviceInfo.batteryStatus.length > 0
+            readonly property bool showHistory: !connected && !hasReport
+                                                && airPodsTrayApp.batteryHistory.readings.length > 0
+            // A tall controls page can leave a short report scrolled past its end.
+            function showTop() {
+                homeScroll.contentItem.cancelFlick()
+                homeScroll.contentItem.contentY = 0
+            }
+            onConnectedChanged: Qt.callLater(showTop)
+            onShowHistoryChanged: Qt.callLater(showTop)
 
-                // Connection status indicator (Apple-like pill shape)
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.topMargin: 10
-                    width: 120
-                    height: 24
-                    radius: 12
-                    color: airPodsTrayApp.airpodsConnected ? "#30D158" : "#FF453A"
-                    opacity: 0.8
-                    visible: !airPodsTrayApp.airpodsConnected
+            header: Item {
+                implicitHeight: Math.max(60, titleBlock.implicitHeight + 16)
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 12
+                    spacing: 12
+                    ColumnLayout {
+                        id: titleBlock
+                        Layout.fillWidth: true
+                        spacing: 3
 
-                    Label {
-                        anchors.centerIn: parent
-                        text: airPodsTrayApp.airpodsConnected ? qsTr("Connected") : qsTr("Disconnected")
-                        color: "white"
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                    }
-                }
-
-                // Battery Indicator Row
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 8
-
-                    PodColumn {
-                        visible: airPodsTrayApp.deviceInfo.battery.leftPodAvailable
-                        inEar: airPodsTrayApp.deviceInfo.leftPodInEar
-                        iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
-                        batteryLevel: airPodsTrayApp.deviceInfo.battery.leftPodLevel
-                        isCharging: airPodsTrayApp.deviceInfo.battery.leftPodCharging
-                        indicator: "L"
-                    }
-
-                    PodColumn {
-                        visible: airPodsTrayApp.deviceInfo.battery.rightPodAvailable
-                        inEar: airPodsTrayApp.deviceInfo.rightPodInEar
-                        iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
-                        batteryLevel: airPodsTrayApp.deviceInfo.battery.rightPodLevel
-                        isCharging: airPodsTrayApp.deviceInfo.battery.rightPodCharging
-                        indicator: "R"
-                    }
-
-                    PodColumn {
-                        visible: airPodsTrayApp.deviceInfo.battery.caseAvailable && airPodsTrayApp.deviceInfo.caseIcon.length > 0
-                        inEar: true
-                        iconSource: visible ? "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.caseIcon : ""
-                        batteryLevel: airPodsTrayApp.deviceInfo.battery.caseLevel
-                        isCharging: airPodsTrayApp.deviceInfo.battery.caseCharging
+                        Label {
+                            id: deviceTitle
+                            objectName: "deviceTitle"
+                            Layout.fillWidth: true
+                            text: airPodsTrayApp.deviceInfo.deviceName || "LibrePods"
+                            textFormat: Text.PlainText
+                            font.pointSize: mainWindow.font.pointSize + 3
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        RowLayout {
+                            spacing: 6
+                            Rectangle {
+                                implicitWidth: 8
+                                implicitHeight: 8
+                                radius: 4
+                                color: home.connected ? "#249A56" : "#DB6454"
+                            }
+                            Label {
+                                text: home.connected ? qsTr("Connected") : qsTr("Disconnected")
+                            }
+                        }
                     }
 
-                    PodColumn {
-                        visible: airPodsTrayApp.deviceInfo.battery.headsetAvailable
-                        inEar: true
-                        iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
-                        batteryLevel: airPodsTrayApp.deviceInfo.battery.headsetLevel
-                        isCharging: airPodsTrayApp.deviceInfo.battery.headsetCharging
+                    RoundButton {
+                        objectName: "settingsButton"
+                        font.family: iconFont.name
+                        font.pixelSize: 18
+                        text: "\uf958"
+                        Accessible.name: qsTr("Settings")
+                        ToolTip.text: Accessible.name
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 600
+                        onClicked: stackView.push(settingsPage)
                     }
-                }
-
-                SegmentedControl {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    model: airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
-                           ? [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency"), qsTr("Adaptive")]
-                           : [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency")]
-                    currentIndex: airPodsTrayApp.deviceInfo.noiseControlMode
-                    onActivated: index => airPodsTrayApp.setNoiseControlModeInt(index)
-                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsNoiseControl
-                }
-
-                Slider {
-                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
-                             && airPodsTrayApp.deviceInfo.adaptiveModeActive
-                    from: 0
-                    to: 100
-                    stepSize: 1
-                    value: airPodsTrayApp.deviceInfo.adaptiveNoiseLevel
-
-                    Timer {
-                        id: debounceTimer
-                        interval: 500
-                        onTriggered: if (!parent.pressed) airPodsTrayApp.setAdaptiveNoiseLevel(parent.value)
-                    }
-
-                    onPressedChanged: if (!pressed) airPodsTrayApp.setAdaptiveNoiseLevel(value)
-                    onValueChanged: if (pressed) debounceTimer.restart()
-
-                    Label {
-                        text: qsTr("Adaptive Noise Level: ") + parent.value
-                        anchors.top: parent.bottom
-                    }
-                }
-
-                Switch {
-                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
-                    text: qsTr("Conversational Awareness")
-                    checked: airPodsTrayApp.deviceInfo.conversationalAwareness
-                    onToggled: airPodsTrayApp.setConversationalAwareness(checked)
-                }
-
-                Switch {
-                    visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsHearingAid
-                    text: qsTr("Hearing Aid")
-                    checked: airPodsTrayApp.deviceInfo.hearingAidEnabled
-                    onToggled: airPodsTrayApp.setHearingAidEnabled(checked)
                 }
             }
 
-            RoundButton {
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.margins: 10
-                font.family: iconFont.name
-                font.pixelSize: 18
-                text: "\uf958"
-                onClicked: stackView.push(settingsPage)
+            PageScroll {
+                id: homeScroll
+                objectName: "homeScroll"
+
+                Column {
+                    width: homeScroll.availableWidth
+                    spacing: 12
+
+                    BatteryHistoryCard {
+                        objectName: "batteryHistoryCard"
+                        visible: home.showHistory
+                        width: parent.width
+                        readings: visible ? airPodsTrayApp.batteryHistory.readings : []
+                    }
+
+                    Column {
+                        objectName: "emptyBattery"
+                        visible: !home.connected && !home.hasReport && !home.showHistory
+                        width: parent.width
+                        spacing: 10
+                        topPadding: 18
+
+                        Image {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 112
+                            height: 112
+                            source: parent.visible ? "qrc:/icons/assets/airpods.png" : ""
+                            fillMode: Image.PreserveAspectFit
+                            mipmap: true
+                        }
+
+                        Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.min(parent.width, 290)
+                            text: airPodsTrayApp.deviceInfo.hasPairingKeys
+                                ? qsTr("Open the case nearby or connect your AirPods to refresh battery levels.")
+                                : qsTr("Connect your AirPods in Bluetooth settings to see battery levels and controls.")
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    Label {
+                        visible: home.connected && !home.hasReport
+                        width: parent.width
+                        text: qsTr("Waiting for a battery report…")
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                    }
+
+                    // Battery Indicator Row
+                    Row {
+                        objectName: "liveBattery"
+                        readonly property real columnWidth: Math.min(100, Math.floor((parent.width - 2 * spacing) / 3))
+                        visible: home.hasReport
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 8
+
+                        PodColumn {
+                            width: parent.columnWidth
+                            partName: qsTranslate("BatteryHistory", "Left earbud")
+                            visible: airPodsTrayApp.deviceInfo.battery.leftPodAvailable
+                            inEar: airPodsTrayApp.deviceInfo.leftPodInEar
+                            iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
+                            batteryLevel: airPodsTrayApp.deviceInfo.battery.leftPodLevel
+                            isCharging: airPodsTrayApp.deviceInfo.battery.leftPodCharging
+                            indicator: "L"
+                        }
+
+                        PodColumn {
+                            width: parent.columnWidth
+                            partName: qsTranslate("BatteryHistory", "Right earbud")
+                            visible: airPodsTrayApp.deviceInfo.battery.rightPodAvailable
+                            inEar: airPodsTrayApp.deviceInfo.rightPodInEar
+                            iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
+                            batteryLevel: airPodsTrayApp.deviceInfo.battery.rightPodLevel
+                            isCharging: airPodsTrayApp.deviceInfo.battery.rightPodCharging
+                            indicator: "R"
+                        }
+
+                        PodColumn {
+                            width: parent.columnWidth
+                            partName: qsTranslate("BatteryHistory", "Charging case")
+                            visible: airPodsTrayApp.deviceInfo.battery.caseAvailable && airPodsTrayApp.deviceInfo.caseIcon.length > 0
+                            inEar: true
+                            iconSource: visible ? "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.caseIcon : ""
+                            batteryLevel: airPodsTrayApp.deviceInfo.battery.caseLevel
+                            isCharging: airPodsTrayApp.deviceInfo.battery.caseCharging
+                        }
+
+                        PodColumn {
+                            width: parent.columnWidth
+                            partName: qsTranslate("BatteryHistory", "Headphones")
+                            visible: airPodsTrayApp.deviceInfo.battery.headsetAvailable
+                            inEar: true
+                            iconSource: "qrc:/icons/assets/" + airPodsTrayApp.deviceInfo.podIcon
+                            batteryLevel: airPodsTrayApp.deviceInfo.battery.headsetLevel
+                            isCharging: airPodsTrayApp.deviceInfo.battery.headsetCharging
+                        }
+                    }
+
+                    Label {
+                        visible: !home.connected && home.hasReport
+                        width: parent.width
+                        text: qsTr("Recent Bluetooth broadcast")
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                    }
+
+                    SegmentedControl {
+                        objectName: "noiseModes"
+                        foreground: deviceTitle.color
+                        width: parent.width
+                        model: airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
+                               ? [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency"), qsTr("Adaptive")]
+                               : [qsTr("Off"), qsTr("Noise Cancellation"), qsTr("Transparency")]
+                        currentIndex: airPodsTrayApp.deviceInfo.reportedNoiseModeIndex
+                        onActivated: index => airPodsTrayApp.setNoiseControlModeInt(index)
+                        visible: home.connected && airPodsTrayApp.deviceInfo.supportsNoiseControl
+                    }
+
+                    Column {
+                        width: parent.width
+                        visible: home.connected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
+                                 && airPodsTrayApp.deviceInfo.adaptiveModeActive
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 10
+                            Label {
+                                id: levelLabel
+                                text: qsTr("Adaptive noise level")
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Label {
+                                objectName: "adaptiveLevelValue"
+                                text: Math.round(noiseLevel.value)
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                        Slider {
+                            id: noiseLevel
+                            objectName: "noiseLevel"
+                            width: parent.width
+                            from: 0
+                            to: 100
+                            stepSize: 1
+                            value: airPodsTrayApp.deviceInfo.adaptiveNoiseLevel
+                            Accessible.name: levelLabel.text
+                            function commitLevel() {
+                                if (!pressed && visible && value !== airPodsTrayApp.deviceInfo.adaptiveNoiseLevel)
+                                    airPodsTrayApp.setAdaptiveNoiseLevel(value)
+                            }
+                            onPressedChanged: commitLevel()
+                            onMoved: commitLevel()
+                        }
+                    }
+
+                    OptionSwitch {
+                        objectName: "conversationSwitch"
+                        visible: home.connected && airPodsTrayApp.deviceInfo.supportsAdaptiveAudio
+                        text: qsTr("Conversational Awareness")
+                        checked: airPodsTrayApp.deviceInfo.conversationalAwareness
+                        onToggled: airPodsTrayApp.setConversationalAwareness(checked)
+                    }
+
+                    OptionSwitch {
+                        objectName: "hearingSwitch"
+                        visible: home.connected && airPodsTrayApp.deviceInfo.supportsHearingAid
+                        text: qsTr("Hearing Aid")
+                        checked: airPodsTrayApp.deviceInfo.hearingAidEnabled
+                        onToggled: airPodsTrayApp.setHearingAidEnabled(checked)
+                    }
+                }
             }
         }
     }
@@ -197,51 +376,74 @@ ApplicationWindow {
             id: settingsPageItem
             title: qsTr("Settings")
 
-            ScrollView {
-                anchors.fill: parent
+            header: Item {
+                implicitHeight: Math.max(60, settingsTitle.implicitHeight + 16)
 
-                Column {
-                    width: parent.width
-                    spacing: 20
-                    padding: 20
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 16
+                    spacing: 12
 
-                    Label {
-                        text: qsTr("Settings")
-                        font.pixelSize: 24
-                        // center the label
-                        anchors.horizontalCenter: parent.horizontalCenter
+                    RoundButton {
+                        objectName: "backButton"
+                        font.family: iconFont.name
+                        font.pixelSize: 18
+                        text: "\uecb1"
+                        Accessible.name: qsTr("Back")
+                        onClicked: stackView.pop()
                     }
 
+                    Label {
+                        id: settingsTitle
+                        Layout.fillWidth: true
+                        text: settingsPageItem.title
+                        font.pointSize: mainWindow.font.pointSize + 3
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            PageScroll {
+                id: settingsScroll
+                objectName: "settingsScroll"
+
+                Column {
+                    width: settingsScroll.availableWidth
+                    spacing: 12
+
                     Column {
-                        spacing: 5 // Small gap between label and ComboBox
+                        width: parent.width
+                        spacing: 6
 
                         Label {
-                            text: qsTr("Pause Behavior When Removing AirPods:")
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: qsTr("Pause when removing AirPods")
                         }
 
                         ComboBox {
-                            width: parent.width // Ensures full width
+                            width: parent.width
                             model: [qsTr("One Removed"), qsTr("Both Removed"), qsTr("Never")]
                             currentIndex: airPodsTrayApp.earDetectionBehavior
                             onActivated: airPodsTrayApp.earDetectionBehavior = currentIndex
                         }
                     }
 
-                    Switch {
+                    OptionSwitch {
                         text: qsTr("Cross-Device Connectivity with Android")
                         checked: airPodsTrayApp.crossDeviceEnabled
-                        onCheckedChanged: {
-                            airPodsTrayApp.setCrossDeviceEnabled(checked)
-                        }
+                        onToggled: airPodsTrayApp.setCrossDeviceEnabled(checked)
                     }
 
-                    Switch {
+                    OptionSwitch {
                         text: qsTr("Auto-Start on Login")
                         checked: airPodsTrayApp.autoStartManager.autoStartEnabled
                         onToggled: airPodsTrayApp.autoStartManager.autoStartEnabled = checked
                     }
 
-                    Switch {
+                    OptionSwitch {
                         visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Start Hidden (Tray Only)")
                         checked: airPodsTrayApp.startHidden
@@ -249,36 +451,64 @@ ApplicationWindow {
                     }
 
                     Column {
-                        spacing: 5
-                        Label { text: qsTr("Preferred audio codec") }
+                        width: parent.width
+                        spacing: 6
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: qsTr("Preferred audio codec")
+                        }
                         ComboBox {
+                            width: parent.width
                             model: [qsTr("Automatic"), "AAC", "SBC-XQ", "SBC"]
                             currentIndex: airPodsTrayApp.preferredCodec
                             onActivated: airPodsTrayApp.preferredCodec = currentIndex
                         }
                     }
 
-                    Switch {
+                    OptionSwitch {
                         text: qsTr("Share battery level with BlueZ")
                         checked: airPodsTrayApp.shareBattery
                         onToggled: airPodsTrayApp.shareBattery = checked
                     }
 
-                    Switch {
+                    Column {
+                        width: parent.width
+                        spacing: 4
+
+                        OptionSwitch {
+                            objectName: "rememberBattery"
+                            text: qsTr("Remember battery levels for 7 days")
+                            checked: airPodsTrayApp.batteryHistory.enabled
+                            Accessible.description: historyHint.text
+                            onToggled: airPodsTrayApp.batteryHistory.enabled = checked
+                        }
+                        Label {
+                            id: historyHint
+                            width: parent.width
+                            leftPadding: 6
+                            rightPadding: 6
+                            wrapMode: Text.Wrap
+                            opacity: 0.8
+                            text: qsTr("Only the latest level and time for each part are saved on this computer. Turn this off to clear them.")
+                        }
+                    }
+
+                    OptionSwitch {
                         visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Enable System Notifications")
                         checked: airPodsTrayApp.notificationsEnabled
                         onToggled: airPodsTrayApp.notificationsEnabled = checked
                     }
 
-                    Switch {
+                    OptionSwitch {
                         visible: airPodsTrayApp.trayEnabled
                         text: qsTr("Use theme color for tray battery")
                         checked: airPodsTrayApp.trayUsesThemeColor
                         onToggled: airPodsTrayApp.trayUsesThemeColor = checked
                     }
 
-                    Switch {
+                    OptionSwitch {
                         visible: airPodsTrayApp.airpodsConnected && airPodsTrayApp.deviceInfo.supportsOneBudAnc
                         text: qsTr("One Bud ANC Mode")
                         checked: airPodsTrayApp.deviceInfo.oneBudANCMode
@@ -291,43 +521,58 @@ ApplicationWindow {
                         }
                     }
 
-                    Row {
-                        spacing: 5
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+
                         Label {
-                            text: qsTr("Bluetooth Retry Attempts:")
-                            anchors.verticalCenter: parent.verticalCenter
+                            id: retriesLabel
+                            text: qsTr("Bluetooth retry attempts")
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
                         }
                         SpinBox {
+                            Accessible.name: retriesLabel.text
                             from: 1
                             to: 10
                             value: airPodsTrayApp.retryAttempts
-                            onValueChanged: airPodsTrayApp.retryAttempts = value
+                            onValueModified: airPodsTrayApp.retryAttempts = value
                         }
                     }
 
-                    Row {
+                    RowLayout {
+                        width: parent.width
                         spacing: 10
                         visible: airPodsTrayApp.airpodsConnected
 
                         TextField {
                             id: newNameField
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 70
+                            Accessible.name: qsTr("Rename")
                             placeholderText: airPodsTrayApp.deviceInfo.deviceName
                             maximumLength: 32
+                            onAccepted: if (renameButton.enabled) renameButton.clicked()
                         }
 
                         Button {
+                            id: renameButton
                             text: qsTr("Rename")
+                            enabled: newNameField.text.trim().length > 0
                             onClicked: airPodsTrayApp.renameAirPods(newNameField.text)
                         }
                     }
 
-                    Row {
-                        spacing: 10
+                    Column {
+                        width: parent.width
+                        spacing: 6
                         visible: airPodsTrayApp.airpodsConnected
 
                         TextField {
                             id: newPhoneMacField
-                            placeholderText: (PHONE_MAC_ADDRESS !== "" ? PHONE_MAC_ADDRESS : "00:00:00:00:00:00")
+                            width: parent.width
+                            Accessible.name: qsTr("Change Phone MAC")
+                            placeholderText: PHONE_MAC_ADDRESS || "00:00:00:00:00:00"
                             maximumLength: 32
                         }
 
@@ -336,7 +581,6 @@ ApplicationWindow {
                             onClicked: airPodsTrayApp.setPhoneMac(newPhoneMacField.text)
                         }
                     }
-
 
                     Button {
                         text: qsTr("Show Magic Cloud Keys QR")
@@ -351,17 +595,6 @@ ApplicationWindow {
                         function onPairingKeysChanged() { keysQrDialog.close() }
                     }
                 }
-            }
-
-            // Floating back button
-            RoundButton {
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.margins: 10
-                font.family: iconFont.name
-                font.pixelSize: 18
-                text: "\uecb1" // U+ECB1
-                onClicked: stackView.pop()
             }
         }
     }

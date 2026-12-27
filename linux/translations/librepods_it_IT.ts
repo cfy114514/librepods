@@ -28,8 +28,8 @@
         <translation>Adattivo</translation>
     </message>
     <message>
-        <source>Adaptive Noise Level: </source>
-        <translation>Livello rumore adattivo: </translation>
+        <source>Adaptive noise level</source>
+        <translation>Livello di rumore adattivo</translation>
     </message>
     <message>
         <source>Conversational Awareness</source>
@@ -44,8 +44,8 @@
         <translation>Impostazioni</translation>
     </message>
     <message>
-        <source>Pause Behavior When Removing AirPods:</source>
-        <translation>Pausa alla rimozione delle AirPods:</translation>
+        <source>Pause when removing AirPods</source>
+        <translation>Pausa alla rimozione degli AirPods</translation>
     </message>
     <message>
         <source>One Removed</source>
@@ -102,8 +102,8 @@
 (Maggiore riduzione rumore, ma consuma più batteria)</translation>
     </message>
     <message>
-        <source>Bluetooth Retry Attempts:</source>
-        <translation>Tentativi riprova Bluetooth:</translation>
+        <source>Bluetooth retry attempts</source>
+        <translation>Tentativi di riconnessione Bluetooth</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -116,6 +116,34 @@
     <message>
         <source>Show Magic Cloud Keys QR</source>
         <translation>Mostra QR Magic Cloud Keys</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Remember battery levels for 7 days</source>
+        <translation>Ricorda i livelli della batteria per 7 giorni</translation>
+    </message>
+    <message>
+        <source>Waiting for a battery report…</source>
+        <translation>In attesa dei dati della batteria…</translation>
+    </message>
+    <message>
+        <source>Recent Bluetooth broadcast</source>
+        <translation>Ultimo segnale Bluetooth ricevuto</translation>
+    </message>
+    <message>
+        <source>Open the case nearby or connect your AirPods to refresh battery levels.</source>
+        <translation>Apri la custodia qui vicino o collega le AirPods per aggiornare i livelli della batteria.</translation>
+    </message>
+    <message>
+        <source>Connect your AirPods in Bluetooth settings to see battery levels and controls.</source>
+        <translation>Collega le AirPods nelle impostazioni Bluetooth per visualizzare i livelli della batteria e i controlli.</translation>
+    </message>
+    <message>
+        <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
+        <translation>Questo computer salva solo l’ultimo livello e l’ora di rilevamento di ciascun componente. Disattiva l’opzione per cancellarli.</translation>
     </message>
 </context>
 <context>
@@ -170,6 +198,32 @@
     <message>
         <source>Your AirPods have been disconnected</source>
         <translation>Le tue AirPods sono state disconnesse</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistoryCard</name>
+    <message>
+        <source>Last reported battery</source>
+        <translation>Ultimi livelli della batteria</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistory</name>
+    <message>
+        <source>Left earbud</source>
+        <translation>Auricolare sinistro</translation>
+    </message>
+    <message>
+        <source>Right earbud</source>
+        <translation>Auricolare destro</translation>
+    </message>
+    <message>
+        <source>Charging case</source>
+        <translation>Custodia di ricarica</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>Cuffie</translation>
     </message>
 </context>
 </TS>
