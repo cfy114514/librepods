@@ -91,6 +91,9 @@ class WidgetHostDeviceTest {
             host.updateAppWidget(batteryViews(context, buds, null, material).delivered())
             host.fit(140, 116)
             assertEquals(View.GONE, host.findViewById<View>(R.id.phone_battery_widget_container).visibility)
+            val old = host.findViewById<TextView>(R.id.phone_battery_widget)
+            assertTrue(old.contentDescription.isNullOrEmpty())
+            assertEquals("—", old.text.toString())
             host.fit(288, 80)
             assertEquals(host.bounds(R.id.left_battery_widget).top, host.bounds(R.id.case_battery_widget).top)
         }
@@ -111,10 +114,18 @@ class WidgetHostDeviceTest {
         val off = host.findViewById<View>(R.id.widget_off_button)
         assertEquals(View.GONE, off.visibility)
         assertFalse(off.hasOnClickListeners())
+        assertTrue(off.contentDescription.isNullOrEmpty())
         assertTrue(host.findViewById<View>(R.id.widget_anc_button).hasOnClickListeners())
         host.updateAppWidget(NoiseControlWidget.views(context, -42, null).delivered())
         host.fit(116, 48)
         host.bounds(R.id.listening_offline)
         assertEquals(View.GONE, host.findViewById<View>(R.id.listening_buttons).visibility)
+        val old = host.findViewById<View>(R.id.widget_anc_button)
+        assertFalse(old.hasOnClickListeners())
+        assertTrue(old.contentDescription.isNullOrEmpty())
+        host.updateAppWidget(NoiseControlWidget.views(context, -42, target, true).delivered())
+        host.fit(280, 80)
+        assertTrue(host.findViewById<View>(R.id.widget_anc_button).hasOnClickListeners())
+        assertFalse(host.findViewById<View>(R.id.listening_offline).hasOnClickListeners())
     }
 }

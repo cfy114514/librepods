@@ -160,6 +160,41 @@ class ResponsiveWidgetTest {
         }
     }
 
+    @Test fun offlineReapplyClearsActionsAndLabelsFromThePreviousPair() {
+        val connected = NoiseControlWidget.views(context, 10, target).render(260, 80)
+        val offline = NoiseControlWidget.offline(context).render(260, 80, connected)
+        for (id in modes.values) {
+            val button = offline.findViewById<View>(id)
+            assertFalse(button.hasOnClickListeners())
+            assertTrue(button.contentDescription.isNullOrEmpty())
+        }
+        val other = target.copy(name = "Other", modes = listOf(2), sessionId = 9)
+        val active = NoiseControlWidget.views(context, 10, other).render(260, 80, offline)
+        assertFalse(active.findViewById<View>(R.id.listening_offline).hasOnClickListeners())
+        assertTrue(active.findViewById<View>(R.id.widget_anc_button).hasOnClickListeners())
+    }
+
+    @Test fun reusingTheSameLayoutClearsHiddenPhoneAndEarbudReadings() {
+        for (material in listOf(false, true)) {
+            val root = batteryViews(context, buds, phone, material).render(260, 80)
+            val headset = listOf(DisplayBattery(DisplayBattery.HEADSET, 75))
+            batteryViews(context, headset, null, material).render(260, 80, root)
+            for (id in labels.drop(1)) {
+                val old = root.findViewById<TextView>(id)
+                assertTrue(old.contentDescription.isNullOrEmpty())
+                assertEquals("—", old.text.toString())
+            }
+            if (material) {
+                assertNull(root.findViewById<android.widget.ImageView>(R.id.phone_widget_ring).drawable)
+            } else {
+                assertEquals(0, root.findViewById<android.widget.ProgressBar>(R.id.phone_battery_progress).progress)
+                assertEquals(View.GONE, root.findViewById<View>(R.id.phone_charging_icon).visibility)
+            }
+            batteryViews(context, buds, phone, material).render(260, 80, root)
+            assertEquals("90%", root.findViewById<TextView>(R.id.phone_battery_widget).text.toString())
+        }
+    }
+
     @Test fun allSizesShareOneSetOfRingBitmapsOnTheWire() {
         val views = batteryViews(context, buds, phone, true)
         val parcel = Parcel.obtain()

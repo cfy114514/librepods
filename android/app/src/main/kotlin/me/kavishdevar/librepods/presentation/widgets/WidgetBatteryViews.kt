@@ -97,6 +97,19 @@ private class Reading(
     }
 }
 
+// Launchers may reapply a layout in place. GONE alone leaves the previous
+// percentage, date, accessibility label and ring attached to the hidden slot.
+private fun RemoteViews.clearReading(slot: Slot, material: Boolean) {
+    setContentDescription(slot.text, null)
+    setTextViewText(slot.text, "—")
+    if (material) {
+        setImageViewResource(slot.ring, 0)
+    } else {
+        setProgressBar(slot.progress, 100, 0, false)
+        setViewVisibility(slot.charging, View.GONE)
+    }
+}
+
 internal fun batteryViews(
     context: Context,
     readings: List<DisplayBattery>,
@@ -129,6 +142,11 @@ internal fun batteryViews(
             setViewVisibility(R.id.right_battery_widget_container, visible)
             setViewVisibility(R.id.case_battery_widget_container, visible)
             setViewVisibility(R.id.phone_battery_widget_container, if (phone == null) View.GONE else View.VISIBLE)
+            if (phone == null) clearReading(phoneSlot, material)
+            if (headset) {
+                clearReading(rightSlot, material)
+                clearReading(caseSlot, material)
+            }
             for (cell in cells) cell.bind(this, diameter)
         }
     }

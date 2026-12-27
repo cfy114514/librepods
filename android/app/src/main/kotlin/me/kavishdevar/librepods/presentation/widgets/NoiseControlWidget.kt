@@ -74,6 +74,10 @@ class NoiseControlWidget : DeviceWidget() {
                     setInt(android.R.id.background, "setBackgroundResource", surface)
                     setTextColor(R.id.listening_offline, foreground)
                     setViewVisibility(R.id.listening_buttons, View.GONE)
+                    for (button in buttons) {
+                        setOnClickPendingIntent(button.container, null)
+                        setContentDescription(button.container, null)
+                    }
                     setViewVisibility(R.id.listening_offline, View.VISIBLE)
                     setTextViewText(R.id.listening_offline, context.getString(
                         if (target == null) R.string.not_connected else R.string.listening_not_supported
@@ -105,10 +109,12 @@ class NoiseControlWidget : DeviceWidget() {
                     setInt(android.R.id.background, "setBackgroundResource", surface)
                     setViewVisibility(R.id.listening_buttons, View.VISIBLE)
                     setViewVisibility(R.id.listening_offline, View.GONE)
+                    setOnClickPendingIntent(R.id.listening_offline, null)
                     for ((mode, button, icon, label) in buttons) {
                         val action = actions[mode]
                         setViewVisibility(button, if (action != null) View.VISIBLE else View.GONE)
                         setOnClickPendingIntent(button, action)
+                        setContentDescription(button, names[mode])
                         if (action == null) continue
                         val active = mode == target.current
                         val tint = if (active) selectedColor else foreground
@@ -117,7 +123,6 @@ class NoiseControlWidget : DeviceWidget() {
                         setTextColor(label, tint)
                         setViewVisibility(label, if (labels) View.VISIBLE else View.GONE)
                         setInt(button, "setBackgroundResource", if (active) selected else normal)
-                        setContentDescription(button, names.getValue(mode))
                     }
                 }
             }
