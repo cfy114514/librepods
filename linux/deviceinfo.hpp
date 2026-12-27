@@ -243,7 +243,7 @@ public:
             setModel(AirPodsModel::Unknown);
             setPairingKeys({}, {});
         }
-        m_lastAddress = address;
+        setLastAddress(address);
         setBluetoothAddress(address);
     }
 
@@ -262,7 +262,7 @@ public:
     }
     void loadFromSettings(const QSettings &settings)
     {
-        m_lastAddress = settings.value("DeviceInfo/address").toString();
+        setLastAddress(settings.value("DeviceInfo/address").toString());
         setDeviceName(settings.value("DeviceInfo/deviceName", "").toString());
         setModel(static_cast<AirPodsModel>(settings.value("DeviceInfo/model", (int)(AirPodsModel::Unknown)).toInt()));
         setPairingKeys(settings.value("DeviceInfo/magicAccIRK").toByteArray(),
@@ -300,8 +300,17 @@ signals:
     void modelChanged();
     void pairingKeysChanged();
     void bluetoothAddressChanged(const QString &address);
+    void lastAddressChanged(const QString &address);
 
 private:
+    void setLastAddress(const QString &address)
+    {
+        if (address != m_lastAddress) {
+            m_lastAddress = address;
+            emit lastAddressChanged(address);
+        }
+    }
+
     QString m_batteryStatus;
     NoiseControlMode m_noiseControlMode = NoiseControlMode::Transparency;
     std::optional<NoiseControlMode> m_reportedNoiseMode;

@@ -22,6 +22,7 @@
 #include "trayiconmanager.h"
 #include "enums.h"
 #include "battery.hpp"
+#include "batteryhistory.hpp"
 #include "BluetoothMonitor.h"
 #include "autostartmanager.hpp"
 #include "deviceinfo.hpp"
@@ -49,6 +50,7 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(bool startHidden READ startHidden WRITE setStartHidden NOTIFY startHiddenChanged)
     Q_PROPERTY(int preferredCodec READ preferredCodec WRITE setPreferredCodec NOTIFY preferredCodecChanged)
     Q_PROPERTY(DeviceInfo *deviceInfo READ deviceInfo CONSTANT)
+    Q_PROPERTY(BatteryHistory *batteryHistory READ batteryHistory CONSTANT)
     Q_PROPERTY(QString phoneMacStatus READ phoneMacStatus NOTIFY phoneMacStatusChanged)
     Q_PROPERTY(bool hearingAidEnabled READ hearingAidEnabled WRITE setHearingAidEnabled NOTIFY hearingAidEnabledChanged)
 
@@ -95,6 +97,7 @@ public:
         setRetryAttempts(loadRetryAttempts());
 
         m_deviceInfo->loadFromSettings(*m_settings);
+        m_batteryHistory = new BatteryHistory(*m_settings, *m_deviceInfo, this);
         connectToPhone();
         monitor->checkAlreadyConnectedDevices();
         updateBleScan();
@@ -149,6 +152,7 @@ public:
         emit preferredCodecChanged();
     }
     DeviceInfo *deviceInfo() const { return m_deviceInfo; }
+    BatteryHistory *batteryHistory() const { return m_batteryHistory; }
     QString phoneMacStatus() const { return m_phoneMacStatus; }
     bool hearingAidEnabled() const { return m_deviceInfo->hearingAidEnabled(); }
 
@@ -501,6 +505,7 @@ public slots:
     }
     void onSystemWakingUp()
     {
+        m_batteryHistory->refresh();
         // The monotonic broadcast timer may have stopped during suspend.
         if (!areAirpodsConnected())
             m_deviceInfo->clearReports();
@@ -997,6 +1002,7 @@ public:
 
     bool reopen(const QString &page)
     {
+        m_batteryHistory->refresh();
         if (parent->rootObjects().isEmpty())
             loadMainModule();
         auto *window = parent->rootObjects().value(0);
@@ -1043,6 +1049,7 @@ private:
     bool m_hideOnStart = false;
     const QStringList m_codecs{"auto", "aac", "sbc_xq", "sbc"};
     DeviceInfo *m_deviceInfo;
+    BatteryHistory *m_batteryHistory = nullptr;
     BleManager *m_bleManager;
     SystemSleepMonitor *m_systemSleepMonitor = nullptr;
     QString m_phoneMacStatus;

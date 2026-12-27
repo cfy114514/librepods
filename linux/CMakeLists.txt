@@ -30,6 +30,7 @@ qt_add_executable(librepods
     trayiconmanager.h
     enums.h
     battery.hpp
+    batteryhistory.hpp
     batteryprovider.hpp
     bluetoothattempt.hpp
     BluetoothMonitor.cpp
@@ -170,6 +171,18 @@ if(BUILD_TESTING)
     target_include_directories(accessory-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(accessory-test PRIVATE Qt6::Core Qt6::Bluetooth Qt6::Test)
     add_test(NAME accessory COMMAND accessory-test)
+
+    add_executable(battery-history-test
+        tests/batteryhistory_test.cpp
+        batteryhistory.hpp
+        battery.hpp
+        deviceinfo.hpp
+        eardetection.hpp
+        enums.h
+    )
+    target_include_directories(battery-history-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(battery-history-test PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME battery-history COMMAND battery-history-test)
 
     add_executable(media-controller-test
         tests/mediacontroller_test.cpp

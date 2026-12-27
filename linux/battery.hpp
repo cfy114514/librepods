@@ -90,6 +90,8 @@ public:
         bool charging = false;
     };
 
+    using Readings = QMap<Component, BatteryState>;
+
     // Apply a report atomically. Partial reports update only the components present.
     bool parsePacket(const QByteArray &packet)
     {
@@ -102,6 +104,7 @@ public:
 
         auto next = states;
         QSet<Component> seen;
+        Readings readings;
         Component first = Component::Unknown;
         for (int offset = 7; offset < packet.size(); offset += 5) {
             const auto component = Component(quint8(packet[offset]));
@@ -118,7 +121,7 @@ public:
             case BatteryStatus::OptimizedCharging:
             case BatteryStatus::Discharging:
                 if (level > 100) return false;
-                next[component] = {level, status};
+                readings[component] = {level, status};
                 break;
             case BatteryStatus::Unknown:
             case BatteryStatus::Disconnected:
@@ -146,7 +149,10 @@ public:
         // its percentage and charging state have not changed.
         for (const auto component : std::as_const(seen))
             m_validUntil.remove(component);
+        next.insert(readings);
         publish(next, first);
+        if (!readings.isEmpty())
+            emit readingsReceived(readings);
         return true;
     }
 
@@ -157,7 +163,7 @@ public:
 
         // Seven low bits encode a percentage. Values above 100 are unavailable,
         // including 0x7f on platforms where plain char is unsigned.
-        QMap<Component, BatteryState> readings;
+        Readings readings;
         const auto primary = isLeftPodPrimary ? Component::Left : Component::Right;
         const auto secondary = isLeftPodPrimary ? Component::Right : Component::Left;
         for (int i = 1; i <= 3; ++i) {
@@ -184,6 +190,7 @@ public:
         for (auto it = readings.cbegin(); it != readings.cend(); ++it)
             m_validUntil.insert(it.key(), deadline);
         publish(next, isHeadset ? Component::Headset : primary);
+        emit readingsReceived(readings);
         return true;
     }
 
@@ -266,6 +273,8 @@ public:
     bool isHeadsetAvailable() const { return !isStatus(Component::Headset, BatteryStatus::Disconnected); }
 
 signals:
+    // Only the valid components of this packet, even when levels repeat.
+    void readingsReceived(const Readings &readings);
     void batteryStatusChanged();
     void primaryChanged();
 
@@ -277,7 +286,7 @@ private:
         return {state.level, state.status == BatteryStatus::Charging || state.status == BatteryStatus::OptimizedCharging};
     }
 
-    void publish(QMap<Component, BatteryState> next, Component primary)
+    void publish(Readings next, Component primary)
     {
         if (!m_validUntil.isEmpty()) {
             const auto now = m_now();
@@ -327,6 +336,6 @@ private:
     const Clock m_now;
     QMap<Component, qint64> m_validUntil;
     QTimer m_expiry;
-    QMap<Component, BatteryState> states;
+    Readings states;
     Component primaryPod = Component::Unknown;
 };
