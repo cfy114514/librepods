@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">No EQ report yet. Custom starts with all three bands at 50.</string>
     <string name="eq_unconfirmed">These settings were sent to your headphones. They haven’t confirmed them yet.</string>
+    <string name="eq_save_curve">Save this curve</string>
+    <string name="eq_use_curve">Use saved curve</string>
+    <string name="eq_replace_curve">Replace saved curve</string>
+    <string name="eq_remove_curve">Remove saved curve</string>
+    <string name="eq_saved_hint">This phone remembers one curve for these headphones. It’s never applied automatically.</string>
+    <string name="eq_compare_hint">The dashed line shows your saved curve. Use it whenever you like.</string>
+    <string name="eq_local_copy">Only the saved copy on this phone will change. Your headphones will keep their current settings.</string>
 </resources>

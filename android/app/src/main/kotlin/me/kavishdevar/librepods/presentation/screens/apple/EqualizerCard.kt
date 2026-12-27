@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 
 private val travel = 200.dp
 private val target = 48.dp
@@ -69,7 +70,7 @@ private val onLight = listOf(
 )
 
 @Composable
-internal fun EqualizerCard(edit: EqualizerEdit, enabled: Boolean) {
+internal fun EqualizerCard(edit: EqualizerEdit, enabled: Boolean, saved: CustomEq? = null) {
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     val colors = if (surface.luminance() < .35f) onDark else onLight
     val guide = MaterialTheme.colorScheme.onSurface.copy(alpha = .25f)
@@ -81,7 +82,7 @@ internal fun EqualizerCard(edit: EqualizerEdit, enabled: Boolean) {
             .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 20.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(travel + target).curve(edit, colors, guide),
+            Modifier.fillMaxWidth().height(travel + target).curve(edit, colors, guide, saved),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Changing devices during a drag must cancel the old pointer stream.
@@ -120,7 +121,7 @@ private fun LevelText(band: EqBand, edit: EqualizerEdit) {
     )
 }
 
-private fun Modifier.curve(edit: EqualizerEdit, colors: List<Color>, guide: Color) = drawWithCache {
+private fun Modifier.curve(edit: EqualizerEdit, colors: List<Color>, guide: Color, saved: CustomEq?) = drawWithCache {
     val top = target.toPx() / 2
     val bottom = size.height - top
     val unit = (bottom - top) / 100
@@ -130,13 +131,8 @@ private fun Modifier.curve(edit: EqualizerEdit, colors: List<Color>, guide: Colo
     val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
     val path = Path()
     val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-    onDrawBehind {
-        for (i in 0..2) {
-            val x = (1 + 2 * i) * dx
-            drawLine(guide, Offset(x, top), Offset(x, bottom), 1.dp.toPx(), pathEffect = dashes)
-        }
-        drawLine(guide, Offset(0f, center.y), Offset(size.width, center.y), 1.dp.toPx())
-        val eq = edit.value
+    val reference = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dashes)
+    fun trace(eq: CustomEq) {
         val left = bottom - unit * (if (rtl) eq.high else eq.low)
         val middle = bottom - unit * eq.mid
         val right = bottom - unit * (if (rtl) eq.low else eq.high)
@@ -146,6 +142,19 @@ private fun Modifier.curve(edit: EqualizerEdit, colors: List<Color>, guide: Colo
         path.cubicTo(2 * dx, left, 2 * dx, middle, 3 * dx, middle)
         path.cubicTo(4 * dx, middle, 4 * dx, right, 5 * dx, right)
         path.lineTo(size.width, right)
+    }
+    onDrawBehind {
+        for (i in 0..2) {
+            val x = (1 + 2 * i) * dx
+            drawLine(guide, Offset(x, top), Offset(x, bottom), 1.dp.toPx(), pathEffect = dashes)
+        }
+        drawLine(guide, Offset(0f, center.y), Offset(size.width, center.y), 1.dp.toPx())
+        val eq = edit.value
+        if (saved != null && saved != eq) {
+            trace(saved)
+            drawPath(path, guide.copy(alpha = 0.6f), style = reference)
+        }
+        trace(eq)
         drawPath(path, gradient, style = stroke)
     }
 }

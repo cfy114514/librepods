@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Chưa nhận được dữ liệu bộ chỉnh âm. Ở chế độ tùy chỉnh, cả ba dải đều bắt đầu ở mức 50.</string>
     <string name="eq_unconfirmed">Đã gửi các cài đặt này đến tai nghe. Tai nghe chưa xác nhận.</string>
+    <string name="eq_save_curve">Lưu đường cong này</string>
+    <string name="eq_use_curve">Dùng đường cong đã lưu</string>
+    <string name="eq_replace_curve">Thay đường cong đã lưu</string>
+    <string name="eq_remove_curve">Xóa đường cong đã lưu</string>
+    <string name="eq_saved_hint">Điện thoại này lưu một đường cong cho tai nghe này và không tự động áp dụng.</string>
+    <string name="eq_compare_hint">Nét đứt biểu thị đường cong đã lưu. Bạn có thể áp dụng bất cứ lúc nào.</string>
+    <string name="eq_local_copy">Chỉ bản sao lưu trên điện thoại này thay đổi. Tai nghe vẫn giữ các cài đặt hiện tại.</string>
 </resources>

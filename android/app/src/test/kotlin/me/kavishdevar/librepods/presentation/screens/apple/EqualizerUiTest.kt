@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
+import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.core.devices.AppleState
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
@@ -51,6 +52,7 @@ class EqualizerUiTest : ComposeScreenTest() {
     private var eq by mutableStateOf(CustomEq(2, 18, 50, 85))
     private var hasReport by mutableStateOf(true)
     private var requested by mutableStateOf<CustomEq?>(null)
+    private var settings by mutableStateOf(AppleSettings())
     private val modes = mutableListOf<Boolean>()
     private val writes = mutableListOf<CustomEq>()
 
@@ -58,9 +60,13 @@ class EqualizerUiTest : ComposeScreenTest() {
         render(system) {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 if (visible) EqualizerScreen(
-                    AppleUiState(state = AppleState(customEq = eq.takeIf { hasReport }, requestedEq = requested)),
+                    AppleUiState(
+                        state = AppleState(customEq = eq.takeIf { hasReport }, requestedEq = requested),
+                        settings = settings
+                    ),
                     {}, { modes.add(it) },
-                    { low, mid, high -> writes.add(CustomEq(2, low, mid, high)) }, session
+                    { low, mid, high -> writes.add(CustomEq(2, low, mid, high)) }, session,
+                    saveCurve = { previous, next -> settings = settings.updateSavedEq(previous, next) }
                 )
             }
         }
@@ -82,6 +88,70 @@ class EqualizerUiTest : ComposeScreenTest() {
         compose.runOnIdle { visible = false }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
+    }
+
+    @Test fun savingIsLocalAndRecallCanBeUndoneWithoutLeavingTheScreen() {
+        show()
+        val saved = eq
+        row(R.string.eq_save_curve).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(saved, settings.savedEq)
+            eq = CustomEq(2, 82, 9, 55)
+        }
+        row(R.string.eq_use_curve).performScrollTo().assertIsDisplayed()
+        assertTrue(writes.isEmpty())
+        assertTrue(modes.isEmpty())
+        snapshot("eq-saved-apple")
+        compose.mainClock.autoAdvance = false
+        row(R.string.eq_use_curve).performClick()
+        advanceUiBy(150)
+        assertEquals(listOf(saved), writes)
+        compose.runOnIdle { requested = saved }
+        advanceUiBy(70)
+        row(R.string.undo).performScrollTo().performClick()
+        advanceUiBy(180)
+        assertEquals(listOf(saved, eq), writes)
+        leave()
+        assertEquals(saved, settings.savedEq)
+        assertEquals(2, writes.size)
+    }
+
+    @Test fun changingAndRemovingTheLocalCopyHaveDistinctConfirmationAndNeverWrite() {
+        val other = CustomEq(2, 85, 1, 22)
+        settings = settings.copy(savedEq = other)
+        show(DesignSystem.Material)
+        row(R.string.eq_replace_curve).performScrollTo().performClick()
+        row(R.string.eq_local_copy).assertIsDisplayed()
+        row(R.string.cancel).performClick()
+        assertEquals(other, settings.savedEq)
+        row(R.string.eq_replace_curve).performScrollTo().performClick()
+        row(android.R.string.ok).performClick()
+        compose.waitForIdle()
+        assertEquals(eq, settings.savedEq)
+        row(R.string.eq_use_curve).assertIsNotEnabled()
+        row(R.string.eq_remove_curve).performScrollTo().performClick()
+        row(android.R.string.ok).performClick()
+        compose.waitForIdle()
+        row(R.string.eq_save_curve).performScrollTo().assertIsDisplayed()
+        assertEquals(null, settings.savedEq)
+        leave()
+        assertTrue(writes.isEmpty())
+        assertTrue(modes.isEmpty())
+    }
+
+    @Test fun aNewConnectionCannotAcceptTheOldReplacementDialog() {
+        val other = CustomEq(2, 99, 85, 1)
+        settings = settings.copy(savedEq = other)
+        show(DesignSystem.Material)
+        row(R.string.eq_replace_curve).performScrollTo().performClick()
+        row(R.string.eq_local_copy).assertIsDisplayed()
+        compose.runOnIdle { session = 2L }
+        row(R.string.eq_local_copy).assertDoesNotExist()
+        assertEquals(other, settings.savedEq)
+        compose.runOnIdle { session = null }
+        row(R.string.eq_use_curve).performScrollTo().assertIsNotEnabled()
+        leave()
+        assertTrue(writes.isEmpty())
     }
 
     @Test fun distinguishesMissingAndUnconfirmedCurvesFromFreshReports() {
@@ -235,6 +305,23 @@ class EqualizerUiTest : ComposeScreenTest() {
         change(R.string.eq_low, 74f)
         leave()
         assertEquals(listOf(CustomEq(2, 74, 100, 16)), writes)
+    }
+
+    @Test @Config(qualifiers = "de-w320dp-h620dp-xxhdpi", fontScale = 2f)
+    fun savedCurveActionsAndConfirmationFitAnEnlargedNarrowLayout() {
+        val stored = CustomEq(2, 93, 37, 15)
+        settings = settings.copy(savedEq = stored)
+        show(DesignSystem.Material)
+        for (id in listOf(R.string.eq_use_curve, R.string.eq_replace_curve, R.string.eq_remove_curve)) {
+            row(id).performScrollTo().assertIsDisplayed().assertReadableText()
+        }
+        snapshot("eq-saved-material-large")
+        row(R.string.eq_replace_curve).performScrollTo().performClick()
+        row(R.string.eq_local_copy).performScrollTo().assertIsDisplayed()
+        row(android.R.string.ok).performScrollTo().assertIsDisplayed()
+        row(R.string.cancel).performScrollTo().performClick()
+        assertEquals(stored, settings.savedEq)
+        assertTrue(writes.isEmpty())
     }
 
     @Test @Config(qualifiers = "de-w320dp-h620dp-xxhdpi", fontScale = 2f)

@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">아직 이퀄라이저 정보를 받지 못했습니다. 사용자 설정에서는 세 대역이 모두 50부터 시작합니다.</string>
     <string name="eq_unconfirmed">헤드폰에 이 설정을 보냈습니다. 아직 확인 응답이 없습니다.</string>
+    <string name="eq_save_curve">이 곡선 저장</string>
+    <string name="eq_use_curve">저장한 곡선 적용</string>
+    <string name="eq_replace_curve">저장한 곡선 교체</string>
+    <string name="eq_remove_curve">저장한 곡선 삭제</string>
+    <string name="eq_saved_hint">이 휴대전화에 헤드폰별로 곡선 하나를 저장할 수 있습니다. 자동으로 적용되지 않습니다.</string>
+    <string name="eq_compare_hint">점선은 저장한 곡선입니다. 언제든지 적용할 수 있습니다.</string>
+    <string name="eq_local_copy">이 휴대전화에 저장한 사본만 변경됩니다. 헤드폰은 현재 설정을 유지합니다.</string>
 </resources>

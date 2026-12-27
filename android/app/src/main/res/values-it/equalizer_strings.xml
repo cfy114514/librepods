@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Nessun dato ricevuto. In modalità personalizzata le tre bande partono da 50.</string>
     <string name="eq_unconfirmed">Le impostazioni sono state inviate alle cuffie. Le cuffie non le hanno ancora confermate.</string>
+    <string name="eq_save_curve">Salva questa curva</string>
+    <string name="eq_use_curve">Usa la curva salvata</string>
+    <string name="eq_replace_curve">Sostituisci la curva salvata</string>
+    <string name="eq_remove_curve">Rimuovi la curva salvata</string>
+    <string name="eq_saved_hint">Il telefono conserva una curva per queste cuffie. La curva non viene mai applicata automaticamente.</string>
+    <string name="eq_compare_hint">La linea tratteggiata mostra la curva salvata. Puoi applicarla quando vuoi.</string>
+    <string name="eq_local_copy">Cambierà solo la copia salvata su questo telefono. Le cuffie manterranno le impostazioni attuali.</string>
 </resources>

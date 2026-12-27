@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Настройки эквалайзера пока не получены. В ручном режиме начальное значение всех трёх полос — 50.</string>
     <string name="eq_unconfirmed">Настройки отправлены на наушники. Подтверждения пока нет.</string>
+    <string name="eq_save_curve">Сохранить эту кривую</string>
+    <string name="eq_use_curve">Применить сохранённую кривую</string>
+    <string name="eq_replace_curve">Заменить сохранённую кривую</string>
+    <string name="eq_remove_curve">Удалить сохранённую кривую</string>
+    <string name="eq_saved_hint">На телефоне хранится одна кривая для этих наушников. Она не применяется автоматически.</string>
+    <string name="eq_compare_hint">Пунктиром показана сохранённая кривая. Её можно применить в любой момент.</string>
+    <string name="eq_local_copy">Изменится только копия на этом телефоне. Текущие настройки наушников сохранятся.</string>
 </resources>

@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Ekolayzır bilgisi henüz alınmadı. Özel modda üç bant da 50 ile başlar.</string>
     <string name="eq_unconfirmed">Ayarlar kulaklığa gönderildi. Henüz onay gelmedi.</string>
+    <string name="eq_save_curve">Bu eğriyi kaydet</string>
+    <string name="eq_use_curve">Kayıtlı eğriyi uygula</string>
+    <string name="eq_replace_curve">Kayıtlı eğriyi değiştir</string>
+    <string name="eq_remove_curve">Kayıtlı eğriyi sil</string>
+    <string name="eq_saved_hint">Bu telefon, bu kulaklık için tek bir eğri saklar. Eğri kendiliğinden uygulanmaz.</string>
+    <string name="eq_compare_hint">Kesik çizgi kayıtlı eğrinizi gösterir. İstediğiniz zaman uygulayabilirsiniz.</string>
+    <string name="eq_local_copy">Yalnızca bu telefonda saklanan kopya değişecek. Kulaklığınızın mevcut ayarları korunacak.</string>
 </resources>

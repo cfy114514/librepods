@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AppleCache
 import me.kavishdevar.librepods.core.devices.AppleMetadata
@@ -128,6 +129,42 @@ class DatabaseUpgradeTest {
 
     @Test fun fromFirstSchemaWithNoSelectedColor() = runBlocking { verifyUpgrade(1, null) }
     @Test fun fromFirstSchemaWithSavedColor() = runBlocking { verifyUpgrade(1, color) }
+    @Test fun aSavedCurveStaysWithOnePairAcrossUpgradeAndReopen() = runBlocking {
+        val name = "upgrade-curves.db"
+        val home = MacAddress("12:34:56:78:9A:BE")
+        val first = CustomEq(2, 0, 24, 100)
+        val second = CustomEq(2, 80, 45, 70)
+        val other = AppleSettings(savedEq = second, earDetectionEnabled = false)
+        try {
+            createDatabase(name, 1, color)
+            val upgraded = LibrePodsDatabase.open(app, name)
+            try {
+                val dao = upgraded.appleDao()
+                val original = checkNotNull(dao.get(office))
+                assertNull(original.settings.savedEq)
+                dao.updateSettings(office, original.settings.updateSavedEq(null, first))
+                dao.updateSettings(home, other)
+            } finally {
+                upgraded.close()
+            }
+            val reopened = LibrePodsDatabase.open(app, name)
+            try {
+                val dao = reopened.appleDao()
+                val original = checkNotNull(dao.get(office))
+                assertEquals("工作", original.metadata.name)
+                assertEquals(settings.copy(savedEq = first), original.settings)
+                assertEquals(other, dao.get(home)?.settings)
+                dao.updateSettings(office, original.settings.updateSavedEq(first, null))
+                assertEquals(settings, dao.get(office)?.settings)
+                assertEquals(other, dao.get(home)?.settings)
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            app.deleteDatabase(name)
+        }
+    }
+
     @Test fun fromSecondSchema() = runBlocking { verifyUpgrade(2, color) }
     @Test fun fromThirdSchema() = runBlocking { verifyUpgrade(3, color) }
     @Test fun fromFourthSchema() = runBlocking { verifyUpgrade(4, color) }

@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Noch keine Equalizer-Daten. Bei „Benutzerdefiniert“ starten alle drei Bänder bei 50.</string>
     <string name="eq_unconfirmed">Diese Einstellungen wurden an die Kopfhörer gesendet. Die Bestätigung steht noch aus.</string>
+    <string name="eq_save_curve">Diese Kurve speichern</string>
+    <string name="eq_use_curve">Gespeicherte Kurve anwenden</string>
+    <string name="eq_replace_curve">Gespeicherte Kurve ersetzen</string>
+    <string name="eq_remove_curve">Gespeicherte Kurve löschen</string>
+    <string name="eq_saved_hint">Dieses Smartphone speichert eine Kurve für diese Kopfhörer. Sie wird nie automatisch angewendet.</string>
+    <string name="eq_compare_hint">Die gestrichelte Linie zeigt die gespeicherte Kurve. Du kannst sie jederzeit anwenden.</string>
+    <string name="eq_local_copy">Nur die gespeicherte Kopie auf diesem Smartphone ändert sich. Die Kopfhörer behalten ihre aktuellen Einstellungen.</string>
 </resources>

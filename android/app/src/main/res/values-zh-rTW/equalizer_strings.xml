@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">尚未收到耳機的等化器設定。選擇「自訂」時，三個頻段都會從 50 開始。</string>
     <string name="eq_unconfirmed">這些設定已傳送至耳機，尚未收到確認。</string>
+    <string name="eq_save_curve">儲存目前的曲線</string>
+    <string name="eq_use_curve">套用已儲存的曲線</string>
+    <string name="eq_replace_curve">取代已儲存的曲線</string>
+    <string name="eq_remove_curve">刪除已儲存的曲線</string>
+    <string name="eq_saved_hint">這支手機可為每副耳機儲存一條曲線。連線時不會自動套用。</string>
+    <string name="eq_compare_hint">虛線是已儲存的曲線，可隨時套用。</string>
+    <string name="eq_local_copy">只會更改手機上的副本，耳機仍會保留目前的設定。</string>
 </resources>

@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">还没收到耳机的均衡器设置。选择“自定义”时，三个频段会从 50 开始。</string>
     <string name="eq_unconfirmed">已将这些设置发给耳机，尚未收到确认。</string>
+    <string name="eq_save_curve">保存当前曲线</string>
+    <string name="eq_use_curve">应用已保存的曲线</string>
+    <string name="eq_replace_curve">替换已保存的曲线</string>
+    <string name="eq_remove_curve">删除已保存的曲线</string>
+    <string name="eq_saved_hint">本机为每副耳机保存一条曲线。连接时不会自动应用。</string>
+    <string name="eq_compare_hint">虚线是已保存的曲线，可随时应用。</string>
+    <string name="eq_local_copy">只更改手机上的副本，耳机的当前设置保持不变。</string>
 </resources>

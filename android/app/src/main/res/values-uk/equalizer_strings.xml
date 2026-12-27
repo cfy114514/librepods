@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Налаштувань еквалайзера ще не отримано. У власному режимі всі три смуги починаються з 50.</string>
     <string name="eq_unconfirmed">Налаштування надіслано на навушники. Підтвердження ще немає.</string>
+    <string name="eq_save_curve">Зберегти цю криву</string>
+    <string name="eq_use_curve">Застосувати збережену криву</string>
+    <string name="eq_replace_curve">Замінити збережену криву</string>
+    <string name="eq_remove_curve">Видалити збережену криву</string>
+    <string name="eq_saved_hint">На телефоні зберігається одна крива для цих навушників. Вона не застосовується автоматично.</string>
+    <string name="eq_compare_hint">Пунктиром показано збережену криву. Її можна застосувати будь-коли.</string>
+    <string name="eq_local_copy">Зміниться лише копія на цьому телефоні. Навушники збережуть поточні налаштування.</string>
 </resources>

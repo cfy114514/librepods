@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Aún no hay datos del ecualizador. En el modo personalizado, las tres bandas empiezan en 50.</string>
     <string name="eq_unconfirmed">Los ajustes se han enviado a los auriculares. Aún no los han confirmado.</string>
+    <string name="eq_save_curve">Guardar esta curva</string>
+    <string name="eq_use_curve">Usar la curva guardada</string>
+    <string name="eq_replace_curve">Sustituir la curva guardada</string>
+    <string name="eq_remove_curve">Eliminar la curva guardada</string>
+    <string name="eq_saved_hint">Este teléfono guarda una curva para estos auriculares. Nunca se aplica automáticamente.</string>
+    <string name="eq_compare_hint">La línea discontinua muestra la curva guardada. Puedes aplicarla cuando quieras.</string>
+    <string name="eq_local_copy">Solo cambiará la copia guardada en el teléfono. Los auriculares conservarán los ajustes actuales.</string>
 </resources>

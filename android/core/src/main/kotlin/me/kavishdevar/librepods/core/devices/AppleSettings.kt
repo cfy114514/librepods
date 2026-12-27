@@ -2,6 +2,7 @@ package me.kavishdevar.librepods.core.devices
 
 import androidx.annotation.IntRange
 import kotlinx.serialization.Serializable
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.core.data.apple.HeadGestures
 import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
@@ -71,6 +72,13 @@ data class AppleSettings(
     val keepHeartRateHistory: Boolean = false,
     val hrmAlertEnabled: Boolean = false,
     @IntRange(from = 120, to = 200) val hrmAlertThreshold: Int = 150,
+    val savedEq: CustomEq? = null,
 ) : DeviceSettings {
     val activeCallGestures get() = if (headGesturesEnabled) incomingCallGestures else HeadGestures.None
+
+    // Local only. A dialog from an older settings snapshot must not overwrite
+    // the curve saved from a different window.
+    fun updateSavedEq(previous: CustomEq?, next: CustomEq?): AppleSettings =
+        if (savedEq != previous || next?.isEnabled() == false || savedEq == next) this
+        else copy(savedEq = next)
 }

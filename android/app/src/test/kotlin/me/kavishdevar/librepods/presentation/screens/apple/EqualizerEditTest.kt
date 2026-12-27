@@ -58,6 +58,44 @@ class EqualizerEditTest {
         assertEquals(listOf(initial.copy(mid = 9), initial.copy(high = 35)), writes)
     }
 
+    @Test fun restoringCanBeUndoneBeforeAndAfterAnEcho() {
+        val saved = CustomEq(2, 75, 0, 100)
+        assertFalse(edit.restore(initial))
+        assertFalse(edit.restore(saved.copy(state = 1)))
+        assertTrue(edit.restore(saved))
+        assertTrue(edit.canUndo)
+        edit.resetOrUndo()
+        edit.flush()
+        assertEquals(initial, edit.value)
+        assertTrue(writes.isEmpty())
+
+        edit.restore(saved)
+        edit.flush()
+        edit.report(saved)
+        assertTrue(edit.canUndo)
+        edit.resetOrUndo()
+        edit.flush()
+        assertEquals(listOf(saved, initial), writes)
+        assertFalse(edit.canUndo)
+    }
+
+    @Test fun recallReplacesAllBandsButSwitchingOffDropsThePendingCurve() {
+        val saved = initial.copy(low = 97)
+        edit.restore(saved)
+        edit.report(initial.copy(mid = 49, high = 99))
+        assertEquals(saved, edit.value)
+        edit.flush()
+        assertEquals(listOf(saved), writes)
+        edit.report(saved)
+        edit.change(EqBand.Mid, 9f)
+        assertFalse(edit.canUndo)
+        edit.restore(initial)
+        edit.report(initial.copy(state = 1))
+        edit.flush()
+        assertFalse(edit.canUndo)
+        assertEquals(listOf(saved), writes)
+    }
+
     @Test fun switchingOffCancelsWritesAndDiscardsUndo() {
         edit.resetOrUndo()
         assertTrue(edit.canUndo)

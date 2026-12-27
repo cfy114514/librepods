@@ -65,7 +65,10 @@ fun EqualizerRoute(viewModel: AppleViewModel, navigateBack: (() -> Unit)?) {
         navigateBack = navigateBack,
         session = owner,
         setCustomEqEnabled = { enabled -> owner?.let { viewModel.setCustomEqEnabled(enabled, it) } },
-        setCustomEq = { low, mid, high -> owner?.let { viewModel.setCustomEq(low, mid, high, it) } }
+        setCustomEq = { low, mid, high -> owner?.let { viewModel.setCustomEq(low, mid, high, it) } },
+        saveCurve = { previous, next ->
+            viewModel.updateSettings { it.updateSavedEq(previous, next) }
+        }
     )
 }
 
@@ -75,8 +78,10 @@ internal fun EqualizerScreen(
     navigateBack: (() -> Unit)?,
     setCustomEqEnabled: (Boolean) -> Unit,
     setCustomEq: (Int, Int, Int) -> Unit,
-    session: Long?
+    session: Long?,
+    saveCurve: (CustomEq?, CustomEq?) -> Unit = { _, _ -> }
 ) {
+    val saved = uiState.settings.savedEq?.takeIf(CustomEq::isEnabled)
     val known = uiState.state.editableEq
     val eq = known ?: CustomEq(1, 50, 50, 50)
     val custom = eq.isEnabled()
@@ -127,8 +132,9 @@ internal fun EqualizerScreen(
             }
             AnimatedVisibility(visible = custom) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    EqualizerCard(edit, canEdit)
+                    EqualizerCard(edit, canEdit, saved)
                     ResetCurve(edit, canEdit)
+                    SavedEqualizer(edit, saved, canEdit, saveCurve)
                 }
             }
             Spacer(Modifier.height(bottom))

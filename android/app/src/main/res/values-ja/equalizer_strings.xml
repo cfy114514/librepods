@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">イヤホンからの応答がありません。カスタムでは3つの帯域がすべて50から始まります。</string>
     <string name="eq_unconfirmed">この設定をイヤホンに送信しました。まだ確認の応答はありません。</string>
+    <string name="eq_save_curve">このカーブを保存</string>
+    <string name="eq_use_curve">保存したカーブを使う</string>
+    <string name="eq_replace_curve">保存したカーブを置き換える</string>
+    <string name="eq_remove_curve">保存したカーブを削除</string>
+    <string name="eq_saved_hint">このスマートフォンにイヤホンごとにカーブを1つ保存できます。自動では適用されません。</string>
+    <string name="eq_compare_hint">破線は保存したカーブです。いつでも適用できます。</string>
+    <string name="eq_local_copy">このスマートフォンに保存したカーブだけが変更されます。イヤホンの現在の設定は変わりません。</string>
 </resources>

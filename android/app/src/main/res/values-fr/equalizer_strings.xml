@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">Aucun réglage reçu. En mode personnalisé, les trois bandes démarrent à 50.</string>
     <string name="eq_unconfirmed">Les réglages ont été envoyés aux écouteurs. Leur confirmation est en attente.</string>
+    <string name="eq_save_curve">Enregistrer cette courbe</string>
+    <string name="eq_use_curve">Utiliser la courbe enregistrée</string>
+    <string name="eq_replace_curve">Remplacer la courbe enregistrée</string>
+    <string name="eq_remove_curve">Supprimer la courbe enregistrée</string>
+    <string name="eq_saved_hint">Ce téléphone conserve une courbe pour ces écouteurs. Elle ne s’applique jamais automatiquement.</string>
+    <string name="eq_compare_hint">Les pointillés indiquent la courbe enregistrée. Vous pouvez l’appliquer à tout moment.</string>
+    <string name="eq_local_copy">Seule la copie sur ce téléphone changera. Les écouteurs conserveront leurs réglages actuels.</string>
 </resources>

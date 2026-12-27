@@ -33,10 +33,11 @@ internal class EqualizerEdit(
         private set
     override var submitted by mutableStateOf<CustomEq?>(null)
         private set
-    private var beforeReset by mutableStateOf<CustomEq?>(null)
+    private data class Replacement(val before: CustomEq, val after: CustomEq)
+    private var replacement by mutableStateOf<Replacement?>(null)
     private val baseline get() = submitted ?: reported
     val value get() = pending ?: baseline
-    val canUndo get() = beforeReset != null && value == flat
+    val canUndo get() = replacement?.after == value
     val canReset get() = value != flat && value.isEnabled()
 
     private fun CustomEq.mergeChanges(old: CustomEq, latest: CustomEq): CustomEq? {
@@ -52,8 +53,13 @@ internal class EqualizerEdit(
         val previous = baseline
         submitted = if (timeout) null else submitted?.mergeChanges(reported, level)
         reported = level
-        pending = pending?.mergeChanges(previous, baseline)
-        if (value != flat) beforeReset = null
+        // Reset and recall replace the whole curve, including bands that happened
+        // to match the previous report when the button was tapped.
+        pending = pending?.let { draft ->
+            if (draft == replacement?.after && baseline.isEnabled()) draft.takeUnless { it == baseline }
+            else draft.mergeChanges(previous, baseline)
+        }
+        if (!canUndo) replacement = null
     }
 
     override fun report(level: CustomEq) = receive(level, timeout = false)
@@ -63,17 +69,26 @@ internal class EqualizerEdit(
         if (!value.isEnabled() || !requested.isFinite()) return false
         val next = band.set(value, requested.coerceIn(0f, 100f).roundToInt())
         if (next == value) return false
-        beforeReset = null
+        replacement = null
         pending = next.takeUnless { it == baseline }
         return true
     }
 
+    fun restore(curve: CustomEq): Boolean {
+        if (!value.isEnabled() || !curve.isEnabled() || curve == value) return false
+        replacement = Replacement(value, curve)
+        pending = curve.takeUnless { it == baseline }
+        return true
+    }
+
     fun resetOrUndo() {
-        if (!value.isEnabled()) return
-        val restore = beforeReset
-        if (restore == null && !canReset) return
-        beforeReset = if (restore == null) value else null
-        pending = (restore ?: flat).takeUnless { it == baseline }
+        val undo = replacement
+        if (undo == null) {
+            restore(flat)
+        } else {
+            replacement = null
+            pending = undo.before.takeUnless { it == baseline }
+        }
     }
 
     override fun flush() {

@@ -2,4 +2,11 @@
 <resources>
     <string name="eq_no_report">अभी इक्वलाइज़र की जानकारी नहीं मिली। कस्टम मोड में तीनों बैंड 50 से शुरू होते हैं।</string>
     <string name="eq_unconfirmed">ये सेटिंग हेडफ़ोन को भेजी गई हैं। अभी इनकी पुष्टि नहीं मिली है।</string>
+    <string name="eq_save_curve">यह कर्व सेव करें</string>
+    <string name="eq_use_curve">सेव किया गया कर्व लगाएँ</string>
+    <string name="eq_replace_curve">सेव किया गया कर्व बदलें</string>
+    <string name="eq_remove_curve">सेव किया गया कर्व हटाएँ</string>
+    <string name="eq_saved_hint">इस फ़ोन पर इन हेडफ़ोन के लिए एक कर्व सेव किया जाता है। यह अपने आप लागू नहीं होता।</string>
+    <string name="eq_compare_hint">बिंदीदार रेखा सेव किया गया कर्व दिखाती है। आप इसे कभी भी लगा सकते हैं।</string>
+    <string name="eq_local_copy">सिर्फ़ इस फ़ोन पर सेव की गई कॉपी बदलेगी। हेडफ़ोन की मौजूदा सेटिंग बनी रहेंगी।</string>
 </resources>
