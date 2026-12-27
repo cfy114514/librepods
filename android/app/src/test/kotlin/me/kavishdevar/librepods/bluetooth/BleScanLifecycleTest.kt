@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -14,12 +15,16 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.bluetooth.ble.NearbyReadings
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
@@ -53,6 +58,12 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBluetoothLeScanner
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
@@ -70,6 +81,25 @@ class BleScanLifecycleTest {
         }
     }
 
+    @Implements(BluetoothLeScanner::class)
+    class BlockingScanner : ShadowBluetoothLeScanner() {
+        var beforeStart: (ScanCallback) -> Unit = {}
+        var afterStop: (ScanCallback) -> Unit = {}
+        var onFlush: (ScanCallback) -> Unit = {}
+
+        @Implementation override fun startScan(filters: List<ScanFilter>, settings: ScanSettings, callback: ScanCallback) {
+            beforeStart(callback)
+            super.startScan(filters, settings, callback)
+        }
+
+        @Implementation override fun stopScan(callback: ScanCallback) {
+            super.stopScan(callback)
+            afterStop(callback)
+        }
+
+        @Implementation fun flushPendingScanResults(callback: ScanCallback) = onFlush(callback)
+    }
+
     private val app = RuntimeEnvironment.getApplication()
     private val scope = TestScope()
     private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
@@ -84,7 +114,9 @@ class BleScanLifecycleTest {
     private val devices = mutableMapOf(device.macAddress to device)
     private val key = ByteArray(16) { it.toByte() }
     private val keys = mapOf(device.macAddress to key)
-    private val manager = BLEManager(app, scope, BLEManager.Options(1, 250), { devices }, emptyMap(), keys)
+    // Timing tests run the serial worker inline. Blocking tests exercise the production dispatcher.
+    private val inlineRadio = Executor(Runnable::run).asCoroutineDispatcher()
+    private val manager = BLEManager(app, scope, BLEManager.Options(1, 250), { devices }, emptyMap(), keys, inlineRadio)
 
     init {
         power.setIsInteractive(true)
@@ -100,6 +132,180 @@ class BleScanLifecycleTest {
         scope.cancel()
         scope.runCurrent()
         device.aacp.stopMonitoring()
+    }
+
+    @Config(shadows = [BlockingScanner::class])
+    @Test fun aBlockedRegistrationCannotHoldUpServiceShutdownOrPublishALateCallback() {
+        val session = BLEManager(app, scope, BLEManager.Options(reportDelay = 0), { devices }, emptyMap(), keys)
+        val driver = scanner as BlockingScanner
+        val caller = Executors.newSingleThreadExecutor()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val held = AtomicBoolean()
+        var retired: ScanCallback? = null
+        driver.beforeStart = {
+            held.set(Thread.holdsLock(session))
+            retired = it
+            entered.countDown()
+            check(release.await(10, TimeUnit.SECONDS))
+        }
+        driver.afterStop = { stopped.countDown() }
+        try {
+            val started = caller.submit { session.start() }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse("The platform scanner must not own the state lock", held.get())
+            started.get(3, TimeUnit.SECONDS)
+            assertEquals(BLEManager.ScanStatus.STARTING, session.scanState.value)
+            caller.submit { session.stop() }.get(3, TimeUnit.SECONDS)
+            assertEquals(BLEManager.ScanStatus.STOPPED, session.scanState.value)
+            retired!!.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+            release.countDown()
+            assertTrue(stopped.await(5, TimeUnit.SECONDS))
+            tick(60_000)
+            assertTrue(driver.scanCallbacks.isEmpty())
+            assertEquals(BLEManager.ScanStatus.STOPPED, session.scanState.value)
+        } finally {
+            release.countDown()
+            session.stop()
+            caller.shutdownNow()
+        }
+    }
+
+    @Config(shadows = [BlockingScanner::class])
+    @Test fun aReplacementQueuedDuringCleanupStillRespectsTheSharedStartBudget() {
+        val queue = ArrayDeque<Runnable>()
+        val serial = Executor(queue::addLast).asCoroutineDispatcher()
+        val session = BLEManager(app, scope, BLEManager.Options(1, 0), { devices }, emptyMap(), keys, serial)
+        val driver = scanner as BlockingScanner
+        fun drain() {
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
+        var starts = 0
+        driver.beforeStart = { starts++ }
+        driver.afterStop = {
+            // While the worker is closing #4, a request for #6 can arrive
+            // before Android has received the request for #5.
+            if (starts == 4) {
+                session.configure(BLEManager.Options(0, 0))
+                tick(500)
+            }
+        }
+        try {
+            repeat(3) {
+                session.start()
+                drain()
+                session.stop()
+                drain()
+            }
+            session.start()
+            drain()
+            session.configure(BLEManager.Options(2, 0))
+            tick(500)
+            drain()
+            assertEquals(5, starts)
+            assertEquals(2, driver.activeScans.single().scanSettings()!!.scanMode)
+            elapse(30_001)
+            drain()
+            assertEquals(6, starts)
+            assertEquals(0, driver.activeScans.single().scanSettings()!!.scanMode)
+        } finally {
+            session.stop()
+            drain()
+        }
+    }
+
+    private fun awaitListening(session: BLEManager) = runBlocking {
+        withTimeout(5_000L) { session.scanState.first { it == BLEManager.ScanStatus.LISTENING } }
+    }
+
+    @Config(shadows = [BlockingScanner::class])
+    @Test fun aBlockedCleanupAllowsStopAndCoalescesNewRequestsWithoutLeakingCallbacks() {
+        val session = BLEManager(app, scope, BLEManager.Options(reportDelay = 0), { devices }, emptyMap(), keys)
+        val driver = scanner as BlockingScanner
+        val caller = Executors.newSingleThreadExecutor()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val held = AtomicBoolean()
+        val starts = AtomicInteger()
+        driver.beforeStart = { starts.incrementAndGet() }
+        driver.afterStop = {
+            if (starts.get() == 1) {
+                held.set(Thread.holdsLock(session))
+                entered.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            } else finished.countDown()
+        }
+        try {
+            session.start()
+            awaitListening(session)
+            val old = driver.scanCallbacks.single()
+            val stopped = caller.submit { session.stop() }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse(held.get())
+            stopped.get(3, TimeUnit.SECONDS)
+            session.start()
+            session.stop()
+            repeat(100) { session.start() }
+            assertEquals(BLEManager.ScanStatus.STARTING, session.scanStatus())
+            release.countDown()
+            awaitListening(session)
+            old.onScanFailed(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+            assertNotSame(old, driver.scanCallbacks.single())
+            assertEquals(2, starts.get())
+            session.stop()
+            assertTrue(finished.await(5, TimeUnit.SECONDS))
+            assertTrue(driver.scanCallbacks.isEmpty())
+        } finally {
+            release.countDown()
+            session.stop()
+            caller.shutdownNow()
+        }
+    }
+
+    @Config(shadows = [BlockingScanner::class])
+    @Test fun aBlockedFlushCannotRetireItsReplacementWhenItEventuallyFails() {
+        val session = BLEManager(app, scope, BLEManager.Options(reportDelay = 250), { devices }, emptyMap(), keys)
+        val driver = scanner as BlockingScanner
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val closed = CountDownLatch(2)
+        val held = AtomicBoolean()
+        val flushes = AtomicInteger()
+        driver.onFlush = {
+            flushes.incrementAndGet()
+            held.set(Thread.holdsLock(session))
+            entered.countDown()
+            check(release.await(10, TimeUnit.SECONDS))
+            throw IllegalStateException("Old scanner is gone")
+        }
+        driver.afterStop = { closed.countDown() }
+        try {
+            session.start()
+            awaitListening(session)
+            val old = driver.scanCallbacks.single()
+            tick(250)
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse(held.get())
+            tick(10_000)
+            assertEquals(1, flushes.get())
+            session.stop()
+            assertEquals(BLEManager.ScanStatus.STOPPED, session.scanState.value)
+            session.start()
+            release.countDown()
+            awaitListening(session)
+            scope.runCurrent()
+            assertNotSame(old, driver.scanCallbacks.single())
+            assertEquals(BLEManager.ScanStatus.LISTENING, session.scanStatus())
+            assertEquals(1, flushes.get())
+            session.stop()
+            assertTrue(closed.await(5, TimeUnit.SECONDS))
+            assertTrue(driver.scanCallbacks.isEmpty())
+        } finally {
+            release.countDown()
+            session.stop()
+        }
     }
 
     @Config(shadows = [CountingScanner::class])
@@ -427,7 +633,7 @@ class BleScanLifecycleTest {
     @Test fun savedModeAndAnUntouchedCustomDelayReachTheVeryFirstScan() {
         for (delay in listOf(254L, 1_009L)) {
             val saved = AppSettingsEntity(bleScanMode = ScanSettings.SCAN_MODE_LOW_POWER, bleReportDelay = delay)
-            val restored = BLEManager(app, scope, saved.bleOptions(), { devices }, emptyMap(), keys)
+            val restored = BLEManager(app, scope, saved.bleOptions(), { devices }, emptyMap(), keys, inlineRadio)
             try {
                 restored.start()
                 val registration = scanner.activeScans.single()
@@ -1112,7 +1318,7 @@ class BleScanLifecycleTest {
         // Use the service's SupervisorJob lifecycle on the same virtual dispatcher.
         val job = SupervisorJob(scope.coroutineContext[Job])
         val owner = CoroutineScope(scope.coroutineContext + job)
-        val session = BLEManager(app, owner, BLEManager.Options(1, 250), { devices }, emptyMap(), keys)
+        val session = BLEManager(app, owner, BLEManager.Options(1, 250), { devices }, emptyMap(), keys, inlineRadio)
         session.start()
         val callback = scanner.scanCallbacks.single()
         callback.onScanResult(0, result(buds()))

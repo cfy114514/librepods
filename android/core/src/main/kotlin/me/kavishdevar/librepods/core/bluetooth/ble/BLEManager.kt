@@ -15,13 +15,17 @@ import android.content.IntentFilter
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.verifyRPA
 import me.kavishdevar.librepods.core.data.apple.AccessoryState
@@ -51,6 +55,8 @@ class BLEManager(
 
     irkMap: Map<MacAddress, ByteArray>,
     encKeyMap: Map<MacAddress, ByteArray>,
+    // Keep registration, flush and cleanup in order, independent of service shutdown.
+    private val scannerDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) {
     companion object {
         private const val TAG = "BLEManager"
@@ -88,11 +94,14 @@ class BLEManager(
     private var acceptSinceNanos: Long? = 0L
     private var interactiveSince = 0L
     private val starts = ArrayDeque<Long>()
-    private var runningProfile: ScanProfile? = null
+    private val radio = scannerDispatcher.asExecutor()
+    private var opening: Start? = null
+    private var registration: Registration? = null
+    private val runningProfile get() = registration?.profile
     private var settingsPending = false
     private var screenReceiver: BroadcastReceiver? = null
     private var powerChange: Job? = null
-    private var current: ScanCallback? = null
+    private val current get() = registration?.callback
     private var requested = false
     private var failures = 0
     private var immediate = false
@@ -119,7 +128,7 @@ class BLEManager(
         )
     }
 
-    enum class ScanStatus { STOPPED, PAUSED, LISTENING, RETRYING, UNAVAILABLE }
+    enum class ScanStatus { STOPPED, PAUSED, STARTING, LISTENING, RETRYING, UNAVAILABLE }
 
     // Publish the result of a transition, never the gap while replacing a callback.
     // Receiving a packet and observing the state require no extra timers or registrations.
@@ -137,7 +146,8 @@ class BLEManager(
     @Synchronized fun scanStatus(): ScanStatus = when {
         !requested || !scope.isActive || !hasTarget() -> ScanStatus.STOPPED
         pausedForScreen() -> ScanStatus.PAUSED
-        current != null -> ScanStatus.LISTENING
+        registration?.listening == true -> ScanStatus.LISTENING
+        opening != null || current != null -> ScanStatus.STARTING
         restart?.isActive == true -> ScanStatus.RETRYING
         else -> ScanStatus.UNAVAILABLE
     }
@@ -240,7 +250,7 @@ class BLEManager(
     private fun callback(acceptSince: Long) = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             synchronized(this@BLEManager) {
-                if (current !== this || result.timestampNanos < acceptSince) return
+                if (current !== this || !scope.isActive || result.timestampNanos < acceptSince) return
                 failures = 0
                 try {
                     processScanResult(result)
@@ -255,7 +265,7 @@ class BLEManager(
         override fun onBatchScanResults(results: List<ScanResult?>?) {
             results?.filterNotNull()?.sortedBy { it.timestampNanos }?.forEach { onScanResult(0, it) }
             synchronized(this@BLEManager) {
-                if (current === this) batches?.batchDelivered()
+                if (current === this && scope.isActive) batches?.batchDelivered()
             }
         }
 
@@ -380,21 +390,101 @@ class BLEManager(
         if (!requested || !scope.isActive || !hasTarget()) return
         monitorScreen()
         val desired = profile() ?: return
-        if (current != null && runningProfile == desired) return
+        if (runningProfile == desired) {
+            opening = null
+            return
+        }
+        if (opening?.profile == desired) return
+        opening = null
         val wait = nextStartDelay()
         if (wait > 0) {
             scheduleRestart(wait)
             return
         }
-        if (runCatching { bluetoothAdapter?.isEnabled }.getOrNull() != true) return
-        val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull()
-        if (bleScanner == null) {
-            Log.w(TAG, "BLE scanner not available yet")
-            retry()
+
+        val request = Start(desired)
+        opening = request
+        radio.execute { register(request) }
+    }
+
+    private class Start(val profile: ScanProfile)
+
+    private class Registration(
+        val scanner: BluetoothLeScanner,
+        val profile: ScanProfile,
+        val since: Long,
+        val callback: ScanCallback
+    ) {
+        var listening = false
+        var attempted = false // Accessed only by the serial worker.
+    }
+
+    // Android 13 may wait up to two seconds for a scanner ID. Do not hold
+    // the state lock during registration, flushes or cleanup. In particular,
+    // stop() must retire callbacks immediately even if the stack is stuck.
+    private fun register(request: Start) {
+        if (!synchronized(this) { opening === request && scope.isActive }) return
+        val enabled = runCatching { bluetoothAdapter?.isEnabled }.getOrNull() == true
+        val scanner = if (enabled) runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull() else null
+        var previous: Registration? = null
+        lateinit var next: Registration
+        changeScan {
+            if (opening !== request) return
+            opening = null
+            if (!enabled || !scope.isActive || !requested || !hasTarget() || request.profile != profile()) return
+            if (scanner == null) {
+                Log.w(TAG, "BLE scanner not available yet")
+                retry()
+                return
+            }
+            // A previous worker can consume the last slot after this request
+            // was queued. Check again before retiring a working registration.
+            val wait = nextStartDelay()
+            if (wait > 0) {
+                scheduleRestart(wait)
+                return
+            }
+
+            // Keep the old callback until a replacement scanner is available.
+            previous = detachScan(clear = false)
+            val since = acceptSinceNanos ?: SystemClock.elapsedRealtimeNanos()
+            next = Registration(scanner, request.profile, since, callback(since))
+            registration = next
+        }
+        previous?.let(::unregister)
+        synchronized(this) {
+            if (registration !== next || !scope.isActive) return
+            starts.addLast(SystemClock.elapsedRealtime())
+        }
+
+        try {
+            next.attempted = true
+            startPlatformScan(next)
+        } catch (e: Exception) {
+            changeScan {
+                if (registration !== next) return
+                stopScan()
+                if (e !is SecurityException) retry()
+                Log.w(TAG, "Unable to start BLE scan", e)
+            }
             return
         }
 
-        val (mode, delayMs) = desired
+        changeScan {
+            if (registration !== next || !scope.isActive) return
+            next.listening = true
+            acceptSinceNanos = next.since
+            // Anchor standby to the running scan, not to each display pulse.
+            if (interactive) interactiveSince = SystemClock.elapsedRealtime()
+            // Android may keep a batch for at least 5s. Only the interactive
+            // profile needs early delivery for the sub-second lid popup.
+            val delayMs = next.profile.delayMs
+            if (delayMs > 0L) batches = BatchRequests(next.scanner, next.callback, delayMs.coerceAtLeast(250L))
+        }
+    }
+
+    private fun startPlatformScan(next: Registration) {
+        val (mode, delayMs) = next.profile
         val scanSettings = ScanSettings.Builder()
             .setScanMode(mode)
             .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
@@ -419,30 +509,7 @@ class BLEManager(
             )
             .build()
 
-        // Keep an existing scanner until its replacement can actually register.
-        if (current != null) stopScan(clear = false)
-        val since = acceptSinceNanos ?: SystemClock.elapsedRealtimeNanos()
-        val scanCallback = callback(since)
-        try {
-            current = scanCallback
-            runningProfile = desired
-            starts.addLast(SystemClock.elapsedRealtime())
-            bleScanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, scanCallback)
-        } catch (e: Exception) {
-            if (current !== scanCallback) return
-            stopScan()
-            if (e !is SecurityException) retry()
-            Log.w(TAG, "Unable to start BLE scan", e)
-            return
-        }
-        if (current !== scanCallback) return
-        acceptSinceNanos = since
-        // A notification can wake the display before standby applies. Anchor the
-        // grace period to the running scan so repeated pulses cannot extend it.
-        if (interactive) interactiveSince = SystemClock.elapsedRealtime()
-        // Android may keep a batch for at least 5s. Only the interactive profile needs
-        // early delivery for the configured sub-second lid popup.
-        if (delayMs > 0L) batches = BatchRequests(bleScanner, scanCallback, delayMs.coerceAtLeast(250L))
+        next.scanner.startScan(listOf(budsFilter, chargingCaseFilter), scanSettings, next.callback)
     }
 
     // One timer per batched registration. Slowing down does not change the radio
@@ -536,15 +603,20 @@ class BLEManager(
                     if (!isActive || current !== callback) return@launch
                     wait = if (shouldSlow()) QUIET_INTERVAL_MS else interval
                     slowRequestAt = if (wait > interval) SystemClock.uptimeMillis() + wait else 0L
-                    try {
-                        scanner.flushPendingScanResults(callback)
-                    } catch (e: RuntimeException) {
-                        changeScan {
-                            stopScan()
-                            if (e !is SecurityException) retry()
+                }
+                try {
+                    withContext(scannerDispatcher) {
+                        if (synchronized(this@BLEManager) { current === callback }) {
+                            scanner.flushPendingScanResults(callback)
                         }
-                        return@launch
                     }
+                } catch (e: RuntimeException) {
+                    changeScan {
+                        if (!isActive || current !== callback) return@launch
+                        stopScan()
+                        if (e !is SecurityException) retry()
+                    }
+                    return@launch
                 }
             }
         }
@@ -569,17 +641,26 @@ class BLEManager(
         rpasByPublicMac.clear()
     }
 
-    private fun stopScan(clear: Boolean = true) {
-        val scanCallback = current
-        current = null
-        runningProfile = null
+    private fun stopScan() {
+        opening = null
+        val old = detachScan(clear = true) ?: return
+        // This must run even if the owning service scope has been cancelled.
+        radio.execute { unregister(old) }
+    }
+
+    private fun detachScan(clear: Boolean): Registration? {
+        val old = registration
+        registration = null
         batches?.stop()
         batches = null
         if (clear) clearPresence()
-        if (scanCallback == null) return
-        val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull() ?: return
+        return old
+    }
+
+    private fun unregister(old: Registration) {
+        if (!old.attempted) return
         try {
-            bleScanner.stopScan(scanCallback)
+            old.scanner.stopScan(old.callback)
             Log.i(TAG, "stopped BLE scan")
         } catch (e: Exception) {
             Log.e(TAG, "error stopping BLE scan", e)
@@ -623,6 +704,7 @@ class BLEManager(
         // count, and each pair retains its independent radio-time expiry. startScan
         // will swap callbacks only when the replacement is ready to register.
         if (current != null && runningProfile == profile()) {
+            opening = null
             restart?.cancel()
             restart = null
             settingsPending = false

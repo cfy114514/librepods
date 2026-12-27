@@ -255,6 +255,7 @@ class NearbyScreenTest : ComposeScreenTest() {
         for ((state, hint) in listOf(
             null to R.string.support_service,
             ScanStatus.STOPPED to R.string.support_scan_unavailable,
+            ScanStatus.STARTING to R.string.connection_health_starting,
             ScanStatus.RETRYING to R.string.support_scan_retry,
             ScanStatus.PAUSED to R.string.nearby_paused,
             ScanStatus.UNAVAILABLE to R.string.support_scan_unavailable

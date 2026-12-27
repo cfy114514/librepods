@@ -111,6 +111,7 @@ internal fun NearbyScreen(
     val message = when {
         !enabled -> R.string.devices_bluetooth_off
         status == null -> R.string.support_service
+        status == ScanStatus.STARTING -> R.string.connection_health_starting
         status == ScanStatus.RETRYING -> R.string.support_scan_retry
         status == ScanStatus.PAUSED -> R.string.nearby_paused
         status != ScanStatus.LISTENING -> R.string.support_scan_unavailable
