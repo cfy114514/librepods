@@ -117,8 +117,17 @@ private fun LoadingSettings() {
     // Keep the platform splash for a short Room read. Avoid measuring a throwaway
     // animated frame and receiving input focus just as the first real page starts.
     DisposableEffect(view) {
-        val deadline = SystemClock.uptimeMillis() + STARTUP_SPLASH_MILLIS
-        val gate = ViewTreeObserver.OnPreDrawListener { SystemClock.uptimeMillis() >= deadline }
+        val gate = object : ViewTreeObserver.OnPreDrawListener {
+            private var deadline = 0L
+
+            override fun onPreDraw(): Boolean {
+                // Initial relayout can itself exceed the timeout. Give the pending
+                // settings update one frame to apply before showing a loading window.
+                val now = SystemClock.uptimeMillis()
+                if (deadline == 0L) deadline = now + STARTUP_SPLASH_MILLIS
+                return now >= deadline
+            }
+        }
         view.viewTreeObserver.addOnPreDrawListener(gate)
         onDispose { view.viewTreeObserver.removeOnPreDrawListener(gate) }
     }

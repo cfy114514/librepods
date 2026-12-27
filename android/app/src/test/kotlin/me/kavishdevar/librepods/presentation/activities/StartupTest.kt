@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [Config.OLDEST_SDK, 37], qualifiers = "w360dp-h700dp-notnight-hdpi")
@@ -86,6 +88,9 @@ class StartupTest : ComposeScreenTest() {
             Main(repository, activeService)
             SideEffect {
                 if (firstFrameHeld == null) {
+                    // Relayout and window creation can take longer than the splash timeout
+                    // before Android even offers this window its first chance to draw.
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(900))
                     firstFrameHeld = host.get().window.decorView.viewTreeObserver.dispatchOnPreDraw()
                 }
             }
