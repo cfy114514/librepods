@@ -35,7 +35,9 @@ jobs:
           sudo apt-get install -y build-essential cmake ninja-build dbus-daemon \
             qt6-base-dev qt6-declarative-dev qt6-svg-dev \
             qt6-tools-dev qt6-tools-dev-tools qt6-connectivity-dev \
-            libxkbcommon-dev libpulse-dev libssl-dev pkg-config python3-pyqt5
+            libxkbcommon-dev libpulse-dev libssl-dev pkg-config python3-pyqt5 \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
 
       - name: Check hearing profile edits with a simulated device
         env:
@@ -45,10 +47,11 @@ jobs:
       - name: Build Qt client and tests
         run: |
           command -v dbus-run-session
-          cmake -S linux -B build/linux -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+          cmake -S linux -B build/linux -G Ninja -DBUILD_TESTING=ON \
+            -DLIBREPODS_TEST_WINDOW=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/linux --parallel 2
 
-      - name: Test including isolated D-Bus sessions
+      - name: Test the offscreen desktop and isolated D-Bus sessions
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build/linux --no-tests=error --output-on-failure --timeout 90
