@@ -50,12 +50,28 @@ internal class WavWriter(file: File, val sampleRate: Int, val channels: Int) : A
 }
 
 internal const val WAV_HEADER_BYTES = 44
+private const val MAX_WAV_FILE_BYTES = 0xffff_ffffL + 8
+
+internal data class RecordingFormat(val rate: Int, val channels: Int) {
+    val frameBytes get() = channels * 2
+}
+
+/** Only accept the exact interleaved PCM16 layout written by [WavWriter]. */
+internal fun recordingFormat(header: ByteArray, fileBytes: Long): RecordingFormat? {
+    if (header.size != WAV_HEADER_BYTES || fileBytes <= WAV_HEADER_BYTES || fileBytes > MAX_WAV_FILE_BYTES) return null
+    val bytes = fileBytes - WAV_HEADER_BYTES
+    val data = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+    val rate = data.getInt(24)
+    val channels = data.getShort(22).toInt()
+    if (rate !in 8_000..192_000 || channels !in 1..2 || bytes % (channels * 2) != 0L) return null
+    if (!header.contentEquals(pcmHeader(rate, channels, bytes))) return null
+    return RecordingFormat(rate, channels)
+}
 
 /** Only report a duration for the PCM layout this recorder writes. A legacy or
  * partial file can still be opened in a player without a misleading duration. */
 internal fun recordingDurationMs(file: File, fileBytes: Long): Long? {
-    val bytes = fileBytes - WAV_HEADER_BYTES
-    if (bytes !in 1..(0xffff_ffffL - 36)) return null
+    if (fileBytes <= WAV_HEADER_BYTES || fileBytes > MAX_WAV_FILE_BYTES) return null
     val header = ByteArray(WAV_HEADER_BYTES)
     try {
         file.inputStream().use { java.io.DataInputStream(it).readFully(header) }
@@ -64,12 +80,8 @@ internal fun recordingDurationMs(file: File, fileBytes: Long): Long? {
     } catch (_: SecurityException) {
         return null
     }
-    val data = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
-    val rate = data.getInt(24)
-    val channels = data.getShort(22).toInt()
-    if (rate !in 8_000..192_000 || channels !in 1..2 || bytes % (channels * 2) != 0L) return null
-    if (!header.contentEquals(pcmHeader(rate, channels, bytes))) return null
-    return bytes * 1000L / (rate * channels * 2)
+    val format = recordingFormat(header, fileBytes) ?: return null
+    return (fileBytes - WAV_HEADER_BYTES) * 1000L / (format.rate * format.frameBytes)
 }
 
 private fun pcmHeader(sampleRate: Int, channels: Int, bytes: Long) =
