@@ -5,7 +5,6 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
 import me.kavishdevar.librepods.data.ConnectionHealthReport
@@ -48,6 +50,7 @@ import me.kavishdevar.librepods.presentation.ConnectionHealthObserver
 import me.kavishdevar.librepods.presentation.openConnectionHealthSettings
 import me.kavishdevar.librepods.presentation.performConnectionHealthAction
 import me.kavishdevar.librepods.presentation.readConnectionHealthPlatform
+import me.kavishdevar.librepods.utils.readMediaOutput
 
 /** Attach only where visible. Disposing the card stops all observation, including queued refreshes. */
 @Composable
@@ -96,6 +99,11 @@ fun ObservedConnectionHealthCard(
         },
         diagnosticsAvailable = onOpenDiagnostics != null,
         actionFailed = failedAction,
+        mediaOutput = { peer ->
+            key(observer) {
+                MediaOutputCheck(peer) { selected -> withContext(Dispatchers.IO) { readMediaOutput(context, selected) } }
+            }
+        },
         controlUpdate = controlUpdate,
         onRequestControls = onRequestControls,
         modifier = modifier)
@@ -111,6 +119,7 @@ fun ConnectionHealthCard(
     diagnosticsAvailable: Boolean = false,
     actionFailed: Boolean = false,
     controlUpdate: ControlUpdateStatus? = null,
+    mediaOutput: (@Composable (String) -> Unit)? = null,
     onRequestControls: (() -> Unit)? = null,
 ) {
     val shape = MaterialTheme.shapes.extraLarge
@@ -126,17 +135,24 @@ fun ConnectionHealthCard(
                 // The status snapshot may be up to one polling interval older than a direct reply.
                 val row = if (liveControl && controlUpdate == ControlUpdateStatus.RECEIVED)
                     observed.copy(status = HealthStatus.RECEIVING_DATA) else observed
+                val peer = report.peer
+                val showOutput = row.kind == HealthRowKind.MEDIA && mediaOutput != null && peer != null &&
+                    report.checkedAt != null && !report.permissionRequired && row.status != HealthStatus.NO_DEVICE &&
+                    row.status != HealthStatus.PERMISSION_REQUIRED && row.status != HealthStatus.BLUETOOTH_OFF
                 if (index > 0) HorizontalDivider()
                 Column(
                     Modifier.semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(healthTitle(row.kind)), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(healthStatus(row.status)), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(healthTitle(row.kind)), modifier = Modifier.padding(end = 12.dp),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(healthStatus(row.status)), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    Text(stringResource(healthDetail(row)), style = MaterialTheme.typography.bodySmall)
+                    if (!showOutput || row.status != HealthStatus.CONNECTED) {
+                        Text(stringResource(healthDetail(row)), style = MaterialTheme.typography.bodySmall)
+                    }
                     val lastState = row.lastProfileState
                     if (row.status == HealthStatus.STALE && lastState != null) {
                         Text(stringResource(R.string.connection_health_last_profile,
@@ -150,6 +166,9 @@ fun ConnectionHealthCard(
                             HealthBackgroundPolicy.UNKNOWN -> R.string.connection_health_background_unknown
                         }), style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                if (showOutput) {
+                    key(peer, row.status, row.observedAt) { mediaOutput(peer) }
                 }
                 if (liveControl && onRequestControls != null) ControlUpdateAction(controlUpdate, onRequestControls)
             }

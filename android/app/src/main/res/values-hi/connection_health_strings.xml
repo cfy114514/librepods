@@ -71,4 +71,10 @@
     <string name="control_request_received">नियंत्रण की नई जानकारी मिली।</string>
     <string name="control_request_quiet">नियंत्रण की नई जानकारी नहीं मिली। अगर नियंत्रण अब भी काम नहीं कर रहे हैं, तो ब्लूटूथ सेटिंग में फिर से कनेक्ट करें।</string>
     <string name="control_request_unsent">अनुरोध भेजे जाने की पुष्टि नहीं हो सकी।</string>
+    <string name="media_output_check">मीडिया आउटपुट जाँचें</string>
+    <string name="media_output_pair">Android ने मीडिया के लिए ये AirPods चुने हैं। इससे यह पुष्टि नहीं होती कि आवाज़ आ रही है।</string>
+    <string name="media_output_phone">Android ने मीडिया के लिए यह डिवाइस चुना है। मीडिया कंट्रोल में अपने AirPods चुनें।</string>
+    <string name="media_output_other">Android ने दूसरा आउटपुट चुना है। मीडिया कंट्रोल में अपने AirPods चुनें।</string>
+    <string name="media_output_unknown">किसी एक आउटपुट की पहचान नहीं हो सकी। Android के मीडिया कंट्रोल जाँचें।</string>
+    <string name="media_output_silent">मीडिया म्यूट है या वॉल्यूम शून्य है। मीडिया चलाते समय वॉल्यूम बटन इस्तेमाल करें।</string>
 </resources>

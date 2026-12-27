@@ -50,8 +50,7 @@ internal class MediaController(
     val callActive get() = calls.busy
     // Read by the Bluetooth dispatcher as well as the main looper.
     fun callBlocked(receivedAt: Long) = calls.blocks(receivedAt)
-    private val music = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    private val music = musicAttributes()
     private var closed = false
     private var started = false
     private var observingMode = false

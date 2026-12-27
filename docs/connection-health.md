@@ -1,6 +1,6 @@
 # Connection health
 
-The connection card reports four independent observations for the selected AirPods:
+The connection card reports four independent observations for the selected AirPods.
 
 | Row | Positive evidence | What it does not establish |
 | --- | --- | --- |
@@ -13,9 +13,21 @@ Profile and control observations expire after two minutes using `SystemClock.ela
 
 The card samples every five seconds while its lifecycle is STARTED and it remains in composition. Returning from settings clears the previous display until a new read finishes. Manual refresh is a single conflated read request, with a one-second admission limit; it does not bind Bluetooth profiles or reconnect. Disposal closes the observer and its refresh channel. Read tickets reject results from a stopped, closed, replaced, or superseded observer.
 
-The only actions are ordinary Android Bluetooth, app-details, and battery-optimization settings, plus existing diagnostics when available. A failed navigation displays an actionable error. The card requests no new permissions, sends no Bluetooth packets, changes no hidden profile policy, and adds no reconnect loop.
+## Android 2.0
 
-## Integration contract
+Open the selected AirPods and scroll to **Connection health**. Each device has its own monitor. The initial media and call rows can use Android's existing startup profile queries. A positive result keeps the time at which the query began, even if restoring settings delays the device card. A broadcast that arrived during the query takes precedence. A missing device in the initial list leaves that row unknown. Turning Bluetooth off discards earlier observations.
+
+If Android shows a connection but the player is silent, tap **Check media output**. The result describes the device Android selected for media. It cannot confirm audible playback in a particular player.
+
+- If Android selected the phone or a different output, choose these AirPods in the media controls.
+- If media is muted or at zero, use the volume buttons during playback.
+- When Android returns multiple devices, hides the Bluetooth address, or cannot identify the output, check the media controls manually.
+
+This one-time check reads the same music routing attributes used by automatic playback. It never sends playback keys, plays a test tone, changes volume, switches outputs or requests a Bluetooth proxy. The result contains no addresses. It expires 15 seconds after the tap and clears on a change of device, media observation, service binding or screen pause. The regular five-second refresh does not run this check.
+
+**Read controls from headphones** makes a separate request over an open control channel. A fresh control response does not prove that Android selected the headphones for media. The Bluetooth, application and battery buttons open Android settings. Failed navigation leaves a message on the card.
+
+## Legacy Android integration contract
 
 `AirPodsService` owns a `ConnectionHealthMonitor(SystemClock::elapsedRealtime)` through its existing resource scope. The monitor must be selected from the authoritative saved peer after initialization and each selection change. `started()` belongs after a successful foreground start; `close()` retires all remaining tickets.
 

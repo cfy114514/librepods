@@ -72,4 +72,10 @@
     <string name="control_request_received">Отримано нові дані керування.</string>
     <string name="control_request_quiet">Нових даних немає. Якщо керування досі не працює, під’єднайте навушники повторно в налаштуваннях Bluetooth.</string>
     <string name="control_request_unsent">Не вдалося підтвердити надсилання запиту.</string>
+    <string name="media_output_check">Перевірити виведення звуку</string>
+    <string name="media_output_pair">Android вибрав ці AirPods для відтворення. Це не підтверджує, що звук чути.</string>
+    <string name="media_output_phone">Android вибрав цей пристрій. Виберіть AirPods на панелі керування відтворенням.</string>
+    <string name="media_output_other">Android вибрав інший аудіовихід. Виберіть AirPods на панелі керування відтворенням.</string>
+    <string name="media_output_unknown">Не вдалося визначити єдиний аудіовихід. Перевірте панель керування відтворенням в Android.</string>
+    <string name="media_output_silent">Звук медіа вимкнено або гучність на нулі. Скористайтеся кнопками гучності під час відтворення.</string>
 </resources>

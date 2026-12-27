@@ -72,4 +72,10 @@
     <string name="control_request_received">Neue Steuerungsdaten empfangen.</string>
     <string name="control_request_quiet">Keine neuen Steuerungsdaten. Wenn die Steuerung weiter nicht reagiert, stelle die Verbindung in den Bluetooth-Einstellungen erneut her.</string>
     <string name="control_request_unsent">Der Versand der Anfrage konnte nicht bestätigt werden.</string>
+    <string name="media_output_check">Ausgabe prüfen</string>
+    <string name="media_output_pair">Android hat diese AirPods für Medien ausgewählt. Ob Ton zu hören ist, lässt sich so nicht feststellen.</string>
+    <string name="media_output_phone">Android nutzt dieses Gerät. Wähle deine AirPods im Medienmenü aus.</string>
+    <string name="media_output_other">Android hat eine andere Ausgabe ausgewählt. Wähle deine AirPods in der Mediensteuerung aus.</string>
+    <string name="media_output_unknown">Die Ausgabe ist nicht eindeutig. Prüfe die Mediensteuerung von Android.</string>
+    <string name="media_output_silent">Medienton stumm oder auf null. Ändere die Lautstärke während der Wiedergabe mit den Tasten.</string>
 </resources>

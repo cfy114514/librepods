@@ -72,4 +72,10 @@
     <string name="control_request_received">Yeni denetim verileri alındı.</string>
     <string name="control_request_quiet">Yeni denetim verisi yok. Denetimler hâlâ yanıt vermiyorsa Bluetooth ayarlarından yeniden bağlanın.</string>
     <string name="control_request_unsent">İsteğin gönderildiği doğrulanamadı.</string>
+    <string name="media_output_check">Medya çıkışını kontrol et</string>
+    <string name="media_output_pair">Android medya için bu AirPods’u seçti. Bu, sesin duyulduğunu doğrulamaz.</string>
+    <string name="media_output_phone">Android bu cihazı seçti. Medya denetimlerinden AirPods’unuzu seçin.</string>
+    <string name="media_output_other">Android başka bir çıkış seçti. Medya denetimlerinden AirPods’unuzu seçin.</string>
+    <string name="media_output_unknown">Tek bir çıkış belirlenemedi. Android medya denetimlerini kontrol edin.</string>
+    <string name="media_output_silent">Medya sesi kapalı veya sıfırda. Oynatma sırasında ses düğmelerini kullanın.</string>
 </resources>

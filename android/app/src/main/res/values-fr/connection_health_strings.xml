@@ -72,4 +72,10 @@
     <string name="control_request_received">Nouvelles données de commande reçues.</string>
     <string name="control_request_quiet">Aucune nouvelle donnée. Si les commandes ne répondent toujours pas, reconnectez les écouteurs dans les paramètres Bluetooth.</string>
     <string name="control_request_unsent">Impossible de confirmer l’envoi de la demande.</string>
+    <string name="media_output_check">Vérifier la sortie multimédia</string>
+    <string name="media_output_pair">Android a sélectionné ces AirPods. Cela ne confirme pas que le son est audible.</string>
+    <string name="media_output_phone">Android a sélectionné cet appareil. Choisissez vos AirPods dans les commandes multimédias.</string>
+    <string name="media_output_other">Android a sélectionné une autre sortie. Choisissez vos AirPods dans les commandes multimédias.</string>
+    <string name="media_output_unknown">Impossible de déterminer une sortie unique. Vérifiez les commandes multimédias d’Android.</string>
+    <string name="media_output_silent">Le son multimédia est coupé ou le volume est à zéro. Utilisez les boutons de volume pendant la lecture.</string>
 </resources>

@@ -71,4 +71,10 @@
     <string name="control_request_received">새 제어 정보를 받았습니다.</string>
     <string name="control_request_quiet">새 제어 정보를 받지 못했습니다. 여전히 제어할 수 없다면 블루투스 설정에서 다시 연결하세요.</string>
     <string name="control_request_unsent">요청이 전송되었는지 확인할 수 없습니다.</string>
+    <string name="media_output_check">미디어 출력 확인</string>
+    <string name="media_output_pair">Android에서 이 AirPods을 미디어 출력으로 선택했습니다. 실제로 소리가 나는지는 확인할 수 없습니다.</string>
+    <string name="media_output_phone">Android에서 이 기기를 선택했습니다. 미디어 컨트롤에서 AirPods을 선택하세요.</string>
+    <string name="media_output_other">Android에서 다른 출력을 선택했습니다. 미디어 컨트롤에서 AirPods을 선택하세요.</string>
+    <string name="media_output_unknown">출력 장치를 하나로 특정할 수 없습니다. Android 미디어 컨트롤을 확인하세요.</string>
+    <string name="media_output_silent">미디어가 음소거되었거나 볼륨이 0입니다. 재생 중에 볼륨 버튼을 사용하세요.</string>
 </resources>

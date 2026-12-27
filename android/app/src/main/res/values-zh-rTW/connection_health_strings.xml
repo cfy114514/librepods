@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_health_title">連線狀態</string>
-    <string name="connection_health_scope">僅針對所選 AirPods。音訊設定檔的連線狀態無法確認目前媒體或通話的輸出裝置。</string>
+    <string name="connection_health_scope">這裡只顯示這副 AirPods 的連線狀態。媒體或通話聲音可能從其他裝置播放。</string>
     <string name="connection_health_media">媒體音訊（A2DP）</string>
     <string name="connection_health_calls">通話音訊（HEADSET）</string>
     <string name="connection_health_control">控制通道</string>
@@ -13,7 +13,7 @@
     <string name="connection_health_stale">已過期</string>
     <string name="connection_health_disconnected">已中斷連線</string>
     <string name="connection_health_connecting">正在連線</string>
-    <string name="connection_health_connected">已連線（已觀測）</string>
+    <string name="connection_health_connected">偵測到連線</string>
     <string name="connection_health_disconnecting">正在中斷連線</string>
     <string name="connection_health_waiting">等待資料</string>
     <string name="connection_health_receiving">近期收到資料</string>
@@ -32,8 +32,8 @@
     <string name="connection_health_detail_responding">前景服務已回應。這無法保證背景執行不會中斷。</string>
     <string name="connection_health_detail_starting">服務尚未回報成功啟動前景執行。</string>
     <string name="connection_health_detail_stopped">所觀測的服務已停止。請重新開啟 LibrePods 並檢查。</string>
-    <string name="connection_health_detail_media">請在 Android 藍牙設定中檢查這些 AirPods 的「媒體音訊」開關。</string>
-    <string name="connection_health_detail_calls">請在 Android 藍牙設定中檢查這些 AirPods 的「通話」開關。這不是正在使用的通話音訊狀態。</string>
+    <string name="connection_health_detail_media">請在 Android 藍牙設定中檢查這副 AirPods 的「媒體音訊」開關。</string>
+    <string name="connection_health_detail_calls">請在藍牙設定中檢查「通話」開關。通話時可在撥號畫面查看聲音從哪裡播放。</string>
     <string name="connection_health_detail_control_disconnected">控制通道已關閉。音訊可能仍然連線，請檢查藍牙設定或診斷。</string>
     <string name="connection_health_background_restricted">Android 回報有背景限制。如果背景工作停止，請檢查應用程式電池設定。</string>
     <string name="connection_health_background_optimized">已啟用電池最佳化。如果背景工作停止，請檢查電池設定。</string>
@@ -72,4 +72,10 @@
     <string name="control_request_received">已收到新的控制狀態。</string>
     <string name="control_request_quiet">未收到新的控制狀態。若控制功能仍無回應，請在藍牙設定中重新連接耳機。</string>
     <string name="control_request_unsent">無法確認傳送結果。</string>
+    <string name="media_output_check">檢查媒體輸出</string>
+    <string name="media_output_pair">Android 已選取這副 AirPods。請在播放器中確認是否有聲音。</string>
+    <string name="media_output_phone">Android 已選取內建揚聲器。請在媒體控制面板中選擇 AirPods。</string>
+    <string name="media_output_other">Android 目前選擇了其他輸出裝置。請在媒體控制面板中選擇 AirPods。</string>
+    <string name="media_output_unknown">無法確定單一輸出裝置。請查看 Android 的媒體控制面板。</string>
+    <string name="media_output_silent">媒體已靜音或音量為零。播放時可按音量鍵調整。</string>
 </resources>

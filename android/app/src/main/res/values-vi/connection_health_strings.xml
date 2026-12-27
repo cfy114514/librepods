@@ -72,4 +72,10 @@
     <string name="control_request_received">Đã nhận dữ liệu điều khiển mới.</string>
     <string name="control_request_quiet">Không có dữ liệu điều khiển mới. Nếu thao tác vẫn không phản hồi, hãy kết nối lại trong phần cài đặt Bluetooth.</string>
     <string name="control_request_unsent">Không thể xác nhận yêu cầu đã được gửi.</string>
+    <string name="media_output_check">Kiểm tra đầu ra âm thanh</string>
+    <string name="media_output_pair">Android đã chọn AirPods này để phát nội dung nghe nhìn. Chưa thể xác nhận bạn có nghe thấy âm thanh hay không.</string>
+    <string name="media_output_phone">Android đã chọn thiết bị này. Hãy chọn AirPods trong bảng điều khiển nội dung nghe nhìn.</string>
+    <string name="media_output_other">Android đã chọn đầu ra khác. Hãy chọn AirPods trong bảng điều khiển nội dung nghe nhìn.</string>
+    <string name="media_output_unknown">Không xác định được một đầu ra duy nhất. Hãy kiểm tra bảng điều khiển nội dung nghe nhìn của Android.</string>
+    <string name="media_output_silent">Âm thanh đang bị tắt hoặc âm lượng ở mức 0. Hãy dùng nút âm lượng trong lúc phát.</string>
 </resources>

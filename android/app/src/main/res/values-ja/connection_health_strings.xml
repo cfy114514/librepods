@@ -71,4 +71,10 @@
     <string name="control_request_received">新しい制御情報を受信しました。</string>
     <string name="control_request_quiet">新しい制御情報を受信できませんでした。操作できない場合は、Bluetooth 設定で再接続してください。</string>
     <string name="control_request_unsent">リクエストの送信を確認できませんでした。</string>
+    <string name="media_output_check">メディアの出力先を確認</string>
+    <string name="media_output_pair">Android の出力先はこの AirPods です。実際に音が出ているかどうかは確認できません。</string>
+    <string name="media_output_phone">Android の出力先はこの端末です。メディア コントロールで AirPods を選択してください。</string>
+    <string name="media_output_other">Android で別の出力先が選択されています。メディア コントロールで AirPods を選択してください。</string>
+    <string name="media_output_unknown">出力先を特定できません。Android のメディア コントロールをご確認ください。</string>
+    <string name="media_output_silent">メディアがミュートされているか、音量がゼロです。再生中に音量ボタンで調整してください。</string>
 </resources>

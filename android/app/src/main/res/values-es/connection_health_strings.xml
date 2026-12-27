@@ -72,4 +72,10 @@
     <string name="control_request_received">Se han recibido nuevos datos de control.</string>
     <string name="control_request_quiet">No hay datos nuevos. Si los controles siguen sin responder, vuelve a conectar los auriculares en los ajustes de Bluetooth.</string>
     <string name="control_request_unsent">No se ha podido confirmar el envío de la solicitud.</string>
+    <string name="media_output_check">Comprobar la salida de audio</string>
+    <string name="media_output_pair">Android ha seleccionado estos AirPods para el audio multimedia. Esto no confirma que se oiga el sonido.</string>
+    <string name="media_output_phone">Android ha seleccionado este dispositivo. Elige tus AirPods en los controles multimedia.</string>
+    <string name="media_output_other">Android ha seleccionado otra salida. Elige tus AirPods en los controles multimedia.</string>
+    <string name="media_output_unknown">No se pudo determinar una única salida. Revisa los controles multimedia de Android.</string>
+    <string name="media_output_silent">El volumen multimedia está silenciado o a cero. Usa los botones de volumen durante la reproducción.</string>
 </resources>
