@@ -141,6 +141,7 @@ class LibrePodsService: Service() {
                 getSystemService(android.os.PowerManager::class.java).isInteractive &&
                     !lock.isKeyguardLocked && !lock.isDeviceLocked
             },
+            mayResumeA2dp = audioLinks::mayResumeA2dp,
             musicPlayed = { attemptConnect(ProximityTrigger.MEDIA_STARTED) }
         )
     }

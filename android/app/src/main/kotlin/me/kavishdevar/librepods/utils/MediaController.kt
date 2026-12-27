@@ -41,6 +41,7 @@ internal class MediaController(
     private val audio: AudioManager,
     private val isCurrent: (AudioOwner) -> Boolean,
     private val interactiveUnlocked: () -> Boolean = { false },
+    private val mayResumeA2dp: (MacAddress) -> Boolean = { true },
     private val musicPlayed: () -> Unit
 ) : MediaOutput {
     private val handler = Handler(Looper.getMainLooper())
@@ -151,12 +152,16 @@ internal class MediaController(
 
     private fun output() = safely(null) { audio.getAudioDevicesForAttributes(music).singleOrNull() }
 
-    override fun routedTo(owner: AudioOwner): Boolean {
+    override fun routedTo(owner: AudioOwner) = matchesOutput(owner, resuming = false)
+    override fun readyToResume(owner: AudioOwner) = matchesOutput(owner, resuming = true)
+
+    private fun matchesOutput(owner: AudioOwner, resuming: Boolean): Boolean {
         if (closed || !isCurrent(owner)) return false
         val output = output() ?: return false
-        return (output.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-            output.type == AudioDeviceInfo.TYPE_BLE_HEADSET) &&
-            owner.address.value.equals(output.address, ignoreCase = true)
+        val classic = output.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        if (!classic && output.type != AudioDeviceInfo.TYPE_BLE_HEADSET) return false
+        return owner.address.value.equals(output.address, ignoreCase = true) &&
+            (!resuming || !classic || mayResumeA2dp(owner.address))
     }
 
     fun canTakeOver(): Boolean {

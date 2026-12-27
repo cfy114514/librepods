@@ -44,7 +44,8 @@ class MediaControllerTest {
     private val audio = RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java)
     private val shadow = shadowOf(audio)
     private var starts = 0
-    private val controller = MediaController(audio, { true }) { starts++ }
+    private var a2dpReady = true
+    private val controller = MediaController(audio, { true }, mayResumeA2dp = { a2dpReady }) { starts++ }
     private val owner = AudioOwner(MacAddress("01:02:03:04:05:06"), 1L)
     private val music = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -355,6 +356,38 @@ class MediaControllerTest {
         controller.inserted(owner)
     }
 
+    @Test fun aStaleMediaDeviceCannotResumeBeforeTheBluetoothProfileReconnects() {
+        reinsertBeforeAudioReroutes()
+        a2dpReady = false
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        repeat(6) { settle() }
+        assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
+        a2dpReady = true
+        controller.routeReady(owner)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
+    @Test fun aMissingProfileDoesNotExtendTheInsertionDeadline() {
+        reinsertBeforeAudioReroutes()
+        a2dpReady = false
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8_001))
+        a2dpReady = true
+        controller.routeReady(owner)
+        assertEquals(2, shadow.dispatchedMediaKeyEvents.size)
+    }
+
+    @Test fun classicProfileAvailabilityDoesNotBlockLeAudio() {
+        reinsertBeforeAudioReroutes()
+        a2dpReady = false
+        route(AudioDeviceInfo.TYPE_BLE_HEADSET, owner.address.value)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
     @Test fun verifiedHandoffPausesMediaAndDoesNotImmediatelyTakeItBack() {
         route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
         controller.start()
@@ -449,6 +482,22 @@ class MediaControllerTest {
         controller.routeReady(owner)
         settle()
         assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY),
+            shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
+    }
+
+    @Test fun aConversationCannotResumeMediaAfterTheProfileDisappears() {
+        val pause = AppleSettings(conversationAwarenessPauseMusicEnabled = true)
+        controller.start()
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        controller.conversation(owner, 2, pause)
+        media(false)
+        a2dpReady = false
+        controller.conversation(owner, 3, pause)
+        a2dpReady = true
+        controller.routeReady(owner)
+        settle()
+        assertEquals(listOf(KeyEvent.KEYCODE_MEDIA_PAUSE),
             shadow.dispatchedMediaKeyEvents.filter { it.action == KeyEvent.ACTION_DOWN }.map { it.keyCode })
     }
 

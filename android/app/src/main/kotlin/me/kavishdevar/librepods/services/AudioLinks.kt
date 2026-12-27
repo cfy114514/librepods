@@ -45,6 +45,14 @@ internal class AudioLinks(
 
     fun attached(address: MacAddress, profile: Int): Boolean = states[profile]?.get(address) == STATE_CONNECTED
 
+    // AudioManager can still name a disconnected A2DP output. Veto a resume
+    // on known profile loss, but a missing startup query is not proof of loss.
+    fun mayResumeA2dp(address: MacAddress): Boolean = when (states.getValue(A2DP)[address]) {
+        STATE_CONNECTED -> true
+        null -> A2DP !in sampled
+        else -> false
+    }
+
     // A live call route does not imply that the media route is up, or vice versa.
     // Leave an in-flight second profile alone when the first is already usable.
     fun needsAudioRequest(address: MacAddress): Boolean = !attached(address) ||

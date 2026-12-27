@@ -23,6 +23,27 @@ class AudioLinksTest {
     private val released = mutableListOf<Pair<MacAddress, Long>>()
     private val links = AudioLinks(scope, active::get) { address, id -> released += address to id }
 
+    @Test fun onlyEvidenceAboutThisMediaProfileCanVetoAResume() {
+        assertTrue(links.mayResumeA2dp(a))
+        links.changed(a, HEADSET, STATE_DISCONNECTED)
+        assertTrue(links.mayResumeA2dp(a))
+        links.changed(a, A2DP, STATE_DISCONNECTING)
+        assertFalse(links.mayResumeA2dp(a))
+        assertTrue(links.mayResumeA2dp(b))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.seed(A2DP, listOf(a, b))
+        assertFalse(links.mayResumeA2dp(a))
+        assertTrue(links.mayResumeA2dp(b))
+        links.changed(a, A2DP, STATE_CONNECTING)
+        assertFalse(links.mayResumeA2dp(a))
+        links.changed(a, A2DP, STATE_CONNECTED)
+        assertTrue(links.mayResumeA2dp(a))
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        assertFalse(links.mayResumeA2dp(a))
+        links.reset()
+        assertTrue(links.mayResumeA2dp(a))
+    }
+
     @Test fun delayedServiceReportsNeedAudioOnThisExactPair() {
         links.seed(A2DP, listOf(a))
         links.seed(HEADSET, listOf(b))

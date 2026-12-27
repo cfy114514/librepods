@@ -12,6 +12,7 @@ data class AudioOwner(val address: MacAddress, val session: Long)
 
 interface MediaOutput {
     fun routedTo(owner: AudioOwner): Boolean
+    fun readyToResume(owner: AudioOwner): Boolean = routedTo(owner)
     fun playing(): Boolean
     fun pause(): Boolean
     fun play()
@@ -94,7 +95,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             pause = null
             return
         }
-        if (!output.routedTo(owner)) return
+        if (!output.readyToResume(owner)) return
         pause = null
         if (!output.playing()) output.play()
     }
@@ -149,7 +150,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
                 routeReady(owner)
             } else if (!paused.removed) {
                 pause = null
-                if (now() - paused.at in 0L..120_000L && output.routedTo(owner) && !output.playing()) output.play()
+                if (now() - paused.at in 0L..120_000L && output.readyToResume(owner) && !output.playing()) output.play()
             }
         }
         val current = fade?.takeIf { it.owner == owner && !it.restoring } ?: return
