@@ -1,4 +1,5 @@
 #include "ble/blemanager.h"
+#include "ble/bleutils.h"
 #include "deviceinfo.hpp"
 #include <QtTest>
 
@@ -27,6 +28,37 @@ class AccessoryTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void pairedAddressMatchesTheBluetoothCoreSample()
+    {
+        // Bluetooth Core, sample data for ah. LibrePods stores the IRK in wire order.
+        const auto irk = QByteArray::fromHex("9b7d390aa610103405adc857a33402ec");
+        const QString rpa("70:81:94:0D:FB:AA");
+        QVERIFY(BLEUtils::verifyRPA(rpa, irk));
+        QVERIFY(BLEUtils::isValidIrkRpa(irk, rpa.toLower()));
+        QVERIFY(!BLEUtils::verifyRPA("70:81:94:0D:FB:AB", irk));
+        for (auto size : {0, 1, 15, 17, 32})
+            QVERIFY(!BLEUtils::verifyRPA(rpa, QByteArray(size, 'x')));
+        for (const auto &invalid : {"70:81:94:0D:FB:AA\n", "70:81:94:0D:FB:1AA", "70:81:94:D:FB:AA",
+                                    "70:81:94:0D:FB:+AA", "70-81-94-0D-FB-AA", "70:81:94:0D:FB"})
+            QVERIFY2(!BLEUtils::verifyRPA(invalid, irk), invalid);
+    }
+
+    void broadcastUsesOnlyTheFinalBlockAndNeverStripsItsBytes()
+    {
+        // NIST SP 800-38A F.1.1, first block (CBC with an all-zero IV).
+        const auto key = QByteArray::fromHex("2b7e151628aed2a6abf7158809cf4f3c");
+        const auto block = QByteArray::fromHex("3ad77bb40d7a3660a89ecaf32466ef97");
+        const auto expected = QByteArray::fromHex("6bc1bee22e409f96e93d7e117393172a");
+        for (int prefix : {0, 1, 11, 16, 32, 256})
+            QCOMPARE(BLEUtils::decryptLastBytes(QByteArray(prefix, 'x') + block, key), expected);
+        for (int length = 0; length < 16; ++length)
+            QVERIFY(BLEUtils::decryptLastBytes(block.left(length), key).isEmpty());
+        for (int length : {0, 1, 15, 17, 32})
+            QVERIFY(BLEUtils::decryptLastBytes(block, QByteArray(length, 'x')).isEmpty());
+        QCOMPARE(BLEUtils::decryptLastBytes(QByteArray::fromHex("66e94bd4ef8a2c3b884cfa59ca342b2e"),
+                                             QByteArray(16, 0)), QByteArray(16, 0));
+    }
+
     void controlConstantsUseTheWireCommandId()
     {
         using namespace AirPodsPackets;

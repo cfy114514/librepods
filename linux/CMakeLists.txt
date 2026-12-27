@@ -5,7 +5,7 @@ project(linux VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2 Widgets Bluetooth DBus Network LinguistTools)
-find_package(OpenSSL REQUIRED)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
 
@@ -86,7 +86,7 @@ qt_add_qml_module(librepods
 qt_add_resources(librepods "resources" PREFIX "/icons" FILES ${DESKTOP_ICONS})
 
 target_link_libraries(librepods
-    PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::SSL OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
+    PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Widgets Qt6::Bluetooth Qt6::DBus Qt6::Network OpenSSL::Crypto ${PULSEAUDIO_LIBRARIES}
 )
 
 qt_add_executable(librepods-ctl
@@ -174,13 +174,15 @@ if(BUILD_TESTING)
     add_executable(accessory-test
         tests/accessory_test.cpp
         ble/blemanager.cpp
+        ble/bleutils.cpp
         battery.hpp
         deviceinfo.hpp
         eardetection.hpp
         enums.h
     )
     target_include_directories(accessory-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(accessory-test PRIVATE Qt6::Core Qt6::Bluetooth Qt6::Test)
+    target_compile_definitions(accessory-test PRIVATE OPENSSL_NO_DEPRECATED)
+    target_link_libraries(accessory-test PRIVATE Qt6::Core Qt6::Bluetooth Qt6::Test OpenSSL::Crypto)
     add_test(NAME accessory COMMAND accessory-test)
 
     add_executable(battery-history-test
