@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
-import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.utils.hasCompatibilityOverride
 import me.kavishdevar.librepods.utils.isCompatibleDevice
@@ -58,37 +56,35 @@ fun OnboardingScreen(onOnboardingComplete: () -> Unit) {
 
     BackHandler(enabled = state.currentPage > 0) { goBack() }
 
-    LibrePodsTheme(design = Design(system = DesignSystem.Material)) {
-        HorizontalPager(
-            state = state,
-            userScrollEnabled = false,
-            modifier = Modifier.fillMaxSize()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-        ) { index ->
-            // Use the actual available pane, including in split screen. The rounded
-            // carousel mask used to cut into scrollable controls near the edges.
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center) {
-                when (index) {
-                    0 -> WelcomePage { goTo(1) }
-                    1 -> OnboardingPanel(stringResource(R.string.privacy_policy)) {
-                        PrivacyPolicyPage {
-                            goTo(if (isCompatibleDevice() || hasCompatibilityOverride(preferences)) 3 else 2)
+    HorizontalPager(
+        state = state,
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+    ) { index ->
+        // Use the actual available pane, including in split screen. The rounded
+        // carousel mask used to cut into scrollable controls near the edges.
+        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center) {
+            when (index) {
+                0 -> WelcomePage { goTo(1) }
+                1 -> OnboardingPanel(stringResource(R.string.privacy_policy)) {
+                    PrivacyPolicyPage {
+                        goTo(if (isCompatibleDevice() || hasCompatibilityOverride(preferences)) 3 else 2)
+                    }
+                }
+                2 -> OnboardingPanel(stringResource(R.string.not_supported)) {
+                    NotSupportedPage {
+                        if (state.currentPage == 2 && !state.isScrollInProgress) {
+                            setCompatibilityOverride(preferences, true)
+                            if (hasCompatibilityOverride(preferences)) goTo(3)
                         }
                     }
-                    2 -> OnboardingPanel(stringResource(R.string.not_supported)) {
-                        NotSupportedPage {
-                            if (state.currentPage == 2 && !state.isScrollInProgress) {
-                                setCompatibilityOverride(preferences, true)
-                                if (hasCompatibilityOverride(preferences)) goTo(3)
-                            }
-                        }
-                    }
-                    3 -> OnboardingPanel(stringResource(R.string.permissions)) {
-                        PermissionsPage(onBackward = ::goBack) {
-                            if (state.currentPage == 3 && !state.isScrollInProgress) onOnboardingComplete()
-                        }
+                }
+                3 -> OnboardingPanel(stringResource(R.string.permissions)) {
+                    PermissionsPage(onBackward = ::goBack) {
+                        if (state.currentPage == 3 && !state.isScrollInProgress) onOnboardingComplete()
                     }
                 }
             }
@@ -119,5 +115,5 @@ private fun OnboardingPanel(title: String, content: @Composable () -> Unit) {
 @Preview
 @Composable
 fun OnboardingScreenPreview() {
-    OnboardingScreen {}
+    LibrePodsTheme { OnboardingScreen {} }
 }

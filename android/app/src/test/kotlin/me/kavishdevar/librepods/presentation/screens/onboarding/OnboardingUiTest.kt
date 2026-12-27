@@ -60,7 +60,7 @@ class OnboardingUiTest : ComposeScreenTest() {
     fun hindiWelcomeKeepsVowelMarksInView() = checkWelcome("hi", 1.65f)
 
     private fun checkWelcome(name: String, fontScale: Float) {
-        renderRaw(fontScale) {
+        render(fontScale = fontScale) {
             OnboardingScreen { fail("Onboarding completed without confirming the policy") }
         }
         val activity = host.get()

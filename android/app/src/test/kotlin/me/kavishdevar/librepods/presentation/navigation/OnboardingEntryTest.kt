@@ -29,7 +29,7 @@ class OnboardingEntryTest : ComposeScreenTest() {
     @Test @Config(qualifiers = "w1160dp-h820dp-land-mdpi")
     fun setupMovesOffTheHingeWithoutLosingTheOpenPolicy() {
         val gap = mutableStateOf<FoldGap?>(FoldGap(true, 470.dp, 515.dp))
-        renderRaw {
+        render {
             SetupWindow(gap.value) { OnboardingScreen { fail("Setup finished without confirmation") } }
         }
         val read = compose.onNodeWithContentDescription(host.get().getString(R.string.onboarding_read_privacy))
@@ -54,7 +54,7 @@ class OnboardingEntryTest : ComposeScreenTest() {
                 get() = error("Setup must not read the paired device list")
         }
 
-        renderRaw(2f) {
+        render(fontScale = 2f) {
             val holder = rememberSaveableStateHolder()
             if (visible.value) holder.SaveableStateProvider("activity") {
                 NavigationRoot(

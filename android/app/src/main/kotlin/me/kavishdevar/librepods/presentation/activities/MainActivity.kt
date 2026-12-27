@@ -19,10 +19,10 @@
 package me.kavishdevar.librepods.presentation.activities
 
 import android.app.Activity
-import android.hardware.display.DisplayManager
 import android.os.Bundle
-import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -37,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.time.Duration.Companion.hours
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
@@ -60,12 +61,14 @@ import me.kavishdevar.librepods.data.updates.hasUnseenRelease
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.navigation.NavigationRoot
 import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
+import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.LoadStatus
+import me.kavishdevar.librepods.services.LibrePodsService
 import me.kavishdevar.librepods.services.hasBluetoothAccess
 import me.kavishdevar.librepods.services.startAccessoryService
 import me.kavishdevar.librepods.utils.XposedState
 
-class MainActivity: ComponentActivity() {
+class MainActivity : ComponentActivity() {
     companion object {
         init {
             if (XposedState.isAvailable && XposedState.bluetoothScopeEnabled) {
@@ -74,72 +77,84 @@ class MainActivity: ComponentActivity() {
         }
     }
 
-    val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val app = application as LibrePodsApplication
+        setContent { Main(app.appDataRepository, app.activeService) }
+    }
+}
 
-        setContent {
-            val settings by appDataRepository.settings.collectAsState()
+@Composable
+internal fun Main(appDataRepository: AppDataRepository, activeService: StateFlow<LibrePodsService?>) {
+    val status by appDataRepository.status.collectAsState()
+    ReportDrawnWhen { status != LoadStatus.LOADING }
+    if (status == LoadStatus.LOADING) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
 
-            val systemDarkTheme = isSystemInDarkTheme()
+    val settings by appDataRepository.settings.collectAsState()
 
-            val darkTheme = when (settings.nightMode) {
-                NightTheme.Dark -> true
-                NightTheme.Light -> false
-                NightTheme.System -> systemDarkTheme
+    val systemDarkTheme = isSystemInDarkTheme()
+
+    val darkTheme = when (settings.nightMode) {
+        NightTheme.Dark -> true
+        NightTheme.Light -> false
+        NightTheme.System -> systemDarkTheme
+    }
+
+    val view = LocalView.current
+    val window = LocalActivity.current?.window
+
+    if (window != null) {
+        LaunchedEffect(window, darkTheme) {
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
             }
+        }
 
-            val view = LocalView.current
-            val window = (view.context as Activity).window
-
-            LaunchedEffect(darkTheme) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
-            }
-
-            LaunchedEffect(settings.useHighestRefreshRate) {
-                val preferred = if (settings.useHighestRefreshRate) {
-                    getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-                        ?.supportedModes?.maxOfOrNull { it.refreshRate }
-                } else null
-                window.attributes = window.attributes.apply { preferredRefreshRate = preferred ?: 0f }
-            }
-
-            CompositionLocalProvider(
-                LocalDebugMode provides settings.debugMode
-            ) {
-                LibrePodsTheme(
-                    design = Design(
-                        system = settings.designSystem,
-                        iconStyle = settings.iconStyle,
-                        blurTopBarInMaterial = settings.blurTopBarInMaterial,
-                        progressiveBlurEnabled = settings.progressiveBlurTopBar,
-                        hazePerformanceMode = settings.hazePerformanceMode,
-                        hazeBlurStyle = settings.hazeBlurStyle,
-                        colorStyle = settings.colorStyle,
-                        paletteStyle = settings.paletteStyle,
-                        overrideMaterialColor = settings.overrideMaterialColor,
-                        contrastLevel = settings.contrastLevel,
-                        amoledMode = settings.amoledMode
-                    ),
-                    accessibilitySettings = settings.accessibilitySettings,
-                    fontSettings = settings.fontSettings,
-                    darkTheme = darkTheme
-                ) {
-                    val status by appDataRepository.status.collectAsState()
-                    when (status) {
-                        LoadStatus.READY -> Main()
-                        LoadStatus.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                        LoadStatus.FAILED -> RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
-                    }
-                }
+        LaunchedEffect(window, settings.useHighestRefreshRate) {
+            val preferred = if (settings.useHighestRefreshRate) {
+                view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+            } else 0f
+            if (window.attributes.preferredRefreshRate != preferred) {
+                window.attributes = window.attributes.apply { preferredRefreshRate = preferred }
             }
         }
     }
 
+    CompositionLocalProvider(
+        LocalDebugMode provides settings.debugMode
+    ) {
+        LibrePodsTheme(
+            design = Design(
+                system = settings.designSystem,
+                iconStyle = settings.iconStyle,
+                blurTopBarInMaterial = settings.blurTopBarInMaterial,
+                progressiveBlurEnabled = settings.progressiveBlurTopBar,
+                hazePerformanceMode = settings.hazePerformanceMode,
+                hazeBlurStyle = settings.hazeBlurStyle,
+                colorStyle = settings.colorStyle,
+                paletteStyle = settings.paletteStyle,
+                overrideMaterialColor = settings.overrideMaterialColor,
+                contrastLevel = settings.contrastLevel,
+                amoledMode = settings.amoledMode
+            ),
+            accessibilitySettings = settings.accessibilitySettings,
+            fontSettings = settings.fontSettings,
+            darkTheme = darkTheme
+        ) {
+            if (status == LoadStatus.READY) {
+                ReadyContent(appDataRepository, activeService)
+            } else {
+                RetryDialog(R.string.storage_load_failed, appDataRepository::retry)
+            }
+        }
+    }
 }
 
 @Composable
@@ -157,59 +172,46 @@ private fun RetryDialog(message: Int, retry: () -> Unit, dismiss: (() -> Unit)? 
 }
 
 @Composable
-fun Main() {
+private fun ReadyContent(appDataRepository: AppDataRepository, activeService: StateFlow<LibrePodsService?>) {
     val context = LocalContext.current
-    val app = context.applicationContext as LibrePodsApplication
-    val service by app.activeService.collectAsState()
-
-    val appDataRepository = app.appDataRepository
     val appState by appDataRepository.state.collectAsState()
-
-    LaunchedEffect(Unit) {
-        if (BuildConfig.PLAY_BUILD) {
-            val now = System.currentTimeMillis()
-            val firstConn = appState.firstSuccessfulConnectionTime?: 0L
-
-            val alreadyPrompted = appState.reviewPrompted
-
-            val oneDay = 24.hours.inWholeMilliseconds
-
-            if (
-                firstConn != 0L &&
-                !alreadyPrompted &&
-                (now - firstConn) > oneDay
-            ) {
-                triggerReviewFlow(context as? Activity ?: return@LaunchedEffect)
-
-                appDataRepository.updateState {
-                    it.copy(reviewPrompted = true)
-                }
-            }
-        }
-    }
 
     var hasAccess by remember { mutableStateOf(context.hasBluetoothAccess()) }
     var startupFailed by remember { mutableStateOf(false) }
     val onboardingComplete = appState.hasCompletedOnboarding && hasAccess
+    val service = if (onboardingComplete) activeService.collectAsState().value else null
     LifecycleResumeEffect(appState.hasCompletedOnboarding) {
         hasAccess = context.hasBluetoothAccess()
         startupFailed = appState.hasCompletedOnboarding && hasAccess && !context.startAccessoryService()
         onPauseOrDispose { }
     }
 
+    if (BuildConfig.PLAY_BUILD && onboardingComplete) {
+        LaunchedEffect(Unit) {
+            val firstConnection = appState.firstSuccessfulConnectionTime ?: return@LaunchedEffect
+            if (firstConnection > 0 && !appState.reviewPrompted &&
+                System.currentTimeMillis() - firstConnection > 24.hours.inWholeMilliseconds
+            ) {
+                triggerReviewFlow(context as? Activity ?: return@LaunchedEffect)
+                appDataRepository.updateState { it.copy(reviewPrompted = true) }
+            }
+        }
+    }
+
     val saveFailed by appDataRepository.saveFailed.collectAsState()
     var dismissed by remember(saveFailed) { mutableStateOf(false) }
     if (saveFailed && !dismissed) {
         RetryDialog(R.string.storage_save_failed, appDataRepository::retry) { dismissed = true }
-    } else if (startupFailed && service == null) {
+    } else if (onboardingComplete && startupFailed && service == null) {
         RetryDialog(R.string.service_start_failed, { startupFailed = !context.startAccessoryService() }) {
             startupFailed = false
         }
     }
 
-    val devicesState = remember(service) {
-        service?.devices ?: MutableStateFlow(emptyMap())
-    }.collectAsState()
+    // A replacement service must not inherit an old device snapshot, even when
+    // the StateFlow conflates the brief interval between instances.
+    val devicesState = key(service) { service?.devices?.collectAsState() }
+    val loading = key(service) { service?.loadingDevices?.collectAsState() }
 
     NavigationRoot(
         showReleaseNotes = appState.hasUnseenRelease,
@@ -225,7 +227,7 @@ fun Main() {
             }
             hasAccess = context.hasBluetoothAccess()
         },
-        devicesReady = service?.loadingDevices?.collectAsState()?.value == false,
-        devicesState = devicesState
+        devicesReady = loading?.value == false,
+        devicesState = devicesState ?: remember { mutableStateOf(emptyMap()) }
     )
 }
