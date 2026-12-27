@@ -22,7 +22,7 @@ internal class MediaSessions(private val ownPackage: String) {
         if (source.isNullOrBlank() || source.length > 255 || source == ownPackage ||
             (sender != null && sender != source)
         ) return false
-        if (!media) return close(id)
+        if (!media) return close(id, source, sender)
         if (open[id]?.source == source) return false
         if (id !in open && open.size >= 8) {
             // Don't mistake the last tracked session for the only one playing.
@@ -34,7 +34,13 @@ internal class MediaSessions(private val ownPackage: String) {
         return true
     }
 
-    fun close(id: Int) = open.remove(id) != null
+    fun close(id: Int, source: String? = null, sender: String? = null): Boolean {
+        val current = open[id] ?: return false
+        // An old player may send CLOSE after Android has reassigned the ID.
+        if (source != null && current.source != source || sender != null && current.source != sender) return false
+        open.remove(id)
+        return true
+    }
 
     fun clear() {
         open.clear()
@@ -46,7 +52,8 @@ internal data class MediaPlayback(
     val routed: Boolean,
     val interrupted: Boolean,
     val playing: Boolean,
-    val multiple: Boolean = false
+    val multiple: Boolean = false,
+    val starting: Boolean = false
 ) {
     fun standby(player: Player?): MediaStatus? = when {
         interrupted || multiple -> MediaStatus.SUSPENDED

@@ -74,23 +74,31 @@ internal class MediaAssist(
         private val report: (MediaStatus) -> Unit
     ) {
         private val sessions = MediaSessions(context.packageName)
+        private val removedPorts = mutableSetOf<Int>()
         private val engine = MediaEngine(create)
         private val cleanup = ArrayDeque<() -> Unit>()
         private var stopped = false
         private var last: MediaStatus? = null
         val change = Runnable { evaluate() }
         private val verify = Runnable { evaluate() }
+        private val settle = Runnable { evaluate(allowSettle = false) }
 
         private val mode = AudioManager.OnModeChangedListener { evaluate() }
         private val playback = object : AudioManager.AudioPlaybackCallback() {
             override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = evaluate()
         }
         private val outputs = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = evaluate()
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                for (port in addedDevices) if (port.isSink) removedPorts.remove(port.id)
+                evaluate()
+            }
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-                if (removedDevices.any {
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
-                }) engine.stop()
+                // The music route may lag a removal even without BECOMING_NOISY.
+                // A different output disappearing must leave this effect alone.
+                for (port in removedDevices) {
+                    if (port.isSink && (port.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                            port.type == AudioDeviceInfo.TYPE_BLE_HEADSET)) removedPorts += port.id
+                }
                 evaluate()
             }
         }
@@ -101,6 +109,7 @@ internal class MediaAssist(
                     // The route can still report the disappearing headphones.
                     // Do not resume from an old announcement on the next check.
                     handler.removeCallbacks(verify)
+                    handler.removeCallbacks(settle)
                     handler.removeCallbacks(change)
                     sessions.clear()
                     engine.stop()
@@ -146,9 +155,10 @@ internal class MediaAssist(
             }
         }
 
-        fun evaluate() {
+        fun evaluate(allowSettle: Boolean = true) {
             if (stopped) return
             handler.removeCallbacks(verify)
+            handler.removeCallbacks(settle)
             handler.removeCallbacks(change)
             if (active !== this || !current(owner)) return release()
             if (curve.neutral) {
@@ -157,7 +167,7 @@ internal class MediaAssist(
                 return
             }
             try {
-                val playback = context.readPlayer(audio, music, owner.address.value) { interrupted(owner) }
+                val playback = context.readPlayer(audio, music, owner.address.value, removedPorts) { interrupted(owner) }
                 if (active !== this || !current(owner)) return release()
                 val status = engine.evaluate(playback, sessions.player, curve)
                 if (active !== this || !current(owner)) return release()
@@ -170,6 +180,10 @@ internal class MediaAssist(
                 // Route changes between outputs that are already attached may not
                 // trigger a device callback. No polling when disabled or paused.
                 if (status == MediaStatus.ACTIVE) handler.postDelayed(verify, 1_000L)
+                // A valid media configuration sometimes arrives before
+                // isMusicActive. Recheck once. An empty pause costs nothing.
+                else if (allowSettle && playback.starting && sessions.player != null)
+                    handler.postDelayed(settle, 250L)
                 else if (status == MediaStatus.WRONG_ROUTE && sessions.player != null && audio.isMusicActive)
                     handler.postDelayed(verify, 2_500L)
             } catch (_: Exception) {
@@ -182,6 +196,7 @@ internal class MediaAssist(
             if (stopped) return
             stopped = true
             handler.removeCallbacks(verify)
+            handler.removeCallbacks(settle)
             handler.removeCallbacks(change)
             engine.stop()
             sessions.clear()

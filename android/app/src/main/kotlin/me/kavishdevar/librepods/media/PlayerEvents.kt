@@ -18,7 +18,8 @@ import me.kavishdevar.librepods.utils.destination
 internal fun MediaSessions.event(intent: Intent, sender: String?): Boolean = try {
     val id = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1)
     when (intent.action) {
-        AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> close(id)
+        AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION ->
+            close(id, intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME), sender)
         AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
             val kind = if (intent.hasExtra(AudioEffect.EXTRA_CONTENT_TYPE))
                 intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1) else AudioEffect.CONTENT_TYPE_MUSIC
@@ -39,6 +40,7 @@ internal fun Context.readPlayer(
     audio: AudioManager,
     music: AudioAttributes,
     address: String,
+    removedPorts: Set<Int> = emptySet(),
     blocked: () -> Boolean
 ): MediaPlayback {
     fun allowed() = checkSelfPermission(BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
@@ -47,7 +49,8 @@ internal fun Context.readPlayer(
     if (!allowed()) return elsewhere
     if (blocked() || audio.mode != AudioManager.MODE_NORMAL) return paused
     val route = audio.getAudioDevicesForAttributes(music).singleOrNull() ?: return elsewhere
-    if (!route.isSink || route.destination(address.uppercase()) != MediaDestination.THIS_PAIR) return elsewhere
+    if (!route.isSink || route.id in removedPorts || route.destination(address.uppercase()) != MediaDestination.THIS_PAIR)
+        return elsewhere
     val players = audio.activePlaybackConfigurations
     if (players.size > 1) return paused.copy(multiple = true)
     val playing = players.singleOrNull()
@@ -66,5 +69,5 @@ internal fun Context.readPlayer(
     }
     val active = playing != null && audio.isMusicActive
     if (blocked() || !allowed()) return paused
-    return MediaPlayback(routed = true, interrupted = false, playing = active)
+    return MediaPlayback(routed = true, interrupted = false, playing = active, starting = playing != null && !active)
 }

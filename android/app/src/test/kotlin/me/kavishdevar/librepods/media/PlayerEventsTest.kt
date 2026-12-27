@@ -35,11 +35,13 @@ class PlayerEventsTest {
     private val address = "AE:01:02:03:04:55"
     private val music = musicAttributes()
 
-    private fun output(type: Int, name: String = address, sink: Boolean = true): AudioDeviceInfo {
+    private fun output(type: Int, name: String = address, sink: Boolean = true, id: Int = 5): AudioDeviceInfo {
         val device = AudioDeviceInfoBuilder.newBuilder().setType(type).build()
         // Robolectric's builder leaves the role at ROLE_NONE. Supply the
         // public device's port identity and direction like a real route.
         val port = ReflectionHelpers.getField<Any>(device, "mPort")
+        ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(port, "mHandle"), "mId", id)
+        assertEquals(id, device.id)
         ReflectionHelpers.setField(port, "mAddress", name)
         ReflectionHelpers.setField(port, "mRole", if (sink) 2 else 1)
         assertEquals(sink, device.isSink)
@@ -65,13 +67,15 @@ class PlayerEventsTest {
     private val open = Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, 42)
         .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, "example.player")
+    private inner class TestEffect : MediaEffect {
+        override fun controlled() = true
+        override fun update(curve: MediaCurve) { events += "balance ${curve.balance}" }
+        override fun release() { events += "stop" }
+    }
+
     private val runtime = MediaAssist(context, { present && it == owner }, { busy }, { id, _ ->
         events += "start $id"
-        object : MediaEffect {
-            override fun controlled() = true
-            override fun update(curve: MediaCurve) { events += "balance ${curve.balance}" }
-            override fun release() { events += "stop" }
-        }
+        TestEffect()
     }, main)
 
     private fun idle(ms: Long = 0L) = shadowOf(main.looper).idleFor(Duration.ofMillis(ms))
@@ -156,6 +160,67 @@ class PlayerEventsTest {
         idle()
         assertEquals(listOf("start 42", "stop"), events)
         assertEquals(MediaStatus.NEED_PLAYER, reports.last())
+    }
+
+    @Test fun removingAnUnrelatedPairDoesNotRestartTheEffect() {
+        val another = output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, "AE:01:02:03:04:56", id = 8)
+        system.addOutputDevice(another, false)
+        start()
+        system.removeOutputDevice(another, true)
+        idle(1_500)
+        assertEquals(listOf("start 42"), events)
+    }
+
+    @Test fun aRemovedOutputStaysBlockedWithoutNoisyEvenIfTheRouteStillMatches() {
+        val target = output(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        system.addOutputDevice(target, false)
+        start()
+        system.removeOutputDevice(target, true)
+        idle(5_000)
+        runtime.checkPlayback()
+        idle()
+        assertEquals(listOf("start 42", "stop"), events)
+        assertEquals(MediaStatus.WRONG_ROUTE, reports.last())
+        system.addOutputDevice(target, true)
+        idle()
+        assertEquals(listOf("start 42", "stop", "start 42"), events)
+    }
+
+    @Test fun aPlaybackConfigurationCanArriveJustBeforeTheMusicFlag() {
+        system.setIsMusicActive(false)
+        runtime.start(owner, curve) { reports.add(it) }
+        idle()
+        context.sendBroadcast(open)
+        idle(100)
+        assertEquals(MediaStatus.WAITING, reports.last())
+        system.setIsMusicActive(true)
+        idle(300)
+        assertEquals(MediaStatus.ACTIVE, reports.last())
+        busy = true
+        runtime.checkPlayback()
+        idle()
+        busy = false
+        system.setIsMusicActive(false)
+        runtime.checkPlayback()
+        idle(750)
+        system.setIsMusicActive(true)
+        idle(20_000)
+        assertEquals(MediaStatus.WAITING, reports.last())
+        assertEquals(listOf("start 42", "stop"), events)
+    }
+
+    @Test fun aLateCloseOrSpeechAnnouncementCannotRemoveTheNewOwnerOfAnId() {
+        val sessions = MediaSessions(context.packageName)
+        val other = Intent(open).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, "second")
+        assertTrue(sessions.event(open, null))
+        assertTrue(sessions.event(other, "second"))
+        val current = sessions.player
+        val close = Intent(open).setAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+        assertFalse(sessions.event(close, null))
+        assertFalse(sessions.event(Intent(open).putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_VOICE), null))
+        assertFalse(sessions.event(close.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, "second"), "first"))
+        assertSame(current, sessions.player)
+        assertTrue(sessions.event(close, "second"))
     }
 
     @Test fun stoppingAnActiveSessionRejectsQueuedActivityEvenOnAFastRestart() {
