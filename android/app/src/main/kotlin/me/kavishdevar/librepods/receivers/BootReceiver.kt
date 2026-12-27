@@ -35,6 +35,10 @@ class BootReceiver: BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED &&
             action != Intent.ACTION_TIME_CHANGED) return
         val app = context.applicationContext as LibrePodsApplication
+        if (action == Intent.ACTION_TIME_CHANGED) {
+            app.clockChanges.value++
+            app.activeService.value?.updateWidgets()
+        }
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

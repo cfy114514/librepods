@@ -39,6 +39,7 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
     val appDataRepository by lazy { AppDataRepository(database.appSettingsDao(), database.appStateDao()) }
     internal val sleepTimers by lazy { createSleepTimers() }
     internal val activeService = MutableStateFlow<LibrePodsService?>(null)
+    internal val clockChanges = MutableStateFlow(0)
     val widgetConfigRepository by lazy { WidgetConfigRepository(database.widgetConfigDao()) }
 
     val recordingRepository by lazy { RecordingRepository(applicationContext) }
