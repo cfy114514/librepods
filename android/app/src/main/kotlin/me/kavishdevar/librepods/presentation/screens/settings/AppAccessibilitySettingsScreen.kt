@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
@@ -24,33 +24,32 @@ fun AppAccessibilitySettingsRoute(
     viewModel: AppSettingsViewModel,
     navigateBack: (() -> Unit)?
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val settings = uiState.settings
-    val accessibilitySettings = settings.accessibilitySettings
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val accessibilitySettings = uiState.settings.accessibilitySettings
     AppAccessibilitySettingsScreen(
         navigateBack = navigateBack,
         differentiateWithoutColor = accessibilitySettings.differentiateWithoutColor,
         onDifferentiateWithoutColorChanged = { differentiateWithoutColor ->
             viewModel.updateSettings {
-                it.copy(accessibilitySettings = accessibilitySettings.copy(differentiateWithoutColor = differentiateWithoutColor))
+                it.copy(accessibilitySettings = it.accessibilitySettings.copy(differentiateWithoutColor = differentiateWithoutColor))
             }
         },
         reduceTransparency = accessibilitySettings.reduceTransparency,
         onReduceTransparencyChanged = { reduceTransparency ->
             viewModel.updateSettings {
-                it.copy(accessibilitySettings = accessibilitySettings.copy(reduceTransparency = reduceTransparency))
+                it.copy(accessibilitySettings = it.accessibilitySettings.copy(reduceTransparency = reduceTransparency))
             }
         },
         increaseContrast = accessibilitySettings.increaseContrast,
         onIncreaseContrastChanged = { increaseContrast ->
             viewModel.updateSettings {
-                it.copy(accessibilitySettings = accessibilitySettings.copy(increaseContrast = increaseContrast))
+                it.copy(accessibilitySettings = it.accessibilitySettings.copy(increaseContrast = increaseContrast))
             }
         },
         showBorders = accessibilitySettings.showBorders,
         onShowBordersChanged = { showBorders ->
             viewModel.updateSettings {
-                it.copy(accessibilitySettings = accessibilitySettings.copy(showBorders = showBorders))
+                it.copy(accessibilitySettings = it.accessibilitySettings.copy(showBorders = showBorders))
             }
         }
     )

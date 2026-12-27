@@ -1,6 +1,7 @@
 package me.kavishdevar.librepods.presentation.screens.settings
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -31,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [33, 37], qualifiers = "w390dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ResetSettingsUiTest : ComposeScreenTest() {
+class AppSettingsRouteTest : ComposeScreenTest() {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val diskReady = CompletableDeferred<Unit>()
     private val before = AppSettingsEntity(
@@ -59,6 +60,30 @@ class ResetSettingsUiTest : ComposeScreenTest() {
     private val repository by lazy { AppDataRepository(settings, state, scope) }
 
     @After fun finish() = scope.cancel()
+
+    @Test fun accessibilityTogglesInTheSameFrameAllSurviveASlowSaveAndReopen() {
+        render {
+            AppAccessibilitySettingsRoute(
+                viewModel = viewModel { AppSettingsViewModel(repository, MutableStateFlow(false)) },
+                navigateBack = null
+            )
+        }
+        val labels = listOf(R.string.reduce_transparency, R.string.increase_contrast,
+            R.string.show_borders, R.string.differentiate_without_color)
+        val toggles = labels.map { id ->
+            checkNotNull(row(id).assertIsOff().fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        }
+        compose.runOnIdle { toggles.forEach { assertTrue(it()) } }
+        val expected = before.copy(accessibilitySettings = before.accessibilitySettings.copy(
+            reduceTransparency = true, increaseContrast = true, showBorders = true, differentiateWithoutColor = true
+        ))
+        assertEquals(expected, repository.settings.value)
+        labels.forEach { row(it).assertIsOn() }
+        assertEquals(before, disk)
+        diskReady.complete(Unit)
+        assertEquals(expected, AppDataRepository(settings, state, scope).settings.value)
+        assertFalse(repository.saveFailed.value)
+    }
 
     @Test fun confirmationAppliesDefaultsWhileTheDatabaseIsBusyAndKeepsTheActivityAlive() {
         account = account.copy(hasConnectedToAACP = true)
