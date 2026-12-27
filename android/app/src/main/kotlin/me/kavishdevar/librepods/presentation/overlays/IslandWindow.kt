@@ -26,6 +26,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.annotation.MainThread
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -420,6 +421,9 @@ class IslandWindow(
 
         changeState(IslandState.CLOSE)
     }
+
+    @MainThread
+    internal fun dispose() = cleanupAndRemoveView()
 
     private fun cleanupAndRemoveView(keepSession: Boolean = false) {
         try {

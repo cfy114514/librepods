@@ -261,6 +261,9 @@ class ProximityCardWindow(
         }
     }
 
+    @MainThread
+    internal fun dispose() = cleanupAndRemoveView()
+
     private fun cleanupAndRemoveView(keepSession: Boolean = false) {
         try {
             composeView?.let { view ->

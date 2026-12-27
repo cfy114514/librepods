@@ -104,9 +104,8 @@ import me.kavishdevar.librepods.data.tileTarget
 import me.kavishdevar.librepods.data.widgetTarget
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
-import me.kavishdevar.librepods.presentation.overlays.IslandWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardSession
-import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
+import me.kavishdevar.librepods.presentation.overlays.ServiceOverlays
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.WidgetUpdates
 import me.kavishdevar.librepods.presentation.widgets.batteryViews
@@ -193,9 +192,8 @@ class LibrePodsService: Service() {
                         }
                         if (!enabled || report?.eligible(both) != true) {
                             closeCard(device)
-                        } else if (opening && (proximityCardWindow.usingAccessibilityService ||
-                                Settings.canDrawOverlays(this@LibrePodsService))) {
-                            val session = proximityCardWindow.show(
+                        } else if (opening && canShowOverlay()) {
+                            val session = overlays.card.show(
                                 name = device.metadata.value.name,
                                 batteries = device.state.value.battery,
                                 spec = AirPodsSpecs.getSpec(device.metadata.value.model),
@@ -309,13 +307,13 @@ class LibrePodsService: Service() {
         (application as LibrePodsApplication).healthConnectClient
     }
 
-    private val islandWindow: IslandWindow by lazy {
-        (application as LibrePodsApplication).islandWindow
+    private val overlays by lazy(LazyThreadSafetyMode.NONE) {
+        ServiceOverlays(mainScope, applicationContext, LibrePodsAccessibilityService.instance, appDataRepository.settings)
     }
+    private val islandWindow get() = overlays.island
 
-    private val proximityCardWindow: ProximityCardWindow by lazy {
-        (application as LibrePodsApplication).proximityCardWindow
-    }
+    private fun canShowOverlay() =
+        LibrePodsAccessibilityService.instance.value != null || Settings.canDrawOverlays(this)
 
     private var observingCalls = false
     private val calls = CallGestures<AppleDevice>(
@@ -1157,7 +1155,7 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun showIsland(
+    private fun showIsland(
         device: Device<*, *, *>,
         type: IslandType = IslandType.CONNECTED,
         reversed: Boolean = false,
@@ -1179,14 +1177,14 @@ class LibrePodsService: Service() {
                     device.macAddress in shownConnections)) return
 
                 if (settings.showIslandPopup) {
-                    if (!islandWindow.usingAccessibilityService && !Settings.canDrawOverlays(this)) {
+                    val batteryPercentage = state.battery.listeningLevel() ?: return
+                    if (!canShowOverlay()) {
                         Log.w(TAG, "No permission for SYSTEM_ALERT_WINDOW")
                         return
                     }
 
                     Log.i(TAG, "Showing island for device ${device.macAddress.toRedactedString()}")
 
-                    val batteryPercentage = state.battery.listeningLevel() ?: return
                     val target = listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
                     islandWindow.show(
                         name = metadata.name,

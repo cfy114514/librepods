@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods
 
 import android.app.Application
-import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -18,15 +17,12 @@ import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.billing.BillingProviderFactory
 import me.kavishdevar.librepods.data.xposed.XposedRemotePrefProvider
 import me.kavishdevar.librepods.database.LibrePodsDatabase
-import me.kavishdevar.librepods.presentation.overlays.IslandWindow
-import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.repository.AppDataRepository
 import me.kavishdevar.librepods.repository.AppleRepository
 import me.kavishdevar.librepods.repository.HeartRateRepository
 import me.kavishdevar.librepods.repository.LoadStatus
 import me.kavishdevar.librepods.repository.RecordingRepository
 import me.kavishdevar.librepods.repository.WidgetConfigRepository
-import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import me.kavishdevar.librepods.services.LibrePodsService
 import me.kavishdevar.librepods.timer.createSleepTimers
 import me.kavishdevar.librepods.utils.XposedServiceHolder
@@ -54,12 +50,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         }
     }
 
-    lateinit var islandWindow: IslandWindow
-        private set
-
-    lateinit var proximityCardWindow: ProximityCardWindow
-        private set
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -69,24 +59,6 @@ class LibrePodsApplication: Application(), XposedServiceHelper.OnServiceListener
         database = LibrePodsDatabase.open(this)
 
         XposedServiceHelper.registerListener(this)
-
-        islandWindow = IslandWindow(applicationContext, appDataRepository.settings.value)
-        proximityCardWindow = ProximityCardWindow(applicationContext, appDataRepository.settings.value)
-
-        scope.launch {
-            LibrePodsAccessibilityService.instance.collect {
-                Log.d("LibrePodsApplication", "LibrePodsAccessibilityService instance: $it")
-                islandWindow.updateContext(it?: applicationContext)
-                proximityCardWindow.updateContext(it?: applicationContext)
-            }
-        }
-
-        scope.launch {
-            appDataRepository.settings.collect {
-                islandWindow.updateSettings(it)
-                proximityCardWindow.updateSettings(it)
-            }
-        }
 
         BillingManager.provider = BillingProviderFactory.create(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
