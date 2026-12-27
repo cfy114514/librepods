@@ -10,7 +10,10 @@ import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
 import me.kavishdevar.librepods.core.bluetooth.aacp.MicrophoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.CustomEqPacket
+import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
@@ -106,6 +109,47 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
                 assertTrue(peer.linkLost(peer.aacp.linkId))
             }
             assertNull(peer.state.value.ownership)
+        }
+    }
+
+    @Test fun packedFirmwareSelectsTheSensorServiceAndGatesEqOnTheWire() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Buds", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val controls = peer.aacp
+        val output = LinkedBlockingQueue<ByteArray>()
+        fun next() = requireNotNull(output.poll(5, TimeUnit.SECONDS))
+        fun service() = (RTBuddyPacket.parse(next()).rtBuddyPayload as SensorDataWxBuddyPayload)
+            .data.serviceSettings.serviceValue
+        suspend fun identify(version: String) {
+            val info = listOf("Buds", "A3063", "Apple Inc.", "PAIR", "1", "2", "H", "U", "L", "R", version)
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 29, 0) + info.joinToString("\u0000").encodeToByteArray())
+            withTimeout(5_000) { peer.metadata.first { it.version3 == version } }
+        }
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            val owner = controls.sessionId
+            identify("8454800") // 8B41
+            assertTrue(controls.setHeartRateMonitoring(true, owner))
+            assertEquals(19, service())
+            peer.setCustomEqEnabled(true, owner)
+            // A permitted write on the same queue is a barrier for the rejected EQ edit.
+            controls.queueControl(ControlCommandIdentifier.CHIME_VOLUME, byteArrayOf(50), owner)
+            assertEquals(9, next()[4].toInt())
+            identify("9442752") // 9A348
+            assertTrue(controls.setHeartRateMonitoring(false, owner))
+            assertEquals(19, service()) // Unsubscribe from the original service.
+            assertTrue(controls.setHeartRateMonitoring(true, owner))
+            assertEquals(84, service())
+            peer.setCustomEqEnabled(true, owner)
+            assertTrue(CustomEqPacket.parse(next()).customEq.isEnabled())
+            assertTrue(controls.setHeartRateMonitoring(false, owner))
+            assertEquals(84, service())
+            assertTrue(output.isEmpty())
+        } finally {
+            peer.linkLost(controls.linkId)
+            Link.capture = null
         }
     }
 

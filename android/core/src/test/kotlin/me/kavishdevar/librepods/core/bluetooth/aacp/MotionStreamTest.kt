@@ -10,6 +10,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleMetadata
+import me.kavishdevar.librepods.core.bluetooth.aacp.rtbuddy.proto.SensorServiceType
 import me.kavishdevar.librepods.core.utils.HeadTracking
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,6 +23,18 @@ class MotionStreamTest {
     private val dispatcher = QueuedTestDispatcher()
     private val scope = CoroutineScope(dispatcher)
     private val commands = mutableListOf<Pair<Int, Long>>()
+
+    @Test fun packedFirmwareUsesTheSameInitialMotionServiceAsNamedFirmware() {
+        for ((version, expected) in listOf(
+            "6619472" to SensorServiceType.ACTIVITY, "6F21" to SensorServiceType.ACTIVITY,
+            "8454800" to SensorServiceType.DEVMOTION6, "8B41" to SensorServiceType.DEVMOTION6
+        )) {
+            val info = AppleMetadata(model = AirPodsModel.AIRPODS_PRO_1, version3 = version)
+            val fresh = MotionStream { now }
+            fresh.subscribe(MotionConsumer.PREVIEW, true, info, 40.milliseconds)
+            assertEquals(version, expected.number, fresh.current?.service)
+        }
+    }
 
     private fun request(who: MotionConsumer, enabled: Boolean) {
         stream.subscribe(who, enabled, metadata, 40.milliseconds)

@@ -10,6 +10,21 @@ class InformationPacketTest {
     private val fields = listOf("耳机 🎧", "A3441", "Apple Inc.", "PAIR", "1", "2", "H", "U", "L", "R", "9B12")
     private val data = fields.joinToString("\u0000\u0000").encodeToByteArray()
 
+    @Test fun numericFirmwareSurvivesPartialReportsAndIsReplacedOnUpgrade() {
+        fun report(version: String) = InformationPacket.parse(
+            header + (fields.dropLast(1) + version).joinToString("\u0000").encodeToByteArray()
+        )
+        val eight = report("8454768").metadata
+        assertEquals("8454768", eight.version3)
+        assertEquals(8, eight.firmwareMajor)
+        val repeat = short("Updated", eight.modelNumber).applyTo(eight)
+        assertEquals(8, repeat.firmwareMajor)
+        val nine = report("9442752").applyTo(repeat)
+        assertEquals("9442752", nine.version3)
+        assertEquals(9, nine.firmwareMajor)
+        assertNull(short("Other", "A2084").applyTo(nine).firmwareMajor)
+    }
+
     private fun short(name: String, number: String) =
         InformationPacket.parse(header + (name + "\u0000" + number).encodeToByteArray())
 
