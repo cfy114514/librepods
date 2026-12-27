@@ -48,10 +48,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
-import java.time.ZoneOffset
 import kotlin.collections.getOrNull
-import kotlin.time.Duration
-import kotlin.time.toJavaInstant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -330,6 +327,12 @@ class LibrePodsService: Service() {
             irkMap = irkMap,
             encKeyMap = encKeyMap
         )
+    }
+
+    @Volatile private var healthPermissionChangedAt = Long.MIN_VALUE
+
+    internal fun healthPermissionChanged() {
+        healthPermissionChangedAt = SystemClock.elapsedRealtime()
     }
 
     private val healthConnectClient by lazy {
@@ -1539,22 +1542,37 @@ class LibrePodsService: Service() {
         }
         launch(Dispatchers.IO) {
             samples.filterNotNull()
-                .map { it to device.settings.value.keepHeartRateHistory }
+                .filter { device.settings.value.keepHeartRateHistory }
                 .buffer(32)
-                .collect { (sample, saveLocally) ->
-                    if (saveLocally) {
-                        try {
-                            heartRateRepository.insert(device.macAddress, sample) {
-                                device.settings.value.keepHeartRateHistory
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            Log.w(TAG, "Could not store a heart rate sample")
+                .collect { sample ->
+                    try {
+                        heartRateRepository.insert(device.macAddress, sample) {
+                            device.settings.value.keepHeartRateHistory
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        Log.w(TAG, "Could not store a heart rate sample")
                     }
-                    syncHeartRate(sample, device.state.value.heartRateInterval)
                 }
+        }
+        // A slow provider must not stall local history, alerts or live readings.
+        launch(Dispatchers.IO) {
+            val permission = HealthPermission.getWritePermission(HeartRateRecord::class)
+            HealthConnectExport(
+                canWrite = {
+                    val client = healthConnectClient
+                    client != null && permission in client.permissionController.getGrantedPermissions()
+                },
+                write = { batch ->
+                    checkNotNull(healthConnectClient).insertRecords(batch.map { it.toHealthRecord() })
+                },
+                unavailable = { Log.w(TAG, "Health Connect write unavailable") },
+                now = SystemClock::elapsedRealtime,
+                permissionChangedAt = { healthPermissionChangedAt }
+            ).collect(samples.map { sample ->
+                sample?.let { HeartRateWrite(it, device.state.value.heartRateInterval) }
+            })
         }
     }
 
@@ -1576,34 +1594,6 @@ class LibrePodsService: Service() {
             getSystemService(NotificationManager::class.java).notify(tag, 999, notification)
         } catch (_: SecurityException) {
             Log.w(TAG, "Heart rate notification permission revoked")
-        }
-    }
-
-    private suspend fun syncHeartRate(sample: HeartRateSample, interval: Duration) {
-        try {
-            val client = healthConnectClient ?: return
-            val permission = HealthPermission.getWritePermission(HeartRateRecord::class)
-            if (permission !in client.permissionController.getGrantedPermissions()) return
-            val observed = sample.timestamp.toJavaInstant()
-            val offset = ZoneOffset.systemDefault().rules.getOffset(observed)
-            val end = observed.plusMillis(1)
-            val record = HeartRateRecord(
-                startTime = end.minusMillis(interval.inWholeMilliseconds.coerceAtLeast(1)),
-                endTime = end,
-                startZoneOffset = offset,
-                endZoneOffset = offset,
-                samples = listOf(HeartRateRecord.Sample(time = observed, beatsPerMinute = sample.bpm.toLong())),
-                metadata = androidx.health.connect.client.records.metadata.Metadata.autoRecorded(
-                    device = androidx.health.connect.client.records.metadata.Device(
-                        type = androidx.health.connect.client.records.metadata.Device.TYPE_HEARABLE
-                    )
-                )
-            )
-            client.insertRecords(listOf(record))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            Log.w(TAG, "Health Connect write unavailable")
         }
     }
 

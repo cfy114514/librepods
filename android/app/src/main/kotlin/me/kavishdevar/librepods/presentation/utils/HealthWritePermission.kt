@@ -36,13 +36,16 @@ internal fun rememberHealthWritePermission(onResult: () -> Unit = {}): HealthWri
     val contract = remember { PermissionController.createRequestPermissionResultContract() }
     val launcher = rememberLauncherForActivityResult(contract) {
         granted = permission in it
+        app?.activeService?.value?.healthPermissionChanged()
         completed()
     }
     LaunchedEffect(app, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
                 val client = app?.healthConnectClient
-                granted = client != null && permission in client.permissionController.getGrantedPermissions()
+                val current = client != null && permission in client.permissionController.getGrantedPermissions()
+                if (available && current != granted) app?.activeService?.value?.healthPermissionChanged()
+                granted = current
                 available = client != null
             } catch (e: CancellationException) {
                 throw e
