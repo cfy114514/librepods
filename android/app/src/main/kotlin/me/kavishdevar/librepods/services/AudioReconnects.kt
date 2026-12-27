@@ -49,7 +49,7 @@ internal class AudioReconnects(private val main: CoroutineScope, private val lin
         }
     }
 
-    @MainThread fun connectFromCard(
+    @MainThread fun connect(
         address: MacAddress,
         nearby: Boolean,
         current: () -> Boolean,

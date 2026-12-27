@@ -14,6 +14,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.data.apple.AccessoryState
+import me.kavishdevar.librepods.core.devices.ConnectionState
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -45,11 +47,43 @@ class AudioReconnectsTest {
 
     private val controls = mutableListOf<Boolean>()
     private var current = true
+
+    @Test fun tileAndCardShareOneRequestAndACallCanCancelTheBinderHandoff() {
+        val peer = TilePeer(a, 7, "Pair", ConnectionState.DISCONNECTED, AccessoryState.Idle)
+        var call = false
+        fun tile() = listeningTile(true, emptyList(), listOf(peer), cards, call)
+        val action = tile() as TileAction.Reconnect
+        fun wanted() = action.stillTargets(tile())
+        fun fromTile() = audio.connect(
+            a, action.nearby, ::wanted, submit = {
+                if (!wanted()) AudioRequest.Obsolete else {
+                    launches.add(a)
+                    AudioRequest.Accepted
+                }
+            }, openControl = controls::add
+        )
+        fromTile()
+        assertEquals(Reconnect.Pending, (tile() as TileAction.Reconnect).audio)
+        call = true
+        scope.runCurrent()
+        assertTrue(launches.isEmpty())
+        assertEquals(Reconnect.Ready, cards[a])
+        call = false
+        repeat(100) { fromTile(); tap(a) }
+        scope.runCurrent()
+        assertEquals(listOf(a), launches)
+        assertTrue(controls.isEmpty())
+        assertEquals(Reconnect.Pending, cards[a])
+        scope.advanceTimeBy(30_000)
+        scope.runCurrent()
+        assertEquals(Reconnect.Failed, (tile() as TileAction.Reconnect).audio)
+    }
+
     private fun tap(
         address: MacAddress = a,
         nearby: Boolean = false,
         reply: suspend () -> AudioRequest = { AudioRequest.Accepted }
-    ) = audio.connectFromCard(
+    ) = audio.connect(
         address, nearby, { current },
         submit = { launches.add(address); reply() },
         openControl = controls::add

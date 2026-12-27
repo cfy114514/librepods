@@ -208,10 +208,16 @@ class LibrePodsService: Service() {
     private val _listeningTargets = MutableStateFlow<Map<MacAddress, ListeningTarget>>(emptyMap())
     internal val listeningTargets = _listeningTargets.asStateFlow()
 
-    internal fun reconnectFromTile(action: TileAction.Reconnect) {
-        if (tileAction() != action) return
+    internal val tileCallActive get() = media.callActive
+
+    internal fun reconnectFromTile(action: TileAction.Reconnect, tappedAt: Long) {
+        if (action.audio == Reconnect.Pending || tileAction() != action) return
         val pair = devices.value[action.address] as? AppleDevice ?: return
-        requestConnection(pair) { tileAction() == action }
+        connectFromUser(pair, action.nearby) {
+            // A call that started and ended during unlock must still invalidate the tap.
+            !media.callBlocked(tappedAt) && devices.value[action.address] === pair &&
+                action.stillTargets(tileAction())
+        }
     }
 
     internal fun toggleFromLauncher() = runListeningShortcut(serviceCoroutineScope)
@@ -686,6 +692,14 @@ class LibrePodsService: Service() {
         }
     }
 
+    private fun connectFromUser(pair: AppleDevice, nearby: Boolean, current: () -> Boolean) {
+        reconnects.connect(
+            pair.macAddress, nearby, current,
+            submit = { connectAudio(pair.bluetoothDevice, current) },
+            openControl = { fromProfile -> requestConnection(pair, fromProfile) { current() } }
+        )
+    }
+
     internal fun toggleConnection(device: AppleDevice, shown: ConnectionState, generation: Long) {
         if (devices.value[device.macAddress] !== device || device.connectionState.value != shown ||
             device.aacp.sessionId != generation) return
@@ -697,13 +711,10 @@ class LibrePodsService: Service() {
             }
             ConnectionState.AVAILABLE, ConnectionState.DISCONNECTED -> {
                 val address = device.macAddress
-                fun current() = bluetoothEnabled.value && devices.value[address] === device &&
-                    device.aacp.sessionId == generation && device.connectionState.value == shown
-                reconnects.connectFromCard(
-                    address, shown == ConnectionState.AVAILABLE, ::current,
-                    submit = { connectAudio(device.bluetoothDevice, ::current) },
-                    openControl = { fromProfile -> requestConnection(device, fromProfile = fromProfile) }
-                )
+                connectFromUser(device, shown == ConnectionState.AVAILABLE) {
+                    bluetoothEnabled.value && devices.value[address] === device &&
+                        device.aacp.sessionId == generation && device.connectionState.value == shown
+                }
             }
             else -> Unit
         }

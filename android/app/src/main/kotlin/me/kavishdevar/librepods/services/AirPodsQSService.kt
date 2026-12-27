@@ -2,8 +2,10 @@ package me.kavishdevar.librepods.services
 
 import androidx.core.service.quicksettings.PendingIntentActivityWrapper
 import androidx.core.service.quicksettings.TileServiceCompat
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +15,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
@@ -39,9 +43,14 @@ class AirPodsQSService : TileService() {
                     val watches = devices.values.filterIsInstance<AppleDevice>().map { it.tileChanges() }
                     val peers = if (watches.isEmpty()) flowOf(emptyList())
                         else combine(watches) { it.toList() }
-                    combine(service.bluetoothEnabled, service.listeningTargets, peers) { enabled, targets, pairs ->
-                        listeningTile(enabled, targets.values, pairs)
-                    }.collect(::render)
+                    val bluetooth = service.bluetoothEnabled.onEach { enabled ->
+                        if (enabled && watches.isNotEmpty()) service.refreshAudioControls()
+                    }
+                    combine(
+                        bluetooth, service.listeningTargets, peers, service.audioReconnects, service.tileCallActive
+                    ) { enabled, targets, pairs, audio, phoneCall ->
+                        listeningTile(enabled, targets.values, pairs, audio, phoneCall)
+                    }.distinctUntilChanged().collect(::render)
                 }
             }
         }
@@ -62,17 +71,7 @@ class AirPodsQSService : TileService() {
     private fun render(action: TileAction) {
         val tile = qsTile ?: return
         displayed = action
-        val mode = (action as? TileAction.Cycle)?.target?.current
-        tile.state = if (mode == null || mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        tile.label = getString(if (action is TileAction.Reconnect) R.string.tap_to_reconnect else listeningLabel(mode))
-        tile.subtitle = when (action) {
-            is TileAction.Cycle -> action.target.name
-            is TileAction.Reconnect -> action.name
-            TileAction.Choose -> getString(R.string.select_listening_device)
-            TileAction.OpenApp -> getString(R.string.app_name)
-        }
-        tile.contentDescription = getString(R.string.listening_tile_description, tile.subtitle, tile.label)
-        tile.icon = Icon.createWithResource(this, listeningIcon(mode))
+        tile.showListeningAction(this, action)
         tile.updateTile()
     }
 
@@ -88,8 +87,12 @@ class AirPodsQSService : TileService() {
         }
         when (action) {
             is TileAction.Cycle -> service?.cycleListeningMode(action.target)
-            is TileAction.Reconnect -> unlockAndRun {
-                if (service != null && service === activeService.value) service.reconnectFromTile(action)
+            is TileAction.Reconnect -> {
+                if (service == null || action.audio == Reconnect.Pending) return
+                val tappedAt = SystemClock.elapsedRealtime()
+                unlockAndRun {
+                    if (service === activeService.value) service.reconnectFromTile(action, tappedAt)
+                }
             }
             TileAction.OpenApp, TileAction.Choose -> {
                 val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -99,4 +102,26 @@ class AirPodsQSService : TileService() {
             }
         }
     }
+}
+
+internal fun Tile.showListeningAction(context: Context, action: TileAction) {
+    val mode = (action as? TileAction.Cycle)?.target?.current
+    state = if (mode == null || mode == 1) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
+    val failed = action is TileAction.Reconnect && action.audio == Reconnect.Failed
+    label = context.getString(when {
+        action !is TileAction.Reconnect -> listeningLabel(mode)
+        action.audio == Reconnect.Pending -> R.string.connecting
+        failed -> R.string.storage_retry
+        else -> R.string.tap_to_reconnect
+    })
+    subtitle = when (action) {
+        is TileAction.Cycle -> action.target.name
+        is TileAction.Reconnect -> action.name
+        TileAction.Choose -> context.getString(R.string.select_listening_device)
+        TileAction.OpenApp -> context.getString(R.string.app_name)
+    }
+    // Keep the visible action short. Include the reason for a retry for screen readers.
+    val description = if (failed) context.getString(R.string.bluetooth_reconnect_failed) else label
+    contentDescription = context.getString(R.string.listening_tile_description, subtitle, description)
+    icon = Icon.createWithResource(context, listeningIcon(mode))
 }

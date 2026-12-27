@@ -108,6 +108,22 @@ class BluetoothAudioAccessTest {
         assertEquals(0, peer.calls)
     }
 
+    @Test fun interruptedUnlockCannotSendAnOldTileTapAfterTheCallEnds() {
+        val calls = PhoneCallWindow()
+        val action = TileAction.Reconnect(MacAddress(address), 17, "Pods", false, Reconnect.Ready)
+        val submitting = action.copy(audio = Reconnect.Pending)
+        fun dispatch(tappedAt: Long) = runBlocking {
+            app.connectAudio(device) { !calls.blocks(tappedAt) && action.stillTargets(submitting) }
+        }
+        calls.audioMode(true, 101)
+        assertEquals(AudioRequest.Obsolete, dispatch(100))
+        calls.audioMode(false, 110)
+        assertEquals(AudioRequest.Obsolete, dispatch(100))
+        assertEquals(0, peer.calls)
+        assertEquals(AudioRequest.Accepted, dispatch(111))
+        assertEquals(1, peer.calls)
+    }
+
     @Test fun missingRuntimePermissionOrSystemFeatureNeverIssuesABluetoothRequest() {
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP, false)
         assertTrue(controls().isEmpty())
