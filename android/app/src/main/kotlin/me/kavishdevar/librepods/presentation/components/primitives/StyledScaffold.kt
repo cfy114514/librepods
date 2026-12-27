@@ -119,7 +119,8 @@ fun StyledScaffold(
     val density = LocalDensity.current
     // At large text sizes the scrolling lines remain recognizable through the
     // glass. Keep just the toolbar opaque without changing the user's theme.
-    val useBlur = density.fontScale <= 1.3f && LocalGlassEffects.current &&
+    val largeText = density.fontScale > 1.3f
+    val useBlur = !largeText && LocalGlassEffects.current &&
         (design.system == DesignSystem.Apple || design.blurTopBarInMaterial)
     // A disabled blur can still leave a translucent tint. Skip both capture and blending
     // when reduced transparency is requested or the renderer cannot draw the effect.
@@ -196,13 +197,22 @@ fun StyledScaffold(
                                 }
                             },
                             title = {
+                                // The expressive display face is deliberately wide. At large
+                                // text sizes let the normal title use the app bar's own insets.
+                                val type = if (largeText) MaterialTheme.typography.titleLarge
+                                    else MaterialTheme.typography.titleLargeEmphasized
                                 Crossfade(targetState = title) {
                                     Text(
                                         text = it,
+                                        autoSize = TextAutoSize.StepBased(15.sp, type.fontSize, 1.sp),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(start = if (navigateBack != null) 8.dp else 12.dp, end = 12.dp),
-                                        style = MaterialTheme.typography.titleLargeEmphasized
+                                        modifier = Modifier.semantics { heading() }.then(
+                                            if (largeText) Modifier else Modifier.padding(
+                                                start = if (navigateBack != null) 8.dp else 12.dp, end = 12.dp
+                                            )
+                                        ),
+                                        style = type
                                     )
                                 }
                             },
@@ -273,6 +283,8 @@ fun StyledScaffold(
                     var sharedTransitionScope = LocalSharedTransitionScope.current
 
                     val showBackButton = if (motion?.moving == true) !isCurrentEntry else navigateBack != null
+                    // Buttons already leave 12 dp on each side of their 48 dp touch target.
+                    val buttonInset = if (largeText) 0.dp else 8.dp
                     val trailingWidth = remember(actionButtons.size, density) {
                         mutableIntStateOf(with(density) { (72.dp * actionButtons.size).roundToPx() })
                     }
@@ -304,7 +316,7 @@ fun StyledScaffold(
                             Box(
                                 modifier = Modifier
                                     .zIndex(3f)
-                                    .padding(top = topPadding + 4.dp, start = 8.dp)
+                                    .padding(top = topPadding + 4.dp, start = buttonInset)
                                     .align(Alignment.TopStart)
                                     .pointerInput(Unit) {
                                         awaitPointerEventScope {
@@ -392,7 +404,7 @@ fun StyledScaffold(
                                 targetState = title,
                                 modifier = Modifier.padding(top = topPadding).height(56.dp)
                             ) { label ->
-                                AppleToolbarTitle(label, showBackButton) { trailingWidth.intValue }
+                                AppleToolbarTitle(label, showBackButton, buttonInset) { trailingWidth.intValue }
                             }
                         }
                     }
@@ -409,7 +421,7 @@ fun StyledScaffold(
                         ),
                         modifier = Modifier
                             .zIndex(3f)
-                            .padding(top = topPadding + 4.dp, end = 8.dp)
+                            .padding(top = topPadding + 4.dp, end = buttonInset)
                             .align(Alignment.TopEnd)
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
@@ -450,7 +462,7 @@ fun StyledScaffold(
 /** Center short titles on the whole pane. Long titles can use the unused space
  * opposite the back button, but never draw behind controls or wrap onto the page. */
 @Composable
-private fun AppleToolbarTitle(title: String, back: Boolean, actionWidth: () -> Int) {
+private fun AppleToolbarTitle(title: String, back: Boolean, buttonInset: Dp, actionWidth: () -> Int) {
     val type = MaterialTheme.typography.titleLarge
     Layout(
         content = {
@@ -467,9 +479,8 @@ private fun AppleToolbarTitle(title: String, back: Boolean, actionWidth: () -> I
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        // The 48 dp back button has 12 dp padding on either side, plus 8 dp at the edge.
-        val start = (if (back) 80.dp else 12.dp).roundToPx().coerceAtMost(width)
-        val end = maxOf(12.dp.roundToPx(), actionWidth() + 8.dp.roundToPx())
+        val start = (if (back) 72.dp + buttonInset else 12.dp).roundToPx().coerceAtMost(width)
+        val end = maxOf(12.dp.roundToPx(), actionWidth() + buttonInset.roundToPx())
         val room = (width - start - end).coerceAtLeast(0)
         val text = measurables.single().measure(constraints.copy(minWidth = 0, maxWidth = room, minHeight = 0))
         val x = ((width - text.width) / 2).coerceIn(start, start + room - text.width)

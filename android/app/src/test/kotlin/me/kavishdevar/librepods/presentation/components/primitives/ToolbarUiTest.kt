@@ -79,7 +79,7 @@ class ToolbarUiTest : ComposeScreenTest() {
     }
 
     private fun icon(label: String) = compose.onNodeWithContentDescription(label)
-    private fun assertSpace() {
+    private fun assertSpace(): TextLayoutResult {
         val heading = compose.onNodeWithText(title).assertIsDisplayed()
         val bounds = heading.fetchSemanticsNode().boundsInRoot
         val layouts = mutableListOf<TextLayoutResult>()
@@ -94,6 +94,33 @@ class ToolbarUiTest : ComposeScreenTest() {
         }
         if (back) separate(host.get().getString(R.string.back), true)
         if (action) separate("Play", false)
+        return layouts.single()
+    }
+
+    @Test fun localizedTitlesFitAtLargeTypeInMaterial() = checkLocalizedTitles(DesignSystem.Material)
+
+    @Test fun localizedTitlesFitAtLargeTypeInApple() = checkLocalizedTitles(DesignSystem.Apple)
+
+    private fun checkLocalizedTitles(system: DesignSystem) {
+        show(system)
+        val clipped = mutableListOf<String>()
+        for (dir in LayoutDirection.entries) {
+            for (size in listOf(300, 320, 360, 560)) {
+                for (label in listOf("Діагностика", "Diagnóstico", "Neuigkeiten", "诊断", "Chẩn đoán")) {
+                    compose.runOnIdle {
+                        direction = dir
+                        width = size
+                        title = label
+                        back = size != 300
+                    }
+                    val layout = assertSpace()
+                    if (layout.isLineEllipsized(0) || layout.getLineEnd(0) != label.length) {
+                        clipped.add("$dir $label at ${size}dp in ${layout.size.width}px (${layout.layoutInput.style.fontSize})")
+                    }
+                }
+            }
+        }
+        assertTrue(clipped.joinToString(), clipped.isEmpty())
     }
 
     @Test fun appleTitleLeavesRoomForActionButtonsAtEachEdge() {

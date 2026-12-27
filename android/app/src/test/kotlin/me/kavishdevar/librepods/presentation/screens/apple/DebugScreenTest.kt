@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -58,7 +59,7 @@ class DebugScreenTest : ComposeScreenTest() {
     private val label get() = compose.onNodeWithText(host.get().getString(R.string.debug_send),
         substring = true, useUnmergedTree = true)
 
-    private fun assertFullLabel() {
+    private fun assertFullLabel(label: SemanticsNodeInteraction = this.label, description: String = "Disabled diagnostic action") {
         val layouts = mutableListOf<TextLayoutResult>()
         label.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val actual = layouts.single()
@@ -72,11 +73,11 @@ class DebugScreenTest : ComposeScreenTest() {
         assertTrue("label [$left,$right] in $bounds", right - left <= minOf(bounds.width, actual.size.width.toFloat()) + 1f)
         for (line in 0..last) {
             val bottom = actual.getLineBottom(line)
-            assertFalse(actual.isLineEllipsized(line))
+            assertFalse("$description at ${actual.layoutInput.style.fontSize} in $bounds", actual.isLineEllipsized(line))
             assertTrue("line $line ends at $bottom in $bounds",
                 bottom <= minOf(bounds.height, actual.size.height.toFloat()) + 1f)
         }
-        label.assertIsDisplayed().assertReadableText("Disabled diagnostic action")
+        label.assertIsDisplayed().assertReadableText(description)
     }
 
     @Test fun aFullTraceOnlyComposesTheVisibleWindowAndScrollingReachesTheOldestEntry() {
@@ -142,5 +143,6 @@ class DebugScreenTest : ComposeScreenTest() {
         row(R.string.trace_empty).assertIsDisplayed()
         snapshot("trace-empty-uk")
         assertFullLabel()
+        assertFullLabel(row(R.string.debug_title), "Diagnostic title")
     }
 }
