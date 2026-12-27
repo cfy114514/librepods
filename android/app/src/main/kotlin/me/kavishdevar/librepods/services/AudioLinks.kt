@@ -11,7 +11,6 @@ import android.bluetooth.BluetoothProfile.STATE_CONNECTING
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTING
 import android.content.Context
-import android.util.Log
 import androidx.annotation.MainThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.devices.AudioProfileListener
 
 /**
  * A Bluetooth ACL link may exist for SDP, BLE or the control socket alone. Only audio
@@ -38,7 +38,8 @@ internal class AudioLinks(
         var timer: Job? = null
     }
     private val checks = mutableMapOf<MacAddress, Check>()
-    private var generation = 0L
+    @Volatile private var generation = 0L
+    private var onDiscovered: ((BluetoothDevice) -> Unit)? = null
 
     fun attached(address: MacAddress): Boolean = states.values.any { it[address] == STATE_CONNECTED }
 
@@ -93,6 +94,7 @@ internal class AudioLinks(
 
     fun reset() {
         generation++
+        onDiscovered = null
         checks.values.forEach { it.timer?.cancel() }
         checks.clear()
         parked.clear()
@@ -159,30 +161,27 @@ internal class AudioLinks(
     }
 
     @MainThread
-    @SuppressLint("MissingPermission")
     fun start(context: Context, adapter: BluetoothAdapter, discover: (BluetoothDevice) -> Unit) {
         reset()
-        val start = generation
-        for (id in states.keys) {
-            val listener = object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    val connected = try {
-                        if (profile != id || generation != start) return
-                        proxy.connectedDevices.orEmpty().associateBy { MacAddress(it.address) }
-                    } catch (_: RuntimeException) {
-                        Log.w("AudioLinks", "Cannot read initial profile connections")
-                        return
-                    } finally {
-                        runCatching { adapter.closeProfileProxy(profile, proxy) }
-                    }
-                    for (address in seed(profile, connected.keys.toList())) discover(connected.getValue(address))
-                }
-                override fun onServiceDisconnected(profile: Int) = Unit
-            }
-            try {
-                adapter.getProfileProxy(context, listener, id)
-            } catch (_: RuntimeException) {
-                Log.w("AudioLinks", "Cannot bind audio profile, waiting for a platform broadcast")
+        onDiscovered = discover
+        for (id in states.keys) Snapshot(this, adapter, id, generation).bind(context)
+    }
+
+    private class Snapshot(
+        links: AudioLinks,
+        adapter: BluetoothAdapter,
+        profile: Int,
+        private val started: Long
+    ) : AudioProfileListener<AudioLinks>(links, adapter, profile) {
+        override fun current(owner: AudioLinks) = owner.generation == started && owner.main.isActive
+
+        @SuppressLint("MissingPermission")
+        override fun use(owner: AudioLinks, proxy: BluetoothProfile) {
+            val connected = proxy.connectedDevices.orEmpty().associateBy { MacAddress(it.address) }
+            owner.main.launch {
+                if (!current(owner)) return@launch
+                val discover = owner.onDiscovered ?: return@launch
+                for (address in owner.seed(requested, connected.keys.toList())) discover(connected.getValue(address))
             }
         }
     }

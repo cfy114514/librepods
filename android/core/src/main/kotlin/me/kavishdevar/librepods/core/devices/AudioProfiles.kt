@@ -10,10 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asExecutor
 import me.kavishdevar.librepods.services.PendingProfileRequests
-import java.lang.ref.WeakReference
 
 /** Android may accept getProfileProxy and never call either listener method. */
 class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
@@ -100,53 +97,24 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
     }
 
     private fun acquire(ticket: PendingProfileRequests.Ticket<Int>) {
-        io.execute {
-            if (!pending.contains(ticket)) return@execute
-            try {
-                val listener = Listener(this, adapter, ticket)
-                if (!adapter.getProfileProxy(device.context.applicationContext, listener, ticket.profile)) {
-                    pending.rejected(ticket)
-                }
-            } catch (e: Exception) {
-                pending.rejected(ticket)
-                Log.w("AudioProfiles", "Profile unavailable", e)
-            }
-        }
+        Listener(this, adapter, ticket).bind(device.context)
     }
 
-    // The framework can outlive this device. Keep the actions only in its
-    // queue, and still close an orphan proxy if the owning device goes away.
     private class Listener(
         owner: AudioProfiles,
-        private val adapter: BluetoothAdapter,
+        adapter: BluetoothAdapter,
         private val ticket: PendingProfileRequests.Ticket<Int>
-    ) : BluetoothProfile.ServiceListener {
-        private val recipient = WeakReference(owner)
-        private val delivered = mutableListOf<WeakReference<BluetoothProfile>>()
+    ) : AudioProfileListener<AudioProfiles>(owner, adapter, ticket.profile) {
+        override fun current(owner: AudioProfiles) = owner.pending.contains(ticket)
+        override fun rejected(owner: AudioProfiles) = owner.pending.rejected(ticket)
 
-        override fun onServiceDisconnected(profile: Int) {
-            recipient.get()?.pending?.rejected(ticket)
+        override fun use(owner: AudioProfiles, proxy: BluetoothProfile) {
+            val requests = owner.pending.take(ticket) ?: return
+            owner.applyRequests(proxy, requests)
         }
 
-        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-            val first = synchronized(this) {
-                if (delivered.any { it.get() === proxy }) return
-                delivered.add(WeakReference(proxy))
-                delivered.size == 1
-            }
-            val owner = if (first) recipient.get() else null
-            val requests = owner?.pending?.take(ticket)
-            // A cancelled device must not cancel the framework's proxy release.
-            io.execute {
-                try {
-                    if (profile == ticket.profile && owner != null && requests != null) {
-                        owner.applyRequests(proxy, requests)
-                    }
-                } finally {
-                    runCatching { adapter.closeProfileProxy(profile, proxy) }
-                    if (owner != null && requests != null) owner.pending.finished(ticket)?.let(owner::acquire)
-                }
-            }
+        override fun released(owner: AudioProfiles) {
+            owner.pending.finished(ticket)?.let(owner::acquire)
         }
     }
 
@@ -159,12 +127,8 @@ class AudioProfiles internal constructor(private val device: Device<*, *, *>) {
                     SystemClock.elapsedRealtime()
                 )
             } catch (e: Exception) {
-                Log.w("AudioProfiles", "Profile operation failed", e)
+                Log.w("AudioProfiles", "Profile operation failed: ${e.javaClass.simpleName}")
             }
         }
-    }
-
-    private companion object {
-        val io = Dispatchers.IO.asExecutor()
     }
 }

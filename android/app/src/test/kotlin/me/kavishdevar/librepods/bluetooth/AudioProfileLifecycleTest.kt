@@ -57,11 +57,12 @@ class AudioProfileLifecycleTest {
     }
 
     class Profile(
+        private val connected: () -> List<BluetoothDevice> = { emptyList() },
         private val beforeDisconnect: () -> Unit = {}
     ) : BluetoothProfile {
         val actions = mutableListOf<String>()
         var thread: Thread? = null
-        override fun getConnectedDevices(): List<BluetoothDevice> = emptyList()
+        override fun getConnectedDevices(): List<BluetoothDevice> = connected()
         override fun getDevicesMatchingConnectionStates(states: IntArray): List<BluetoothDevice> = emptyList()
         override fun getConnectionState(device: BluetoothDevice) = BluetoothProfile.STATE_DISCONNECTED
 
