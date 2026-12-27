@@ -300,6 +300,9 @@ private slots:
         BrowserPlayer player;
         QVERIFY(player.publish());
         QTRY_COMPARE_WITH_TIMEOUT(player.reads, 1, 1500);
+        // The fake has received Get. Wait for the watcher to consume the
+        // initial Playing baseline before asking for two transitions.
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
         auto bus = QDBusConnection::sessionBus();
         const QString alias = "org.mpris.MediaPlayer2.StreamAlias";
         QVERIFY(bus.registerService(alias));
@@ -320,6 +323,36 @@ private slots:
         media.handleEarDetection(&detection);
         QTRY_COMPARE_WITH_TIMEOUT(player.commands.size(), 2, 1500);
         QCOMPARE(player.commands.last(), QString("Play"));
+    }
+
+    void liveReportsBeforeTheInitialReplySetTheBaselineOnce()
+    {
+        if (!qEnvironmentVariableIsSet("LIBREPODS_PRIVATE_TEST_BUS"))
+            QSKIP("Requires an isolated D-Bus session");
+        const QString id = "librepods-test-first-status";
+        auto other = QDBusConnection::connectToBus(QDBusConnection::SessionBus, id);
+        auto close = qScopeGuard([&] { QDBusConnection::disconnectFromBus(id); });
+        Audio audio;
+        MediaController media(audio);
+        media.followMediaChanges();
+        QSignalSpy changes(&media, &MediaController::mediaStateChanged);
+        BrowserPlayer player(other);
+        player.status = "Stopped";
+        player.holdMethod = "Get";
+        QVERIFY(player.publish());
+        QTRY_VERIFY_WITH_TIMEOUT(player.heldReply.has_value(), 1500);
+        QVERIFY(player.announce("Paused"));
+        QVERIFY(player.announce("Playing"));
+        QTRY_COMPARE_WITH_TIMEOUT(changes.size(), 1, 1500);
+        QCOMPARE(changes.first().at(0).value<MediaController::MediaState>(), MediaController::Playing);
+        QVERIFY(other.send(*player.heldReply));
+        QTRY_VERIFY_WITH_TIMEOUT(settled(media), 1500);
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(player.reads, 1);
+        QVERIFY(player.announce("Playing"));
+        QVERIFY(player.announce("Paused"));
+        QTRY_COMPARE_WITH_TIMEOUT(changes.size(), 2, 1500);
+        QCOMPARE(changes.last().at(0).value<MediaController::MediaState>(), MediaController::Paused);
     }
 
     void routeChangeOrDisconnectWhileCheckingNeverControlsTheOldPlayer()
