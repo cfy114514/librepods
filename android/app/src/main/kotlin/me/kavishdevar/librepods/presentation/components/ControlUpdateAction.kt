@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRequest
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
 
 @Composable
@@ -26,16 +27,21 @@ internal fun RequestControlUpdates(controls: AACPManager, session: Long, needHol
     key(controls, session) {
         val update by controls.controlUpdates.collectAsState()
         val scope = rememberCoroutineScope()
-        ControlUpdateAction(update?.takeIf { it.session == session }?.status) {
+        val current = update?.takeIf { it.session == session }
+        val target = if (needHoldModes) ControlRequest.HoldModes else ControlRequest.All
+        val status = current?.takeIf { it.request == target || it.status == ControlUpdateStatus.WAITING }?.status
+        ControlUpdateAction(status, current?.allows(target) != false) {
             scope.launch { controls.requestControlUpdates(session, needHoldModes) }
         }
     }
 }
 
 @Composable
-internal fun ControlUpdateAction(status: ControlUpdateStatus?, onRequest: () -> Unit) {
+internal fun ControlUpdateAction(
+    status: ControlUpdateStatus?, enabled: Boolean = status == null, onRequest: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = onRequest, enabled = status == null) {
+        OutlinedButton(onClick = onRequest, enabled = enabled) {
             Text(stringResource(R.string.control_request))
         }
         if (status != null) {

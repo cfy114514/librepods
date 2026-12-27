@@ -148,4 +148,9 @@
     <string name="recordings_saved">Збережені записи</string>
     <string name="recordings_saved_hint">Слухайте й експортуйте WAV-файли, навіть якщо навушники не підключено.</string>
     <string name="recordings_instruction">Торкніться запису, щоб прослухати його. Кнопка збереження створює копію.</string>
+    <string name="microphone_unreported">Немає даних</string>
+    <string name="microphone_no_report">Після підключення навушники ще не повідомили режим. Зчитайте налаштування або виберіть мікрофон.</string>
+    <string name="microphone_report_hint">Позначка вказує на останній режим, про який повідомили навушники.</string>
+    <string name="microphone_waiting">Очікуємо на підтвердження режиму «%1$s»…</string>
+    <string name="microphone_unconfirmed">Навушники не підтвердили режим «%1$s». Зчитайте налаштування для перевірки.</string>
 </resources>

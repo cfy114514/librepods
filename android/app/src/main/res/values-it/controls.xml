@@ -184,4 +184,9 @@
     <string name="recordings_saved">Registrazioni salvate</string>
     <string name="recordings_saved_hint">Riproduci o esporta i file WAV anche senza cuffie collegate.</string>
     <string name="recordings_instruction">Tocca una registrazione per riprodurla. Usa il pulsante di salvataggio per creare una copia.</string>
+    <string name="microphone_unreported">Nessun dato</string>
+    <string name="microphone_no_report">Le cuffie non hanno ancora indicato la modalità per questa connessione. Leggi le impostazioni o scegli un microfono.</string>
+    <string name="microphone_report_hint">Il segno di spunta indica l’ultima modalità segnalata dalle cuffie.</string>
+    <string name="microphone_waiting">In attesa che le cuffie confermino “%1$s”…</string>
+    <string name="microphone_unconfirmed">Le cuffie non hanno confermato “%1$s”. Leggi le impostazioni per verificare.</string>
 </resources>

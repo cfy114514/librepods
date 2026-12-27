@@ -144,4 +144,9 @@
     <string name="recordings_saved">Gespeicherte Aufnahmen</string>
     <string name="recordings_saved_hint">WAV-Dateien auch ohne verbundene Kopfhörer abspielen oder exportieren.</string>
     <string name="recordings_instruction">Tippe zum Abspielen auf eine Aufnahme. Mit der Speichertaste erstellst du eine Kopie.</string>
+    <string name="microphone_unreported">Keine Meldung</string>
+    <string name="microphone_no_report">Für diese Verbindung liegt kein Modus vor. Lies die Einstellungen aus oder wähle ein Mikrofon.</string>
+    <string name="microphone_report_hint">Das Häkchen zeigt den zuletzt vom Kopfhörer gemeldeten Modus.</string>
+    <string name="microphone_waiting">Warte auf die Bestätigung für „%1$s“…</string>
+    <string name="microphone_unconfirmed">Der Kopfhörer hat „%1$s“ nicht bestätigt. Lies die Einstellungen erneut aus.</string>
 </resources>

@@ -24,7 +24,7 @@ class ControlUpdateCheckTest {
         val check = ControlUpdateCheck { currentTime }
         var sent = 0
         repeat(1_000) { index ->
-            assertEquals(index == 0, check.request(this, 6, false) { begin ->
+            assertEquals(index == 0, check.request(this, 6, ControlRequest.All) { begin ->
                 if (begin()) sent++
                 true
             })
@@ -38,7 +38,7 @@ class ControlUpdateCheckTest {
         check.report(6, other)
         assertEquals(ControlUpdate(6, ControlUpdateStatus.RECEIVED), check.updates.value)
         advanceTimeBy(7_999)
-        assertFalse(check.request(this, 6, true) { error("duplicate") })
+        assertFalse(check.request(this, 6, ControlRequest.HoldModes) { error("duplicate") })
         advanceTimeBy(1)
         runCurrent()
         assertNull(check.updates.value)
@@ -47,7 +47,7 @@ class ControlUpdateCheckTest {
 
     @Test fun aTargetedRequestNeedsTheSingleByteListEvenWhenOtherReportsArrive() = runTest {
         val check = ControlUpdateCheck { currentTime }
-        check.request(this, 19, true) { begin -> begin() }
+        check.request(this, 19, ControlRequest.HoldModes) { begin -> begin() }
         runCurrent()
         val bad = command.copy(value = byteArrayOf(7, 4))
         check.report(19, ControlCommandPacket.create(bad, PacketDestination.HOST))
@@ -62,7 +62,7 @@ class ControlUpdateCheckTest {
         var elapsed = 0L
         val check = ControlUpdateCheck { elapsed }
         var writes = 0
-        check.request(this, 9, true) { begin -> writes++; begin() }
+        check.request(this, 9, ControlRequest.HoldModes) { begin -> writes++; begin() }
         runCurrent()
         elapsed = 4_000
         check.report(9, incoming)
@@ -79,7 +79,7 @@ class ControlUpdateCheckTest {
     @Test fun responseDuringFlushOnlyCountsAfterASuccessfulSend() = runTest {
         for (success in listOf(true, false)) {
             val check = ControlUpdateCheck { currentTime }
-            check.request(this, 7, true) { begin ->
+            check.request(this, 7, ControlRequest.HoldModes) { begin ->
                 assertTrue(begin())
                 assertFalse(begin())
                 check.report(7, incoming)
@@ -96,7 +96,7 @@ class ControlUpdateCheckTest {
         var elapsed = 0L
         val check = ControlUpdateCheck { elapsed }
         var writes = 0
-        check.request(this, 7, false) { begin ->
+        check.request(this, 7, ControlRequest.All) { begin ->
             if (begin()) writes++
             true
         }
@@ -105,19 +105,19 @@ class ControlUpdateCheckTest {
         assertEquals(ControlUpdateStatus.NOT_SENT, check.updates.value?.status)
         assertEquals(0, writes)
         check.clear()
-        check.request(this, 8, true) { throw java.io.IOException() }
+        check.request(this, 8, ControlRequest.HoldModes) { throw java.io.IOException() }
         runCurrent()
         assertEquals(ControlUpdateStatus.NOT_SENT, check.updates.value?.status)
     }
 
     @Test fun disconnectedRequestsAndStaleCallbacksCannotAffectTheNextConnection() = runTest {
         val check = ControlUpdateCheck { currentTime }
-        assertFalse(check.request(CoroutineScope(Job().apply { cancel() }), 1, true) { error("closed") })
-        check.request(this, 2, false) { begin ->
+        assertFalse(check.request(CoroutineScope(Job().apply { cancel() }), 1, ControlRequest.HoldModes) { error("closed") })
+        check.request(this, 2, ControlRequest.All) { begin ->
             assertTrue(begin())
             check.clear()
             assertNull(check.updates.value)
-            check.request(this@runTest, 3, false) { it() }
+            check.request(this@runTest, 3, ControlRequest.All) { it() }
             false
         }
         runCurrent()
@@ -125,7 +125,7 @@ class ControlUpdateCheckTest {
         assertEquals(ControlUpdate(3, ControlUpdateStatus.WAITING), check.updates.value)
         advanceTimeBy(3_000)
         check.clear()
-        check.request(this, 4, false) { it() }
+        check.request(this, 4, ControlRequest.All) { it() }
         runCurrent()
         advanceTimeBy(3_000)
         assertEquals(ControlUpdate(4, ControlUpdateStatus.WAITING), check.updates.value)

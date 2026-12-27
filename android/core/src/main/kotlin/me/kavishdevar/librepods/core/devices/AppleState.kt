@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.core.devices
 
+import me.kavishdevar.librepods.core.bluetooth.aacp.MicrophoneReport
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CapabilityEntry
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ConnectedDevice
@@ -43,6 +44,7 @@ data class AppleState(
     val customEq: CustomEq = CustomEq(1, 50, 50, 50),
 
     val microphoneState: MicrophoneState = MicrophoneState(),
+    val microphoneReport: MicrophoneReport? = null,
     val recordingState: RecordingState = RecordingState(),
 
     val audioSource: AudioSource = AudioSource.NONE,

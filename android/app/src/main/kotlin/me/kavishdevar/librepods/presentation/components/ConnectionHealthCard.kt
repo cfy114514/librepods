@@ -170,7 +170,9 @@ fun ConnectionHealthCard(
                 if (showOutput) {
                     key(peer, row.status, row.observedAt) { mediaOutput(peer) }
                 }
-                if (liveControl && onRequestControls != null) ControlUpdateAction(controlUpdate, onRequestControls)
+                if (liveControl && onRequestControls != null) {
+                    ControlUpdateAction(controlUpdate, onRequest = onRequestControls)
+                }
             }
             Text(stringResource(R.string.connection_health_freshness), style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

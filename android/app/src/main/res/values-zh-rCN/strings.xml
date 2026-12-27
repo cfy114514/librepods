@@ -55,9 +55,9 @@
     <string name="off_listening_mode_description">打开时，AirPods 聆听模式将包含关闭选项。聆听模式设为关闭时，高音量不会降低。</string>
     <string name="microphone">麦克风</string>
     <string name="microphone_mode">麦克风模式</string>
-    <string name="microphone_automatic">自动切换 AirPods</string>
-    <string name="microphone_always_right">始终右 AirPod</string>
-    <string name="microphone_always_left">始终左 AirPod</string>
+    <string name="microphone_automatic">自动选择</string>
+    <string name="microphone_always_right">始终使用右耳</string>
+    <string name="microphone_always_left">始终使用左耳</string>
     <string name="answer_call">接听通话</string>
     <string name="mute_unmute">静音与取消静音</string>
     <string name="hang_up">结束通话</string>

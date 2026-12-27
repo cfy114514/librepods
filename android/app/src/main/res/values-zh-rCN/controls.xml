@@ -178,4 +178,9 @@
     <string name="recordings_saved">已保存的录音</string>
     <string name="recordings_saved_hint">耳机未连接时，也能播放或导出 WAV 文件。</string>
     <string name="recordings_instruction">轻点录音即可播放。点右侧的保存按钮可以另存副本。</string>
+    <string name="microphone_unreported">尚未获取</string>
+    <string name="microphone_no_report">连接后还没收到麦克风模式。可以读取耳机设置，也可以直接选择麦克风。</string>
+    <string name="microphone_report_hint">打勾的是耳机最近一次返回的模式。</string>
+    <string name="microphone_waiting">正在等待耳机确认“%1$s”…</string>
+    <string name="microphone_unconfirmed">耳机尚未确认“%1$s”。可以重新读取耳机设置来核对。</string>
 </resources>

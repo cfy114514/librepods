@@ -146,4 +146,9 @@
     <string name="recordings_saved">Grabaciones guardadas</string>
     <string name="recordings_saved_hint">Reproduce o exporta archivos WAV incluso con los auriculares desconectados.</string>
     <string name="recordings_instruction">Toca una grabación para reproducirla. Usa el botón de guardar para crear una copia.</string>
+    <string name="microphone_unreported">Sin datos</string>
+    <string name="microphone_no_report">Los auriculares aún no han indicado el modo en esta conexión. Consulta los ajustes o elige un micrófono.</string>
+    <string name="microphone_report_hint">La marca indica el último modo comunicado por los auriculares.</string>
+    <string name="microphone_waiting">Esperando que los auriculares confirmen «%1$s»…</string>
+    <string name="microphone_unconfirmed">Los auriculares no han confirmado «%1$s». Consulta los ajustes para comprobarlo.</string>
 </resources>

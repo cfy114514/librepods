@@ -146,4 +146,9 @@
     <string name="recordings_saved">Enregistrements sauvegardés</string>
     <string name="recordings_saved_hint">Écoutez ou exportez vos fichiers WAV même sans écouteurs connectés.</string>
     <string name="recordings_instruction">Touchez un enregistrement pour l’écouter. Le bouton de sauvegarde permet de créer une copie.</string>
+    <string name="microphone_unreported">Non communiqué</string>
+    <string name="microphone_no_report">Aucun mode communiqué depuis la connexion. Lisez les réglages ou choisissez un micro.</string>
+    <string name="microphone_report_hint">La coche indique le dernier mode signalé par les écouteurs.</string>
+    <string name="microphone_waiting">En attente de la confirmation de « %1$s » par les écouteurs…</string>
+    <string name="microphone_unconfirmed">Les écouteurs n’ont pas confirmé « %1$s ». Relisez les réglages pour vérifier.</string>
 </resources>

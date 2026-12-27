@@ -181,4 +181,9 @@
     <string name="recordings_saved">Saved recordings</string>
     <string name="recordings_saved_hint">Play or export WAV files even when your headphones are disconnected.</string>
     <string name="recordings_instruction">Tap a recording to play it. Use the save button to make a copy.</string>
+    <string name="microphone_unreported">Not reported</string>
+    <string name="microphone_no_report">No mode reported on this connection. Read the controls or choose a microphone.</string>
+    <string name="microphone_report_hint">The checkmark shows the last mode reported by your headphones.</string>
+    <string name="microphone_waiting">Waiting for the headphones to confirm “%1$s”…</string>
+    <string name="microphone_unconfirmed">The headphones haven’t confirmed “%1$s”. Read the controls to check.</string>
 </resources>

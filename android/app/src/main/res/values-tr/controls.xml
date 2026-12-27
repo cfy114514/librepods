@@ -144,4 +144,9 @@
     <string name="recordings_saved">Kayıtlı sesler</string>
     <string name="recordings_saved_hint">Kulaklık bağlı değilken bile WAV dosyalarını oynatın veya dışa aktarın.</string>
     <string name="recordings_instruction">Dinlemek için kayda dokunun. Kopya oluşturmak için kaydet düğmesini kullanın.</string>
+    <string name="microphone_unreported">Bilgi yok</string>
+    <string name="microphone_no_report">Bu bağlantıda mod bilgisi gelmedi. Ayarları okuyun veya bir mikrofon seçin.</string>
+    <string name="microphone_report_hint">Onay işareti, kulaklığın en son bildirdiği modu gösterir.</string>
+    <string name="microphone_waiting">Kulaklığın “%1$s” seçimini onaylaması bekleniyor…</string>
+    <string name="microphone_unconfirmed">Kulaklık “%1$s” seçimini onaylamadı. Kontrol etmek için ayarları okuyun.</string>
 </resources>

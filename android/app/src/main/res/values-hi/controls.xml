@@ -181,4 +181,9 @@
     <string name="recordings_saved">सेव की गई रिकॉर्डिंग</string>
     <string name="recordings_saved_hint">हेडफ़ोन कनेक्ट न होने पर भी WAV फ़ाइलें चलाएँ या एक्सपोर्ट करें।</string>
     <string name="recordings_instruction">चलाने के लिए रिकॉर्डिंग पर टैप करें। कॉपी बनाने के लिए सेव बटन दबाएँ।</string>
+    <string name="microphone_unreported">जानकारी नहीं मिली</string>
+    <string name="microphone_no_report">इस कनेक्शन पर अभी मोड की जानकारी नहीं मिली। सेटिंग पढ़ें या माइक्रोफ़ोन चुनें।</string>
+    <string name="microphone_report_hint">सही का निशान हेडफ़ोन से पिछली बार मिले मोड को दिखाता है।</string>
+    <string name="microphone_waiting">हेडफ़ोन से “%1$s” की पुष्टि का इंतज़ार है…</string>
+    <string name="microphone_unconfirmed">हेडफ़ोन ने “%1$s” की पुष्टि नहीं की। जाँचने के लिए सेटिंग पढ़ें।</string>
 </resources>

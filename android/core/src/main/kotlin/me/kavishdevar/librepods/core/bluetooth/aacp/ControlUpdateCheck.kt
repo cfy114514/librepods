@@ -12,15 +12,33 @@ import me.kavishdevar.librepods.core.devices.PacketDestination
 
 enum class ControlUpdateStatus { WAITING, RECEIVED, NO_REPLY, NOT_SENT }
 
-data class ControlUpdate(val session: Long, val status: ControlUpdateStatus)
+sealed interface ControlRequest {
+    data object All : ControlRequest
+    data object HoldModes : ControlRequest
+    data class Microphone(val choice: MicrophoneMode? = null) : ControlRequest
+}
+
+data class ControlUpdate(
+    val session: Long,
+    val status: ControlUpdateStatus,
+    val request: ControlRequest = ControlRequest.All,
+) {
+    /** Reads share one cooldown. A completed read must not block an explicit edit. */
+    fun allows(next: ControlRequest): Boolean {
+        if (status == ControlUpdateStatus.WAITING) return false
+        val previousChoice = (request as? ControlRequest.Microphone)?.choice
+        val nextChoice = (next as? ControlRequest.Microphone)?.choice
+        return previousChoice != nextChoice
+    }
+}
 
 /**
- * One explicit request for notification updates on an existing control socket.
+ * One explicit read or microphone selection on an existing control socket.
  * A report can arrive during flush. Count it only if the request was sent and
  * a decoded report from this session arrived within the observation window.
  */
 internal class ControlUpdateCheck(private val now: () -> Long) {
-    private class Attempt(val session: Long, val needHoldModes: Boolean, val start: Long) {
+    private class Attempt(val session: Long, val request: ControlRequest, val start: Long) {
         var sending = false
         var sent = false
         var received = false
@@ -34,13 +52,13 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
     fun request(
         scope: CoroutineScope,
         session: Long,
-        needHoldModes: Boolean,
+        target: ControlRequest,
         write: (begin: () -> Boolean) -> Boolean
     ): Boolean {
-        if (current != null || !scope.isActive) return false
-        val attempt = Attempt(session, needHoldModes, now())
+        if (!scope.isActive || state.value?.allows(target) == false) return false
+        val attempt = Attempt(session, target, now())
         current = attempt
-        state.value = ControlUpdate(session, ControlUpdateStatus.WAITING)
+        state.value = ControlUpdate(session, ControlUpdateStatus.WAITING, target)
         // Run the deadline independently. Neither a blocked writer nor a queue of
         // unrelated slider edits should leave the UI waiting indefinitely.
         scope.launch {
@@ -82,8 +100,15 @@ internal class ControlUpdateCheck(private val now: () -> Long) {
         if (attempt.session != session || !attempt.sending || !waiting() || !inTime(attempt) ||
             packet.destination != PacketDestination.HOST) return
         val command = packet.controlCommand
-        if (attempt.needHoldModes && (command.identifier != ControlCommandIdentifier.LISTENING_MODE_CONFIGS ||
-                command.value.size != 1)) return
+        when (val request = attempt.request) {
+            ControlRequest.All -> Unit
+            ControlRequest.HoldModes -> if (command.identifier != ControlCommandIdentifier.LISTENING_MODE_CONFIGS ||
+                command.value.size != 1) return
+            is ControlRequest.Microphone -> {
+                val reported = MicrophoneMode.from(command) ?: return
+                if (request.choice != null && request.choice != reported) return
+            }
+        }
         attempt.received = true
         if (attempt.sent) finish(ControlUpdateStatus.RECEIVED)
     }

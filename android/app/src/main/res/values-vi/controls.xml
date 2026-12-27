@@ -142,4 +142,9 @@
     <string name="recordings_saved">Bản ghi đã lưu</string>
     <string name="recordings_saved_hint">Phát hoặc xuất tệp WAV ngay cả khi tai nghe không kết nối.</string>
     <string name="recordings_instruction">Nhấn vào bản ghi để phát. Dùng nút lưu để tạo bản sao.</string>
+    <string name="microphone_unreported">Chưa có dữ liệu</string>
+    <string name="microphone_no_report">Tai nghe chưa báo chế độ trong lần kết nối này. Hãy đọc cài đặt hoặc chọn micrô.</string>
+    <string name="microphone_report_hint">Dấu kiểm cho biết chế độ gần nhất mà tai nghe đã báo.</string>
+    <string name="microphone_waiting">Đang chờ tai nghe xác nhận “%1$s”…</string>
+    <string name="microphone_unconfirmed">Tai nghe chưa xác nhận “%1$s”. Hãy đọc cài đặt để kiểm tra.</string>
 </resources>

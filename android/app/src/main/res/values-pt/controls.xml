@@ -146,4 +146,9 @@
     <string name="recordings_saved">Gravações salvas</string>
     <string name="recordings_saved_hint">Reproduza ou exporte arquivos WAV mesmo com os fones desconectados.</string>
     <string name="recordings_instruction">Toque em uma gravação para reproduzi-la. Use o botão de salvar para criar uma cópia.</string>
+    <string name="microphone_unreported">Sem informação</string>
+    <string name="microphone_no_report">Os fones ainda não informaram o modo nesta conexão. Leia os controles ou escolha um microfone.</string>
+    <string name="microphone_report_hint">A marca indica o último modo informado pelos fones.</string>
+    <string name="microphone_waiting">Aguardando os fones confirmarem “%1$s”…</string>
+    <string name="microphone_unconfirmed">Os fones não confirmaram “%1$s”. Leia os controles para conferir.</string>
 </resources>

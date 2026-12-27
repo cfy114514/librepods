@@ -7,6 +7,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeout
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
+import me.kavishdevar.librepods.core.bluetooth.aacp.MicrophoneMode
+import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
@@ -21,6 +25,7 @@ import org.robolectric.annotation.Implements
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 @RunWith(ControlsTestRunner::class)
 @Config(sdk = [33, 37], application = Application::class, shadows = [ControlHandshakeReplayTest.Link::class])
@@ -32,6 +37,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             val requests = mutableListOf<Pair<Long, Int>>()
             var partial = false
             lateinit var incoming: LinkedBlockingQueue<ByteArray>
+            @Volatile var capture: LinkedBlockingQueue<ByteArray>? = null
         }
 
         private var passes = 0
@@ -51,6 +57,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             override fun write(bytes: ByteArray, offset: Int, count: Int) {
                 val opcode = bytes[offset + 4].toInt()
                 requests.add(clock.currentTime to opcode)
+                capture?.add(bytes.copyOfRange(offset, offset + count))
                 if (opcode == 0x29) {
                     passes++
                     val info = listOf("Buds", "A3063", "Apple Inc.", "PAIR", "1", "2", "H", "U", "L", "R", "9A348")
@@ -99,6 +106,71 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
                 assertTrue(peer.linkLost(peer.aacp.linkId))
             }
             assertNull(peer.state.value.ownership)
+        }
+    }
+
+    @Test fun microphoneChangesRequireAReportOnTheSameControlSocket() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Mic", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val controls = peer.aacp
+        val output = LinkedBlockingQueue<ByteArray>()
+        val auto = MicrophoneMode.AUTOMATIC
+        val right = MicrophoneMode.RIGHT
+        val left = MicrophoneMode.LEFT
+        fun report(value: Byte) {
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 1, value, 0, 0, 0))
+        }
+        suspend fun received() = withTimeout(5_000) {
+            controls.controlUpdates.first { it?.status == ControlUpdateStatus.RECEIVED }
+        }
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            val owner = controls.sessionId
+            assertTrue(output.isEmpty())
+            assertTrue(controls.requestMicrophone(owner, null, null))
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0, 15, 0, -1, -1, -1, -1), output.poll(5, TimeUnit.SECONDS))
+            report(99)
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 2))
+            withTimeout(5_000) { peer.state.first { ControlCommandIdentifier.LISTENING_MODE in it.controlStates } }
+            assertNull(peer.state.value.microphoneMode(owner))
+            assertEquals(ControlUpdateStatus.WAITING, controls.controlUpdates.value?.status)
+            report(0)
+            received()
+            assertEquals(auto, peer.state.value.microphoneMode(owner))
+            assertFalse(controls.requestMicrophone(owner, auto, auto))
+            assertFalse(controls.requestMicrophone(owner, right, left))
+            assertTrue(controls.requestMicrophone(owner, auto, left))
+            repeat(50) { assertFalse(controls.requestMicrophone(owner, auto, left)) }
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0, 9, 0, 1, 2, 0, 0, 0), output.poll(5, TimeUnit.SECONDS))
+            assertEquals(auto, peer.state.value.microphoneMode(owner))
+            report(1)
+            withTimeout(5_000) { peer.state.first { it.microphoneMode(owner) == right } }
+            assertEquals(ControlUpdateStatus.WAITING, controls.controlUpdates.value?.status)
+            report(2)
+            received()
+            assertEquals(left, peer.state.value.microphoneMode(owner))
+            assertTrue(peer.linkLost(controls.linkId))
+            assertNull(controls.controlUpdates.value)
+            assertNull(peer.state.value.microphoneMode(owner))
+            assertTrue(peer.connect(controls.sessionId))
+            assertFalse(controls.requestMicrophone(owner, left, right))
+            assertNull(peer.state.value.microphoneMode(controls.sessionId))
+            assertTrue(output.isEmpty())
+            // A bad mode must not count as a successful general refresh either.
+            assertTrue(controls.requestControlUpdates(controls.sessionId))
+            assertEquals(15, output.poll(5, TimeUnit.SECONDS)?.get(4)?.toInt())
+            report(3)
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 4, 0, 1, 4, 1, 72, 2, 1))
+            withTimeout(5_000) { peer.state.first { state -> state.battery.any { it.level == 72 } } }
+            assertEquals(ControlUpdateStatus.WAITING, controls.controlUpdates.value?.status)
+            report(1)
+            received()
+            assertEquals(right, peer.state.value.microphoneMode(controls.sessionId))
+        } finally {
+            peer.linkLost(controls.linkId)
+            Link.capture = null
         }
     }
 

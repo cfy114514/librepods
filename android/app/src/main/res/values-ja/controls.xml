@@ -144,4 +144,9 @@
     <string name="recordings_saved">保存した録音</string>
     <string name="recordings_saved_hint">ヘッドフォンを接続していなくても WAV ファイルを再生、書き出しできます。</string>
     <string name="recordings_instruction">録音をタップして再生します。保存ボタンでコピーを作成できます。</string>
+    <string name="microphone_unreported">未報告</string>
+    <string name="microphone_no_report">今回の接続ではモードを取得できていません。設定を読み取るか、マイクを選んでください。</string>
+    <string name="microphone_report_hint">チェックマークは、イヤホンが最後に報告したモードを示します。</string>
+    <string name="microphone_waiting">イヤホンからの「%1$s」の応答を待っています…</string>
+    <string name="microphone_unconfirmed">イヤホンから「%1$s」の応答がありません。設定を読み取って確認してください。</string>
 </resources>

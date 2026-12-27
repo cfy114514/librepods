@@ -178,4 +178,9 @@
     <string name="recordings_saved">已儲存的錄音</string>
     <string name="recordings_saved_hint">耳機未連線時，也能播放或匯出 WAV 檔案。</string>
     <string name="recordings_instruction">點選錄音即可播放。點選右側的儲存按鈕可以另存副本。</string>
+    <string name="microphone_unreported">尚未回報</string>
+    <string name="microphone_no_report">這次連線尚未收到麥克風模式。可以讀取耳機設定，也可以直接選擇麥克風。</string>
+    <string name="microphone_report_hint">勾選標記代表耳機最近一次回報的模式。</string>
+    <string name="microphone_waiting">正在等待耳機確認「%1$s」…</string>
+    <string name="microphone_unconfirmed">耳機尚未確認「%1$s」。請重新讀取耳機設定以確認。</string>
 </resources>

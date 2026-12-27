@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
@@ -581,19 +582,10 @@ fun AppleSettingsScreen(
 
             item(key = "spacer_microphone") { Spacer(modifier = Modifier.height(16.dp)) }
             item(key = "microphoneState") {
-                val id = ControlCommandIdentifier.MIC_MODE
-
-                val selectedModeText =
-                    when (state.controlStates[id]?.getOrNull(0) ?: 0x00.toByte()) {
-                        0x00.toByte() -> stringResource(R.string.microphone_automatic)
-                        0x01.toByte() -> stringResource(R.string.microphone_always_right)
-                        0x02.toByte() -> stringResource(R.string.microphone_always_left)
-                        else -> stringResource(R.string.microphone_automatic)
-                    }
-
                 StyledListItem(
                     contentText = stringResource(R.string.microphone_mode),
-                    supportingText = selectedModeText,
+                    supportingText = stringResource(state.microphoneMode(controlSession)?.label
+                        ?: R.string.microphone_unreported),
                     onClick = navigateToMicrophoneSettings
                 )
             }

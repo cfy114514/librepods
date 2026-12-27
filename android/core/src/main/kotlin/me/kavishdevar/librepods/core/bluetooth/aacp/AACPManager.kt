@@ -133,16 +133,32 @@ class AACPManager(
 
     /** Repeat only the notification subscription, never replay user settings or reconnect. */
     suspend fun requestControlUpdates(expected: Long, needHoldModes: Boolean = false): Boolean =
+        checkedRequest(expected, if (needHoldModes) ControlRequest.HoldModes else ControlRequest.All)
+
+    /** Null means read. A write leaves the previous report intact until the headphones reply. */
+    suspend fun requestMicrophone(
+        expected: Long, previous: MicrophoneMode?, choice: MicrophoneMode?
+    ): Boolean = checkedRequest(expected, ControlRequest.Microphone(choice), previous)
+
+    private suspend fun checkedRequest(
+        expected: Long, target: ControlRequest, previous: MicrophoneMode? = null
+    ): Boolean =
         withContext(Dispatchers.IO) {
             synchronized(lifecycleLock) {
                 val owner = socket ?: return@synchronized false
                 val scope = connectionScope ?: return@synchronized false
+                val choice = (target as? ControlRequest.Microphone)?.choice
                 fun valid() = sessionId == expected && socket === owner &&
-                    device.connectionState.value == ConnectionState.CONNECTED
+                    device.connectionState.value == ConnectionState.CONNECTED &&
+                    (choice == null || device.state.value.canSelectMicrophone(expected, previous, choice))
                 if (!valid()) return@synchronized false
-                val accepted = updateCheck.request(scope, expected, needHoldModes) { begin ->
+                val accepted = updateCheck.request(scope, expected, target) { begin ->
                     synchronized(writeLock) {
-                        valid() && begin() && sendNotificationRequest(owner)
+                        when {
+                            !valid() || !begin() -> false
+                            choice == null -> sendNotificationRequest(owner)
+                            else -> sendPacket(ControlCommandPacket.create(choice.command()), owner)
+                        }
                     }
                 }
                 // Solicited reports cannot establish that startup alone was sufficient.
@@ -431,8 +447,15 @@ class AACPManager(
             }
 
             MessageOpcode.CONTROL_COMMAND -> {
-                val controlCommandPacket = ControlCommandPacket.parse(packet).also(::acknowledge)
+                val controlCommandPacket = ControlCommandPacket.parse(packet)
                 val controlCommand = controlCommandPacket.controlCommand
+                if (controlCommand.identifier == ControlCommandIdentifier.MIC_MODE &&
+                    MicrophoneMode.from(controlCommand) == null) {
+                    // An unknown mode cannot satisfy a refresh or justify a shorter startup.
+                    reports?.invalid()
+                    return
+                }
+                acknowledge(controlCommandPacket)
                 reports?.commands?.add(controlCommand.identifier)
                 controlCommand.value.firstOrNull()?.let { session.report(controlCommand.identifier, it) }
 
@@ -971,6 +994,7 @@ class AACPManager(
                 }.toSet(),
                 audioSource = AudioSource.NONE,
                 ownership = null,
+                microphoneReport = null,
                 connectedDevices = emptyList(),
                 componentState = emptySet(),
                 conversationAwarenessState = 0,
