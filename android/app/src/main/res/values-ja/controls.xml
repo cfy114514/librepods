@@ -156,4 +156,5 @@
     <string name="firmware_report">ヘッドフォンから受信した値</string>
     <string name="conversation_volume_unconfirmed">音量の変更を確認できませんでした。このイヤホンで音楽を再生しながら、もう一度話してみてください。</string>
     <string name="conversation_volume_background">音量の変更を確認できませんでした。再起動やアップデートの後は LibrePods を開き、音楽を再生しながらもう一度話してみてください。</string>
+    <string name="conversation_restore_volume">元の音量に戻す</string>
 </resources>

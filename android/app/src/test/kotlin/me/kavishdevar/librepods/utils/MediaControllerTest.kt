@@ -79,6 +79,54 @@ class MediaControllerTest {
 
     @After fun close() = controller.close()
 
+    private fun lowerMusic(): ConversationRestore {
+        route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, owner.address.value)
+        media(true)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 10, 0)
+        controller.conversation(owner, 1, AppleSettings(conversationAwarenessVolume = 50f))
+        assertNull(controller.volumeRestore.value)
+        settle()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        return requireNotNull(controller.volumeRestore.value)
+    }
+
+    @Test fun manualRestoreNeedsTheSameVolumeAndDoesNotSendMediaKeys() {
+        val request = lowerMusic()
+        controller.restoreConversationVolume(request)
+        assertNull(controller.volumeRestore.value)
+        controller.restoreConversationVolume(request)
+        settle()
+        assertEquals(10, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+        controller.conversation(owner, 3, AppleSettings())
+        val next = lowerMusic()
+        controller.restoreConversationVolume(request)
+        settle()
+        assertSame(next, controller.volumeRestore.value)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 7, 0)
+        controller.restoreConversationVolume(next)
+        settle()
+        assertEquals(7, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertNull(controller.volumeRestore.value)
+    }
+
+    @Test fun profileLossAndSpeakerChangesRejectTheRestore() {
+        val first = lowerMusic()
+        a2dpReady = false
+        controller.restoreConversationVolume(first)
+        settle()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertNull(controller.volumeRestore.value)
+        a2dpReady = true
+        controller.conversation(owner, 3, AppleSettings())
+        val next = lowerMusic()
+        route(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        controller.restoreConversationVolume(next)
+        settle()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertNull(controller.volumeRestore.value)
+    }
+
     @Test
     @Config(shadows = [RecordingAudio::class])
     fun ignoredVolumeChangesProduceOnlyASessionWarningAndAConfirmedStepClearsIt() {

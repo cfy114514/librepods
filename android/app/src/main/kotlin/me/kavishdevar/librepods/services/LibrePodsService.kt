@@ -123,6 +123,11 @@ import me.kavishdevar.librepods.utils.playbackReports
 
 private const val TAG = "LibrePodsService"
 
+internal data class ConversationVolumeControl(
+    val unconfirmed: Boolean = false,
+    val restore: (() -> Unit)? = null
+)
+
 @SuppressLint("MissingPermission")
 class LibrePodsService: Service() {
     private var started = false
@@ -149,12 +154,21 @@ class LibrePodsService: Service() {
 
     private fun AppleDevice.audioOwner() = AudioOwner(macAddress, aacp.sessionId)
 
-    // A failed volume request is a local hint for this control session only.
-    internal fun conversationVolumeWarning(device: AppleDevice) = combine(
-        media.unconfirmedVolume, device.connectionState, device.connectionNumber
-    ) { warning, state, _ ->
-        warning != null && state == ConnectionState.CONNECTED &&
-            devices.value[device.macAddress] === device && warning == device.audioOwner()
+    internal fun conversationVolume(device: AppleDevice) = combine(
+        media.unconfirmedVolume, media.volumeRestore, device.connectionState, device.connectionNumber
+    ) { warning, request, state, _ ->
+        if (state != ConnectionState.CONNECTED || devices.value[device.macAddress] !== device)
+            return@combine null
+        val owner = device.audioOwner()
+        when {
+            request != null && request.owner == owner -> ConversationVolumeControl {
+                val live = device.state.value
+                if (devices.value[device.macAddress] === device && owner == device.audioOwner() &&
+                    live.owns && !live.hasActiveCall()) media.restoreConversationVolume(request)
+            }
+            warning == owner -> ConversationVolumeControl(unconfirmed = true)
+            else -> null
+        }
     }.distinctUntilChanged()
 
 

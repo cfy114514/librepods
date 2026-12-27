@@ -1,5 +1,7 @@
 package me.kavishdevar.librepods.utils
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
 import me.kavishdevar.librepods.core.devices.AppleSettings
@@ -10,6 +12,9 @@ private const val MAX_FADE_STEPS = 12
 private const val READBACK_WINDOW_MS = 240L
 
 data class AudioOwner(val address: MacAddress, val session: Long)
+
+/** A single opportunity to restore the volume of a specific confirmed adjustment. */
+class ConversationRestore internal constructor(val owner: AudioOwner)
 
 interface MediaOutput {
     fun routedTo(owner: AudioOwner): Boolean
@@ -38,6 +43,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
     private data class Fade(
         val owner: AudioOwner,
         val base: Int,
+        val scale: Int,
         var expected: Int,
         val target: Int,
         val restoring: Boolean = false,
@@ -51,11 +57,38 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         fun next() = expected + (target - expected).coerceIn(-stride, stride)
     }
 
+    private val offered = MutableStateFlow<ConversationRestore?>(null)
+    val volumeRestore = offered.asStateFlow()
     private var pause: Pause? = null
     private var fade: Fade? = null
+        set(value) {
+            field = value
+            updateRestore()
+        }
     private var overridden: AudioOwner? = null
     val ramping: Boolean get() = fade?.run { target != expected || awaitingChange } == true
     val awaitingRoute: AudioOwner? get() = pause?.takeIf { !it.forSpeech && it.waiting != null }?.owner
+
+    private fun updateRestore() {
+        val active = fade
+        offered.value = if (active != null && !active.restoring && !ramping && active.expected < active.base)
+            ConversationRestore(active.owner) else null
+    }
+
+    /** Some headphones never report the end of speech. Only a user can end it early. */
+    fun restoreVolume(request: ConversationRestore): Boolean {
+        val current = fade ?: return false
+        if (offered.value !== request) return false
+        if (!output.readyToResume(current.owner) || output.maximum() != current.scale ||
+            output.volume() != current.expected) {
+            manualOverride(current.owner)
+            return false
+        }
+        // Retire subsequent stages of the same phrase. No media key is involved.
+        overridden = current.owner
+        fade = current.copy(target = current.base, restoring = true)
+        return true
+    }
 
     fun playbackStarted() {
         // The user or another app has taken control. Never issue a later matching play.
@@ -135,7 +168,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         val maximum = output.maximum()
         if (maximum <= 0 || current !in 0..maximum) return
         val old = fade
-        if (old != null && (old.expected > maximum || !acceptsVolume(old, current))) return manualOverride(owner)
+        if (old != null && (old.scale != maximum || !acceptsVolume(old, current))) return manualOverride(owner)
         val normal = settings.conversationAwarenessVolume.toInt().coerceIn(0, 100)
         val percent = if (phase == 2) settings.conversationAwarenessReducedVolume.toInt().coerceIn(0, normal)
             else normal
@@ -143,7 +176,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             percent, settings.relativeConversationAwarenessVolumeEnabled, old?.restoring == true))
         // A second phase can change the goal while the first write is still in flight.
         fade = old?.copy(target = plan.target, restoring = false)
-            ?: Fade(owner, plan.start, plan.start, plan.target)
+            ?: Fade(owner, plan.start, maximum, plan.start, plan.target)
     }
 
     fun finish(owner: AudioOwner) {
@@ -166,7 +199,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
             return
         }
         val maximum = output.maximum()
-        if (maximum <= 0 || current.expected > maximum) {
+        if (maximum != current.scale) {
             fade = null
             return
         }
@@ -201,7 +234,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         if (!acceptsVolume(current, output.volume())) return manualOverride(current.owner)
         if (current.awaitingChange) return
         if (current.expected == current.target) {
-            if (current.restoring) fade = null
+            if (current.restoring) fade = null else updateRestore()
             return
         }
         val next = current.next()
@@ -224,7 +257,7 @@ class AccessoryPlayback(private val output: MediaOutput, private val now: () -> 
         fade = null
         if (output.routedTo(active.owner) && output.volume() == active.expected && active.expected != active.base) {
             val maximum = output.maximum()
-            if (maximum > 0) output.adjust(active.base.coerceAtMost(maximum))
+            if (maximum == active.scale) output.adjust(active.base)
         }
     }
 

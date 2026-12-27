@@ -196,4 +196,5 @@
     <string name="firmware_report">Dati delle cuffie</string>
     <string name="conversation_volume_unconfirmed">Il telefono non ha confermato la modifica del volume. Prova a parlare di nuovo mentre ascolti musica con queste cuffie.</string>
     <string name="conversation_volume_background">Il telefono non ha confermato la modifica del volume. Dopo un riavvio o un aggiornamento, apri LibrePods e prova a parlare di nuovo mentre ascolti musica.</string>
+    <string name="conversation_restore_volume">Ripristina il volume precedente</string>
 </resources>

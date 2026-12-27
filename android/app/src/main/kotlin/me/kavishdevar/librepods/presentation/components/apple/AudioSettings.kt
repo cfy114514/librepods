@@ -23,10 +23,14 @@ package me.kavishdevar.librepods.presentation.components.apple
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.core.devices.AppleSettings
 import me.kavishdevar.librepods.presentation.components.primitives.StyledSlider
+import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import androidx.compose.ui.res.stringResource
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
@@ -103,6 +107,7 @@ internal fun ConversationControls(
     settings: AppleSettings,
     hasSeparateEarbuds: Boolean,
     volumeWarning: Boolean = false,
+    restoreVolume: (() -> Unit)? = null,
     update: ((AppleSettings) -> AppleSettings) -> Unit
 ) {
     val pause = settings.conversationAwarenessPauseMusicEnabled
@@ -164,6 +169,11 @@ internal fun ConversationControls(
                         update { it.copy(conversationAwarenessReducedVolume = value.toInt().coerceIn(0, normal).toFloat()) }
                     }
                 )
+            }
+        }
+        if (restoreVolume != null) {
+            StyledButton(modifier = Modifier.fillMaxWidth(), onClick = restoreVolume) {
+                Text(stringResource(R.string.conversation_restore_volume))
             }
         }
     }

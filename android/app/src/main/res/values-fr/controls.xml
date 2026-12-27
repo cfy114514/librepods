@@ -158,4 +158,5 @@
     <string name="firmware_report">Données des écouteurs</string>
     <string name="conversation_volume_unconfirmed">Le téléphone n’a pas confirmé le changement de volume. Réessayez de parler en écoutant de la musique avec ces écouteurs.</string>
     <string name="conversation_volume_background">Le téléphone n’a pas confirmé le changement de volume. Après un redémarrage ou une mise à jour, ouvrez LibrePods et parlez à nouveau en écoutant de la musique.</string>
+    <string name="conversation_restore_volume">Rétablir le volume précédent</string>
 </resources>

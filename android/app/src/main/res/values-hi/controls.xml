@@ -193,4 +193,5 @@
     <string name="firmware_report">हेडफ़ोन से मिली जानकारी</string>
     <string name="conversation_volume_unconfirmed">फ़ोन ने वॉल्यूम में बदलाव की पुष्टि नहीं की। इन हेडफ़ोन पर संगीत चलाकर फिर से बोलें।</string>
     <string name="conversation_volume_background">फ़ोन ने वॉल्यूम में बदलाव की पुष्टि नहीं की। रीस्टार्ट या अपडेट के बाद LibrePods खोलें और संगीत चलाकर फिर से बोलें।</string>
+    <string name="conversation_restore_volume">पिछला वॉल्यूम बहाल करें</string>
 </resources>

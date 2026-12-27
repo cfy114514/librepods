@@ -190,4 +190,5 @@
     <string name="firmware_report">耳机报告的原始值</string>
     <string name="conversation_volume_unconfirmed">未能确认手机音量是否已调整。请用这副耳机播放音乐，再试着说话。</string>
     <string name="conversation_volume_background">未能确认手机音量是否已调整。重启或更新后，请先打开 LibrePods，再播放音乐并试着说话。</string>
+    <string name="conversation_restore_volume">恢复原音量</string>
 </resources>

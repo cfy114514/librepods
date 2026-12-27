@@ -944,9 +944,15 @@ class ControlsUiTest {
         val settings = mutableStateOf(AppleSettings())
         val model = mutableStateOf(AirPodsModel.AIRPODS_PRO_3)
         val warning = mutableStateOf(false)
+        val canRestore = mutableStateOf(false)
+        var restores = 0
         render(system) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ConversationControls(settings.value, AirPodsSpecs.getSpec(model.value).hasSeparateEarbuds, warning.value) {
+                val restore: (() -> Unit)? = if (canRestore.value) {
+                    { restores++; canRestore.value = false }
+                } else null
+                ConversationControls(settings.value, AirPodsSpecs.getSpec(model.value).hasSeparateEarbuds,
+                    warning.value, restore) {
                     settings.value = it(settings.value)
                 }
             }
@@ -968,6 +974,14 @@ class ControlsUiTest {
         snapshot("conversation-unconfirmed-$system")
         compose.runOnIdle { warning.value = false }
         compose.onNodeWithText(hint).assertDoesNotExist()
+        val restoreLabel = activity.getString(R.string.conversation_restore_volume)
+        compose.onNodeWithText(restoreLabel).assertDoesNotExist()
+        compose.runOnIdle { canRestore.value = true }
+        compose.onNodeWithText(restoreLabel).performScrollTo().assertIsDisplayed()
+        snapshot("conversation-restore-$system")
+        compose.onNodeWithText(restoreLabel).performClick()
+        compose.runOnIdle { assertEquals(1, restores) }
+        compose.onNodeWithText(restoreLabel).assertDoesNotExist()
         compose.runOnIdle { warning.value = true }
         val label = activity.getString(R.string.conversation_initial, 43)
         compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()

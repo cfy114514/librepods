@@ -199,4 +199,5 @@
     <string name="firmware_report">Данные от наушников</string>
     <string name="conversation_volume_unconfirmed">Телефон не подтвердил изменение громкости. Включите музыку в этих наушниках и попробуйте заговорить ещё раз.</string>
     <string name="conversation_volume_background">Телефон не подтвердил изменение громкости. После перезапуска или обновления откройте LibrePods, включите музыку и попробуйте заговорить ещё раз.</string>
+    <string name="conversation_restore_volume">Вернуть прежнюю громкость</string>
 </resources>

@@ -50,6 +50,7 @@ internal class MediaController(
     private val playback = AccessoryPlayback(this, SystemClock::elapsedRealtime)
     private val unconfirmed = MutableStateFlow<AudioOwner?>(null)
     val unconfirmedVolume = unconfirmed.asStateFlow()
+    val volumeRestore get() = playback.volumeRestore
     private val calls = PhoneCallWindow()
     val callActive get() = calls.busy
     // Read by the Bluetooth dispatcher as well as the main looper.
@@ -268,6 +269,11 @@ internal class MediaController(
         playback.conversation(owner, phase, settings)
         if (playback.ramping && !handler.hasCallbacks(step)) handler.post(step)
         scheduleRouteCheck(owner)
+    }
+
+    fun restoreConversationVolume(request: ConversationRestore) {
+        if (closed || !normalMode() || calls.blocks(SystemClock.elapsedRealtime())) return
+        if (playback.restoreVolume(request) && !handler.hasCallbacks(step)) handler.post(step)
     }
 
     // A2DP may already be connected, or announce connection before AudioManager has

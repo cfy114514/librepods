@@ -175,6 +175,94 @@ class AccessoryPlaybackTest {
         assertEquals(buds to false, feedback.last())
     }
 
+    @Test fun missingSpeechEndCanBeRestoredOnceWithoutAPlayKey() {
+        audio.conversation(buds, 1, settings)
+        assertNull(audio.volumeRestore.value)
+        audio.tick()
+        assertNull(audio.volumeRestore.value)
+        drain()
+        val request = requireNotNull(audio.volumeRestore.value)
+        assertEquals(buds, request.owner)
+        assertTrue(audio.restoreVolume(request))
+        assertNull(audio.volumeRestore.value)
+        assertFalse(audio.restoreVolume(request))
+        audio.conversation(buds, 2, settings)
+        drain()
+        assertEquals(10, level)
+        assertTrue(keys.isEmpty())
+        assertNull(audio.volumeRestore.value)
+        audio.finish(buds)
+        audio.conversation(buds, 1, settings)
+        drain()
+        assertEquals(5, level)
+        assertFalse(audio.restoreVolume(request))
+        assertNotNull(audio.volumeRestore.value)
+    }
+
+    @Test fun noRestoreButtonWithoutALoweredConfirmedVolume() {
+        val quiet = settings.copy(relativeConversationAwarenessVolumeEnabled = false)
+        level = 2
+        audio.conversation(buds, 1, quiet)
+        drain()
+        assertNull(audio.volumeRestore.value)
+        audio.finish(buds)
+        level = 10
+        audio.conversation(buds, 1, settings.copy(conversationAwarenessPauseMusicEnabled = true))
+        assertNull(audio.volumeRestore.value)
+        audio.finish(buds)
+        applyImmediately = false
+        audio.conversation(buds, 1, settings)
+        audio.tick()
+        assertNull(audio.volumeRestore.value)
+        now += 800
+        drain()
+        assertNull(audio.volumeRestore.value)
+    }
+
+    @Test fun previousRestoreCannotOperateAfterRouteVolumeOrScaleChanges() {
+        val changes = listOf<() -> Unit>(
+            { route = other }, { route = null }, { route = buds.copy(session = 2) },
+            { level = 7 }, { maximum = 100 }, { audio.volumeSelected(buds) }
+        )
+        for (change in changes) {
+            route = buds
+            level = 10
+            maximum = 15
+            audio.conversation(buds, 1, settings)
+            drain()
+            val request = requireNotNull(audio.volumeRestore.value)
+            change()
+            writes.clear()
+            assertFalse(audio.restoreVolume(request))
+            route = buds
+            audio.finish(buds)
+            drain()
+            assertTrue(writes.isEmpty())
+            assertNull(audio.volumeRestore.value)
+        }
+    }
+
+    @Test fun endingChangingOrDisconnectingRetiresRestoreEvenOnSamePair() {
+        audio.conversation(buds, 1, settings)
+        drain()
+        val first = requireNotNull(audio.volumeRestore.value)
+        audio.conversation(buds, 2, settings)
+        drain()
+        assertFalse(audio.restoreVolume(first))
+        val second = requireNotNull(audio.volumeRestore.value)
+        audio.finish(buds)
+        assertFalse(audio.restoreVolume(second))
+        drain()
+        audio.conversation(buds, 2, settings)
+        drain()
+        val third = requireNotNull(audio.volumeRestore.value)
+        audio.release(buds.address)
+        audio.conversation(buds, 2, settings)
+        drain()
+        assertFalse(audio.restoreVolume(third))
+        assertEquals(2, level)
+    }
+
     @Test fun stoppedSpeakingCanBeTheLastReportWithoutAnyNoiseControlChange() {
         for (speech in listOf(1, 2)) {
             audio.conversation(buds, speech, settings)

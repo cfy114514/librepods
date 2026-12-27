@@ -193,4 +193,5 @@
     <string name="firmware_report">Reported by the headphones</string>
     <string name="conversation_volume_unconfirmed">Your phone didn’t confirm the volume change. Try speaking again while music plays through these headphones.</string>
     <string name="conversation_volume_background">Your phone didn’t confirm the volume change. After a restart or update, open LibrePods and try speaking again while music plays.</string>
+    <string name="conversation_restore_volume">Restore previous volume</string>
 </resources>

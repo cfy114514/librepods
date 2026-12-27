@@ -154,4 +154,5 @@
     <string name="firmware_report">Dữ liệu từ tai nghe</string>
     <string name="conversation_volume_unconfirmed">Điện thoại chưa xác nhận thay đổi âm lượng. Hãy thử nói lại khi đang nghe nhạc bằng tai nghe này.</string>
     <string name="conversation_volume_background">Điện thoại chưa xác nhận thay đổi âm lượng. Sau khi khởi động lại hoặc cập nhật, hãy mở LibrePods và thử nói lại khi đang nghe nhạc.</string>
+    <string name="conversation_restore_volume">Khôi phục âm lượng trước đó</string>
 </resources>

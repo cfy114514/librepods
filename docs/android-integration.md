@@ -80,6 +80,12 @@ the adjustment and shows a hint under Conversation Awareness. The hint clears
 after a confirmed adjustment or a disconnect. It stays in memory for this
 connection and is excluded from diagnostic exports.
 
+If the headphones stop reporting speech before the end of a conversation,
+tap **Restore previous volume** under the sliders. The button appears once
+LibrePods has confirmed a lower volume. The app checks that the same headphones
+still have the same media level and volume scale before restoring it. This
+action leaves playback paused if you paused it.
+
 [Android 17 can silently ignore background volume changes](https://developer.android.com/about/versions/17/changes/bg-audio),
 including after a service starts at boot. Open LibrePods and try again during
 playback. An unconfirmed change alone cannot identify the cause.

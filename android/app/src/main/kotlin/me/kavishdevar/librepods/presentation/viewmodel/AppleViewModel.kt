@@ -93,10 +93,10 @@ class AppleViewModel(
     val connection get() = device.connectionState
     val connectionNumber get() = device.connectionNumber
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    internal val conversationVolumeWarning by lazy {
+    internal val conversationVolume by lazy {
         (device.context.applicationContext as? LibrePodsApplication)?.activeService?.flatMapLatest {
-            it?.conversationVolumeWarning(device) ?: flowOf(false)
-        } ?: flowOf(false)
+            it?.conversationVolume(device) ?: flowOf(null)
+        } ?: flowOf(null)
     }
     fun recordingLevels(take: Recording?) = device.state.recordingLevels(take)
     private val vendorSetting = XposedRemotePrefProvider.vendorSetting

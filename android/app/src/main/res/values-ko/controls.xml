@@ -156,4 +156,5 @@
     <string name="firmware_report">헤드폰이 보낸 값</string>
     <string name="conversation_volume_unconfirmed">휴대전화에서 음량 변경이 확인되지 않았습니다. 이 헤드폰으로 음악을 들으면서 다시 말해 보세요.</string>
     <string name="conversation_volume_background">휴대전화에서 음량 변경이 확인되지 않았습니다. 재시작 또는 업데이트 후 LibrePods를 열고 음악을 들으면서 다시 말해 보세요.</string>
+    <string name="conversation_restore_volume">이전 음량으로 복원</string>
 </resources>

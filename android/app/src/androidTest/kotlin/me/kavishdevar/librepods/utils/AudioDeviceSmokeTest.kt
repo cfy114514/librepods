@@ -122,16 +122,22 @@ class AudioDeviceSmokeTest {
                 }
                 fail("Conversation volume did not settle")
             }
-            playback.conversation(owner, 1, AppleSettings(
+            val settings = AppleSettings(
                 relativeConversationAwarenessVolumeEnabled = true,
                 conversationAwarenessVolume = 50f
-            ))
-            settle()
-            awaitLevel(low / 2)
-            playback.finish(owner)
-            settle()
-            awaitLevel(low)
-            assertTrue(confirmations.size >= 2)
+            )
+            for (manual in listOf(false, true)) {
+                playback.conversation(owner, 1, settings)
+                settle()
+                awaitLevel(low / 2)
+                val request = requireNotNull(playback.volumeRestore.value)
+                if (manual) assertTrue(playback.restoreVolume(request)) else playback.finish(owner)
+                assertFalse(playback.restoreVolume(request))
+                settle()
+                awaitLevel(low)
+                assertNull(playback.volumeRestore.value)
+            }
+            assertTrue(confirmations.size >= 4)
             assertTrue(confirmations.all { it })
             assertEquals(ring, manager.getStreamVolume(AudioManager.STREAM_RING))
             assertEquals(voice, manager.getStreamVolume(AudioManager.STREAM_VOICE_CALL))
