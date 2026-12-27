@@ -5,7 +5,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** One consumer for the UI commands of a single connection. Only adjacent slider edits can merge. */
+/** One consumer per connection. Only adjacent edits with the same non-null key can merge. */
 internal class SessionWrites(scope: CoroutineScope, private val session: Long) {
     private class Pending(val slider: Any?, val send: () -> Unit)
     private val pending = ArrayDeque<Pending>()

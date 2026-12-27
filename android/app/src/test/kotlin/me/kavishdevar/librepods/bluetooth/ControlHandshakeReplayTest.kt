@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
+import me.kavishdevar.librepods.core.bluetooth.aacp.ListeningChange
 import me.kavishdevar.librepods.core.bluetooth.aacp.MicrophoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.CustomEqPacket
@@ -28,6 +29,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -41,6 +43,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             val requests = mutableListOf<Pair<Long, Int>>()
             var partial = false
             lateinit var incoming: LinkedBlockingQueue<ByteArray>
+            @Volatile var onOutput: (() -> Unit)? = null
             @Volatile var capture: LinkedBlockingQueue<ByteArray>? = null
         }
 
@@ -80,7 +83,10 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
         @Implementation fun isConnected(): Boolean = open
         @Implementation fun getInputStream(): InputStream = source
-        @Implementation fun getOutputStream(): OutputStream = sink
+        @Implementation fun getOutputStream(): OutputStream {
+            onOutput?.invoke()
+            return sink
+        }
         @Implementation fun close() {
             open = false
             frames.offer(byteArrayOf())
@@ -232,6 +238,63 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             assertEquals(84, service())
             assertTrue(output.isEmpty())
         } finally {
+            peer.linkLost(controls.linkId)
+            Link.capture = null
+        }
+    }
+
+    @Test fun aNewerTapAndElapsedDeadlineBothWinAtTheSocket() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Delayed", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        val id = ControlCommandIdentifier.LISTENING_MODE
+        val controls = peer.aacp
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(controls.sessionId))
+            val owner = controls.sessionId
+            peer.afterSensorReads(2)
+            Link.onOutput = {
+                entered.countDown()
+                check(release.await(4, TimeUnit.SECONDS))
+            }
+            controls.queueControl(id, byteArrayOf(3), owner)
+            assertTrue(entered.await(4, TimeUnit.SECONDS))
+            assertEquals(ListeningChange(owner, 3, true), controls.listeningChange.value)
+            controls.queueControl(id, byteArrayOf(4), owner)
+            Link.onOutput = null
+            release.countDown()
+            assertEquals(4, output.poll(4, TimeUnit.SECONDS)?.get(7)?.toInt())
+            assertEquals(ListeningChange(owner, 4, true), controls.listeningChange.value)
+            peer.afterSensorReads(3)
+            assertEquals(ListeningChange(owner, 4, true), controls.listeningChange.value)
+            peer.afterSensorReads(4)
+            withTimeout(4_000) { controls.listeningChange.first { it == null } }
+
+            Link.onOutput = {
+                Link.onOutput = null
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5))
+            }
+            controls.queueControl(id, byteArrayOf(2), owner)
+            withTimeout(4_000) { controls.listeningChange.first { it?.waiting == false } }
+            assertTrue(output.isEmpty())
+            assertEquals(4, peer.state.value.controlStates[id]?.single()?.toInt())
+
+            // A deliberate retry is allowed. Disconnect retires its status and the old callback.
+            controls.queueControl(id, byteArrayOf(2), owner)
+            assertEquals(2, output.poll(4, TimeUnit.SECONDS)?.get(7)?.toInt())
+            assertTrue(peer.linkLost(controls.linkId))
+            assertNull(controls.listeningChange.value)
+            assertTrue(peer.connect(controls.sessionId))
+            controls.queueControl(id, byteArrayOf(3), owner)
+            assertNull(controls.listeningChange.value)
+            assertTrue(output.isEmpty())
+        } finally {
+            release.countDown()
+            Link.onOutput = null
             peer.linkLost(controls.linkId)
             Link.capture = null
         }

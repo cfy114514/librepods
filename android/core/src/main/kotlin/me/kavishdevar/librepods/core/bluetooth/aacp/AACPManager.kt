@@ -105,6 +105,8 @@ class AACPManager(
     private val diagnostics = ControlDiagnostics()
     private val updateCheck = ControlUpdateCheck(android.os.SystemClock::elapsedRealtime)
     val controlUpdates = updateCheck.updates
+    private val modeChanges = ListeningChanges(android.os.SystemClock::elapsedRealtime)
+    val listeningChange = modeChanges.changes
     val packetTrace = diagnostics.packets
     val firstResponse = diagnostics.firstResponse
 
@@ -197,10 +199,13 @@ class AACPManager(
     fun applyScene(id: me.kavishdevar.librepods.data.ScenePresetId, premium: () -> Boolean) {
         synchronized(lifecycleLock) {
             val owner = socket ?: return
+            val sceneSession = sessionId
             session.apply(id, premium) { identifier, value ->
-                synchronized(writeLock) {
-                    if (owner !== socket) false
-                    else writeControl(identifier, byteArrayOf(value.toByte()), owner)
+                synchronized(writeLock) scene@{
+                    if (owner !== socket) return@scene false
+                    // Scenes display their own per-setting confirmation.
+                    if (identifier == ControlCommandIdentifier.LISTENING_MODE) modeChanges.clearFor(sceneSession)
+                    writeControl(identifier, byteArrayOf(value.toByte()), owner)
                 }
             }
         }
@@ -316,6 +321,7 @@ class AACPManager(
             ticket = health.selection()?.let(health::controlOpened)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             connectionScope = scope
+            modeChanges.open(sessionId, scope)
             uiWrites = SessionWrites(scope, sessionId)
             val sensors = RTBuddyManager { sendPacket(it, owner) }
             rtBuddyManager = sensors
@@ -387,7 +393,9 @@ class AACPManager(
 
     fun sendPacket(packet: AACPPacket): Boolean = sendPacket(packet, socket)
 
-    private fun sendPacket(packet: AACPPacket, expected: BluetoothSocket?): Boolean {
+    private fun sendPacket(
+        packet: AACPPacket, expected: BluetoothSocket?, beforeWrite: (() -> Boolean)? = null
+    ): Boolean {
         try {
             val socket = expected ?: run {
                 Log.e(TAG, "Can't send packet: Socket is null")
@@ -397,8 +405,11 @@ class AACPManager(
             if (socket.isConnected) {
                 synchronized(socket) {
                     if (this.socket !== socket) return false
-                    socket.outputStream.write(packet.rawPacket)
-                    socket.outputStream.flush()
+                    val output = socket.outputStream
+                    // The stream or a previous writer can block past a request's deadline.
+                    if (this.socket !== socket || beforeWrite?.invoke() == false) return false
+                    output.write(packet.rawPacket)
+                    output.flush()
                 }
                 synchronized(lifecycleLock) {
                     if (this.socket !== socket) return false
@@ -473,6 +484,8 @@ class AACPManager(
 
                 val receivedAt = android.os.SystemClock.elapsedRealtime()
                 device.updateState { it.withControl(controlCommand, sessionId, receivedAt) }
+                if (controlCommand.identifier == ControlCommandIdentifier.LISTENING_MODE)
+                    modeChanges.report(sessionId, controlCommand.value.single().toInt())
                 updateCheck.report(sessionId, controlCommandPacket)
             }
 
@@ -652,15 +665,24 @@ class AACPManager(
         session: Long,
         cycleFrom: Int? = null,
         stillRequested: () -> Boolean = { true }
+    ): Boolean = sendListeningMode(mode, session, cycleFrom, stillRequested, queued = null)
+
+    private fun sendListeningMode(
+        mode: Int, session: Long, cycleFrom: Int?, stillRequested: () -> Boolean,
+        queued: ListeningChanges.Request?
     ): Boolean = synchronized(writeLock) {
         val owner = socket ?: return false
         val target = listeningTarget(device.macAddress, sessionId, device.metadata.value, device.state.value)
         if (target.sessionId != session || mode !in target.modes ||
             (cycleFrom != null && target.current != cycleFrom) ||
             device.connectionState.value != ConnectionState.CONNECTED || !stillRequested()) return false
+        val choice = queued ?: modeChanges.request(session, mode) ?: return false
+        if (!modeChanges.canSend(choice)) return false
         val identifier = ControlCommandIdentifier.LISTENING_MODE
         this.session.supersede(identifier)
-        writeControl(identifier, byteArrayOf(mode.toByte()), owner)
+        val sent = writeControl(identifier, byteArrayOf(mode.toByte()), owner) { modeChanges.canSend(choice) }
+        if (!sent) modeChanges.unconfirmed(choice)
+        sent
     }
 
     private fun enqueue(expected: Long, slider: Any? = null, send: (BluetoothSocket) -> Unit) {
@@ -674,13 +696,25 @@ class AACPManager(
         if (!accepted) Log.w(TAG, "Dropped an expired or excess UI command")
     }
 
-    /** Slider updates can supersede each other. Distinct actions stay in user order. */
+    /** New slider positions and listening choices supersede older values from the same control. */
     fun queueControl(
         id: ControlCommandIdentifier,
         value: ByteArray,
         expected: Long = sessionId,
         permitted: () -> Boolean = { true },
     ) {
+        if (id == ControlCommandIdentifier.LISTENING_MODE) {
+            val queue = uiWrites ?: return
+            val mode = value.singleOrNull()?.toInt() ?: return
+            val choice = modeChanges.request(expected, mode) ?: return
+            // Start the deadline at the tap, before the writer can block.
+            val accepted = queue.offer(expected, id) {
+                if (!sendListeningMode(mode, expected, null, permitted, choice))
+                    modeChanges.unconfirmed(choice)
+            }
+            if (!accepted) modeChanges.unconfirmed(choice)
+            return
+        }
         val bytes = value.copyOf()
         val slider = when (id) {
             ControlCommandIdentifier.AUTO_ANC_STRENGTH, ControlCommandIdentifier.CHIME_VOLUME -> id
@@ -688,10 +722,6 @@ class AACPManager(
         }
         enqueue(expected, slider) { owner ->
             if (!permitted()) return@enqueue
-            if (id == ControlCommandIdentifier.LISTENING_MODE) {
-                selectListeningMode(bytes.singleOrNull()?.toInt() ?: return@enqueue, expected)
-                return@enqueue
-            }
             if (id == ControlCommandIdentifier.AUTO_ANC_STRENGTH) {
                 val target = listeningTarget(device.macAddress, expected, device.metadata.value, device.state.value)
                 if (4 !in target.modes || (bytes.singleOrNull()?.toInt() ?: -1) !in 0..100) return@enqueue
@@ -748,14 +778,19 @@ class AACPManager(
 
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean = synchronized(writeLock) {
         val id = ControlCommandIdentifier.fromByte(identifier) ?: return false
+        if (id == ControlCommandIdentifier.LISTENING_MODE)
+            return selectListeningMode(value.singleOrNull()?.toInt() ?: return false, sessionId)
         val owner = socket ?: return false
         session.supersede(id)
         writeControl(id, value.copyOf(), owner)
     }
 
-    private fun writeControl(id: ControlCommandIdentifier, value: ByteArray, owner: BluetoothSocket): Boolean {
+    private fun writeControl(
+        id: ControlCommandIdentifier, value: ByteArray, owner: BluetoothSocket,
+        beforeWrite: (() -> Boolean)? = null
+    ): Boolean {
         val packet = ControlCommandPacket.create(ControlCommand(id, value))
-        if (!sendPacket(packet, owner)) return false
+        if (!sendPacket(packet, owner, beforeWrite)) return false
         // The accessory may decline a mode (e.g. with only one earbud in).
         // A successful flush is not a report. It can even race a different
         // physical selection that has already arrived on the reader.
@@ -993,6 +1028,7 @@ class AACPManager(
         ticket = null
         session.close()
         startup.close()
+        modeChanges.close()
         updateCheck.clear()
         diagnostics.clear()
         recordings.disconnected()
