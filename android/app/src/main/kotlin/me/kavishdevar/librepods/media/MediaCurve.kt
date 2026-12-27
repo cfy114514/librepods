@@ -81,6 +81,20 @@ internal class MediaCurve private constructor(
         return balanced(side, band) / 2f
     }
 
+    /** Compare the resulting stereo gains. Near the balance limit one
+     * slider may change both channels, and trims can also cancel out. */
+    fun changedBands(previous: MediaCurve): Int {
+        var mask = 0
+        for (band in centers.indices) {
+            for (side in 0..1) {
+                if (balanced(side, band) != previous.balanced(side, band)) {
+                    mask = mask or (1 shl (side * 8 + band))
+                }
+            }
+        }
+        return mask
+    }
+
     fun changes(side: Int): IntRange {
         val steps = centers.indices.map { balanced(side, it) - level(side * 8 + it) }
         return steps.min()..steps.max()
@@ -120,7 +134,7 @@ internal class MediaCurve private constructor(
 
 // Android channel-mask order: FL FR FC LFE BL BR [SL SR] [TFL TFR TBL TBR].
 internal object MixerLayout {
-    fun supported(count: Int) = count in listOf(2, 6, 8, 12)
+    fun supported(count: Int) = count == 2 || count == 6 || count == 8 || count == 12
     fun side(count: Int, index: Int): Int? {
         require(supported(count) && index in 0 until count)
         return if (index == 2 || index == 3) null else index % 2

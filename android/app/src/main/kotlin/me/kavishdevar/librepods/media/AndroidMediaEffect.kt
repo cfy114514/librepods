@@ -8,6 +8,8 @@ import kotlin.math.abs
 
 /** Independent stereo curves with neutral center and LFE on the spatial mixer. */
 internal class AndroidMediaEffect(id: Int, curve: MediaCurve) : MediaEffect {
+    private var configured: MediaCurve? = null
+    private var layoutSize = 0
     private val effect = create(id, curve)
 
     override fun controlled() = effect.hasControl() && effect.enabled
@@ -43,20 +45,40 @@ internal class AndroidMediaEffect(id: Int, curve: MediaCurve) : MediaEffect {
     private fun update(effect: Dp, curve: MediaCurve) {
         check(effect.hasControl()) { "control" }
         val channels = effect.channelCount
-        check(MixerLayout.supported(channels)) { "layout " + channels }
-        val layouts = listOf(equalizer(curve, 0), equalizer(curve, 1), equalizer(curve, null))
-        for (channel in 0 until channels) {
-            val layout = MixerLayout.side(channels, channel) ?: 2
-            val target = layouts[layout]
-            effect.setPreEqByChannelIndex(channel, target)
-            val returned = effect.getPreEqByChannelIndex(channel)
-            check(returned.isEnabled && returned.bandCount == 8) { "band count" }
-            for (i in 0..7) {
-                val actual = returned.getBand(i)
-                check(actual.isEnabled && abs(actual.gain - target.getBand(i).gain) < 0.05f) { "band gain" }
-                check(abs(actual.cutoffFrequency - MediaCurve.edges[i]) < 1f) { "band edge" }
+        check(MixerLayout.supported(channels)) { "layout $channels" }
+        val previous = configured?.takeIf { layoutSize == channels }
+        if (previous == null) {
+            // Establish and verify every channel, including the two neutral
+            // channels on a spatial mixer, before enabling the processor.
+            val layouts = listOf(equalizer(curve, 0), equalizer(curve, 1), equalizer(curve, null))
+            for (channel in 0 until channels) {
+                val target = layouts[MixerLayout.side(channels, channel) ?: 2]
+                effect.setPreEqByChannelIndex(channel, target)
+                val returned = effect.getPreEqByChannelIndex(channel)
+                check(returned.isEnabled && returned.bandCount == 8) { "band count" }
+                for (i in 0..7) verify(returned.getBand(i), target.getBand(i))
+            }
+        } else {
+            // setPreEqByChannelIndex crosses the audio service for every
+            // band. A typical drag needs just one write and its readback.
+            val changed = curve.changedBands(previous)
+            for (channel in 0 until channels) {
+                val side = MixerLayout.side(channels, channel) ?: continue
+                for (i in 0..7) {
+                    if ((changed and (1 shl (side * 8 + i))) == 0) continue
+                    val target = Dp.EqBand(true, MediaCurve.edges[i], curve.gain(side, i))
+                    effect.setPreEqBandByChannelIndex(channel, i, target)
+                    verify(effect.getPreEqBandByChannelIndex(channel, i), target)
+                }
             }
         }
+        configured = curve
+        layoutSize = channels
+    }
+
+    private fun verify(actual: Dp.EqBand, target: Dp.EqBand) {
+        check(actual.isEnabled && abs(actual.gain - target.gain) < 0.05f) { "band gain" }
+        check(abs(actual.cutoffFrequency - target.cutoffFrequency) < 1f) { "band edge" }
     }
 
     private fun release(effect: Dp) {

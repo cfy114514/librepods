@@ -6,6 +6,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaCurveTest {
+    @Test fun aBandEditUpdatesOnlyTheOutputBandsWhoseGainsActuallyChange() {
+        val base = MediaCurve.flat.setLevel(3, -4)
+        assertEquals(1 shl 3, base.changedBands(MediaCurve.flat))
+        assertEquals(1 shl 11, base.copyLevels(0).changedBands(base))
+        assertEquals(0, base.setStrength(19).changedBands(base))
+        val contour = MediaCurve.flat.importThresholds(List(16) { it * 6f })!!.setStrength(15)
+        val random = kotlin.random.Random(1042)
+        var before = contour
+        var both = 0
+        repeat(4_000) {
+            val band = random.nextInt(8)
+            val next = when (it % 5) {
+                0 -> before.setBalance(random.nextInt(-60, 61))
+                1 -> before.setStrength(random.nextInt(21))
+                else -> before.setLevel(band + random.nextInt(2) * 8, -random.nextInt(21))
+            }
+            val mask = next.changedBands(before)
+            if (it % 5 >= 2 && mask.countOneBits() == 2) both++
+            for (slot in 0..15) {
+                val change = before.gain(slot / 8, slot % 8) != next.gain(slot / 8, slot % 8)
+                assertEquals(change, (mask and (1 shl slot)) != 0)
+            }
+            before = next
+        }
+        assertTrue(both > 0)
+    }
+
     @Test fun manualModeIsFlatAndOffWithoutAProfile() {
         val c = MediaCurve.flat
         assertTrue(c.neutral)
