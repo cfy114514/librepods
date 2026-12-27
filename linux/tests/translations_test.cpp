@@ -48,7 +48,10 @@ private slots:
             QVERIFY(!translator.translate("BatteryHistory", part).isEmpty());
         QVERIFY(!translator.translate("Main", "Use theme color for tray battery").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
-        for (const auto *text : {"Control headphones", "Retry controls"})
+        for (const auto *text : {"Control headphones", "Retry controls", "Connect headphones", "Disconnect headphones",
+                                 "Connecting headphones…", "Disconnecting headphones…",
+                                 "Connect %1", "Disconnect %1", "Could not connect headphones",
+                                 "Could not disconnect headphones", "Check Bluetooth settings and try again."})
             QVERIFY2(!translator.translate("TrayIconManager", text).isEmpty(), text);
         for (const auto *text : {"Waiting for the headphones to confirm the level", "No level reported yet",
                                 "Choose headphones", "Controls unavailable", "Opening controls…", "Bluetooth connected",

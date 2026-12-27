@@ -172,6 +172,51 @@ void TrayIconManager::setupMenuActions()
     connect(quitAction, &QAction::triggered, qApp, &QApplication::quit);
 }
 
+void TrayIconManager::reportConnectionFailure(bool connecting)
+{
+    showNotification(connecting ? tr("Could not connect headphones") : tr("Could not disconnect headphones"),
+                     tr("Check Bluetooth settings and try again."));
+}
+
+void TrayIconManager::setConnectionMenu(bool connecting, const QStringList &names, quint64 revision, bool pending)
+{
+    if (m_bluetoothAction) {
+        trayMenu->removeAction(m_bluetoothAction);
+        m_bluetoothAction->setEnabled(false);
+        if (auto *old = m_bluetoothAction->menu()) {
+            old->close();
+            old->deleteLater();
+        } else {
+            m_bluetoothAction->deleteLater();
+        }
+        m_bluetoothAction = nullptr;
+    }
+    if (pending) {
+        m_bluetoothAction = new QAction(connecting ? tr("Connecting headphones…") : tr("Disconnecting headphones…"),
+                                        trayMenu);
+        m_bluetoothAction->setObjectName("bluetoothAction");
+        m_bluetoothAction->setEnabled(false);
+        trayMenu->insertAction(caToggleAction, m_bluetoothAction);
+        return;
+    }
+    if (names.isEmpty())
+        return;
+    auto *submenu = names.size() > 1
+        ? new QMenu(connecting ? tr("Connect headphones") : tr("Disconnect headphones"), trayMenu)
+        : nullptr;
+    for (int i = 0; i < names.size(); ++i) {
+        const QString name = QString(names.at(i)).replace('&', "&&");
+        auto *action = submenu ? submenu->addAction(name)
+                               : new QAction((connecting ? tr("Connect %1") : tr("Disconnect %1")).arg(name), trayMenu);
+        connect(action, &QAction::triggered, this, [this, connecting, i, revision] {
+            emit connectionRequested(connecting, i, revision);
+        });
+        m_bluetoothAction = submenu ? submenu->menuAction() : action;
+    }
+    m_bluetoothAction->setObjectName("bluetoothAction");
+    trayMenu->insertAction(caToggleAction, m_bluetoothAction);
+}
+
 void TrayIconManager::attachControlMenu(AccessoryControls &controls)
 {
     auto *menu = new QMenu(tr("Control headphones"), trayMenu);

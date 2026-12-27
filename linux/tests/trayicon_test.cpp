@@ -254,6 +254,57 @@ private slots:
         QCOMPARE(text.count('\n'), 9);
     }
 
+    void connectionMenuNamesEveryTargetAndKeepsItsRevision()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray && tray->contextMenu());
+        auto current = [tray]() -> QAction * {
+            for (auto *action : tray->contextMenu()->actions())
+                if (action->objectName() == "bluetoothAction")
+                    return action;
+            return nullptr;
+        };
+        QSignalSpy requests(&manager, &TrayIconManager::connectionRequested);
+        QVERIFY(!current());
+        manager.setConnectionMenu(true, {"A&B"}, 1);
+        QPointer<QAction> single = current();
+        QVERIFY(single && !single->menu());
+        QCOMPARE(single->text(), "Connect A&&B");
+        single->trigger();
+        QCOMPARE(requests.size(), 1);
+        QVERIFY(requests.last()[0].toBool());
+        QCOMPARE(requests.last()[1].toInt(), 0);
+        QCOMPARE(requests.last()[2].toULongLong(), 1);
+        manager.setConnectionMenu(false, {"A&B #1", "A&B #2"}, 2);
+        QVERIFY(current() && current()->menu());
+        QVERIFY(!single || !single->isEnabled());
+        QPointer<QMenu> submenu = current()->menu();
+        QCOMPARE(submenu->title(), "Disconnect headphones");
+        QCOMPARE(submenu->actions().size(), 2);
+        QCOMPARE(submenu->actions().at(1)->text(), "A&&B #2");
+        // Submitting a command can immediately remove the triggering menu.
+        connect(&manager, &TrayIconManager::connectionRequested, &manager, [&] {
+            manager.setConnectionMenu(false, {}, 3);
+        });
+        submenu->actions().at(1)->trigger();
+        QVERIFY(!current());
+        QCOMPARE(requests.size(), 2);
+        QVERIFY(!requests.last()[0].toBool());
+        QCOMPARE(requests.last()[1].toInt(), 1);
+        QCOMPARE(requests.last()[2].toULongLong(), 2);
+        QTRY_VERIFY(single.isNull() && submenu.isNull());
+        manager.setConnectionMenu(true, {}, 3, true);
+        QVERIFY(current() && !current()->isEnabled());
+        QCOMPARE(current()->text(), "Connecting headphones…");
+        manager.setConnectionMenu(false, {}, 4, true);
+        QVERIFY(current() && !current()->isEnabled());
+        QCOMPARE(current()->text(), "Disconnecting headphones…");
+        manager.setConnectionMenu(false, {"Home"}, 4);
+        QVERIFY(current() && !current()->menu());
+        QCOMPARE(current()->text(), "Disconnect Home");
+    }
+
     void controlsMenuChoosesExactlyOneConnectedPeerAndCanRetry()
     {
         AccessoryControls controls;

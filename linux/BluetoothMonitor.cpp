@@ -95,7 +95,9 @@ void BluetoothMonitor::refresh(bool announceConnected)
         const bool announce = m_announceConnected;
         m_announceConnected = false;
         if (reply.isError()) {
-            LOG_WARN("Failed to get BlueZ devices: " << reply.error().message());
+            // Keep the live channel but retire actions built from stale pairing state.
+            updateConnectionChoices(false);
+            LOG_WARN("Failed to get BlueZ devices: " << reply.error().name());
             return;
         }
         applyDevices(reply.value(), announce);
@@ -117,7 +119,15 @@ void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool annou
         if (!uuids.contains(accessoryUuid, Qt::CaseInsensitive) && !sameDevice)
             continue;
         const bool connected = properties.value("Connected", sameDevice && known.connected).toBool();
-        if (devices.contains(address) && !connected)
+        // Discovery can leave a cached UUID after unpairing. A menu action
+        // requires explicit, current BlueZ state, including a paired device.
+        const bool eligible = uuids.contains(accessoryUuid, Qt::CaseInsensitive)
+            && properties.value("Connected").typeId() == QMetaType::Bool
+            && properties.value("Paired").typeId() == QMetaType::Bool && properties.value("Paired").toBool()
+            && properties.value("Blocked").typeId() == QMetaType::Bool && !properties.value("Blocked").toBool();
+        const auto existing = devices.constFind(address);
+        if (existing != devices.cend() &&
+            (existing->connected != connected ? existing->connected : existing->eligible || !eligible))
             continue;
         const auto path = it.key().path();
         const QDBusObjectPath adapter(path.left(path.lastIndexOf('/')));
@@ -130,7 +140,7 @@ void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool annou
                                  objects.value(adapter).contains(providerManager),
                                  it.value().contains(batteryInterface),
                                  battery.value("Source").toString(),
-                                 batteryPercentage(battery.value("Percentage"))});
+                                 batteryPercentage(battery.value("Percentage")), eligible});
     }
 
     const auto previous = m_devices;
@@ -138,6 +148,7 @@ void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool annou
     m_waitingForBatterySnapshot = false;
     updateBatteryProvider();
     updateConnectedAccessories();
+    updateConnectionChoices();
     for (auto it = previous.cbegin(); it != previous.cend(); ++it) {
         if (it->connected && !devices.value(it.key()).connected)
             emit deviceDisconnected(it.key(), it->name);
@@ -148,7 +159,58 @@ void BluetoothMonitor::applyDevices(const ManagedObjectList &objects, bool annou
     }
 }
 
+void BluetoothMonitor::updateConnectionChoices(bool snapshotValid)
+{
+    // PropertiesChanged can precede the method reply. Keep showing the
+    // direction that was requested until BlueZ returns a fresh snapshot.
+    const bool pending = !m_pending.isEmpty();
+    const bool offerConnect = pending ? m_offersConnect : m_connected.isEmpty();
+    ConnectedAccessories candidates;
+    QStringList paths;
+    if (snapshotValid && !pending) {
+        for (auto it = m_devices.cbegin(); it != m_devices.cend(); ++it) {
+            if (it->eligible && it->connected != offerConnect) {
+                candidates.insert(it.key(), {it->name});
+                paths.append(it->path);
+            }
+        }
+    }
+    // Use the same suffixes as the control picker for connected pairs,
+    // even if one of them does not support a connection action.
+    auto labels = accessoryLabels(offerConnect ? candidates : m_connected);
+    labels.removeIf([&](auto it) { return !candidates.contains(it.key()); });
+    if (offerConnect == m_offersConnect && pending == m_connectionPending &&
+        m_connectionLabels == labels && m_connectionPaths == paths)
+        return;
+    m_connectionPending = pending;
+    m_offersConnect = offerConnect;
+    m_connectionLabels = labels;
+    m_connectionPaths = paths;
+    ++m_connectionRevision;
+    LOG_DEBUG("Bluetooth action count" << m_connectionLabels.size());
+    emit connectionChoicesChanged();
+}
+
+bool BluetoothMonitor::requestOnlyChoice(bool connecting)
+{
+    return m_connectionLabels.size() == 1 && (connecting || m_connected.size() == 1)
+        && requestChoice(connecting, 0, m_connectionRevision);
+}
+
+bool BluetoothMonitor::requestChoice(bool connecting, int index, quint64 revision)
+{
+    if (m_refreshing || !m_pending.isEmpty() || revision != m_connectionRevision ||
+        connecting != m_offersConnect || index < 0 || index >= m_connectionLabels.size())
+        return false;
+    return startRequest(m_connectionLabels.keys().at(index), connecting, true);
+}
+
 bool BluetoothMonitor::requestConnection(const QString &address, bool connected)
+{
+    return startRequest(address, connected, false);
+}
+
+bool BluetoothMonitor::startRequest(const QString &address, bool connected, bool manual)
 {
     // Only operate on an accessory BlueZ identified by its service UUID.
     const auto device = m_devices.constFind(address);
@@ -165,16 +227,20 @@ bool BluetoothMonitor::requestConnection(const QString &address, bool connected)
     m_pending.insert(address);
     auto *watcher = new QDBusPendingCallWatcher(m_dbus.asyncCall(command), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, address, generation = m_serviceGeneration](QDBusPendingCallWatcher *call) {
+            [this, address, manual, connected, generation = m_serviceGeneration](QDBusPendingCallWatcher *call) {
         QDBusPendingReply<> reply = *call;
         call->deleteLater();
         if (generation != m_serviceGeneration)
             return;
         m_pending.remove(address);
-        if (reply.isError())
-            LOG_WARN("Bluetooth connection request failed: " << reply.error().message());
+        if (reply.isError()) {
+            LOG_WARN("Bluetooth connection request failed: " << reply.error().name());
+            if (manual)
+                emit connectionFailed(connected);
+        }
         refresh();
     });
+    updateConnectionChoices();
     return true;
 }
 
@@ -275,7 +341,8 @@ void BluetoothMonitor::onPropertiesChanged(const QString &interface, const QVari
     }
     if (interface == deviceInterface &&
         (changed("Connected") || changed("UUIDs") || changedProps.value("ServicesResolved").toBool() ||
-         ((changed("Name") || changed("Alias")) && (m_refreshing || deviceAt(message.path()) != m_devices.end()))))
+         ((changed("Name") || changed("Alias") || changed("Paired") || changed("Blocked")) &&
+          (m_refreshing || deviceAt(message.path()) != m_devices.end()))))
         refresh();
 }
 

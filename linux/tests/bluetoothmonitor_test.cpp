@@ -1,64 +1,11 @@
-#include "BluetoothMonitor.h"
+#include "fakebluez.hpp"
 #include "accessorycontrols.hpp"
 #include "logger.h"
 #include <QtTest>
 
 Q_LOGGING_CATEGORY(librepods, "librepods")
 
-namespace {
-const QString devicePath = "/org/bluez/hci1/dev_AA_BB_CC_DD_EE_FF";
-const QString address = "AA:BB:CC:DD:EE:FF";
-const QString uuid = "74ec2172-0bad-4d01-8f77-997b2be0722a";
-const QString deviceInterface = "org.bluez.Device1";
-}
-
-class FakeBluez : public QObject, protected QDBusContext
-{
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.DBus.ObjectManager")
-public:
-    int queries = 0;
-    bool delayQuery = false;
-    QDBusMessage delayed;
-    ManagedObjectList devices;
-public slots:
-    ManagedObjectList GetManagedObjects()
-    {
-        ++queries;
-        if (delayQuery) {
-            setDelayedReply(true);
-            delayed = message();
-        }
-        return devices;
-    }
-signals:
-    void InterfacesAdded(const QDBusObjectPath &path, const BluezInterfaces &interfaces);
-    void InterfacesRemoved(const QDBusObjectPath &path, const QStringList &interfaces);
-};
-
-class FakeDevice : public QObject
-{
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.bluez.Device1")
-public:
-    explicit FakeDevice(QVariantMap &properties) : props(properties) {}
-    QVariantMap &props;
-    int connects = 0;
-    int disconnects = 0;
-    QStringList profiles;
-public slots:
-    void ConnectProfile(const QString &uuid) { profiles.append(uuid); }
-    void Connect()
-    {
-        ++connects;
-        props["Connected"] = true;
-    }
-    void Disconnect()
-    {
-        ++disconnects;
-        props["Connected"] = false;
-    }
-};
+using namespace FakeBluezData;
 
 class FakeBatteryManager : public QObject, protected QDBusContext
 {
@@ -241,6 +188,114 @@ private slots:
         QTRY_COMPARE(devices.value(address).systemBattery, 41);
         QCOMPARE(devices.size(), 1);
         QCOMPARE(connected.size(), 2);
+    }
+
+    void explicitRequestsRequireCurrentPairingAndExactlyTheChosenTarget()
+    {
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, "test-bluez");
+        QVERIFY(bus.isConnected());
+        BluetoothMonitor monitor(nullptr, QDBusConnection::sessionBus());
+        QSignalSpy failed(&monitor, &BluetoothMonitor::connectionFailed);
+        FakeBluez bluez;
+        const QDBusObjectPath first(devicePath);
+        const QDBusObjectPath second("/org/bluez/hci0/dev_11_22_33_44_55_66");
+        const QString secondId("11:22:33:44:55:66");
+        auto pair = [](const QString &mac) {
+            return QVariantMap{{"Address", mac}, {"Alias", "Train"}, {"Connected", false}, {"Blocked", false},
+                               {"Paired", true}, {"UUIDs", QStringList{uuid.toUpper()}}};
+        };
+        auto &firstProps = bluez.devices[first][deviceInterface];
+        firstProps = pair(address);
+        auto &secondProps = bluez.devices[second][deviceInterface];
+        secondProps = pair(secondId);
+        secondProps["Paired"] = false;
+        FakeDevice desk(firstProps), other(secondProps);
+        QVERIFY(bus.registerObject("/", &bluez, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        QVERIFY(bus.registerObject(first.path(), &desk, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerObject(second.path(), &other, QDBusConnection::ExportAllSlots));
+        QVERIFY(bus.registerService("org.bluez"));
+        auto notify = [&bus](const QDBusObjectPath &path, const QString &key) {
+            auto change = QDBusMessage::createSignal(path.path(), "org.freedesktop.DBus.Properties", "PropertiesChanged");
+            change << deviceInterface << QVariantMap{} << QStringList{key};
+            return bus.send(change);
+        };
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(monitor.connectionNames(), QStringList{"Train"});
+        QVERIFY(monitor.offersConnect());
+        QVERIFY(!monitor.requestOnlyChoice(false));
+        const auto original = monitor.connectionRevision();
+        bluez.delayQuery = true;
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(bluez.delayed.type(), QDBusMessage::MethodCallMessage);
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        bluez.delayQuery = false;
+        QVERIFY(bus.send(bluez.delayed.createErrorReply("org.bluez.Error.Failed", "No snapshot")));
+        QTRY_VERIFY_WITH_TIMEOUT(monitor.connectionNames().isEmpty(), 650);
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        monitor.checkAlreadyConnectedDevices();
+        QTRY_COMPARE(monitor.connectionNames().size(), 1);
+        QVERIFY(!monitor.requestChoice(true, 0, original));
+        firstProps["Blocked"] = true;
+        QVERIFY(notify(first, "Blocked"));
+        QTRY_VERIFY(monitor.connectionNames().isEmpty());
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        firstProps["Blocked"] = false;
+        secondProps["Paired"] = true;
+        QVERIFY(notify(second, "Paired"));
+        QTRY_COMPARE(monitor.connectionNames(), (QStringList{"Train #1", "Train #2"}));
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        QVERIFY(!monitor.requestChoice(true, 0, original));
+        const auto current = monitor.connectionRevision();
+        QVERIFY(!monitor.requestChoice(true, -1, current));
+        QVERIFY(!monitor.requestChoice(true, 2, current));
+        QVERIFY(!monitor.requestChoice(false, 0, current));
+        QCOMPARE(other.connects + desk.connects, 0);
+        // The first sorted label belongs to the second D-Bus object.
+        QVERIFY(monitor.requestChoice(true, 0, current));
+        QVERIFY(monitor.connectionPending() && monitor.offersConnect());
+        QVERIFY(!monitor.requestChoice(true, 0, current));
+        QVERIFY(!monitor.requestChoice(true, 1, current));
+        QVERIFY(monitor.connectionNames().isEmpty());
+        QTRY_COMPARE(monitor.connectedAccessories().keys(), QStringList{secondId});
+        QVERIFY(!monitor.connectionPending());
+        QCOMPARE(other.connects, 1);
+        QCOMPARE(desk.connects, 0);
+        QVERIFY(!monitor.offersConnect());
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        QVERIFY(monitor.requestOnlyChoice(false));
+        QVERIFY(monitor.connectionPending() && !monitor.offersConnect());
+        QVERIFY(!monitor.requestOnlyChoice(false));
+        QTRY_COMPARE(monitor.connectionNames().size(), 2);
+        QCOMPARE(other.disconnects, 1);
+        QCOMPARE(desk.disconnects, 0);
+        // Do not trust a service cached from before a re-pair or service refresh.
+        secondProps.remove("UUIDs");
+        QVERIFY(notify(second, "UUIDs"));
+        QTRY_COMPARE(monitor.connectionNames().size(), 1);
+        desk.busy = true;
+        QVERIFY(monitor.requestOnlyChoice(true));
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(failed.first().first().toBool());
+        QTRY_COMPARE(monitor.connectionNames().size(), 1);
+        QVERIFY(!monitor.connectionPending());
+        QVERIFY(monitor.connectedAccessories().isEmpty());
+        desk.busy = false;
+        QVERIFY(monitor.requestOnlyChoice(true));
+        QTRY_COMPARE(monitor.connectedAccessories().keys(), QStringList{address});
+        QCOMPARE(desk.connects, 2);
+        secondProps = pair(secondId);
+        secondProps["Connected"] = true;
+        QVERIFY(notify(second, "Connected"));
+        QTRY_COMPARE(monitor.connectionNames().size(), 2);
+        QVERIFY(!monitor.requestOnlyChoice(false));
+        QVERIFY(monitor.requestChoice(false, 1, monitor.connectionRevision()));
+        QTRY_COMPARE(monitor.connectedAccessories().keys(), QStringList{secondId});
+        QCOMPARE(desk.disconnects, 1);
+        QCOMPARE(other.disconnects, 1);
+        QVERIFY(bus.unregisterService("org.bluez"));
+        QTRY_VERIFY(monitor.connectionNames().isEmpty());
+        QVERIFY(!monitor.requestOnlyChoice(true));
+        QVERIFY(!monitor.requestOnlyChoice(false));
     }
 
     void repeatedDiscoveryKeepsTheOwnerAndLosingItOpensTheRemainingPair()

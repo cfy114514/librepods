@@ -76,6 +76,18 @@ public:
         mediaController->followMediaChanges();
 
         monitor = new BluetoothMonitor(this);
+        if (trayManager) {
+            connect(monitor, &BluetoothMonitor::connectionChoicesChanged, trayManager, [this] {
+                trayManager->setConnectionMenu(monitor->offersConnect(), monitor->connectionNames(),
+                                               monitor->connectionRevision(), monitor->connectionPending());
+            });
+            connect(trayManager, &TrayIconManager::connectionRequested, this,
+                    [this](bool connecting, int index, quint64 revision) {
+                if (!monitor->requestChoice(connecting, index, revision))
+                    trayManager->reportConnectionFailure(connecting);
+            });
+            connect(monitor, &BluetoothMonitor::connectionFailed, trayManager, &TrayIconManager::reportConnectionFailure);
+        }
         connect(&m_controls, &AccessoryControls::targetLost, this, &AirPodsTrayApp::onDeviceDisconnected);
         connect(&m_controls, &AccessoryControls::openRequested, this, [this](const QString &address) {
             openAccessory(address);
@@ -287,6 +299,8 @@ public slots:
         }
         return setNoiseControlMode(static_cast<NoiseControlMode>(mode));
     }
+
+    bool requestBluetoothConnection(bool connecting) { return monitor->requestOnlyChoice(connecting); }
 
     bool applyNoiseCommand(const QByteArray &command)
     {
@@ -1158,6 +1172,8 @@ int main(int argc, char *argv[]) {
     LocalControl::serve(server, [trayApp](const QByteArray &command) {
         if (command == "reopen")
             return trayApp->reopen("app");
+        if (command == "connect" || command == "disconnect")
+            return trayApp->requestBluetoothConnection(command == "connect");
         return trayApp->applyNoiseCommand(command);
     });
     return app.exec();

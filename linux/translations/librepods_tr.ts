@@ -252,6 +252,42 @@
         <source>Retry controls</source>
         <translation>Denetimi yeniden dene</translation>
     </message>
+    <message>
+        <source>Connect headphones</source>
+        <translation>Kulaklığı bağla</translation>
+    </message>
+    <message>
+        <source>Disconnect headphones</source>
+        <translation>Kulaklığın bağlantısını kes</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>%1 cihazını bağla</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>%1 bağlantısını kes</translation>
+    </message>
+    <message>
+        <source>Could not connect headphones</source>
+        <translation>Kulaklık bağlanamadı</translation>
+    </message>
+    <message>
+        <source>Could not disconnect headphones</source>
+        <translation>Kulaklığın bağlantısı kesilemedi</translation>
+    </message>
+    <message>
+        <source>Check Bluetooth settings and try again.</source>
+        <translation>Bluetooth ayarlarını kontrol edip tekrar deneyin.</translation>
+    </message>
+    <message>
+        <source>Connecting headphones…</source>
+        <translation>Kulaklık bağlanıyor…</translation>
+    </message>
+    <message>
+        <source>Disconnecting headphones…</source>
+        <translation>Kulaklık bağlantısı kesiliyor…</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

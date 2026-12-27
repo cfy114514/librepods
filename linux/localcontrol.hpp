@@ -63,7 +63,8 @@ inline QByteArray cycleRequest(const QStringList &choices)
 
 inline bool validCommand(const QByteArray &command)
 {
-    return command == "reopen" || noiseMode(command) >= 0 || isCycle(command);
+    return command == "reopen" || command == "connect" || command == "disconnect"
+        || noiseMode(command) >= 0 || isCycle(command);
 }
 
 inline int nextNoiseMode(const QByteArray &command, int current, bool supportsAdaptive, bool allowOff)

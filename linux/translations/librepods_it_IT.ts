@@ -252,6 +252,42 @@
         <source>Retry controls</source>
         <translation>Riprova i controlli</translation>
     </message>
+    <message>
+        <source>Connect headphones</source>
+        <translation>Connetti le cuffie</translation>
+    </message>
+    <message>
+        <source>Disconnect headphones</source>
+        <translation>Disconnetti le cuffie</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>Connetti %1</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>Disconnetti %1</translation>
+    </message>
+    <message>
+        <source>Could not connect headphones</source>
+        <translation>Impossibile connettere le cuffie</translation>
+    </message>
+    <message>
+        <source>Could not disconnect headphones</source>
+        <translation>Impossibile disconnettere le cuffie</translation>
+    </message>
+    <message>
+        <source>Check Bluetooth settings and try again.</source>
+        <translation>Controlla le impostazioni Bluetooth e riprova.</translation>
+    </message>
+    <message>
+        <source>Connecting headphones…</source>
+        <translation>Connessione delle cuffie…</translation>
+    </message>
+    <message>
+        <source>Disconnecting headphones…</source>
+        <translation>Disconnessione delle cuffie…</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

@@ -130,6 +130,16 @@ Hiding the app or changing pairing data also dismisses the code.
 - **Remember battery levels for 7 days** is off by default. When enabled, the next report starts a local snapshot for the last paired device. The snapshot contains its Bluetooth address, the latest percentage for each part and the time that part reported it. Repeated readings at the same level within one minute share a timestamp. Turning this option off or switching to another device clears the snapshot.
 - **Preferred audio codec** defaults to automatic selection. A codec choice applies only when the corresponding profile is available.
 
+### Connecting and disconnecting
+
+Pair your headphones once in Bluetooth settings. When no supported pair is
+connected, use the tray's **Connect** action. When headphones are connected,
+use **Disconnect** to end their Bluetooth connection, including audio.
+If several pairs are available, pick one by name in the submenu. Only paired,
+unblocked headphones with the expected Bluetooth service are eligible.
+LibrePods sends one request to BlueZ and waits for its reply. If the other
+device is busy, check Bluetooth settings before trying again.
+
 ### Choosing which headphones to control
 
 With two or more supported pairs connected through BlueZ, select a pair
@@ -284,12 +294,20 @@ Install the desktop app and command-line tool together. Both use a private local
 | Command | Description |
 |---|---|
 | `show` | Bring the window forward even when no earphones are connected |
+| `connect` | Ask BlueZ to connect the sole eligible pair when none is connected |
+| `disconnect` | Ask BlueZ to disconnect the sole connected pair |
 | `noise:off` | Disable noise control |
 | `noise:anc` | Enable Active Noise Cancellation |
 | `noise:transparency` | Enable Transparency mode |
 | `noise:adaptive` | Enable Adaptive mode |
 | `noise:cycle` | Switch between Noise Cancellation and Transparency |
 | `noise:cycle <mode> <mode> [mode] [mode]` | Cycle through two to four distinct modes in your chosen order |
+
+For `connect` and `disconnect`, exit code 0 means the request was queued.
+Bluetooth settings show the actual connection state. If the list is being
+refreshed, a request is pending or the target is ambiguous, the command
+returns a nonzero status. Use the tray to choose among multiple pairs.
+These shortcuts take no address or additional arguments.
 
 ### Example
 ```bash

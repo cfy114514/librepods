@@ -28,6 +28,28 @@ class LocalControlTest : public QObject
     }
 
 private slots:
+    void connectionShortcutsNeverAcceptAddressesOrExtraArguments()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QLocalServer server;
+        QCOMPARE(start(server, tmp.filePath("librepods.sock")), Startup::Primary);
+        QList<QByteArray> requests;
+        serve(server, [&](const QByteArray &command) {
+            requests.append(command);
+            return requests.size() % 2 == 1;
+        });
+        for (const auto &command : {"connect", "disconnect"}) {
+            runClient(tmp.path(), command, 0);
+            runClient(tmp.path(), command, 1);
+            runClient(tmp.path(), command, 1, {"11:22:33:44:55:66"});
+            runClient(tmp.path(), QString(command) + ":0", 1);
+            QVERIFY(!validCommand(QByteArray(command) + " "));
+            QVERIFY(!validCommand(QByteArray(command) + "\nreopen"));
+        }
+        QCOMPARE(requests, (QList<QByteArray>{"connect", "connect", "disconnect", "disconnect"}));
+    }
+
     void showReopensTheWindowWithoutAnAccessory()
     {
         QTemporaryDir tmp;

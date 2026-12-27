@@ -252,6 +252,42 @@
         <source>Retry controls</source>
         <translation>重試耳機控制</translation>
     </message>
+    <message>
+        <source>Connect headphones</source>
+        <translation>連接耳機</translation>
+    </message>
+    <message>
+        <source>Disconnect headphones</source>
+        <translation>中斷耳機連線</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>連接 %1</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>中斷與 %1 的連線</translation>
+    </message>
+    <message>
+        <source>Could not connect headphones</source>
+        <translation>無法連接耳機</translation>
+    </message>
+    <message>
+        <source>Could not disconnect headphones</source>
+        <translation>無法中斷耳機連線</translation>
+    </message>
+    <message>
+        <source>Check Bluetooth settings and try again.</source>
+        <translation>請檢查藍牙設定後再試一次。</translation>
+    </message>
+    <message>
+        <source>Connecting headphones…</source>
+        <translation>正在連接耳機…</translation>
+    </message>
+    <message>
+        <source>Disconnecting headphones…</source>
+        <translation>正在中斷耳機連線…</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

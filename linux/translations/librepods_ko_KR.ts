@@ -252,6 +252,42 @@
         <source>Retry controls</source>
         <translation>제어 다시 시도</translation>
     </message>
+    <message>
+        <source>Connect headphones</source>
+        <translation>헤드폰 연결</translation>
+    </message>
+    <message>
+        <source>Disconnect headphones</source>
+        <translation>헤드폰 연결 해제</translation>
+    </message>
+    <message>
+        <source>Connect %1</source>
+        <translation>%1 연결</translation>
+    </message>
+    <message>
+        <source>Disconnect %1</source>
+        <translation>%1 연결 해제</translation>
+    </message>
+    <message>
+        <source>Could not connect headphones</source>
+        <translation>헤드폰을 연결할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>Could not disconnect headphones</source>
+        <translation>헤드폰 연결을 해제할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>Check Bluetooth settings and try again.</source>
+        <translation>블루투스 설정을 확인한 후 다시 시도하세요.</translation>
+    </message>
+    <message>
+        <source>Connecting headphones…</source>
+        <translation>헤드폰 연결 중…</translation>
+    </message>
+    <message>
+        <source>Disconnecting headphones…</source>
+        <translation>헤드폰 연결 해제 중…</translation>
+    </message>
 </context>
 <context>
     <name>AirPodsTrayApp</name>

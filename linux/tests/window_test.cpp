@@ -2,6 +2,9 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "fakebluez.hpp"
+
+using namespace FakeBluezData;
 
 class WindowTest : public QObject
 {
@@ -71,6 +74,47 @@ private slots:
 
         QProcess command;
         command.setProcessEnvironment(env);
+        for (const auto &name : {"connect", "disconnect"}) {
+            command.start(bin + "/librepods-ctl", {name});
+            QVERIFY(command.waitForFinished(5'000));
+            QCOMPARE(command.exitCode(), 1);
+            QVERIFY(command.readAllStandardError().contains("not queued"));
+        }
+
+        if (visible) {
+            // Both window and tray builds use the same nonblocking request.
+            // No host Bluetooth devices or audio transports are involved.
+            qDBusRegisterMetaType<BluezInterfaces>();
+            qDBusRegisterMetaType<ManagedObjectList>();
+            auto bus = QDBusConnection::sessionBus();
+            FakeBluez bluez;
+            auto &props = bluez.devices[QDBusObjectPath(devicePath)][deviceInterface];
+            props = {{"Address", address}, {"Name", "Test Buds"}, {"UUIDs", QStringList{uuid}},
+                     {"Connected", false}, {"Paired", true}, {"Blocked", false}};
+            FakeDevice pair(props);
+            pair.busy = true;
+            QVERIFY(bus.registerObject("/", &bluez, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+            QVERIFY(bus.registerObject(devicePath, &pair, QDBusConnection::ExportAllSlots));
+            QVERIFY(bus.registerService("org.bluez"));
+            QTRY_VERIFY(bluez.queries > 0);
+            QVERIFY(waitForWindow(desktop, "Bluetooth action count 1"));
+            command.start(bin + "/librepods-ctl", {"connect"});
+            // A blocking BlueZ call would deadlock here until the test resumes.
+            QVERIFY(command.waitForFinished(5'000));
+            QCOMPARE(command.exitCode(), 0);
+            QCOMPARE(pair.connects, 0);
+            command.start(bin + "/librepods-ctl", {"connect"});
+            QVERIFY(command.waitForFinished(5'000));
+            QCOMPARE(command.exitCode(), 1);
+            QTRY_COMPARE(pair.connects, 1);
+            QTRY_VERIFY(bluez.queries >= 2);
+            QVERIFY(waitForWindow(desktop, "Bluetooth action count 1"));
+            QCOMPARE(pair.disconnects, 0);
+            QVERIFY(pair.profiles.isEmpty());
+            QVERIFY(bus.unregisterService("org.bluez"));
+            QVERIFY(waitForWindow(desktop, "Bluetooth action count 0"));
+        }
+
         // The desktop is running but no accessory has reported its mode. A
         // shortcut cannot claim success based on the default control selection.
         command.start(bin + "/librepods-ctl", {"noise:cycle", "transparency", "anc"});

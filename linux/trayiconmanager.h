@@ -29,6 +29,8 @@ public:
 
     void setConnectedAccessories(const ConnectedAccessories &devices);
     void attachControlMenu(AccessoryControls &controls);
+    void setConnectionMenu(bool connecting, const QStringList &names, quint64 revision, bool pending = false);
+    void reportConnectionFailure(bool connecting);
     void selectAccessory(const QString &address);
     void updateBatteryStatus(const QString &status, int level, bool charging = false,
                              const QString &controlAddress = {});
@@ -81,6 +83,7 @@ private:
     QSystemTrayIcon *trayIcon;
     QMenu *trayMenu;
     QAction *caToggleAction;
+    QAction *m_bluetoothAction = nullptr;
     QActionGroup *noiseControlGroup;
     bool m_notificationsEnabled = true;
     bool m_trayUsesThemeColor = false;
@@ -93,6 +96,7 @@ private:
 
 signals:
     void trayClicked();
+    void connectionRequested(bool connecting, int index, quint64 revision);
     void noiseControlChanged(AirpodsTrayApp::Enums::NoiseControlMode);
     void conversationalAwarenessToggled(bool enabled);
     void openApp();

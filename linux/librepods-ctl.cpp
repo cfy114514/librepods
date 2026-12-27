@@ -8,12 +8,15 @@ int main(int argc, char *argv[])
     QByteArray command;
     if (argc >= 2 && QByteArray(argv[1]) == "noise:cycle")
         command = LocalControl::cycleRequest(app.arguments().mid(2));
-    else if (argc == 2 && (QByteArray(argv[1]) == "show" || LocalControl::noiseMode(argv[1]) >= 0))
+    else if (argc == 2 && (QByteArray(argv[1]) == "show" || QByteArray(argv[1]) == "connect"
+                           || QByteArray(argv[1]) == "disconnect" || LocalControl::noiseMode(argv[1]) >= 0))
         command = argv[1];
     if (command.isEmpty()) {
         QTextStream(stderr) << "Usage: librepods-ctl <command> [modes...]\n"
                             << "Commands:\n"
                             << "  show                Open the LibrePods window\n"
+                            << "  connect             Connect the only available paired headphones\n"
+                            << "  disconnect          Disconnect the only connected headphones\n"
                             << "  noise:off           Disable noise control\n"
                             << "  noise:anc           Enable Active Noise Cancellation\n"
                             << "  noise:transparency  Enable Transparency mode\n"
@@ -29,6 +32,8 @@ int main(int argc, char *argv[])
     case LocalControl::Reply::Rejected:
         if (command == "show")
             QTextStream(stderr) << "LibrePods could not reopen the window.\n";
+        else if (command == "connect" || command == "disconnect")
+            QTextStream(stderr) << "Request not queued. Check Bluetooth and pairing, or choose a pair in the tray.\n";
         else if (LocalControl::isCycle(command))
             QTextStream(stderr) << "Check the connection, wait for a mode report and choose at least two supported modes.\n";
         else
