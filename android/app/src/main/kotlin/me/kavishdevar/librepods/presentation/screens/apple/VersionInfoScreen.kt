@@ -18,62 +18,116 @@
 
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AppleMetadata
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
-import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
+import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
+import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 
+private const val FIRMWARE_NOTES = "https://support.apple.com/106340"
+
 @Composable
-fun VersionScreen(
-    viewModel: AppleViewModel,
-    navigateBack: (() -> Unit)?
-) {
-    val uiState by viewModel.uiState.collectAsState()
+fun VersionScreen(viewModel: AppleViewModel, navigateBack: (() -> Unit)?) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    FirmwareScreen(uiState.metadata, navigateBack)
+}
 
-    val metadata = uiState.metadata
+@Composable
+internal fun FirmwareScreen(metadata: AppleMetadata, navigateBack: (() -> Unit)?) {
+    val build = metadata.firmwareVersion
+    val decoded = build != null && build != metadata.version3.trim()
+    val uriHandler = LocalUriHandler.current
+    var showAddress by remember { mutableStateOf(false) }
 
-    StyledScaffold(
-        title = stringResource(R.string.version),
-        navigateBack = navigateBack
-    ) { topPadding, bottomPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-        ) {
-            Spacer(modifier = Modifier.height(topPadding))
-            StyledList(title = stringResource(R.string.version)) {
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 1",
-                    supportingText = metadata.version1,
-                    enabled = false
+    StyledScaffold(title = stringResource(R.string.firmware_build), navigateBack = navigateBack) { top, bottom ->
+        Box(Modifier.fillMaxSize().padding(top = top, bottom = bottom), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (metadata.modelName.isNotBlank()) {
+                    Text(metadata.modelName, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                }
+                if (build != null) {
+                    SelectionContainer {
+                        Text(
+                            build, modifier = Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                if (build == null || decoded) {
+                    Text(
+                        text = stringResource(if (decoded) R.string.firmware_decoded else R.string.firmware_unrecognized),
+                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
+                    )
+                }
+                StyledList {
+                    styledListItem(
+                        contentText = stringResource(R.string.firmware_notes),
+                        orientation = StyledListItemOrientation.Vertical,
+                        onClick = {
+                            showAddress = try {
+                                uriHandler.openUri(FIRMWARE_NOTES)
+                                false
+                            } catch (_: RuntimeException) {
+                                true
+                            }
+                        }
+                    )
+                }
+                if (showAddress) SelectionContainer { Text(FIRMWARE_NOTES) }
+
+                val reports = listOf(
+                    metadata.version1, metadata.version2, metadata.version3.takeUnless { it == build }.orEmpty()
                 )
-
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 2",
-                    supportingText = metadata.version2,
-                    enabled = false
-                )
-
-                styledListItem(
-                    contentText = stringResource(R.string.version) + " 3",
-                    supportingText = metadata.version3,
-                    enabled = false
-                )
+                if (reports.any { it.isNotBlank() }) {
+                    StyledList(title = stringResource(R.string.firmware_report)) {
+                        reports.forEachIndexed { index, raw ->
+                            if (raw.isNotBlank()) styledListItem(
+                                contentText = stringResource(R.string.version) + " " + (index + 1),
+                                orientation = StyledListItemOrientation.Vertical,
+                                supportingContent = {
+                                    SelectionContainer {
+                                        Text(raw, style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
 }

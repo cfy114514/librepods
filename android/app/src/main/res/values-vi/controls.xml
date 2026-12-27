@@ -147,4 +147,9 @@
     <string name="microphone_report_hint">Dấu kiểm cho biết chế độ gần nhất mà tai nghe đã báo.</string>
     <string name="microphone_waiting">Đang chờ tai nghe xác nhận “%1$s”…</string>
     <string name="microphone_unconfirmed">Tai nghe chưa xác nhận “%1$s”. Hãy đọc cài đặt để kiểm tra.</string>
+    <string name="firmware_build">Vi chương trình</string>
+    <string name="firmware_decoded">Đã chuyển đổi từ số do tai nghe cung cấp.</string>
+    <string name="firmware_unrecognized">Tai nghe chưa cung cấp phiên bản vi chương trình có thể nhận dạng.</string>
+    <string name="firmware_notes">Ghi chú về vi chương trình trên trang Hỗ trợ của Apple</string>
+    <string name="firmware_report">Dữ liệu từ tai nghe</string>
 </resources>

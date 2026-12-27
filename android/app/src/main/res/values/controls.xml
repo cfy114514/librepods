@@ -186,4 +186,9 @@
     <string name="microphone_report_hint">The checkmark shows the last mode reported by your headphones.</string>
     <string name="microphone_waiting">Waiting for the headphones to confirm “%1$s”…</string>
     <string name="microphone_unconfirmed">The headphones haven’t confirmed “%1$s”. Read the controls to check.</string>
+    <string name="firmware_build">Firmware</string>
+    <string name="firmware_decoded">Converted from the number reported by your headphones.</string>
+    <string name="firmware_unrecognized">The headphones haven’t reported a recognizable firmware version.</string>
+    <string name="firmware_notes">Firmware notes on Apple Support</string>
+    <string name="firmware_report">Reported by the headphones</string>
 </resources>

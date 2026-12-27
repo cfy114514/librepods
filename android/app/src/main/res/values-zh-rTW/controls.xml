@@ -183,4 +183,9 @@
     <string name="microphone_report_hint">勾選標記代表耳機最近一次回報的模式。</string>
     <string name="microphone_waiting">正在等待耳機確認「%1$s」…</string>
     <string name="microphone_unconfirmed">耳機尚未確認「%1$s」。請重新讀取耳機設定以確認。</string>
+    <string name="firmware_build">韌體版本</string>
+    <string name="firmware_decoded">由耳機回報值換算而來。</string>
+    <string name="firmware_unrecognized">耳機尚未回報可辨識的韌體版本。</string>
+    <string name="firmware_notes">在 Apple 支援查看韌體說明</string>
+    <string name="firmware_report">耳機回報的原始值</string>
 </resources>

@@ -192,4 +192,9 @@
     <string name="microphone_report_hint">Галочкой отмечен последний режим, о котором сообщили наушники.</string>
     <string name="microphone_waiting">Ожидание подтверждения режима «%1$s»…</string>
     <string name="microphone_unconfirmed">Наушники не подтвердили режим «%1$s». Считайте настройки для проверки.</string>
+    <string name="firmware_build">Прошивка</string>
+    <string name="firmware_decoded">Версия определена по номеру, переданному наушниками.</string>
+    <string name="firmware_unrecognized">Наушники не сообщили распознаваемую версию прошивки.</string>
+    <string name="firmware_notes">Сведения о прошивке на сайте поддержки Apple</string>
+    <string name="firmware_report">Данные от наушников</string>
 </resources>

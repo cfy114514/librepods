@@ -149,4 +149,9 @@
     <string name="microphone_report_hint">Onay işareti, kulaklığın en son bildirdiği modu gösterir.</string>
     <string name="microphone_waiting">Kulaklığın “%1$s” seçimini onaylaması bekleniyor…</string>
     <string name="microphone_unconfirmed">Kulaklık “%1$s” seçimini onaylamadı. Kontrol etmek için ayarları okuyun.</string>
+    <string name="firmware_build">Aygıt yazılımı</string>
+    <string name="firmware_decoded">Kulaklığın bildirdiği numaradan hesaplandı.</string>
+    <string name="firmware_unrecognized">Kulaklık tanınabilir bir aygıt yazılımı sürümü bildirmedi.</string>
+    <string name="firmware_notes">Apple Destek’te aygıt yazılımı notları</string>
+    <string name="firmware_report">Kulaklığın bildirdiği değerler</string>
 </resources>

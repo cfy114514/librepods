@@ -149,4 +149,9 @@
     <string name="microphone_report_hint">チェックマークは、イヤホンが最後に報告したモードを示します。</string>
     <string name="microphone_waiting">イヤホンからの「%1$s」の応答を待っています…</string>
     <string name="microphone_unconfirmed">イヤホンから「%1$s」の応答がありません。設定を読み取って確認してください。</string>
+    <string name="firmware_build">ファームウェア</string>
+    <string name="firmware_decoded">ヘッドフォンから受信した数値を変換しました。</string>
+    <string name="firmware_unrecognized">ヘッドフォンから識別できるファームウェアのバージョンを受信していません。</string>
+    <string name="firmware_notes">Apple サポートでファームウェア情報を見る</string>
+    <string name="firmware_report">ヘッドフォンから受信した値</string>
 </resources>

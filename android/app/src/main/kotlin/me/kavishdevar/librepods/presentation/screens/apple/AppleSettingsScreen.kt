@@ -670,7 +670,7 @@ fun AppleSettingsScreen(
                     modelName = metadata.modelName,
                     actualModel = metadata.modelNumber,
                     serialNumbers = listOf(metadata.serialNumber, metadata.leftSerialNumber, metadata.rightSerialNumber),
-                    version = metadata.version3,
+                    version = metadata.firmwareVersion ?: metadata.version3.ifBlank { null },
                     navigateToVersion = navigateToVersion
                 )
             }

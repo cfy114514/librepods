@@ -151,4 +151,9 @@
     <string name="microphone_report_hint">La marca indica el último modo comunicado por los auriculares.</string>
     <string name="microphone_waiting">Esperando que los auriculares confirmen «%1$s»…</string>
     <string name="microphone_unconfirmed">Los auriculares no han confirmado «%1$s». Consulta los ajustes para comprobarlo.</string>
+    <string name="firmware_build">Firmware</string>
+    <string name="firmware_decoded">Versión deducida del número enviado por los auriculares.</string>
+    <string name="firmware_unrecognized">Los auriculares no han enviado una versión de firmware reconocible.</string>
+    <string name="firmware_notes">Notas del firmware en el soporte de Apple</string>
+    <string name="firmware_report">Datos de los auriculares</string>
 </resources>

@@ -151,4 +151,9 @@
     <string name="microphone_report_hint">A marca indica o último modo informado pelos fones.</string>
     <string name="microphone_waiting">Aguardando os fones confirmarem “%1$s”…</string>
     <string name="microphone_unconfirmed">Os fones não confirmaram “%1$s”. Leia os controles para conferir.</string>
+    <string name="firmware_build">Firmware</string>
+    <string name="firmware_decoded">Versão obtida a partir do número enviado pelos fones de ouvido.</string>
+    <string name="firmware_unrecognized">Os fones de ouvido não informaram uma versão de firmware reconhecível.</string>
+    <string name="firmware_notes">Notas de firmware no Suporte da Apple</string>
+    <string name="firmware_report">Dados dos fones de ouvido</string>
 </resources>

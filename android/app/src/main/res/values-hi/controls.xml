@@ -186,4 +186,9 @@
     <string name="microphone_report_hint">सही का निशान हेडफ़ोन से पिछली बार मिले मोड को दिखाता है।</string>
     <string name="microphone_waiting">हेडफ़ोन से “%1$s” की पुष्टि का इंतज़ार है…</string>
     <string name="microphone_unconfirmed">हेडफ़ोन ने “%1$s” की पुष्टि नहीं की। जाँचने के लिए सेटिंग पढ़ें।</string>
+    <string name="firmware_build">फ़र्मवेयर</string>
+    <string name="firmware_decoded">हेडफ़ोन से मिले नंबर से इस संस्करण का पता चला है।</string>
+    <string name="firmware_unrecognized">हेडफ़ोन से फ़र्मवेयर का कोई पहचानने योग्य संस्करण नहीं मिला।</string>
+    <string name="firmware_notes">Apple सहायता पर फ़र्मवेयर की जानकारी</string>
+    <string name="firmware_report">हेडफ़ोन से मिली जानकारी</string>
 </resources>

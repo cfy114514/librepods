@@ -189,4 +189,9 @@
     <string name="microphone_report_hint">Il segno di spunta indica l’ultima modalità segnalata dalle cuffie.</string>
     <string name="microphone_waiting">In attesa che le cuffie confermino “%1$s”…</string>
     <string name="microphone_unconfirmed">Le cuffie non hanno confermato “%1$s”. Leggi le impostazioni per verificare.</string>
+    <string name="firmware_build">Firmware</string>
+    <string name="firmware_decoded">Versione ricavata dal numero comunicato dalle cuffie.</string>
+    <string name="firmware_unrecognized">Le cuffie non hanno comunicato una versione del firmware riconoscibile.</string>
+    <string name="firmware_notes">Note sul firmware sul sito del supporto Apple</string>
+    <string name="firmware_report">Dati delle cuffie</string>
 </resources>

@@ -151,4 +151,9 @@
     <string name="microphone_report_hint">La coche indique le dernier mode signalé par les écouteurs.</string>
     <string name="microphone_waiting">En attente de la confirmation de « %1$s » par les écouteurs…</string>
     <string name="microphone_unconfirmed">Les écouteurs n’ont pas confirmé « %1$s ». Relisez les réglages pour vérifier.</string>
+    <string name="firmware_build">Micrologiciel</string>
+    <string name="firmware_decoded">Version déduite du numéro envoyé par les écouteurs.</string>
+    <string name="firmware_unrecognized">Les écouteurs n’ont pas indiqué de version de micrologiciel reconnue.</string>
+    <string name="firmware_notes">Notes sur le micrologiciel sur le site de l’assistance Apple</string>
+    <string name="firmware_report">Données des écouteurs</string>
 </resources>

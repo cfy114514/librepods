@@ -149,4 +149,9 @@
     <string name="microphone_report_hint">체크 표시는 이어폰에서 마지막으로 알려 온 모드입니다.</string>
     <string name="microphone_waiting">이어폰에서 ‘%1$s’ 설정을 확인하는 중…</string>
     <string name="microphone_unconfirmed">이어폰에서 ‘%1$s’ 설정을 확인하지 못했습니다. 설정을 다시 읽어 보세요.</string>
+    <string name="firmware_build">펌웨어</string>
+    <string name="firmware_decoded">헤드폰에서 보낸 숫자를 변환한 버전입니다.</string>
+    <string name="firmware_unrecognized">헤드폰에서 식별할 수 있는 펌웨어 버전을 보내지 않았습니다.</string>
+    <string name="firmware_notes">Apple 지원에서 펌웨어 정보 보기</string>
+    <string name="firmware_report">헤드폰이 보낸 값</string>
 </resources>

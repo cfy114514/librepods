@@ -149,4 +149,9 @@
     <string name="microphone_report_hint">Das Häkchen zeigt den zuletzt vom Kopfhörer gemeldeten Modus.</string>
     <string name="microphone_waiting">Warte auf die Bestätigung für „%1$s“…</string>
     <string name="microphone_unconfirmed">Der Kopfhörer hat „%1$s“ nicht bestätigt. Lies die Einstellungen erneut aus.</string>
+    <string name="firmware_build">Firmware</string>
+    <string name="firmware_decoded">Aus der von den Kopfhörern gemeldeten Nummer ermittelt.</string>
+    <string name="firmware_unrecognized">Die Kopfhörer haben keine erkennbare Firmwareversion gemeldet.</string>
+    <string name="firmware_notes">Firmware beim Apple Support</string>
+    <string name="firmware_report">Meldung der Kopfhörer</string>
 </resources>
