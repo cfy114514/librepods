@@ -28,6 +28,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.renameProblem
 import me.kavishdevar.librepods.data.toggledListeningMask
 import me.kavishdevar.librepods.data.SharedListeningModes
 import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.ModelReport
 import me.kavishdevar.librepods.core.data.heartrate.withHeartRateReport
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import me.kavishdevar.librepods.core.data.heartrate.expireHeartRate
@@ -655,6 +656,8 @@ class AACPManager(
 
                 reports?.identify(informationPacket.metadata)
                 device.updateMetadata(informationPacket::applyTo)
+                val report = ModelReport(sessionId, informationPacket.metadata.modelNumber)
+                device.updateState { if (it.modelReport == report) it else it.copy(modelReport = report) }
                 acknowledge(informationPacket)
             }
 
@@ -1094,6 +1097,7 @@ class AACPManager(
                 }.toSet(),
                 audioSource = AudioSource.NONE,
                 ownership = null,
+                modelReport = null,
                 microphoneReport = null,
                 connectedDevices = emptyList(),
                 componentState = emptySet(),

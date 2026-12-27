@@ -16,6 +16,9 @@ import me.kavishdevar.librepods.core.data.recording.RecordingState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+/** Never persisted. A saved model number alone cannot identify a fresh report. */
+data class ModelReport(val session: Long, val number: String)
+
 data class AppleState(
     val isLocallyConnected: Boolean = false,
 
@@ -59,6 +62,7 @@ data class AppleState(
     val currentHeartRate: HeartRateSample? = null,
     val hrmState: BuddyState = BuddyState.INACTIVE,
     val heartRateInterval: Duration = 1.seconds,
+    val modelReport: ModelReport? = null,
 
 ): DeviceState {
     val editableEq get() = requestedEq ?: customEq
