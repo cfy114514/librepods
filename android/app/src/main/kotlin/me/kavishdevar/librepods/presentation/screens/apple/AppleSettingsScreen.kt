@@ -61,6 +61,8 @@ import kotlin.math.roundToInt
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.microphoneMode
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
+import me.kavishdevar.librepods.presentation.components.ControlRecoveryAction
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.bluetooth.att.AttStatus
@@ -162,6 +164,7 @@ fun AppleSettingsRoute(
 
 //            onAutomaticConnectionChanged = viewModel::setAutomaticConnectionEnabled,
         disconnect = viewModel::disconnect,
+        onRecoverControls = viewModel::recoverControls,
 
         navigateBack = navigateBack,
         navigateToRename = navigateToRename,
@@ -198,6 +201,7 @@ fun AppleSettingsScreen(
 
     setControlCommandInt: (ControlCommandIdentifier, Int) -> Unit,
     controlSession: Long? = controls?.sessionId,
+    onRecoverControls: ((ControlRecovery) -> Unit)? = null,
     volumeWarning: Boolean = false,
     restoreVolume: (() -> Unit)? = null,
     setAdaptiveLevel: (Long, Int) -> Unit = { _, level ->
@@ -689,7 +693,9 @@ fun AppleSettingsScreen(
 
             if (controls != null) {
                 item(key = "connection_health") {
-                    val update by controls.controlUpdates.collectAsState()
+                    val update by controls.controlUpdates.collectAsStateWithLifecycle()
+                    val retry by controls.controlRecovery.collectAsStateWithLifecycle()
+                    val offer = retry?.takeIf { it.session == controlSession }
                     val scope = rememberCoroutineScope()
                     me.kavishdevar.librepods.presentation.components.ObservedConnectionHealthCard(
                         controls.peer, controlSession ?: controls.sessionId, System.identityHashCode(controls).toLong(),
@@ -697,6 +703,9 @@ fun AppleSettingsScreen(
                         modifier = Modifier.padding(top = 16.dp),
                         onOpenDiagnostics = if (debugMode) navigateToDebugScreen else null,
                         controlUpdate = update?.takeIf { it.session == controlSession }?.status,
+                        controlRecovery = if (offer == null || onRecoverControls == null) null else {
+                            { key(offer) { ControlRecoveryAction { onRecoverControls(offer) } } }
+                        },
                         onRequestControls = if (controlSession == null) null else {
                             { scope.launch { controls.requestControlUpdates(controlSession) } }
                         }

@@ -35,6 +35,7 @@ import me.kavishdevar.librepods.billing.BillingManager
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.core.data.apple.HeadMediaActions
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
 import me.kavishdevar.librepods.core.bluetooth.att.ATTHandle
 import me.kavishdevar.librepods.core.bluetooth.att.AttReading
 import me.kavishdevar.librepods.core.data.StemAction
@@ -223,6 +224,10 @@ class AppleViewModel(
     fun setCustomEq(low: Int, mid: Int, high: Int, session: Long) = device.setCustomEq(low, mid, high, session)
 
     fun stopGesturePreview() = device.stopGesturePreview()
+    internal fun recoverControls(retry: ControlRecovery) {
+        (device.context.applicationContext as? LibrePodsApplication)?.activeService?.value
+            ?.recoverControls(device, retry)
+    }
     internal fun startHeadMedia(actions: HeadMediaActions) =
         (device.context.applicationContext as? LibrePodsApplication)?.activeService?.value
             ?.startHeadMedia(device, actions)

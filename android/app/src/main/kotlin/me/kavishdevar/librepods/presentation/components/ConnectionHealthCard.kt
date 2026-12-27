@@ -62,6 +62,7 @@ fun ObservedConnectionHealthCard(
     modifier: Modifier = Modifier,
     onOpenDiagnostics: (() -> Unit)? = null,
     controlUpdate: ControlUpdateStatus? = null,
+    controlRecovery: (@Composable () -> Unit)? = null,
     onRequestControls: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current.applicationContext
@@ -105,6 +106,7 @@ fun ObservedConnectionHealthCard(
             }
         },
         controlUpdate = controlUpdate,
+        controlRecovery = controlRecovery,
         onRequestControls = onRequestControls,
         modifier = modifier)
 }
@@ -120,6 +122,7 @@ fun ConnectionHealthCard(
     actionFailed: Boolean = false,
     controlUpdate: ControlUpdateStatus? = null,
     mediaOutput: (@Composable (String) -> Unit)? = null,
+    controlRecovery: (@Composable () -> Unit)? = null,
     onRequestControls: (() -> Unit)? = null,
 ) {
     val shape = MaterialTheme.shapes.extraLarge
@@ -176,7 +179,8 @@ fun ConnectionHealthCard(
                     key(peer, row.status, row.observedAt) { mediaOutput(peer) }
                 }
                 if (liveControl && onRequestControls != null) {
-                    ControlUpdateAction(controlUpdate, onRequest = onRequestControls)
+                    ControlUpdateAction(controlUpdate, canRecover = controlRecovery != null, onRequest = onRequestControls)
+                    controlRecovery?.invoke()
                 }
             }
             Text(stringResource(R.string.connection_health_freshness), style = MaterialTheme.typography.bodySmall)

@@ -80,4 +80,11 @@
     <string name="media_output_silent">媒体已静音或音量为零。播放时可按音量键调整。</string>
     <string name="connection_health_repeated">过去 2 分钟内至少重连了 3 次，手动重连也会计入。</string>
     <string name="support_repeated">保持蓝牙开启，先不要手动重连。2 分钟后刷新，看看哪些连接仍在反复断开和恢复。</string>
+    <string name="control_recovery">重新连接控制通道</string>
+    <string name="control_recovery_confirm">重新连接</string>
+    <string name="control_recovery_quiet">未收到新的控制数据。</string>
+    <string name="control_recovery_detail">LibrePods 将尝试重新连接一次控制通道，并刷新耳机数据。应用不会要求 Android 断开音频连接。</string>
+    <string name="control_recovery_audio">请先在蓝牙设置中连接耳机并启用音频。</string>
+    <string name="control_recovery_busy">控制通道暂时不可用或正在使用中。请等耳机空闲后重试。</string>
+    <string name="control_recovery_failed">未能恢复控制通道。请在蓝牙设置中重新连接耳机。</string>
 </resources>

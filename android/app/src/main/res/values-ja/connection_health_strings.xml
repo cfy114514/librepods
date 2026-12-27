@@ -79,4 +79,11 @@
     <string name="media_output_silent">メディアがミュートされているか、音量がゼロです。再生中に音量ボタンで調整してください。</string>
     <string name="connection_health_repeated">過去 2 分間に 3 回以上再接続しました。手動での再接続も含みます。</string>
     <string name="support_repeated">Bluetooth をオンにしたまま、手動で再接続せずに 2 分待ちます。更新して、どの接続で再接続が続いているか確認してください。</string>
+    <string name="control_recovery">コントロールを再接続</string>
+    <string name="control_recovery_confirm">再接続</string>
+    <string name="control_recovery_quiet">新しい制御データを受信できませんでした。</string>
+    <string name="control_recovery_detail">LibrePods は制御用の接続を 1 回だけやり直し、表示を更新します。Android に音声接続の切断は要求しません。</string>
+    <string name="control_recovery_audio">先に Bluetooth 設定でヘッドフォンを音声用に接続してください。</string>
+    <string name="control_recovery_busy">コントロールが利用できないか使用中です。ヘッドフォンの使用後にもう一度お試しください。</string>
+    <string name="control_recovery_failed">制御用の接続に失敗しました。Bluetooth 設定でヘッドフォンを再接続してください。</string>
 </resources>

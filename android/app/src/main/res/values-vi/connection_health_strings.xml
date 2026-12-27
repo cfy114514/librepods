@@ -80,4 +80,11 @@
     <string name="media_output_silent">Âm thanh đang bị tắt hoặc âm lượng ở mức 0. Hãy dùng nút âm lượng trong lúc phát.</string>
     <string name="connection_health_repeated">Đã kết nối lại ít nhất 3 lần trong 2 phút qua, kể cả những lần kết nối lại thủ công.</string>
     <string name="support_repeated">Để Bluetooth bật trong 2 phút và không kết nối lại thủ công. Làm mới để xem kết nối nào vẫn bị ngắt rồi kết nối lại.</string>
+    <string name="control_recovery">Kết nối lại kênh điều khiển</string>
+    <string name="control_recovery_confirm">Kết nối lại</string>
+    <string name="control_recovery_quiet">Chưa nhận được dữ liệu điều khiển mới.</string>
+    <string name="control_recovery_detail">LibrePods sẽ khởi động lại kênh điều khiển một lần và cập nhật số liệu. Ứng dụng sẽ không yêu cầu Android ngắt kết nối âm thanh.</string>
+    <string name="control_recovery_audio">Trước tiên, hãy kết nối tai nghe để phát âm thanh trong phần cài đặt Bluetooth.</string>
+    <string name="control_recovery_busy">Kênh điều khiển không khả dụng hoặc đang bận. Hãy thử lại khi tai nghe rảnh.</string>
+    <string name="control_recovery_failed">Không thể kết nối lại kênh điều khiển. Hãy kết nối lại tai nghe trong phần cài đặt Bluetooth.</string>
 </resources>

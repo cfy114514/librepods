@@ -80,4 +80,11 @@
     <string name="media_output_silent">Media volume is muted or at zero. Use the volume buttons during playback.</string>
     <string name="connection_health_repeated">Reconnected at least 3 times in the last 2 minutes. Manual reconnections count too.</string>
     <string name="support_repeated">Leave Bluetooth on for 2 minutes without reconnecting manually. Refresh to see which links keep reconnecting.</string>
+    <string name="control_recovery">Reconnect controls</string>
+    <string name="control_recovery_confirm">Reconnect</string>
+    <string name="control_recovery_quiet">No new control data received.</string>
+    <string name="control_recovery_detail">LibrePods will restart the control connection once and refresh the readings. It will not ask Android to disconnect audio.</string>
+    <string name="control_recovery_audio">Connect the headphones for audio in Bluetooth settings first.</string>
+    <string name="control_recovery_busy">Controls are unavailable or in use. Try again when the headphones are idle.</string>
+    <string name="control_recovery_failed">Could not reopen controls. Reconnect the headphones in Bluetooth settings.</string>
 </resources>

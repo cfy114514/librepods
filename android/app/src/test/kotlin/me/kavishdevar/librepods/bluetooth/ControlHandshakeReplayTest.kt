@@ -28,6 +28,8 @@ import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
+import me.kavishdevar.librepods.services.PhoneCallWindow
+import me.kavishdevar.librepods.services.recoverWhileAttached
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -243,6 +245,45 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         assertNull(recoverControls(retry) { true })
         assertTrue(connect(aacp.sessionId))
         assertEquals(2, connectionNumber.value)
+    }
+
+    @Test fun lossOfAudioOrPairingDuringABondLookupKeepsTheSocketIntact() = withQuietControls { retry ->
+        val caller = Thread.currentThread()
+        var audio = false
+        fun attached(): Boolean {
+            assertSame(caller, Thread.currentThread())
+            return audio
+        }
+        assertNull(recoverWhileAttached(retry, { true }, ::attached) { error("No audio") })
+        audio = true
+        assertNull(recoverWhileAttached(retry, { true }, ::attached) { false })
+        assertNull(recoverWhileAttached(retry, { true }, ::attached) {
+            assertNotSame(caller, Thread.currentThread())
+            audio = false
+            true
+        })
+        assertEquals(retry.session, aacp.sessionId)
+        audio = true
+        assertNotNull(recoverWhileAttached(retry, { true }, ::attached) { true })
+        assertNull(recoverWhileAttached(retry, { true }, ::attached) { error("Already reopened") })
+    }
+
+    @Test fun aCallOrADelayedBondResultInvalidatesTheConfirmation() = withQuietControls { retry ->
+        val calls = PhoneCallWindow()
+        fun allowed(whenTapped: Long) = !calls.blocks(whenTapped)
+        fun elapsed() = android.os.SystemClock.elapsedRealtime()
+        assertNull(recoverWhileAttached(retry, ::allowed, { true }) {
+            calls.audioMode(true, elapsed())
+            calls.audioMode(false, elapsed())
+            true
+        })
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1))
+        assertNull(recoverWhileAttached(retry, ::allowed, { true }) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(4))
+            true
+        })
+        assertEquals(retry.session, aacp.sessionId)
+        assertNotNull(recoverWhileAttached(retry, ::allowed, { true }) { true })
     }
 
     @Test fun ownershipLossSurvivesBurstsButCannotCrossAPhysicalReconnect() = runBlocking {

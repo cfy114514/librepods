@@ -79,4 +79,11 @@
     <string name="media_output_silent">Звук мультимедиа отключён или громкость на нуле. Во время воспроизведения воспользуйтесь кнопками громкости.</string>
     <string name="connection_health_repeated">За последние 2 минуты связь восстанавливалась не менее 3 раз, включая подключения вручную.</string>
     <string name="support_repeated">Оставьте Bluetooth включённым на 2 минуты и не подключайтесь вручную. Обновите данные, чтобы увидеть, какие соединения по-прежнему прерываются и восстанавливаются.</string>
+    <string name="control_recovery">Переподключить управление</string>
+    <string name="control_recovery_confirm">Переподключить</string>
+    <string name="control_recovery_quiet">Новые данные управления не поступили.</string>
+    <string name="control_recovery_detail">LibrePods один раз перезапустит канал управления и обновит показания. Приложение не будет запрашивать отключение звука у Android.</string>
+    <string name="control_recovery_audio">Сначала подключите наушники для воспроизведения звука в настройках Bluetooth.</string>
+    <string name="control_recovery_busy">Управление недоступно или занято. Повторите попытку, когда наушники освободятся.</string>
+    <string name="control_recovery_failed">Не удалось восстановить управление. Переподключите наушники в настройках Bluetooth.</string>
 </resources>

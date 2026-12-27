@@ -80,4 +80,11 @@
     <string name="media_output_silent">Medya sesi kapalı veya sıfırda. Oynatma sırasında ses düğmelerini kullanın.</string>
     <string name="connection_health_repeated">Son 2 dakikada en az 3 kez yeniden bağlandı. Elle yapılan bağlantılar da sayılır.</string>
     <string name="support_repeated">Bluetooth’u 2 dakika açık bırakın ve elle yeniden bağlanmayın. Hangi bağlantıların tekrar kurulduğunu görmek için durumu yenileyin.</string>
+    <string name="control_recovery">Denetimleri yeniden bağla</string>
+    <string name="control_recovery_confirm">Yeniden bağla</string>
+    <string name="control_recovery_quiet">Yeni denetim verisi alınmadı.</string>
+    <string name="control_recovery_detail">LibrePods denetim bağlantısını bir kez yeniden başlatıp değerleri günceller. Android’den ses bağlantısını kesmesini istemez.</string>
+    <string name="control_recovery_audio">Önce Bluetooth ayarlarından kulaklığınızı ses için bağlayın.</string>
+    <string name="control_recovery_busy">Denetimler kullanılamıyor veya meşgul. Kulaklığınız boşta olduğunda tekrar deneyin.</string>
+    <string name="control_recovery_failed">Denetim bağlantısı kurulamadı. Bluetooth ayarlarından kulaklığınızı yeniden bağlayın.</string>
 </resources>

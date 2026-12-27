@@ -9,7 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -21,6 +24,7 @@ import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRequest
 import me.kavishdevar.librepods.core.bluetooth.aacp.ControlUpdateStatus
+import me.kavishdevar.librepods.presentation.components.primitives.StyledConfirmationDialog
 
 @Composable
 internal fun RequestControlUpdates(controls: AACPManager, session: Long, needHoldModes: Boolean = false) {
@@ -38,7 +42,8 @@ internal fun RequestControlUpdates(controls: AACPManager, session: Long, needHol
 
 @Composable
 internal fun ControlUpdateAction(
-    status: ControlUpdateStatus?, enabled: Boolean = status == null, onRequest: () -> Unit
+    status: ControlUpdateStatus?, enabled: Boolean = status == null,
+    canRecover: Boolean = false, onRequest: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(onClick = onRequest, enabled = enabled) {
@@ -48,7 +53,7 @@ internal fun ControlUpdateAction(
             val label = when (status) {
                 ControlUpdateStatus.WAITING -> R.string.control_request_waiting
                 ControlUpdateStatus.RECEIVED -> R.string.control_request_received
-                ControlUpdateStatus.NO_REPLY -> R.string.control_request_quiet
+                ControlUpdateStatus.NO_REPLY -> if (canRecover) R.string.control_recovery_quiet else R.string.control_request_quiet
                 ControlUpdateStatus.NOT_SENT -> R.string.control_request_unsent
             }
             Text(
@@ -57,4 +62,25 @@ internal fun ControlUpdateAction(
             )
         }
     }
+}
+
+@Composable
+internal fun ControlRecoveryAction(onConfirm: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.control_recovery)
+    OutlinedButton(onClick = { asking = true }) { Text(label) }
+    StyledConfirmationDialog(
+        visible = asking,
+        title = label,
+        message = stringResource(R.string.control_recovery_detail),
+        confirmText = stringResource(R.string.control_recovery_confirm),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            if (asking) {
+                asking = false
+                onConfirm()
+            }
+        },
+        onDismiss = { asking = false }
+    )
 }

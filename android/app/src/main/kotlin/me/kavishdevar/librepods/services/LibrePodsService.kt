@@ -71,6 +71,7 @@ import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.ConversationLevel
+import me.kavishdevar.librepods.core.bluetooth.aacp.ControlRecovery
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager
 import me.kavishdevar.librepods.core.data.apple.AppleCache
@@ -701,6 +702,9 @@ class LibrePodsService: Service() {
         }
     }
 
+    private fun paired(device: AppleDevice) = hasBluetoothAccess() &&
+        runCatching { device.bluetoothDevice.bondState }.getOrNull() == BluetoothDevice.BOND_BONDED
+
     private fun requestConnection(
         device: Device<*, *, *>,
         fromProfile: Boolean = false,
@@ -709,9 +713,8 @@ class LibrePodsService: Service() {
         if (device !is AppleDevice || device.connectionState.value == ConnectionState.CONNECTED) return
         val generation = device.aacp.sessionId
         serviceCoroutineScope.launch {
-            if (devices.value[device.macAddress] !== device || !hasBluetoothAccess() ||
-                device.aacp.sessionId != generation ||
-                runCatching { device.bluetoothDevice.bondState }.getOrNull() != BluetoothDevice.BOND_BONDED) return@launch
+            if (devices.value[device.macAddress] !== device || device.aacp.sessionId != generation ||
+                !paired(device)) return@launch
             // Recheck after the Bluetooth permission and bond lookup. The user may have disabled
             // the rule or another host may have started a call since the original event.
             if (fromProfile && !withContext(Dispatchers.Main.immediate) {
@@ -719,18 +722,51 @@ class LibrePodsService: Service() {
             }) return@launch
             if (stillWanted != null && !withContext(Dispatchers.Main.immediate) { stillWanted() }) return@launch
             if (devices.value[device.macAddress] !== device || !device.connect(generation)) return@launch
-            val connectedSession = device.aacp.sessionId
-            if (device.aacp.linkId != generation) return@launch
-            if (fromProfile) withContext(Dispatchers.Main.immediate) {
-                // The pre-handshake generation is this socket's stable linkId. A late completion
-                // must never start a grace period on a replacement or a manual connection.
-                if (devices.value[device.macAddress] === device) {
-                    audioLinks.connectedFromProfile(device.macAddress, generation)
-                }
-            }
-            if (device.settings.value.hrmAlertEnabled) {
+            afterConnection(device, generation, fromProfile)
+        }
+    }
+
+    private suspend fun afterConnection(device: AppleDevice, generation: Long, fromProfile: Boolean) {
+        val connectedSession = device.aacp.sessionId
+        fun current() = devices.value[device.macAddress] === device && device.aacp.linkId == generation
+        if (!current()) return
+        if (fromProfile) withContext(Dispatchers.Main.immediate) {
+            // The pre-handshake generation is this socket's stable linkId. A late completion
+            // must never start a grace period on a replacement or a manual connection.
+            if (current()) audioLinks.connectedFromProfile(device.macAddress, generation)
+        }
+        if (device.settings.value.hrmAlertEnabled) withContext(Dispatchers.IO) {
+            if (current() && device.settings.value.hrmAlertEnabled) {
                 device.aacp.setHeartRateMonitoring(true, connectedSession)
             }
+        }
+    }
+
+    internal fun recoverControls(device: AppleDevice, retry: ControlRecovery) {
+        val address = device.macAddress
+        mainScope.launch {
+            val opened = device.recoverWhileAttached(
+                retry,
+                current = { tappedAt ->
+                    serviceCoroutineScope.isActive && bluetoothEnabled.value && devices.value[address] === device &&
+                        !media.callBlocked(tappedAt)
+                },
+                attached = { audioLinks.attached(address) },
+                paired = { paired(device) }
+            )
+            if (devices.value[address] !== device) return@launch
+            if (opened != null) {
+                afterConnection(device, opened, fromProfile = true)
+                return@launch
+            }
+            // A late reply or a replacement can silently invalidate an old dialog.
+            val reason = when {
+                device.connectionState.value == ConnectionState.DISCONNECTED -> R.string.control_recovery_failed
+                device.aacp.controlRecovery.value !== retry -> return@launch
+                !audioLinks.attached(address) -> R.string.control_recovery_audio
+                else -> R.string.control_recovery_busy
+            }
+            Toast.makeText(this@LibrePodsService, reason, Toast.LENGTH_LONG).show()
         }
     }
 

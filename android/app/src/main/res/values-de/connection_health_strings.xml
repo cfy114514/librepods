@@ -80,4 +80,11 @@
     <string name="media_output_silent">Medienton stumm oder auf null. Ändere die Lautstärke während der Wiedergabe mit den Tasten.</string>
     <string name="connection_health_repeated">Mindestens 3 erneute Verbindungen in den letzten 2 Minuten. Manuelle Verbindungen zählen mit.</string>
     <string name="support_repeated">Lass Bluetooth 2 Minuten lang eingeschaltet, ohne die Verbindung manuell wiederherzustellen. Aktualisiere dann die Anzeige, um zu sehen, welche Verbindungen sich erneut aufbauen.</string>
+    <string name="control_recovery">Steuerung neu verbinden</string>
+    <string name="control_recovery_confirm">Neu verbinden</string>
+    <string name="control_recovery_quiet">Keine neuen Steuerdaten empfangen.</string>
+    <string name="control_recovery_detail">LibrePods stellt die Steuerverbindung einmal neu her und aktualisiert die Werte. Die Audioverbindung wird dabei nicht von LibrePods getrennt.</string>
+    <string name="control_recovery_audio">Verbinde den Kopfhörer zuerst in den Bluetooth-Einstellungen für die Audiowiedergabe.</string>
+    <string name="control_recovery_busy">Die Steuerung ist belegt oder nicht verfügbar. Versuche es später erneut.</string>
+    <string name="control_recovery_failed">Steuerverbindung fehlgeschlagen. Verbinde den Kopfhörer in den Bluetooth-Einstellungen neu.</string>
 </resources>

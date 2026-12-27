@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +19,8 @@ import me.kavishdevar.librepods.data.HealthRowKind
 import me.kavishdevar.librepods.data.HealthStatus
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
+import me.kavishdevar.librepods.presentation.assertReadableText
+import me.kavishdevar.librepods.presentation.saveSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +37,8 @@ class ControlUpdateActionTest : ComposeScreenTest() {
     private val status = mutableStateOf<ControlUpdateStatus?>(null)
     private val control = mutableStateOf(HealthStatus.STALE)
     private val denied = mutableStateOf(false)
+    private val offer = mutableStateOf<Int?>(null)
+    private val retried = mutableListOf<Int>()
 
     private fun show(design: DesignSystem = DesignSystem.Material, scale: Float = 1f) = render(design, scale) {
         Surface {
@@ -46,9 +51,13 @@ class ControlUpdateActionTest : ComposeScreenTest() {
                     ),
                     permissionRequired = denied.value
                 )
+                val retry = offer.value
                 ConnectionHealthCard(
                     report, false, onRefresh = { reads++ }, onAction = {},
                     controlUpdate = status.value,
+                    controlRecovery = if (retry == null) null else {
+                        { key(retry) { ControlRecoveryAction { retried.add(retry) } } }
+                    },
                     onRequestControls = {
                         contacts++
                         status.value = ControlUpdateStatus.WAITING
@@ -59,6 +68,66 @@ class ControlUpdateActionTest : ComposeScreenTest() {
     }
 
     private fun node(id: Int) = compose.onNodeWithText(host.get().getString(id))
+
+    @Test fun controlsOnlyReconnectRequiresConfirmationForTheCurrentOffer() {
+        show()
+        node(R.string.control_recovery).assertDoesNotExist()
+        compose.runOnIdle {
+            offer.value = 1
+            status.value = ControlUpdateStatus.NO_REPLY
+        }
+        node(R.string.control_recovery_quiet).performScrollTo().assertIsDisplayed()
+        node(R.string.control_request_quiet).assertDoesNotExist()
+        fun open() = node(R.string.control_recovery).performScrollTo().performClick()
+        open()
+        node(R.string.cancel).performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        open()
+        compose.runOnIdle { offer.value = 2 }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        open()
+        compose.runOnIdle { denied.value = true }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        node(R.string.control_recovery).assertDoesNotExist()
+        compose.runOnIdle { denied.value = false }
+        open()
+        compose.runOnIdle { offer.value = null }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(emptyList<Int>(), retried)
+            status.value = null
+            offer.value = 3
+        }
+        open()
+        node(R.string.control_recovery_confirm).performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf(3), retried)
+        assertEquals(0, contacts)
+    }
+
+    @Config(qualifiers = "de-rDE-w320dp-h600dp-hdpi", fontScale = 2f)
+    @Test fun aLongTranslationKeepsBothChoicesReachableAtLargeFontScale() {
+        offer.value = 1
+        show(DesignSystem.Apple, 2f)
+        node(R.string.control_recovery).performScrollTo().assertIsDisplayed().performClick()
+        node(R.string.control_recovery_detail).performScrollTo().assertIsDisplayed()
+        for (id in listOf(R.string.cancel, R.string.control_recovery_confirm)) {
+            node(id).performScrollTo().assertIsDisplayed().assertReadableText()
+        }
+        compose.onNode(isDialog()).saveSnapshot("control-recovery-de-large")
+        node(R.string.cancel).performClick()
+        assertEquals(emptyList<Int>(), retried)
+    }
+
+    @Config(qualifiers = "zh-rCN-w360dp-h720dp-hdpi", fontScale = 1.3f)
+    @Test fun recoveryDialogExplainsWhichConnectionWillRestart() {
+        offer.value = 1
+        show(scale = 1.3f)
+        node(R.string.control_recovery).performScrollTo().assertIsDisplayed().performClick()
+        node(R.string.control_recovery_detail).assertIsDisplayed().assertReadableText()
+        node(R.string.control_recovery_confirm).assertIsDisplayed().assertReadableText()
+        compose.onNode(isDialog()).saveSnapshot("control-recovery-zh")
+    }
 
     @Test fun passiveRefreshDoesNotContactTheHeadphonesAndOneCheckDoesNotRepeat() {
         show()

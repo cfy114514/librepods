@@ -79,4 +79,11 @@
     <string name="media_output_silent">मीडिया म्यूट है या वॉल्यूम शून्य है। मीडिया चलाते समय वॉल्यूम बटन इस्तेमाल करें।</string>
     <string name="connection_health_repeated">पिछले 2 मिनट में कम से कम 3 बार फिर से कनेक्ट हुआ। इसमें मैन्युअल कनेक्शन भी शामिल हैं।</string>
     <string name="support_repeated">ब्लूटूथ को 2 मिनट चालू रखें और इस बीच खुद दोबारा कनेक्ट न करें। फिर रीफ़्रेश करके देखें कि कौन से कनेक्शन बार-बार बन रहे हैं।</string>
+    <string name="control_recovery">कंट्रोल फिर से कनेक्ट करें</string>
+    <string name="control_recovery_confirm">फिर से जोड़ें</string>
+    <string name="control_recovery_quiet">कंट्रोल का नया डेटा नहीं मिला।</string>
+    <string name="control_recovery_detail">LibrePods एक बार कंट्रोल कनेक्शन फिर से शुरू करके डेटा अपडेट करेगा। यह Android से ऑडियो डिस्कनेक्ट करने को नहीं कहेगा।</string>
+    <string name="control_recovery_audio">पहले ब्लूटूथ सेटिंग में हेडफ़ोन को ऑडियो के लिए कनेक्ट करें।</string>
+    <string name="control_recovery_busy">कंट्रोल उपलब्ध नहीं हैं या इस्तेमाल में हैं। हेडफ़ोन खाली होने पर फिर कोशिश करें।</string>
+    <string name="control_recovery_failed">कंट्रोल दोबारा कनेक्ट नहीं हुए। ब्लूटूथ सेटिंग में हेडफ़ोन फिर से कनेक्ट करें।</string>
 </resources>
