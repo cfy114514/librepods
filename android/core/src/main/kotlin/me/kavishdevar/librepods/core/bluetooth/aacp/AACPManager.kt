@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
@@ -98,6 +99,8 @@ class AACPManager(
 ) {
     private val TAG = "AACPManager"
     private val diagnostics = ControlDiagnostics()
+    private val updateCheck = ControlUpdateCheck(android.os.SystemClock::elapsedRealtime)
+    val controlUpdates = updateCheck.updates
     val packetTrace = diagnostics.packets
     val firstResponse = diagnostics.firstResponse
 
@@ -123,6 +126,27 @@ class AACPManager(
     }
     private var ticket: me.kavishdevar.librepods.services.ConnectionHealthMonitor.ControlTicket? = null
     fun healthSnapshot() = health.snapshot()
+
+    /** Repeat only the notification subscription, never replay user settings or reconnect. */
+    suspend fun requestControlUpdates(expected: Long, needHoldModes: Boolean = false): Boolean =
+        withContext(Dispatchers.IO) {
+            synchronized(lifecycleLock) {
+                val owner = socket ?: return@synchronized false
+                val scope = connectionScope ?: return@synchronized false
+                fun valid() = sessionId == expected && socket === owner &&
+                    device.connectionState.value == ConnectionState.CONNECTED
+                if (!valid()) return@synchronized false
+                val accepted = updateCheck.request(scope, expected, needHoldModes) { begin ->
+                    synchronized(writeLock) {
+                        valid() && begin() && sendNotificationRequest(owner)
+                    }
+                }
+                // Solicited reports cannot establish that startup alone was sufficient.
+                if (accepted) startup.collecting?.invalid()
+                accepted
+            }
+        }
+
     fun profileChanged(profile: me.kavishdevar.librepods.data.HealthAudioProfile, state: Int) {
         val selection = health.selection() ?: return
         val observed = when (state) {
@@ -417,6 +441,7 @@ class AACPManager(
 
                 val receivedAt = android.os.SystemClock.elapsedRealtime()
                 device.updateState { it.withControl(controlCommand, sessionId, receivedAt) }
+                updateCheck.report(sessionId, controlCommandPacket)
             }
 
             MessageOpcode.EAR_DETECTION -> {
@@ -904,6 +929,7 @@ class AACPManager(
         ticket = null
         session.close()
         startup.close()
+        updateCheck.clear()
         diagnostics.clear()
         recordings.disconnected()
         try {
