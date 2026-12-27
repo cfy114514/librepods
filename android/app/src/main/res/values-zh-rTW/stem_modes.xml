@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">單獨設定%1$s長按模式</string>
     <string name="separate_stem_modes_description">請至少選擇兩種模式。連線至 LibrePods 時由應用程式切換，關閉後使用耳機儲存的共用清單。</string>
+    <string name="stem_list_unavailable">耳機尚未回報共用模式列表。請點下方按鈕重新讀取。</string>
+    <string name="stem_list_repair">共用列表至少需要兩種可用模式。選擇後即可儲存到左右兩側耳機。</string>
+    <string name="stem_list_sent">已送出列表。請重新讀取控制狀態，確認耳機儲存的模式。</string>
+    <string name="stem_list_minimum">請保留至少兩種模式，以便長按切換。</string>
 </resources>

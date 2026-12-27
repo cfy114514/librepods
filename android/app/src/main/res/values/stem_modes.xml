@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Custom cycle for %1$s</string>
     <string name="separate_stem_modes_description">Choose at least two modes. LibrePods switches them while connected. Turn this off to use the shared list stored on the headphones.</string>
+    <string name="stem_list_unavailable">The headphones have not reported a shared mode list. Request it below.</string>
+    <string name="stem_list_repair">The shared list needs at least two available modes. Choose them and save to both earbuds.</string>
+    <string name="stem_list_sent">List sent. Read the controls again to check what the headphones saved.</string>
+    <string name="stem_list_minimum">Keep at least two modes selected for long press.</string>
 </resources>

@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Свой порядок режимов для %1$s</string>
     <string name="separate_stem_modes_description">Выберите хотя бы два режима. При подключении LibrePods будет переключать их по кругу. Отключите эту опцию, чтобы использовать общий список из наушников.</string>
+    <string name="stem_list_unavailable">Наушники не передали общий список режимов. Запросите его ниже.</string>
+    <string name="stem_list_repair">В общем списке должно быть не менее двух доступных режимов. Выберите их и сохраните для обоих наушников.</string>
+    <string name="stem_list_sent">Список отправлен. Запросите данные ещё раз, чтобы проверить сохранённые режимы.</string>
+    <string name="stem_list_minimum">Оставьте не менее двух режимов для переключения долгим нажатием.</string>
 </resources>

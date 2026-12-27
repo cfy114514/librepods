@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Özel mod döngüsü (%1$s)</string>
     <string name="separate_stem_modes_description">En az iki mod seçin. Kulaklık bağlıyken LibrePods bu modlar arasında geçiş yapar. Kulaklıkta kayıtlı ortak listeyi kullanmak için bu seçeneği kapatın.</string>
+    <string name="stem_list_unavailable">Kulaklık ortak mod listesini göndermedi. Aşağıdan isteyin.</string>
+    <string name="stem_list_repair">Ortak listede en az iki kullanılabilir mod olmalı. Modları seçip her iki kulaklığa kaydedin.</string>
+    <string name="stem_list_sent">Liste gönderildi. Kaydedilen modları doğrulamak için verileri yeniden isteyin.</string>
+    <string name="stem_list_minimum">Uzun basarak geçiş yapmak için en az iki modu seçili tutun.</string>
 </resources>

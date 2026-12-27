@@ -199,7 +199,7 @@ class AppleViewModel(
         }
     }
 
-    fun toggleListeningMode(modeBit: Int) = device.toggleListeningMode(modeBit)
+    fun toggleListeningMode(modeBit: Int, expected: Long) = device.toggleListeningMode(modeBit, expected)
 
     fun setLongPressAction(side: String, action: StemAction) = device.setLongPressAction(side, action)
 

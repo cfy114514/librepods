@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">切り替えるモードを個別に設定（%1$s）</string>
     <string name="separate_stem_modes_description">モードを 2 つ以上選択してください。接続中は LibrePods が選択したモードを順番に切り替えます。オフにすると、イヤホンに保存された左右共通のリストを使用します。</string>
+    <string name="stem_list_unavailable">イヤフォンから共通のモード一覧を受信していません。下のボタンで取得してください。</string>
+    <string name="stem_list_repair">共通リストには使用可能なモードが2つ以上必要です。モードを選択し、左右のイヤフォンに保存してください。</string>
+    <string name="stem_list_sent">一覧を送信しました。保存内容を確認するには、もう一度情報を取得してください。</string>
+    <string name="stem_list_minimum">長押しで切り替えるモードを2つ以上選択してください。</string>
 </resources>

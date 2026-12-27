@@ -71,5 +71,5 @@
     <string name="control_request_waiting">正在等候耳機回報控制狀態…</string>
     <string name="control_request_received">已收到新的控制狀態。</string>
     <string name="control_request_quiet">未收到新的控制狀態。若控制功能仍無回應，請在藍牙設定中重新連接耳機。</string>
-    <string name="control_request_unsent">無法確認要求是否已送出。</string>
+    <string name="control_request_unsent">無法確認傳送結果。</string>
 </resources>

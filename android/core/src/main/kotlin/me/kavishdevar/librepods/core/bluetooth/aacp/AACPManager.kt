@@ -24,6 +24,8 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.SmartRouting
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.AudioSource
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.renameProblem
 import me.kavishdevar.librepods.data.toggledListeningMask
+import me.kavishdevar.librepods.data.SharedListeningModes
+import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.data.heartrate.withHeartRateReport
 import me.kavishdevar.librepods.core.data.heartrate.supportsHeartRate
 import me.kavishdevar.librepods.core.data.heartrate.expireHeartRate
@@ -669,16 +671,37 @@ class AACPManager(
         }
     }
 
-    internal fun toggleListeningMode(bit: Int) {
-        val expected = sessionId
+    internal fun toggleListeningMode(bit: Int, expected: Long) {
         enqueue(expected) { owner ->
             val id = ControlCommandIdentifier.LISTENING_MODE_CONFIGS
             val state = device.state.value
-            val mask = state.controlStates[id]?.firstOrNull()?.toInt() ?: return@enqueue
-            val target = listeningTarget(device.macAddress, expected, device.metadata.value, state)
-            val changed = toggledListeningMask(mask, bit, target.modes) ?: return@enqueue
+            val metadata = device.metadata.value
+            if (metadata.model == AirPodsModel.UNKNOWN) return@enqueue
+            val target = listeningTarget(device.macAddress, expected, metadata, state)
+            val mask = SharedListeningModes.read(state.controlStates[id], target.modes) ?: return@enqueue
+            if (mask.needsRepair) return@enqueue
+            val changed = toggledListeningMask(mask.reported, bit, target.modes) ?: return@enqueue
             session.supersede(id)
             writeControl(id, byteArrayOf(changed.toByte()), owner)
+        }
+    }
+
+    suspend fun repairSharedModes(
+        expected: Long, baseline: SharedListeningModes, choice: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        synchronized(writeLock) {
+            val owner = socket ?: return@synchronized false
+            val metadata = device.metadata.value
+            if (sessionId != expected || device.connectionState.value != ConnectionState.CONNECTED ||
+                metadata.model == AirPodsModel.UNKNOWN) return@synchronized false
+            val id = ControlCommandIdentifier.LISTENING_MODE_CONFIGS
+            val state = device.state.value
+            val target = listeningTarget(device.macAddress, expected, metadata, state)
+            val actual = SharedListeningModes.read(state.controlStates[id], target.modes)
+            val replacement = actual?.replacement(baseline, choice) ?: return@synchronized false
+            session.supersede(id)
+            // Keep the observed value intact. Only an incoming report can confirm a repair.
+            sendPacket(ControlCommandPacket.create(ControlCommand(id, byteArrayOf(replacement.toByte()))), owner)
         }
     }
 

@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">%1$s के लिए कस्टम क्रम</string>
     <string name="separate_stem_modes_description">कम से कम दो मोड चुनें। कनेक्ट होने पर LibrePods इन्हें बारी-बारी से बदलेगा। हेडफ़ोन में सहेजी साझा सूची के लिए इसे बंद करें।</string>
+    <string name="stem_list_unavailable">ईयरबड ने मोड की साझा सूची नहीं भेजी। नीचे दिए बटन से सूची माँगें।</string>
+    <string name="stem_list_repair">साझा सूची में कम से कम दो उपलब्ध मोड होने चाहिए। मोड चुनकर दोनों ईयरबड के लिए सेव करें।</string>
+    <string name="stem_list_sent">सूची भेज दी गई। क्या सेव हुआ है, यह जाँचने के लिए ईयरबड से फिर जानकारी माँगें।</string>
+    <string name="stem_list_minimum">दबाकर रखने पर मोड बदलने के लिए कम से कम दो मोड चुने रखें।</string>
 </resources>

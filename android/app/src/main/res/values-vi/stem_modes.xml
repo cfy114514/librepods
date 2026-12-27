@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Chu kỳ riêng (%1$s)</string>
     <string name="separate_stem_modes_description">Chọn ít nhất hai chế độ. Khi tai nghe được kết nối, LibrePods sẽ lần lượt chuyển giữa các chế độ này. Tắt tùy chọn này để dùng danh sách chung lưu trên tai nghe.</string>
+    <string name="stem_list_unavailable">Tai nghe chưa gửi danh sách chế độ dùng chung. Hãy yêu cầu danh sách bên dưới.</string>
+    <string name="stem_list_repair">Danh sách dùng chung cần ít nhất hai chế độ khả dụng. Chọn chế độ và lưu cho cả hai tai nghe.</string>
+    <string name="stem_list_sent">Đã gửi danh sách. Hãy yêu cầu lại dữ liệu để kiểm tra các chế độ đã lưu.</string>
+    <string name="stem_list_minimum">Giữ ít nhất hai chế độ được chọn để chuyển đổi khi nhấn giữ.</string>
 </resources>

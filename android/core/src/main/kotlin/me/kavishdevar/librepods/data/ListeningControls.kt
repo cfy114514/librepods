@@ -61,6 +61,30 @@ fun Collection<ListeningTarget>.tileTarget(): ListeningTarget? {
     return supported.singleOrNull() ?: supported.singleOrNull { it.inEar }
 }
 
+/** A missing report is different from a valid one-byte list with no usable modes.
+ * Only a user-selected replacement can repair an unusable list. Retain every bit
+ * that this firmware or the current Off setting hides from the editor.
+ */
+@ConsistentCopyVisibility
+data class SharedListeningModes private constructor(val reported: Int, val available: Int) {
+    val selected get() = reported and available
+    val needsRepair get() = selected.countOneBits() < 2
+
+    fun replacement(baseline: SharedListeningModes, choice: Int): Int? {
+        if (this != baseline || !needsRepair || choice and available != choice || choice.countOneBits() < 2) return null
+        return (reported and available.inv()) or choice
+    }
+
+    companion object {
+        fun read(bytes: ByteArray?, modes: List<Int>): SharedListeningModes? {
+            val stored = bytes?.singleOrNull()?.toInt()?.and(0xff) ?: return null
+            if (modes.any { it !in 1..4 }) return null
+            val bits = modes.fold(0) { mask, mode -> mask or (1 shl (mode - 1)) }
+            return if (bits.countOneBits() < 2) null else SharedListeningModes(stored, bits)
+        }
+    }
+}
+
 /** The long-press mask must keep at least two available modes. Preserve unrelated bits. */
 internal fun toggledListeningMask(mask: Int, bit: Int, modes: List<Int>): Int? {
     val allowed = modes.fold(0) { bits, mode -> bits or (1 shl (mode - 1)) }

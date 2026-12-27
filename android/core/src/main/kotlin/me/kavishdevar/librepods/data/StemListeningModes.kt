@@ -69,6 +69,13 @@ fun AppleSettings.sideMask(side: StemShortcutSide, modes: List<Int>): Int? {
     return mask?.let { supportedMask(it, modes) }
 }
 
+/** Resolve a forwarded hold from this ear's local cycle or a usable shared list. */
+fun AppleSettings.holdCycle(side: StemShortcutSide, modes: List<Int>, shared: ByteArray?): Int? {
+    if (modes.size < 2) return null
+    return sideMask(side, modes)
+        ?: SharedListeningModes.read(shared, modes)?.takeUnless { it.needsRepair }?.selected
+}
+
 private fun AppleSettings.withMask(side: StemShortcutSide, mask: Int?) =
     if (side == StemShortcutSide.LEFT) copy(leftListeningMask = mask) else copy(rightListeningMask = mask)
 

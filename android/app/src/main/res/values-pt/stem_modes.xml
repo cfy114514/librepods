@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Ciclo personalizado (%1$s)</string>
     <string name="separate_stem_modes_description">Escolha pelo menos dois modos. O LibrePods alterna entre eles enquanto os fones estão conectados. Desative esta opção para usar a lista compartilhada salva nos fones.</string>
+    <string name="stem_list_unavailable">Os fones não enviaram a lista de modos compartilhada. Solicite a lista abaixo.</string>
+    <string name="stem_list_repair">A lista compartilhada precisa de pelo menos dois modos disponíveis. Selecione e salve os modos nos dois fones.</string>
+    <string name="stem_list_sent">Lista enviada. Solicite os dados novamente para verificar o que foi salvo nos fones.</string>
+    <string name="stem_list_minimum">Mantenha pelo menos dois modos selecionados para o toque prolongado.</string>
 </resources>

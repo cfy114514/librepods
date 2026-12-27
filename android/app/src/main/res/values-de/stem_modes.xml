@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Eigene Modusfolge (%1$s)</string>
     <string name="separate_stem_modes_description">Wähle mindestens zwei Modi. LibrePods wechselt bei bestehender Verbindung zwischen ihnen. Deaktiviere diese Option, um die gemeinsame Liste der Kopfhörer zu verwenden.</string>
+    <string name="stem_list_unavailable">Der Kopfhörer hat keine gemeinsame Modusliste gemeldet. Fordere sie unten an.</string>
+    <string name="stem_list_repair">Die gemeinsame Liste benötigt mindestens zwei verfügbare Modi. Wähle sie aus und speichere sie für beide Ohrhörer.</string>
+    <string name="stem_list_sent">Liste gesendet. Rufe die Steuerungsdaten erneut ab, um die gespeicherte Liste zu prüfen.</string>
+    <string name="stem_list_minimum">Für langes Drücken müssen mindestens zwei Modi ausgewählt bleiben.</string>
 </resources>

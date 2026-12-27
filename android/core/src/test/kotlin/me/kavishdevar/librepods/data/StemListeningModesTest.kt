@@ -26,6 +26,19 @@ class StemListeningModesTest {
         assertEquals(10, restored.sideMask(RIGHT, modes))
     }
 
+    @Test fun aForwardedPressRequiresAUsableListForItsOwnEar() {
+        val leftOnly = defaults.separateListeningModes(LEFT, true, 6, modes)
+        for (bytes in listOf(null, byteArrayOf(), byteArrayOf(0), byteArrayOf(2), byteArrayOf(7, 1))) {
+            assertEquals(6, leftOnly.holdCycle(LEFT, modes, bytes))
+            assertNull(leftOnly.holdCycle(RIGHT, modes, bytes))
+        }
+        val both = byteArrayOf(0x89.toByte())
+        assertEquals(9, leftOnly.holdCycle(RIGHT, modes, both))
+        assertNull(leftOnly.holdCycle(RIGHT, modes - 1, both))
+        assertNull(leftOnly.holdCycle(LEFT, listOf(2), both))
+        assertEquals(6, leftOnly.holdCycle(LEFT, modes, both))
+    }
+
     @Test fun aSideMustKeepTwoSupportedModesAndCannotToggleFirmwareBits() {
         val selected = defaults.separateListeningModes(RIGHT, true, 0xf6, modes)
         assertEquals(6, selected.sideMask(RIGHT, modes))

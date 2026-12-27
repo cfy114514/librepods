@@ -22,17 +22,14 @@ import me.kavishdevar.librepods.data.supportsMediaHold
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.BaseCapability
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,16 +50,16 @@ import me.kavishdevar.librepods.data.AndroidStemShortcuts
 import me.kavishdevar.librepods.data.StemShortcutCodec
 import me.kavishdevar.librepods.data.StemShortcutDescription
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.data.SharedListeningModes
+import me.kavishdevar.librepods.presentation.components.RequestControlUpdates
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.data.StemAction
 import me.kavishdevar.librepods.presentation.components.apple.stemActionLabel
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
-import me.kavishdevar.librepods.presentation.components.primitives.StyledListItemOrientation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
 import me.kavishdevar.librepods.presentation.components.primitives.styledToggle
@@ -83,6 +80,7 @@ fun LongPress(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    val session = viewModel.currentControlSession()
     val state = uiState.state
     val settings = uiState.settings
 
@@ -163,16 +161,12 @@ fun LongPress(
             if (longPressAction == StemAction.CYCLE_listening_mode_MODES && BaseCapability.LISTENING_MODE in capabilities) {
                 Spacer(modifier = Modifier.height(32.dp))
 
-                val shared = state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS]?.firstOrNull()?.toInt()
                 val allowOff = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.firstOrNull() == 1.toByte()
                 val modes = availableListeningModes(capabilities, allowOff)
                 val supportsSeparate = uiState.metadata.model.supportsSeparateListeningModes()
                 val local = if (supportsSeparate && uiState.isPremium) settings.sideMask(bud, modes) else null
-                val currentByte = local ?: shared ?: 0
-                fun toggle(bit: Int) {
-                    if (local == null) viewModel.toggleListeningMode(bit)
-                    else viewModel.updateSettings { it.toggleSideMode(bud, bit, modes) }
-                }
+                val shared = if (uiState.metadata.model == AirPodsModel.UNKNOWN || session == null) null
+                    else SharedListeningModes.read(state.controlStates[ControlCommandIdentifier.LISTENING_MODE_CONFIGS], modes)
 
                 if (supportsSeparate && uiState.isPremium) {
                     StyledList {
@@ -181,101 +175,22 @@ fun LongPress(
                             description = stringResource(R.string.separate_stem_modes_description),
                             checked = local != null,
                             onCheckedChange = { separate ->
-                                viewModel.updateSettings { it.separateListeningModes(bud, separate, shared, modes) }
+                                viewModel.updateSettings { it.separateListeningModes(bud, separate, shared?.reported, modes) }
                             }
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                StyledList(
-                    title = stringResource(R.string.listening_mode),
-                    description = stringResource(R.string.press_and_hold_listening_mode_description)
-                ) {
-                    if (allowOff) {
-                        styledListItem(
-                            contentText = stringResource(R.string.off),
-                            supportingText = stringResource(R.string.listening_mode_off_description),
-                            selected = (currentByte and 0x01) != 0,
-                            onClick = {
-                                toggle(0x01)
-                            },
-                            orientation = StyledListItemOrientation.Vertical,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_noise_cancellation),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .height(42.dp)
-                                        .wrapContentWidth()
-                                )
-                            }
-                        )
-                    }
-
-                    styledListItem(
-                        contentText = stringResource(R.string.transparency),
-                        supportingText = stringResource(R.string.listening_mode_transparency_description),
-                        selected = (currentByte and 0x04) != 0,
-                        onClick = {
-                            toggle(0x04)
-                        },
-                        orientation = StyledListItemOrientation.Vertical,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_transparency),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .wrapContentWidth()
-                            )
-                        }
-                    )
-
-                    if (BaseCapability.ADAPTIVE_AUDIO in capabilities) {
-                        styledListItem(
-                            contentText = stringResource(R.string.adaptive),
-                            supportingText = stringResource(R.string.listening_mode_adaptive_description),
-                            selected = (currentByte and 0x08) != 0,
-                            onClick = {
-                                toggle(0x08)
-                            },
-                            orientation = StyledListItemOrientation.Vertical,
-                            leadingContent = {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_adaptive),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .height(42.dp)
-                                        .wrapContentWidth()
-                                )
-                            }
-                        )
-                    }
-
-                    styledListItem(
-                        contentText = stringResource(R.string.noise_cancellation),
-                        supportingText = stringResource(R.string.listening_mode_noise_cancellation_description),
-                        selected = (currentByte and 0x02) != 0,
-                        onClick = {
-                            toggle(0x02)
-                        },
-                        orientation = StyledListItemOrientation.Vertical,
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_noise_cancellation),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .wrapContentWidth()
-                            )
-                        }
-                    )
-                }
+                HoldListeningModes(
+                    session, modes, local, shared,
+                    toggle = { bit ->
+                        if (local != null) viewModel.updateSettings { it.toggleSideMode(bud, bit, modes) }
+                        else if (session != null) viewModel.toggleListeningMode(bit, session)
+                    },
+                    repair = viewModel.controls::repairSharedModes,
+                    request = { owner -> RequestControlUpdates(viewModel.controls, owner, needHoldModes = true) }
+                )
             }
             Spacer(modifier = Modifier.height(bottomPadding))
         }

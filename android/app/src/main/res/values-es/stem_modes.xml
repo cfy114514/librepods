@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Ciclo personalizado (%1$s)</string>
     <string name="separate_stem_modes_description">Elige al menos dos modos. LibrePods alterna entre ellos mientras los auriculares están conectados. Desactiva esta opción para usar la lista compartida que guardan los auriculares.</string>
+    <string name="stem_list_unavailable">Los auriculares no han enviado la lista de modos compartida. Solicítala abajo.</string>
+    <string name="stem_list_repair">La lista compartida necesita al menos dos modos disponibles. Elígelos y guárdalos para ambos auriculares.</string>
+    <string name="stem_list_sent">Lista enviada. Vuelve a consultar los datos de los auriculares para comprobar qué se ha guardado.</string>
+    <string name="stem_list_minimum">Mantén al menos dos modos seleccionados para la pulsación larga.</string>
 </resources>

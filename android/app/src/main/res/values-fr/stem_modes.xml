@@ -1,4 +1,8 @@
 <resources>
     <string name="separate_stem_modes">Cycle personnalisé (%1$s)</string>
     <string name="separate_stem_modes_description">Choisissez au moins deux modes. LibrePods alterne entre eux tant que les écouteurs sont connectés. Désactivez cette option pour utiliser la liste commune enregistrée sur les écouteurs.</string>
+    <string name="stem_list_unavailable">Les écouteurs n’ont pas communiqué la liste des modes communs. Demandez-la ci-dessous.</string>
+    <string name="stem_list_repair">La liste commune doit contenir au moins deux modes disponibles. Sélectionnez-les et enregistrez-les pour les deux écouteurs.</string>
+    <string name="stem_list_sent">Liste envoyée. Interrogez à nouveau les écouteurs pour vérifier la liste enregistrée.</string>
+    <string name="stem_list_minimum">Gardez au moins deux modes sélectionnés pour l’appui prolongé.</string>
 </resources>

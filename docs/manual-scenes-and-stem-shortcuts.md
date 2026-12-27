@@ -67,6 +67,13 @@ the custom cycle for that side. Choose at least two supported modes. The app
 must stay connected to apply separate cycles. Turn the option off to use the
 shared list stored on the headphones.
 
+If no shared list has arrived, use **Read controls from headphones**. A
+missing list cannot be edited. If the headphones report fewer than two
+usable modes, select at least two and tap **Save to headphones**. Read the
+list again to verify. This keeps the other settings and hidden modes intact.
+Reconnecting discards an unfinished repair. LibrePods does not automatically
+reapply the shared list when the headphones connect.
+
 ### Double and triple press
 
 In the device settings, open **Double and triple press** on a supported

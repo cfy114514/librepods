@@ -177,7 +177,7 @@ class AppleDevice(
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Int): Boolean = aacp.sendControlCommand(identifier.value, value)
     fun setControlCommand(identifier: ControlCommandIdentifier, value: Boolean): Boolean = aacp.sendControlCommand(identifier.value, value)
 
-    fun toggleListeningMode(modeBit: Int) = aacp.toggleListeningMode(modeBit)
+    fun toggleListeningMode(modeBit: Int, expected: Long) = aacp.toggleListeningMode(modeBit, expected)
 
     fun setLongPressAction(side: String, action: StemAction) {
         _settings.update {
