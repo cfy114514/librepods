@@ -2,7 +2,6 @@ package me.kavishdevar.librepods.presentation.components.primitives
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +24,6 @@ import androidx.compose.ui.tooling.preview.AndroidUiModes.UI_MODE_NIGHT_YES
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.Wallpapers.GREEN_DOMINATED_EXAMPLE
 import androidx.compose.ui.unit.dp
-import me.kavishdevar.librepods.data.app.ColorStyle
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
@@ -61,34 +59,32 @@ internal fun StyledListContent(
     description: String?,
     surfaceColor: Color
 ) {
-    val design = LocalDesign.current
-    val m3eEnabled = design.system == DesignSystem.Material
+    val m3eEnabled = LocalDesign.current.system == DesignSystem.Material
+    val labelSurface = if (surfaceColor.isSpecified && surfaceColor.alpha > 0f) {
+        Modifier.background(surfaceColor)
+    } else Modifier
 
     Column {
         title?.let {
-            Box(
-                modifier = Modifier
-                    .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+            Text(
+                text = it,
+                color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
+                style = MaterialTheme.typography.labelMediumEmphasized,
+                modifier = labelSurface
                     .padding(horizontal = 16.dp)
                     .padding(top = 4.dp, bottom = if (m3eEnabled) 12.dp else 4.dp)
-            ) {
-                Text(
-                    text = it,
-                    color = if (m3eEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.sectionHeader,
-                    style = MaterialTheme.typography.labelMediumEmphasized
-                )
-            }
+            )
         }
         val scrolling = if (scrollEnabled) Modifier.verticalScroll(rememberScrollState()) else Modifier
         val shape = RoundedCornerShape(if (m3eEnabled) 24.dp else 28.dp)
+        val cardSurface = if (m3eEnabled) Modifier else {
+            Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+        }
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                .background(
-                    color = if (m3eEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = shape
-                )
+                .then(cardSurface)
                 .clip(shape)
                 .then(scrolling)
         ) {
@@ -107,17 +103,12 @@ internal fun StyledListContent(
             Spacer(modifier = Modifier.height(if(m3eEnabled) 4.dp else 0.dp))
         }
         if (!m3eEnabled && description != null) {
-            Box(
-                modifier = Modifier
-                    .background(if (surfaceColor.isSpecified) surfaceColor else if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(vertical = 8.dp, horizontal = 16.dp)
-            ) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(0.6f),
-                )
-            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onBackground.copy(0.6f),
+                modifier = labelSurface.padding(vertical = 8.dp, horizontal = 16.dp)
+            )
         }
     }
 }
