@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.bluetooth
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
@@ -47,6 +48,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBluetoothLeScanner
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import javax.crypto.Cipher
@@ -57,6 +61,15 @@ import javax.crypto.spec.SecretKeySpec
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [33, 37], application = Application::class)
 class BleScanLifecycleTest {
+    @Implements(BluetoothLeScanner::class)
+    class CountingScanner : ShadowBluetoothLeScanner() {
+        var requests = 0
+        @Implementation fun flushPendingScanResults(callback: ScanCallback) {
+            check(callback in scanCallbacks)
+            requests++
+        }
+    }
+
     private val app = RuntimeEnvironment.getApplication()
     private val scope = TestScope()
     private val adapter = app.getSystemService(BluetoothManager::class.java).adapter
@@ -87,6 +100,89 @@ class BleScanLifecycleTest {
         scope.cancel()
         scope.runCurrent()
         device.aacp.stopMonitoring()
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun fixedBatchIntervalKeepsTheRequestedCadenceUntilTheScanStops() {
+        manager.start()
+        val bound = scanner as CountingScanner
+        val first = scanner.scanCallbacks.single()
+        elapse(3_600_000L)
+        assertEquals(14_400, bound.requests)
+        assertSame(first, scanner.scanCallbacks.single())
+        manager.stop()
+        elapse(3_600_000L)
+        assertEquals(14_400, bound.requests)
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun slowIdleChecksUseOneTimerWithoutRestartingTheRadio() {
+        manager.configure(BLEManager.Options(slowIdleChecks = true))
+        manager.start()
+        val bound = scanner as CountingScanner
+        val first = scanner.scanCallbacks.single()
+        repeat(120) { elapse(250L) }
+        assertEquals(120, bound.requests)
+        elapse(999L)
+        assertEquals(120, bound.requests)
+        elapse(1L)
+        assertEquals(121, bound.requests)
+        elapse(3_569_000L)
+        assertEquals(3_690, bound.requests)
+        assertSame(first, scanner.scanCallbacks.single())
+        assertEquals(250L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        manager.configure(BLEManager.Options())
+        elapse(250L)
+        assertEquals(3_691, bound.requests)
+        elapse(1_000L)
+        assertEquals(3_695, bound.requests)
+        assertSame(first, scanner.scanCallbacks.single())
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun aFreshEarbudOrCaseReportWakesTheOriginalIntervalOnce() {
+        manager.configure(BLEManager.Options(slowIdleChecks = true))
+        manager.start()
+        val first = scanner.scanCallbacks.single()
+        val bound = scanner as CountingScanner
+        val case = byteArrayOf(7, 17, 6) + encrypted(1 to 0x20, 3 to 40, 4 to 33, 5 to 99)
+        for (frame in listOf(case, buds())) {
+            val stale = result(frame)
+            repeat(120) { elapse(250L) }
+            val quiet = bound.requests
+            first.onScanResult(0, stale)
+            first.onScanResult(0, result(frame.copyOf(5)))
+            elapse(500L)
+            assertEquals(quiet, bound.requests)
+            repeat(10) { first.onScanResult(0, result(frame)) }
+            elapse(249L)
+            assertEquals(quiet, bound.requests)
+            elapse(1L)
+            assertEquals(quiet + 1, bound.requests)
+            elapse(750L)
+            assertEquals(quiet + 4, bound.requests)
+            assertSame(first, scanner.scanCallbacks.single())
+        }
+        screen(false)
+        val asleep = bound.requests
+        first.onScanResult(0, result(case))
+        elapse(60_000L)
+        assertEquals(asleep, bound.requests)
+        screen(true)
+        elapse(250L)
+        assertEquals(asleep + 1, bound.requests)
+    }
+
+    @Config(shadows = [CountingScanner::class])
+    @Test fun idleChecksDoNotSpeedUpLongDelaysOrPollImmediateScans() {
+        val bound = scanner as CountingScanner
+        manager.configure(BLEManager.Options(reportDelay = 1_500L, slowIdleChecks = true))
+        manager.start()
+        elapse(60_000L)
+        assertEquals(40, bound.requests)
+        manager.configure(BLEManager.Options(reportDelay = 0L, slowIdleChecks = true))
+        elapse(60_000L)
+        assertEquals(40, bound.requests)
     }
 
     @Test fun watchingForNearbySignalsReportsActualScanTransitionsWithoutReconfiguringTheRadio() {

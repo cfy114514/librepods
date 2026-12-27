@@ -3,6 +3,7 @@ package me.kavishdevar.librepods.core.bluetooth.ble
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -54,6 +55,8 @@ class BLEManager(
     companion object {
         private const val TAG = "BLEManager"
         private const val PRESENCE_NANOS = 5_000_000_000L
+        private const val QUIET_AFTER_NANOS = 30_000_000_000L
+        private const val QUIET_INTERVAL_MS = 1_000L
         // Avoid repeatedly re-registering the scanner when the display flickers on and off.
         private const val SCREEN_OFF_GRACE_MS = 16_000L
         private const val START_WINDOW_MS = 30_001L
@@ -71,7 +74,7 @@ class BLEManager(
     private val rpasByPublicMac = mutableMapOf<MacAddress, MutableSet<MacAddress>>()
     private val rejectedRandomMac = mutableSetOf<MacAddress>()
 
-    private var flushJob: Job? = null
+    private var batches: BatchRequests? = null
 
     // Scan timestamps are monotonic nanoseconds. A case-only report never extends buds presence.
     private val lastSeenMap = mutableMapOf<MacAddress, Long>()
@@ -105,8 +108,11 @@ class BLEManager(
     data class Options(
         val mode: Int = ScanSettings.SCAN_MODE_BALANCED,
         val reportDelay: Long = 250L,
-        val pauseWhenScreenOff: Boolean = false
+        val pauseWhenScreenOff: Boolean = false,
+        val slowIdleChecks: Boolean = false
     ) {
+        val canSlowIdleChecks get() = reportDelay in 1 until QUIET_INTERVAL_MS
+
         fun normalized() = copy(
             mode = mode.coerceIn(ScanSettings.SCAN_MODE_LOW_POWER, ScanSettings.SCAN_MODE_LOW_LATENCY),
             reportDelay = if (reportDelay <= 0L) 0L else reportDelay.coerceIn(50L, 2500L)
@@ -427,14 +433,44 @@ class BLEManager(
         if (interactive) interactiveSince = SystemClock.elapsedRealtime()
         // Android may keep a batch for at least 5s. Only the interactive profile needs
         // early delivery for the configured sub-second lid popup.
-        if (delayMs == 0L) return
-        flushJob = scope.launch {
+        if (delayMs > 0L) batches = BatchRequests(bleScanner, scanCallback, delayMs.coerceAtLeast(250L))
+    }
+
+    // One timer per batched registration. Slowing down does not change the radio
+    // profile or cost a registration. A matched case can wake delivery on its own.
+    private inner class BatchRequests(
+        private val scanner: BluetoothLeScanner,
+        private val callback: ScanCallback,
+        private val interval: Long
+    ) {
+        private var lastSignal = SystemClock.elapsedRealtimeNanos()
+        private var quiet = false
+        private var job = start()
+
+        fun stop() = job.cancel()
+
+        // Called under the same monitor as registration changes and the flush below.
+        fun active(received: Long) {
+            if (received < lastSignal) return
+            lastSignal = received
+            if (quiet) {
+                quiet = false
+                job.cancel()
+                job = start()
+            }
+        }
+
+        private fun start() = scope.launch {
+            var wait = interval
             while (isActive) {
-                delay(delayMs.coerceAtLeast(250L))
+                delay(wait)
                 synchronized(this@BLEManager) {
-                    if (current !== scanCallback) return@launch
+                    if (!isActive || current !== callback) return@launch
+                    quiet = options.slowIdleChecks && interval < QUIET_INTERVAL_MS &&
+                        SystemClock.elapsedRealtimeNanos() - lastSignal >= QUIET_AFTER_NANOS
+                    wait = if (quiet) QUIET_INTERVAL_MS else interval
                     try {
-                        bleScanner.flushPendingScanResults(scanCallback)
+                        scanner.flushPendingScanResults(callback)
                     } catch (e: RuntimeException) {
                         changeScan {
                             stopScan()
@@ -470,8 +506,8 @@ class BLEManager(
         val scanCallback = current
         current = null
         runningProfile = null
-        flushJob?.cancel()
-        flushJob = null
+        batches?.stop()
+        batches = null
         if (clear) clearPresence()
         if (scanCallback == null) return
         val bleScanner = runCatching { bluetoothAdapter?.bluetoothLeScanner }.getOrNull() ?: return
@@ -506,6 +542,7 @@ class BLEManager(
         val next = settings.normalized()
         if (next == options) return@changeScan
         val before = profile()
+        if (next.slowIdleChecks != options.slowIdleChecks) batches?.active(SystemClock.elapsedRealtimeNanos())
         options = next
         if (!requested || !hasTarget()) return@changeScan
         if (next.pauseWhenScreenOff && !isInteractive()) {
@@ -607,6 +644,7 @@ class BLEManager(
         val key = encKeyMap[publicMac] ?: return
         val plaintext = decrypt(data, 11, key) ?: return
         markSeen(publicMac, received)
+        batches?.active(received)
         device.recordSignal(rssi, received, chargingCase = false)
 
         val status = data[5].toInt() and 0xFF
@@ -670,6 +708,7 @@ class BLEManager(
             val device = devices[publicMac] as? AppleDevice ?: continue
             val plaintext = decrypt(data, 3, key) ?: continue
             if (!isValidCasePlaintext(plaintext)) continue
+            batches?.active(received)
             device.recordSignal(rssi, received, chargingCase = true)
             val batteries = plaintext.readBleBatteries(
                 BatterySource.CASE_ADVERT, observedAt, case = 3, left = 4, right = 5
