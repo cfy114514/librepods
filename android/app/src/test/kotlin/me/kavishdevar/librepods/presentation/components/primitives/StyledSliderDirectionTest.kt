@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
@@ -46,7 +47,7 @@ class StyledSliderDirectionTest {
         activity.get().setContent {
             LibrePodsTheme(design = Design(system = system)) {
                 CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
-                    StyledSlider(value = value.value, onValueChange = { value.value = it },
+                    StyledSlider(label = "Tone", independent = true, value = value.value, onValueChange = { value.value = it },
                         enabled = enabled.value, valueRange = 0f..100f, snapPoints = listOf(50f))
                 }
             }
@@ -63,6 +64,7 @@ class StyledSliderDirectionTest {
 
     private fun dragBothWays(system: DesignSystem) {
         render(system)
+        slider.assertContentDescriptionEquals("Tone")
         for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
             compose.runOnIdle {
                 value.value = 25f

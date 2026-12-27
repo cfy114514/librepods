@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -346,7 +347,9 @@ fun StyledSlider(
                                 }
 
                                 Slider(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).semantics {
+                                        if (!label.isNullOrBlank()) contentDescription = label
+                                    },
                                     value = value,
                                     onValueChange = { newValue ->
                                         val snapped =
@@ -427,6 +430,7 @@ fun StyledSlider(
                     Modifier
                         .fillMaxWidth(if (startImageVector == null && endImageVector == null) 0.95f else 1f)
                         .semantics {
+                            if (!label.isNullOrBlank()) contentDescription = label
                             progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(valueRange), valueRange)
                             if (!enabled || span <= 0f) disabled()
                             else setProgress { requested ->
