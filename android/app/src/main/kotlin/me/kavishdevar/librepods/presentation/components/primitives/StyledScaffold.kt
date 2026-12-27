@@ -116,7 +116,11 @@ fun StyledScaffold(
 
     val surface = if (design.colorStyle == ColorStyle.Custom) MaterialTheme.colorScheme.surface
         else MaterialTheme.colorScheme.surfaceContainer
-    val useBlur = LocalGlassEffects.current && (design.system == DesignSystem.Apple || design.blurTopBarInMaterial)
+    val density = LocalDensity.current
+    // At large text sizes the scrolling lines remain recognizable through the
+    // glass. Keep just the toolbar opaque without changing the user's theme.
+    val useBlur = density.fontScale <= 1.3f && LocalGlassEffects.current &&
+        (design.system == DesignSystem.Apple || design.blurTopBarInMaterial)
     // A disabled blur can still leave a translucent tint. Skip both capture and blending
     // when reduced transparency is requested or the renderer cannot draw the effect.
     val hazeState = if (useBlur) rememberHazeState() else null
@@ -124,7 +128,6 @@ fun StyledScaffold(
     val input = hazeState?.let { HazeInput.Sources(it) } ?: HazeInput.Content
 
     val windowInsets = LocalView.current.rootWindowInsets
-    val density = LocalDensity.current
 
     val topRadius = with(density) {
         windowInsets

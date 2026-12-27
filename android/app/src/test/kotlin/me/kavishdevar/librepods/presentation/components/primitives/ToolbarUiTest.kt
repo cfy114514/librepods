@@ -165,12 +165,20 @@ class ToolbarUiTest : ComposeScreenTest() {
     @Test fun materialReducedTransparencyOverridesBlurPreference() =
         verifyOpaqueToolbar(DesignSystem.Material)
 
-    private fun verifyOpaqueToolbar(system: DesignSystem) {
+    @Test fun largeAppleHeadingsCannotMixWithScrollingLabels() =
+        verifyOpaqueToolbar(DesignSystem.Apple, fontScale = 1.8f, reduceTransparency = false)
+
+    @Test fun largeMaterialHeadingsCannotMixWithScrollingLabels() =
+        verifyOpaqueToolbar(DesignSystem.Material, fontScale = 2f, reduceTransparency = false)
+
+    private fun verifyOpaqueToolbar(
+        system: DesignSystem, fontScale: Float = 1f, reduceTransparency: Boolean = true
+    ) {
         var underneath by mutableStateOf(Color.Red)
-        renderRaw {
+        renderRaw(fontScale) {
             LibrePodsTheme(
                 design = Design(system = system, blurTopBarInMaterial = true),
-                accessibilitySettings = AccessibilitySettings(reduceTransparency = true)
+                accessibilitySettings = AccessibilitySettings(reduceTransparency = reduceTransparency)
             ) {
                 StyledScaffold(title = title, navigateBack = {}) { _, _ ->
                     Box(Modifier.fillMaxSize().background(underneath))
