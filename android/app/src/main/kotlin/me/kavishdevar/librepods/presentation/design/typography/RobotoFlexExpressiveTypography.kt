@@ -6,61 +6,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import me.kavishdevar.librepods.R
 
-private fun robotoFlex(
-    wght: Float = 400f,
-    slnt: Float = 0f,
-    grad: Float = 0f,
-    wdth: Float = 100f,
-    xtra: Float = 468f,
-    xopq: Float = 96f,
-    yopq: Float = 79f,
-) = FontFamily(
+private fun robotoFlex(weight: Int, grade: Int, width: Float = 100f, slant: Float = 0f) = FontFamily(
     Font(
         resId = R.font.roboto_flex,
         variationSettings = FontVariation.Settings(
-            FontVariation.Setting("wght", wght),
-            FontVariation.Setting("wdth", wdth),
-            FontVariation.Setting("slnt", slnt),
-            FontVariation.Setting("grad", grad),
-            FontVariation.Setting("xtra", xtra),
-            FontVariation.Setting("xopq", xopq),
-            FontVariation.Setting("yopq", yopq),
+            FontVariation.weight(weight),
+            FontVariation.grade(grade),
+            FontVariation.width(width),
+            FontVariation.slant(slant)
         )
     )
 )
 
-val display = robotoFlex(
-    wght = 800f,
-    grad = 100f,
-    wdth = 100f
-)
-
-val displayEmphasized = robotoFlex(
-    wght = 1000f,
-    slnt = -2f,
-    grad = 150f,
-    wdth = 150f,
-)
-
-val body = robotoFlex()
-
-val bodyEmphasized = robotoFlex(
-    wght = 600f,
-    wdth = 130f,
-    grad = 75f,
-)
-
-val label = robotoFlex(
-    wght = 450f,
-    grad = 50f
-)
-
-val labelEmphasized = robotoFlex(
-    wght = 600f,
-    wdth = 140f,
-    grad = 75f
-)
-
+private val display = robotoFlex(weight = 800, grade = 100)
+private val displayEmphasized = robotoFlex(weight = 1000, grade = 150, width = 150f, slant = -2f)
+private val body = FontFamily(Font(R.font.roboto_flex))
+private val bodyEmphasized = robotoFlex(weight = 600, grade = 75, width = 130f)
+private val label = robotoFlex(weight = 450, grade = 50)
+private val labelEmphasized = robotoFlex(weight = 600, grade = 75, width = 140f)
 
 val RobotoFlexExpressiveTypography = Typography().run {
     copy(
