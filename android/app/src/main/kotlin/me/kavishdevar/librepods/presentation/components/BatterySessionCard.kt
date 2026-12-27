@@ -39,61 +39,39 @@ import kotlinx.coroutines.delay
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.AACPManager
 import me.kavishdevar.librepods.core.devices.AirPodsSpec
-import me.kavishdevar.librepods.data.BATTERY_SESSION_MAX_GAP_MS
-import me.kavishdevar.librepods.data.BATTERY_SESSION_MIN_SPAN_MS
 import me.kavishdevar.librepods.data.BatteryComponent
 import me.kavishdevar.librepods.data.BatterySessionEstimateState
-import me.kavishdevar.librepods.data.BatterySessionPartState
-import me.kavishdevar.librepods.data.BatterySessionSeries
 import me.kavishdevar.librepods.data.BatterySessionSidePresentation
 import me.kavishdevar.librepods.data.BatterySessionSnapshot
 import me.kavishdevar.librepods.data.batterySessionPresentation
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 
-/** Wait for actual data when a card has no readings. Only a running estimate needs
- * intermediate ticks. Expire all other readings exactly after the allowed silence. */
-internal fun BatterySessionSeries.nextRefresh(now: Long): Long? {
-    val timestamp = lastReceivedAtElapsedMs ?: return null
-    if (timestamp < 0 || timestamp > now) return null
-    val age = now - timestamp
-    if (age > BATTERY_SESSION_MAX_GAP_MS) return null
-    val expiry = BATTERY_SESSION_MAX_GAP_MS - age + 1
-    val first = observations.firstOrNull()?.receivedAtElapsedMs
-    val estimating = state == BatterySessionPartState.DISCHARGING &&
-        first != null && timestamp - first >= BATTERY_SESSION_MIN_SPAN_MS
-    return if (estimating) minOf(expiry, 30_000L) else expiry
-}
-
-internal fun BatterySessionSnapshot.nextRefresh(now: Long): Long? {
-    if (!connected) return null
-    if (headset != null) return headset?.nextRefresh(now)
-    val leftDelay = left.nextRefresh(now) ?: return right.nextRefresh(now)
-    return minOf(leftDelay, right.nextRefresh(now) ?: leftDelay)
-}
-
 @Composable
 internal fun BatterySessionCard(manager: AACPManager, spec: AirPodsSpec) {
     val snapshot by manager.batterySessions.collectAsStateWithLifecycle()
-    if (!snapshot.connected) return
-    val owner = LocalLifecycleOwner.current
-    var now by remember(snapshot) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(owner, snapshot) {
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                now = SystemClock.elapsedRealtime()
-                delay(snapshot.nextRefresh(now) ?: break)
-            }
-        }
-    }
-    BatterySessionContent(snapshot, now, spec)
+    BatterySessionContent(snapshot, spec)
 }
 
 @Composable
 internal fun BatterySessionContent(
-    snapshot: BatterySessionSnapshot, now: Long, spec: AirPodsSpec, modifier: Modifier = Modifier
+    snapshot: BatterySessionSnapshot, spec: AirPodsSpec, modifier: Modifier = Modifier,
+    elapsedRealtime: () -> Long = SystemClock::elapsedRealtime
 ) {
     if (!snapshot.connected) return
+    var now by remember(snapshot, elapsedRealtime) { mutableLongStateOf(elapsedRealtime()) }
     val state = remember(snapshot, now) { batterySessionPresentation(snapshot.address, snapshot, now) }
+    val refresh = state.refreshAfterMs
+    if (refresh != null) {
+        val owner = LocalLifecycleOwner.current
+        LaunchedEffect(owner, snapshot, now, elapsedRealtime) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // On return from the background only wait for the time still left.
+                val elapsed = elapsedRealtime() - now
+                if (elapsed in 0 until refresh) delay(refresh - elapsed)
+                now = elapsedRealtime()
+            }
+        }
+    }
     val single = spec.isHeadset || !spec.hasSeparateEarbuds && state.headset != null
     StyledList(modifier = modifier, title = stringResource(R.string.battery_session_title),
         description = stringResource(R.string.battery_session_description)) {

@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.devices.AirPodsModel
@@ -50,12 +55,44 @@ class BatterySessionUiTest : ComposeScreenTest() {
         render(design) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
                 .verticalScroll(rememberScrollState()).padding(16.dp)) {
-                BatterySessionContent(session.value, now.value, spec)
+                val elapsed = now.value
+                BatterySessionContent(session.value, spec) { elapsed }
             }
         }
     }
 
     private fun expectedDuration() = batteryDuration(255, host.get().resources.configuration.locales[0])
+
+    @Test fun runtimeMovesToTheNextBandAndExpiresAfterBackgroundSilence() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        var time = 1_079_000L
+        var reads = 0
+        val elapsed = { reads++; time }
+        val headset = current.copy(headset = complete)
+        val model = AirPodsSpecs.getSpec(AirPodsModel.AIRPODS_MAX_USBC)
+        render {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                BatterySessionContent(headset, model, elapsedRealtime = elapsed)
+            }
+        }
+        text(R.string.battery_session_rough_duration, expectedDuration()).assertIsDisplayed()
+        time += 1_001
+        advanceUiBy(1_200)
+        val next = batteryDuration(250, host.get().resources.configuration.locales[0])
+        text(R.string.battery_session_rough_duration, next).assertIsDisplayed()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+        val stopped = compose.runOnIdle { reads }
+        time = 1_200_001L
+        advanceUiBy(1_200)
+        assertEquals(stopped, reads)
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+        row(R.string.battery_session_stale).assertIsDisplayed()
+        text(R.string.battery_session_rough_duration, next).assertDoesNotExist()
+        compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
+    }
 
     @Test fun hoursAndMinutesUseLocalUnitsAndOmitZeroComponents() {
         val digits = Regex("[0-9]+")

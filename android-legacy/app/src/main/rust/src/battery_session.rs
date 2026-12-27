@@ -156,13 +156,13 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySessionRe
     left | (right << SIDE_DECISION_BITS)
 }
 
-fn remaining_minutes(
+fn remaining_ms(
     points: &[[i64; 2]],
     last_received: i64,
     age: i64,
     level: i32,
     min_span: i64,
-) -> Option<i32> {
+) -> Option<f64> {
     // Integer percentages have quantization error. The +2 allowance on the fastest sufficiently
     // observed suffix makes this a cautious extrapolation.
     let mut fastest_percent_per_ms = 0.0_f64;
@@ -186,12 +186,33 @@ fn remaining_minutes(
 
     let remaining_ms =
         (f64::from(level.wrapping_sub(1).max(0)) / fastest_percent_per_ms - age as f64).max(0.0);
-    if !remaining_ms.is_finite() || remaining_ms > f64::from(MAX_REMAINING_MINUTES) * MS_PER_MINUTE
-    {
-        return None;
+    remaining_ms.is_finite().then_some(remaining_ms)
+}
+
+// Both JVM clients use the same display bands. For the current app, carry
+// the first whole millisecond that could change the label alongside it.
+// Admission still expires each report after five minutes on the JVM.
+const DISPLAY_SHIFT: u32 = 53;
+const NEXT_SHIFT: u32 = 33;
+const MAX_DELAY: u32 = (1 << (DISPLAY_SHIFT - NEXT_SHIFT)) - 1;
+const COLLECTING_WORD: i64 = (COLLECTING as i64) << DISPLAY_SHIFT;
+
+fn display_band(remaining: Option<f64>) -> (i32, u32) {
+    let Some(ms) = remaining else {
+        return (INSUFFICIENT_DRAIN, 0);
+    };
+    let cap = f64::from(MAX_REMAINING_MINUTES) * MS_PER_MINUTE;
+    if ms > cap {
+        let until_cap = (ms - cap).ceil() as u32;
+        return (INSUFFICIENT_DRAIN, until_cap.min(MAX_DELAY));
     }
-    let minutes = ((remaining_ms / MS_PER_MINUTE) as i32).min(MAX_REMAINING_MINUTES);
-    Some(minutes / 5 * 5)
+    let minutes = (ms / MS_PER_MINUTE) as i32 / 5 * 5;
+    if minutes == 0 {
+        return (0, 0);
+    }
+    // Exactly five minutes is still displayed as five minutes.
+    let delay = (ms - f64::from(minutes) * MS_PER_MINUTE) as u32 + 1;
+    (minutes, delay)
 }
 
 fn project_discharge(
@@ -216,18 +237,41 @@ fn project_discharge(
         .first()
         .map_or(0, |point| last_received.wrapping_sub(point[0]));
     let observed_minutes = (duration / 60_000).min(i64::from(i32::MAX)) as i32;
-    let outcome = if points.len() < 4 || duration < min_span {
-        COLLECTING
+    let (outcome, delay) = if points.len() < 4 || duration < min_span {
+        (COLLECTING, 0)
     } else {
-        remaining_minutes(points, last_received, age, level, min_span).unwrap_or(INSUFFICIENT_DRAIN)
+        display_band(remaining_ms(points, last_received, age, level, min_span))
     };
-    (i64::from(outcome) << 33)
+    (i64::from(outcome) << DISPLAY_SHIFT)
+        | (i64::from(delay) << NEXT_SHIFT)
         | (i64::from(append_endpoint) << 32)
         | i64::from(observed_minutes as u32)
 }
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_projectDischarge(
+    env: JNIEnv,
+    receiver: JObject,
+    observations: JLongArray,
+    last_received: jlong,
+    age: jlong,
+    level: jint,
+    min_span: jlong,
+    limit: jint,
+) -> jlong {
+    let timed = timed_discharge(
+        env, receiver, observations, last_received, age, level, min_span, limit,
+    );
+    legacy_projection(timed)
+}
+
+// Legacy consumers expect the signed minutes just above the endpoint bit.
+fn legacy_projection(timed: i64) -> i64 {
+    ((timed >> DISPLAY_SHIFT) << NEXT_SHIFT) | (timed & ((1 << NEXT_SHIFT) - 1))
+}
+
+#[unsafe(export_name = "Java_me_kavishdevar_librepods_data_NativeBatterySession_timedDischarge")]
+pub extern "system" fn timed_discharge(
     env: JNIEnv,
     _: JObject,
     observations: JLongArray,
@@ -237,7 +281,7 @@ pub extern "system" fn Java_me_kavishdevar_librepods_data_NativeBatterySession_p
     min_span: jlong,
     limit: jint,
 ) -> jlong {
-    let fallback = i64::from(COLLECTING) << 33;
+    let fallback = COLLECTING_WORD;
     crate::jni_or(env, fallback, |env| {
         let len = env.get_array_length(&observations)? as usize;
         if !len.is_multiple_of(2) {
@@ -394,10 +438,53 @@ mod tests {
     fn allows_exactly_twelve_hours_and_rejects_longer_projections() {
         let mut points = [[0, 84], [900_000, 83], [1_800_000, 82], [2_700_000, 81]];
         assert_eq!(
-            remaining_minutes(&points, 2_700_000, 0, 81, 900_000),
-            Some(720)
+            display_band(remaining_ms(&points, 2_700_000, 0, 81, 900_000)),
+            (720, 1)
         );
         points[3][0] += 1;
-        assert_eq!(remaining_minutes(&points, 2_700_001, 0, 81, 900_000), None);
+        assert_eq!(
+            display_band(remaining_ms(&points, 2_700_001, 0, 81, 900_000)),
+            (INSUFFICIENT_DRAIN, 16)
+        );
+    }
+
+    #[test]
+    fn reported_deadline_is_the_first_visible_change_at_every_five_minute_boundary() {
+        let original = |ms: f64| {
+            if ms > 43_200_000.0 {
+                INSUFFICIENT_DRAIN
+            } else {
+                (ms.max(0.0) / MS_PER_MINUTE) as i32 / 5 * 5
+            }
+        };
+        assert_eq!(display_band(None), (INSUFFICIENT_DRAIN, 0));
+        for band in 0..=145 {
+            for offset in [-1.0, -0.25, 0.0, 0.25, 1.0, 88_343.75, 299_999.99] {
+                let ms = (f64::from(band) * 300_000.0 + offset).max(0.0);
+                let (shown, delay) = display_band(Some(ms));
+                assert_eq!(shown, original(ms));
+                if delay == 0 {
+                    assert!(ms < 300_000.0);
+                } else {
+                    let edge = ms - f64::from(delay);
+                    assert_eq!(shown, original(edge + 1.0));
+                    assert_ne!(shown, original(edge));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_projection_preserves_signed_results_and_endpoint_at_any_delay() {
+        for result in [COLLECTING, INSUFFICIENT_DRAIN, 0, 5, 255, 720] {
+            for delay in [0, 1, 300_000, MAX_DELAY] {
+                for low in [0, 1, 1 << 32, (1 << 33) - 1] {
+                    let timed = (i64::from(result) << DISPLAY_SHIFT)
+                        | (i64::from(delay) << NEXT_SHIFT)
+                        | low;
+                    assert_eq!(legacy_projection(timed), (i64::from(result) << 33) | low);
+                }
+            }
+        }
     }
 }
