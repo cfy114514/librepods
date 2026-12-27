@@ -1,6 +1,5 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,11 +17,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.data.heartrate.HeartRateSample
 import me.kavishdevar.librepods.database.heartrate.HEART_RATE_HISTORY_LIMIT
@@ -39,14 +41,13 @@ internal fun HeartRateHistory(
     onEnabledChange: (Boolean) -> Unit,
     onClear: suspend () -> Unit,
 ) {
-    val confirm = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var clearing by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
     StyledToggle(
         label = stringResource(R.string.hrm_keep),
         description = pluralStringResource(R.plurals.hrm_keep_description, HEART_RATE_HISTORY_LIMIT, HEART_RATE_HISTORY_LIMIT),
         checked = enabled,
+        enabled = !clearing,
         onCheckedChange = { if (!clearing) onEnabledChange(it) }
     )
     if (samples.isNullOrEmpty()) {
@@ -60,6 +61,9 @@ internal fun HeartRateHistory(
         return
     }
 
+    // Discard an open confirmation if the history goes away, even temporarily.
+    var confirm by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val bpm = remember(samples) { samples.map { it.bpm } }
     val low = bpm.min()
     val high = bpm.max()
@@ -82,7 +86,7 @@ internal fun HeartRateHistory(
     StyledListItem(
         contentText = stringResource(R.string.hrm_history_clear),
         enabled = !clearing,
-        onClick = { confirm.value = true }
+        onClick = { confirm = true }
     )
     if (failed) {
         Text(
@@ -92,20 +96,22 @@ internal fun HeartRateHistory(
         )
     }
     StyledConfirmationDialog(
-        showDialog = confirm,
+        visible = confirm,
         title = stringResource(R.string.hrm_history_clear),
         message = stringResource(R.string.hrm_history_clear_hint),
         confirmText = stringResource(R.string.hrm_history_clear_action),
         dismissText = stringResource(R.string.cancel),
         onConfirm = {
-            confirm.value = false
+            confirm = false
             if (!clearing) {
                 failed = false
                 clearing = true
-                onEnabledChange(false)
-                scope.launch {
+                if (enabled) onEnabledChange(false)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     try {
-                        onClear()
+                        // Once confirmed, finish this local delete even if the screen
+                        // closes while Room is waiting for an in-flight sample.
+                        withContext(NonCancellable) { onClear() }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -116,7 +122,7 @@ internal fun HeartRateHistory(
                 }
             }
         },
-        backdrop = rememberLayerBackdrop()
+        onDismiss = { confirm = false }
     )
 }
 

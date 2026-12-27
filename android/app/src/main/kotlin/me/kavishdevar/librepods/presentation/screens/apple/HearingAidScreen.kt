@@ -40,8 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.presentation.components.primitives.StyledConfirmationDialog
@@ -60,7 +58,6 @@ fun HearingAidScreen(
     navigateToHearingTest: () -> Unit
 ) {
     val verticalScrollState = rememberScrollState()
-    val backdrop = rememberLayerBackdrop()
 
     val showDialog = remember { mutableStateOf(false) }
     val failed = remember { mutableStateOf(false) }
@@ -97,7 +94,6 @@ fun HearingAidScreen(
     ) { topPadding, bottomPadding ->
         Column(
             modifier = Modifier
-                .layerBackdrop(backdrop)
                 .fillMaxSize()
                 .verticalScroll(verticalScrollState)
                 .padding(horizontal = 16.dp),
@@ -144,7 +140,7 @@ fun HearingAidScreen(
     }
 
     StyledConfirmationDialog(
-        showDialog = showDialog,
+        visible = showDialog.value,
         title = stringResource(R.string.att_enable_title),
         message = stringResource(R.string.att_enable_message),
         confirmText = stringResource(R.string.att_enable),
@@ -153,7 +149,6 @@ fun HearingAidScreen(
             showDialog.value = false
             change(true)
         },
-        onDismiss = { showDialog.value = false },
-        backdrop = backdrop
+        onDismiss = { showDialog.value = false }
     )
 }

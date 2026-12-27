@@ -380,17 +380,14 @@ fun AppSettingsScreen(
         }
     }
 
-    val showResetDialog = remember(state.showResetDialog) { mutableStateOf(state.showResetDialog) }
-
     StyledConfirmationDialog(
-        showDialog = showResetDialog,
+        visible = state.showResetDialog,
         title = stringResource(R.string.reset_app_settings),
         message = stringResource(R.string.reset_app_settings_description),
         confirmText = stringResource(R.string.reset),
         dismissText = stringResource(R.string.cancel),
         onConfirm = viewModel::resetAppSettings,
-        onDismiss = viewModel::resetDialogDismissed,
-        backdrop = backdrop
+        onDismiss = viewModel::resetDialogDismissed
     )
 
     StyledBottomSheet(

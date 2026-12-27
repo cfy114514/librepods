@@ -18,203 +18,98 @@
 
 package me.kavishdevar.librepods.presentation.components.primitives
 
-import me.kavishdevar.librepods.presentation.design.LocalGlassEffects
-import me.kavishdevar.librepods.presentation.design.glassHighlight
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidthIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import me.kavishdevar.librepods.presentation.design.glassLens
-import com.kyant.backdrop.effects.vibrancy
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StyledConfirmationDialog(
-    showDialog: MutableState<Boolean>,
+    visible: Boolean,
     title: String,
     message: String,
-    confirmText: String = "Enable",
-    dismissText: String = "Cancel",
+    confirmText: String,
+    dismissText: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit = { showDialog.value = false },
-    backdrop: LayerBackdrop,
+    onDismiss: () -> Unit
 ) {
-    val glassEnabled = LocalGlassEffects.current
-    val design = LocalDesign.current
-
-    AnimatedVisibility(
-        visible = showDialog.value,
-        enter = scaleIn(initialScale = 1.05f) + fadeIn(),
-        exit = scaleOut(targetScale = 1.05f) + fadeOut()
+    if (!visible) return
+    val apple = LocalDesign.current.system == DesignSystem.Apple
+    // A separate window owns back and accessibility focus in both designs. Keep the
+    // text and actions in one scrollable viewport, even at maximum system font size.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)
     ) {
-        when (design.system) {
-            DesignSystem.Material -> {
-                BasicAlertDialog(
-                    onDismissRequest = onDismiss,
-                    properties = DialogProperties(
-                        dismissOnBackPress = true,
-                        dismissOnClickOutside = false
-                    ),
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(28.dp))
+        val colors = MaterialTheme.colorScheme
+        val type = MaterialTheme.typography
+        val align = if (apple) TextAlign.Center else TextAlign.Start
+        Surface(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                .widthIn(max = if (apple) 360.dp else 420.dp)
+                .fillMaxWidth()
+                .semantics { paneTitle = title },
+            shape = RoundedCornerShape(if (apple) 40.dp else 28.dp),
+            color = if (apple) colors.surfaceContainer else colors.surfaceContainerHigh,
+            contentColor = colors.onSurface
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    title,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
+                    style = if (apple) type.titleMedium else type.titleMediumEmphasized,
+                    textAlign = align
+                )
+                Text(message, Modifier.fillMaxWidth(), style = type.bodyMedium, textAlign = align)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Row(modifier = Modifier.align(Alignment.End)) {
-                            TextButton(
-                                onClick = materialClick(onDismiss)
-                            ) {
-                                Text(
-                                    text = dismissText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            TextButton(
-                                onClick = materialClick(onConfirm)
-                            ) {
-                                Text(
-                                    text = confirmText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                    if (apple) {
+                        StyledButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                            Text(dismissText, style = type.bodyMedium, textAlign = TextAlign.Center)
                         }
-                    }
-                }
-            }
-            DesignSystem.Apple -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val innerBackdrop = rememberLayerBackdrop()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f))
-                            .clickable(enabled = false, onClick = {}),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-                        Box(
-                            modifier = Modifier
-                                .requiredWidthIn(min = 200.dp, max = 360.dp)
-                                .clip(RoundedCornerShape(48.dp))
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    highlight = { glassHighlight(glassEnabled) },
-                                    exportedBackdrop = innerBackdrop,
-                                    shape = { RoundedCornerShape(48.dp) },
-                                    effects = {
-                                        if (glassEnabled) vibrancy()
-                                        blur(4f.dp.toPx())
-                                        if (glassEnabled) glassLens(12f.dp.toPx(), 48f.dp.toPx(), true)
-                                    },
-                                    onDrawSurface = {
-                                        drawRect(
-                                            if (isDarkTheme) Color(0xFF1F1F1F).copy(alpha = 0.35f) else Color(
-                                                0xFFE0E0E0
-                                            ).copy(alpha = 0.7f)
-                                        )
-                                    })
+                        StyledButton(
+                            onClick = onConfirm,
+                            modifier = Modifier.weight(1f),
+                            surfaceColor = colors.primary
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(0.9f),
-                                    horizontalArrangement = Arrangement.spacedBy(24.dp)
-                                ) {
-                                    StyledButton(
-                                        onClick = onDismiss,
-                                        backdrop = innerBackdrop,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Text(
-                                            text = dismissText,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    StyledButton(
-                                        onClick = onConfirm,
-                                        backdrop = innerBackdrop,
-                                        modifier = Modifier.weight(1f),
-                                        materialButtonStyle = MaterialButtonStyle.Filled,
-                                        surfaceColor = MaterialTheme.colorScheme.primary
-                                    ) {
-                                        Text(
-                                            text = confirmText,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
+                            Text(confirmText, style = type.bodyMedium, textAlign = TextAlign.Center, color = colors.onPrimary)
+                        }
+                    } else {
+                        TextButton(onClick = materialClick(onDismiss), modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(dismissText, color = colors.onSurface, style = type.labelLarge, textAlign = TextAlign.Center)
+                        }
+                        TextButton(onClick = materialClick(onConfirm), modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(confirmText, style = type.labelLarge, textAlign = TextAlign.Center)
                         }
                     }
                 }

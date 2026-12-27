@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.presentation.navigation.ProtectEdits
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
@@ -152,13 +151,13 @@ internal fun HearingEditor(
                         }
                     }
                     if (hearingTest) StyledConfirmationDialog(
-                        showDialog = confirm,
+                        visible = confirm.value,
                         title = stringResource(R.string.att_save_title),
                         message = stringResource(R.string.att_save_message),
                         confirmText = stringResource(R.string.att_apply),
                         dismissText = stringResource(R.string.cancel),
                         onConfirm = { confirm.value = false; save() },
-                        backdrop = rememberLayerBackdrop()
+                        onDismiss = { confirm.value = false }
                     )
                 }
             }
