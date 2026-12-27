@@ -335,18 +335,26 @@ class AACPManager(
         scope.launch(startupDispatcher) { initialize(owner) }
         scope.launch {
             val buffer = ByteArray(1024)
+            val frames = ControlFrames(
+                nowMillis = android.os.SystemClock::elapsedRealtime,
+                invalid = { startup.collecting?.invalid() }
+            ) { packet ->
+                if (socket === owner) {
+                    try {
+                        processPacket(packet)
+                    } catch (e: Exception) {
+                        startup.collecting?.invalid()
+                        Log.w(TAG, "Invalid incoming packet (${e.javaClass.simpleName})")
+                    }
+                }
+            }
             try {
                 while (owner.isConnected && socket === owner) {
                     val count = owner.inputStream.read(buffer)
                     if (count <= 0) break
                     synchronized(lifecycleLock) {
                         if (socket !== owner) return@launch
-                        try {
-                            processPacket(buffer.copyOf(count))
-                        } catch (e: Exception) {
-                            startup.collecting?.invalid()
-                            Log.w(TAG, "Invalid incoming packet (${e.javaClass.simpleName})")
-                        }
+                        frames.accept(buffer, count)
                     }
                 }
             } catch (e: Exception) {

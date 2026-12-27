@@ -14,6 +14,7 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.CustomEqPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
+import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
 import me.kavishdevar.librepods.core.devices.ConnectionState
@@ -110,6 +111,88 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
             }
             assertNull(peer.state.value.ownership)
         }
+    }
+
+    private fun heartReport(bpm: Int): ByteArray {
+        val sample = ByteArray(18).apply { this[1] = bpm.toByte() }
+        val command = byteArrayOf(8, 19, 26, 18) + sample
+        val data = byteArrayOf(58, command.size.toByte()) + command
+        return byteArrayOf(4, 0, 4, 0, 23, 0, 0, 0, 16, 0, data.size.toByte(), 0) + data
+    }
+
+    // An ordinary control report queues behind the sensor bytes on the same
+    // socket, so no wall-clock sleep is needed to assert the final reading.
+    private suspend fun AppleDevice.afterSensorReads(marker: Int): Int? {
+        Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 13, marker.toByte()))
+        val last = withTimeout(5_000) {
+            state.first { it.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.firstOrNull()?.toInt() == marker }
+        }
+        return last.currentHeartRate?.bpm
+    }
+
+    private fun withHeartStream(block: suspend AppleDevice.() -> Unit) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("HR", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            assertTrue(peer.aacp.setHeartRateMonitoring(true, peer.aacp.sessionId))
+            peer.block()
+        } finally {
+            peer.linkLost(peer.aacp.linkId)
+        }
+    }
+
+    @Test fun oneSensorReportSurvivesEverySocketReadBoundary() = withHeartStream {
+        Link.incoming.add(heartReport(99))
+        assertEquals(99, afterSensorReads(2))
+        for (cut in 1 until heartReport(75).size) {
+            val report = heartReport(cut + 60)
+            Link.incoming.add(report.copyOf(cut))
+            Link.incoming.add(report.copyOfRange(cut, report.size))
+            assertEquals("split at $cut", cut + 60, afterSensorReads(2 + cut % 2))
+        }
+    }
+
+    @Test fun coalescedReportsKeepTheLastValueAndDoNotSwallowTheNextControl() = withHeartStream {
+        Link.incoming.add(heartReport(78) + heartReport(85))
+        assertEquals(85, afterSensorReads(3))
+        Link.incoming.add(heartReport(95).copyOf(13))
+        assertEquals(85, afterSensorReads(2))
+        Link.incoming.add(heartReport(86))
+        assertEquals(86, afterSensorReads(3))
+    }
+
+    @Test fun aLongSensorRecordCanEndBesideAnOrdinaryControlOnTheLastRead() = withHeartStream {
+        // SensorDataWX field 3 contains 2,048 bytes before the command.
+        val sample = heartReport(83)
+        val body = byteArrayOf(26, -128, 16) + ByteArray(2_048) + sample.copyOfRange(12, sample.size)
+        val control = byteArrayOf(4, 0, 4, 0, 9, 0, 31, 52)
+        val stream = sample.copyOf(10) + byteArrayOf(body.size.toByte(), (body.size ushr 8).toByte()) + body + control
+        for (start in stream.indices step 1_024) {
+            Link.incoming.add(stream.copyOfRange(start, minOf(start + 1_024, stream.size)))
+        }
+        assertEquals(83, afterSensorReads(2))
+        assertEquals(52, state.value.controlStates[ControlCommandIdentifier.CHIME_VOLUME]?.first()?.toInt())
+    }
+
+    @Test fun aBadProtobufDoesNotDiscardTheFollowingReadingInTheSameRead() = withHeartStream {
+        val invalid = byteArrayOf(4, 0, 4, 0, 23, 0, 0, 0, 16, 0, 1, 0, -1)
+        Link.incoming.add(heartReport(75) + invalid + heartReport(82))
+        assertEquals(82, afterSensorReads(2))
+    }
+
+    @Test fun replacingThePhysicalSocketDiscardsAnIncompleteSensorMessage() = withHeartStream {
+        val old = heartReport(141)
+        Link.incoming.add(heartReport(74) + old.copyOf(13))
+        withTimeout(5_000) { state.first { it.currentHeartRate?.bpm == 74 } }
+        assertTrue(linkLost(aacp.linkId))
+        assertTrue(connect(aacp.sessionId))
+        assertTrue(aacp.setHeartRateMonitoring(true, aacp.sessionId))
+        Link.incoming.add(old.copyOfRange(13, old.size))
+        assertNull(afterSensorReads(2))
+        Link.incoming.add(heartReport(82))
+        assertEquals(82, afterSensorReads(3))
     }
 
     @Test fun packedFirmwareSelectsTheSensorServiceAndGatesEqOnTheWire() = runBlocking {

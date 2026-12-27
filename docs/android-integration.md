@@ -60,9 +60,12 @@ The first-parent history shows two early commits and two PR merges. The first tw
 | Contact | GitHub issues can open with a blank template or optional version, build and device details. The URL reaches GitHub as soon as it opens. A missing email app leaves the draft intact. |
 | [Media output](connection-health.md#android-20) | If playback advances but you hear nothing, choose **Check media output** under **Connection health**. It reads Android’s output for music once and warns if media is muted or at zero. It leaves playback, routing and volume unchanged. |
 | Control updates | **Refresh status** in Connection health rereads available evidence. **Read controls from headphones** requests notifications once over the existing control connection. The app waits four seconds for a new control value. Silence is inconclusive. This check does not change a setting, reconnect or confirm the audio route. |
+| Heart rate | With monitoring enabled on a supported model, the live reading and measurement time appear together. Both disappear when monitoring stops or the reading expires. Local history and high heart rate alerts are separate options. |
 | Diagnostics | Support reports can be previewed before connecting. Only reviewed status fields reach the document picker. Raw packets, addresses, names, keys and audio are excluded. Debug packet summaries are a separate opt-in, bounded session view. |
 
 A successful socket write means that the transport accepted the bytes. Device reports and readback provide stronger evidence. This distinction matters for rename, mode changes, hearing settings and scenes.
+
+Motion and heart rate reports can cross Bluetooth reads or share a read. The receiver uses the RTBuddy length field to separate these reports and preserves a following control message at the declared boundary. Each socket keeps at most one partial report with up to 16 KiB of payload. It rejects continuations after two seconds. A fresh control header at the start of a read takes precedence over a truncated report. Ordinary messages keep their original read boundary.
 
 ## Saving a recording
 
