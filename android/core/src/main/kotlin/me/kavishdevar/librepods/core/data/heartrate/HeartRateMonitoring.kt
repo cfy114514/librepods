@@ -16,11 +16,11 @@ private val validBpm = 1..254
 val AppleState.liveHeartRate: HeartRateSample?
     get() = currentHeartRate?.takeIf { hrmState == BuddyState.ACTIVE && it.bpm in validBpm }
 
-internal fun AppleState.withHeartRateReport(payload: ByteArray, now: Instant): AppleState {
+internal fun AppleState.withHeartRateReport(payload: ByteArray, now: Instant, received: Long): AppleState {
     if (hrmState == BuddyState.INACTIVE || payload.size != 18 || payload[17].toInt() != 0) return this
     val bpm = payload[1].toInt() and 0xff
     if (bpm !in validBpm) return this
-    return copy(hrmState = BuddyState.ACTIVE, currentHeartRate = HeartRateSample(bpm, now))
+    return copy(hrmState = BuddyState.ACTIVE, currentHeartRate = HeartRateSample(bpm, now, received))
 }
 
 internal fun AppleState.expireHeartRate(expected: HeartRateSample): AppleState =

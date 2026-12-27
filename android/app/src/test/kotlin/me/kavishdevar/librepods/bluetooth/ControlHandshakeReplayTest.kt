@@ -157,6 +157,7 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
     @Test fun coalescedReportsKeepTheLastValueAndDoNotSwallowTheNextControl() = withHeartStream {
         Link.incoming.add(heartReport(78) + heartReport(85))
         assertEquals(85, afterSensorReads(3))
+        assertNotNull(state.value.currentHeartRate?.receivedElapsedMillis)
         Link.incoming.add(heartReport(95).copyOf(13))
         assertEquals(85, afterSensorReads(2))
         Link.incoming.add(heartReport(86))

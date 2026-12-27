@@ -1162,7 +1162,8 @@ class AACPManager(
                     if (heartRateService == null) return
                     val payload = data.command.payload.toByteArray()
                     val timestamp = Clock.System.now()
-                    device.updateState { it.withHeartRateReport(payload, timestamp) }
+                    val received = android.os.SystemClock.elapsedRealtime()
+                    device.updateState { it.withHeartRateReport(payload, timestamp, received) }
                 }
                 else -> Unit
             }

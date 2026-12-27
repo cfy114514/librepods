@@ -35,36 +35,37 @@ class HeartRateMonitoringTest {
 
     @Test fun lateSamplesCannotReactivateMonitoring() {
         val stopped = AppleState()
-        assertSame(stopped, stopped.withHeartRateReport(payload(155), now))
+        assertSame(stopped, stopped.withHeartRateReport(payload(155), now, 100L))
     }
 
     @Test fun rejectsInvalidOrIncompleteReadings() {
         for (bytes in listOf(ByteArray(17), ByteArray(19), payload(0), payload(255),
             payload(170).apply { this[17] = 1 })) {
-            assertSame(waiting, waiting.withHeartRateReport(bytes, now))
+            assertSame(waiting, waiting.withHeartRateReport(bytes, now, 100L))
         }
     }
 
     @Test fun alertRequiresOptInLiveConnectionAndStrictThresholdCrossing() {
-        val high = waiting.withHeartRateReport(payload(170), now)
+        val high = waiting.withHeartRateReport(payload(170), now, 100L)
         assertEquals(BuddyState.ACTIVE, high.hrmState)
+        assertEquals(100L, high.currentHeartRate?.receivedElapsedMillis)
         assertEquals(170, high.alertSample(settings, true)?.bpm)
         assertNull(high.alertSample(settings.copy(hrmAlertEnabled = false), true))
         assertNull(high.alertSample(settings.copy(hrmAlertThreshold = 170), true))
         assertNull(high.alertSample(settings, false))
         assertNull(high.copy(hrmState = BuddyState.INACTIVE).alertSample(settings, true))
-        assertNull(waiting.withHeartRateReport(payload(119), now).alertSample(settings.copy(hrmAlertThreshold = 0), true))
+        assertNull(waiting.withHeartRateReport(payload(119), now, 100L).alertSample(settings.copy(hrmAlertThreshold = 0), true))
     }
 
     @Test fun expiryOnlyRemovesTheExactSampleAndReturnsToWaiting() {
-        val first = waiting.withHeartRateReport(payload(151), now)
+        val first = waiting.withHeartRateReport(payload(151), now, 100L)
         val old = first.currentHeartRate!!
-        val latest = first.withHeartRateReport(payload(155), now)
+        val latest = first.withHeartRateReport(payload(155), now, 100L)
         assertSame(latest, latest.expireHeartRate(old))
         val expired = latest.expireHeartRate(latest.currentHeartRate!!)
         assertEquals(BuddyState.WAITING, expired.hrmState)
         assertNull(expired.currentHeartRate)
         assertNull(expired.alertSample(settings, true))
-        assertEquals(90, expired.withHeartRateReport(payload(90), now).currentHeartRate?.bpm)
+        assertEquals(90, expired.withHeartRateReport(payload(90), now, 100L).currentHeartRate?.bpm)
     }
 }

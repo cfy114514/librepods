@@ -866,9 +866,14 @@ class LibrePodsService: Service() {
         }
     }
 
-    private val phoneBatteryReceiver = object : BroadcastReceiver() {
+    private val lastScreenOn = MutableStateFlow(0L)
+    private val phoneReceiver = object : BroadcastReceiver() {
         private var last: Pair<Int, Int>? = null
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) {
+                lastScreenOn.value = SystemClock.elapsedRealtime()
+                return
+            }
             if (!BatteryWidget.phoneEnabled(context)) return
             val sample = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) to
                 intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
@@ -891,12 +896,15 @@ class LibrePodsService: Service() {
         }
 
         registerReceiver(bluetoothReceiver, intentFilter, RECEIVER_EXPORTED)
-        registerReceiver(phoneBatteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), RECEIVER_NOT_EXPORTED)
+        val phoneEvents = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        registerReceiver(phoneReceiver, phoneEvents, RECEIVER_NOT_EXPORTED)
     }
 
     fun unregisterBluetoothReceivers() {
         unregisterReceiver(bluetoothReceiver)
-        unregisterReceiver(phoneBatteryReceiver)
+        unregisterReceiver(phoneReceiver)
     }
 
     private suspend fun restoreDevice(device: AppleDevice) {
@@ -1461,12 +1469,7 @@ class LibrePodsService: Service() {
     private fun CoroutineScope.observeHeartRate(device: AppleDevice) {
         val samples = device.state.map { it.currentHeartRate }.distinctUntilChanged()
         launch {
-            samples.collectLatest { sample ->
-                if (sample != null) {
-                    delay(15_000)
-                    device.aacp.expireHeartRate(sample)
-                }
-            }
+            samples.expireReadings(lastScreenOn, SystemClock::elapsedRealtime, device.aacp::expireHeartRate)
         }
         // The initial generation is unique per registered pair and stays stable across reconnects.
         val tag = "hrm/${device.aacp.sessionId}"
@@ -1506,6 +1509,8 @@ class LibrePodsService: Service() {
 
     private fun showHeartRateAlert(tag: String, device: AppleDevice, sample: HeartRateSample) {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val remaining = sample.remainingLiveMillis(SystemClock.elapsedRealtime())
+        if (remaining == 0L) return
         val notification = NotificationCompat.Builder(this, "hrm_alert")
             .setSmallIcon(R.drawable.ic_pulse_alert)
             .setContentTitle(getString(R.string.high_heart_rate))
@@ -1514,7 +1519,7 @@ class LibrePodsService: Service() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOnlyAlertOnce(true)
-            .setTimeoutAfter(15_000)
+            .setTimeoutAfter(remaining)
             .build()
         try {
             getSystemService(NotificationManager::class.java).notify(tag, 999, notification)

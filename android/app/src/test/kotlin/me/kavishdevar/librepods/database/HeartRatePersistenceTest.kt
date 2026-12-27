@@ -29,7 +29,7 @@ class HeartRatePersistenceTest {
         try {
             val history = HeartRateRepository(db.heartRateDao())
             val sample = HeartRateSample(72, Instant.fromEpochMilliseconds(100))
-            history.insert(gym, sample) { true }
+            history.insert(gym, sample.copy(receivedElapsedMillis = 900)) { true }
             repeat(HEART_RATE_HISTORY_LIMIT + 5) { index ->
                 // Identical timestamps still have deterministic ordering.
                 history.insert(office, sample.copy(bpm = 50 + index)) { true }
