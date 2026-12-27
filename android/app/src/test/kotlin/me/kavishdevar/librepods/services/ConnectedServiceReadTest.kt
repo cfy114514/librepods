@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
@@ -37,6 +38,7 @@ class ConnectedServiceReadTest {
     class Peer : ShadowBluetoothDevice() {
         val sent = CompletableDeferred<Unit>()
         var bondReads = 0
+        var cacheReads = 0
         var revokeAfterCache = false
         val nameReads = mutableListOf<Thread>()
         var displayAlias: String? = "Office"
@@ -60,6 +62,7 @@ class ConnectedServiceReadTest {
 
         @Implementation override fun getUuids(): Array<ParcelUuid>? {
             assertNotSame(Looper.getMainLooper().thread, Thread.currentThread())
+            cacheReads++
             if (revokeAfterCache) setBondState(BluetoothDevice.BOND_NONE)
             return super.getUuids()
         }
@@ -132,6 +135,29 @@ class ConnectedServiceReadTest {
         assertEquals(0, peer.fetchUuidsWithSdpCount)
     }
 
+    @Test fun aPositiveBroadcastRequiresABondButNeverAStaleCacheLookup() = runBlocking {
+        suspend fun read(confirmed: Boolean) = withContext(Dispatchers.IO) {
+            app.readPairedServices(pair, confirmed)
+        }
+        peer.setUuids(arrayOf(media))
+        assertEquals(ControlReport.AVAILABLE, read(true))
+        assertEquals(1, peer.bondReads)
+        assertEquals(0, peer.cacheReads)
+        assertEquals(ControlReport.NOT_LISTED, read(false))
+        peer.setUuids(emptyArray())
+        assertEquals(ControlReport.UNKNOWN, read(false))
+        peer.setUuids(arrayOf(control))
+        assertEquals(ControlReport.AVAILABLE, read(false))
+        assertEquals(3, peer.cacheReads)
+        peer.setBondState(BluetoothDevice.BOND_NONE)
+        assertNull(read(true))
+        assertNull(read(false))
+        assertEquals(3, peer.cacheReads)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        assertNull(read(true))
+        assertEquals(6, peer.bondReads)
+    }
+
     @Test fun anIncompleteCacheNeedsARealReportAndNeverTreatsAudioAloneAsSupport() = runBlocking {
         peer.setUuids(arrayOf(media))
         val result = async { services.inspect(app, pair, { true }) { fail("cache hit") } }
@@ -139,7 +165,7 @@ class ConnectedServiceReadTest {
         assertEquals(2, peer.bondReads)
         assertEquals(1, peer.fetchUuidsWithSdpCount)
         val reply = Intent(BluetoothDevice.ACTION_UUID).putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(media, control))
-        assertTrue(services.supportsAacp(address, true, reply, { error("cache") }) { error("retry") })
+        assertTrue(services.supportsAacp(address, true, reply.controlReport(), ControlReport.UNKNOWN) { error("retry") })
         assertEquals(ControlReport.AVAILABLE, result.await())
     }
 
@@ -161,7 +187,7 @@ class ConnectedServiceReadTest {
         assertFalse(app.requestAccessoryServices(pair) { ++guards == 1 })
         assertEquals(1, peer.bondReads)
         assertEquals(0, peer.fetchUuidsWithSdpCount)
-        assertFalse(services.supportsAacp(address, true, null, { null }) {
+        assertFalse(services.supportsAacp(address, true, null, ControlReport.UNKNOWN) {
             app.requestAccessoryServices(pair, it)
         })
         withTimeout(5_000) { peer.sent.await() }

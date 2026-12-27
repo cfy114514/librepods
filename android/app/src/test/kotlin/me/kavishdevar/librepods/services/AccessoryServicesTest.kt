@@ -35,7 +35,7 @@ class AccessoryServicesTest {
         cached: Array<ParcelUuid>? = null,
         result: Intent? = null,
         accepted: Boolean = true
-    ) = services.supportsAacp(address, attached, result, { cached }) {
+    ) = services.supportsAacp(address, attached, result?.controlReport(), controlReport(cached)) {
         requests += address
         accepted
     }
@@ -51,7 +51,7 @@ class AccessoryServicesTest {
         } finally {
             parcel.recycle()
         }
-        assertTrue(services.supportsAacp(left, true, result, { error("stale cache") }, { error("recursive SDP") }))
+        assertTrue(services.supportsAacp(left, true, result.controlReport(), ControlReport.UNKNOWN, { error("recursive SDP") }))
         assertEquals(listOf(left), requests)
     }
 
@@ -81,7 +81,7 @@ class AccessoryServicesTest {
     @Test fun anAutomaticQueryAnsweredBeforeBinderReturnsLeavesTheNextConnectionFree() {
         val answer = Intent(BluetoothDevice.ACTION_UUID)
             .putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(aacp))
-        assertFalse(services.supportsAacp(left, true, null, { null }) {
+        assertFalse(services.supportsAacp(left, true, null, ControlReport.UNKNOWN) {
             assertTrue(check(result = answer))
             true
         })
@@ -109,7 +109,7 @@ class AccessoryServicesTest {
         val directory = AccessoryServices(backgroundScope) { now }
         val binder = CompletableDeferred<Boolean>()
         lateinit var eligible: () -> Boolean
-        assertFalse(directory.supportsAacp(left, true, null, { null }) {
+        assertFalse(directory.supportsAacp(left, true, null, ControlReport.UNKNOWN) {
             eligible = it
             binder.await()
         })
@@ -117,11 +117,11 @@ class AccessoryServicesTest {
         runCurrent()
         assertTrue(eligible())
         val answer = Intent(BluetoothDevice.ACTION_UUID).putExtra(BluetoothDevice.EXTRA_UUID, arrayOf(aacp))
-        assertTrue(directory.supportsAacp(left, true, answer, { error("No cache needed") }) { error("Retry") })
+        assertTrue(directory.supportsAacp(left, true, answer.controlReport(), ControlReport.UNKNOWN) { error("Retry") })
         assertFalse(eligible())
         assertEquals(ControlReport.AVAILABLE, waiting.await())
         var requests = 0
-        fun request() = directory.supportsAacp(left, true, null, { null }) { requests++; true }
+        fun request() = directory.supportsAacp(left, true, null, ControlReport.UNKNOWN) { requests++; true }
         assertFalse(request())
         binder.complete(false)
         runCurrent()
@@ -133,7 +133,7 @@ class AccessoryServicesTest {
     @Test fun queuedAutomaticRequestsRespectForgetResetFailureAndOriginalDeadline() = runTest {
         val directory = AccessoryServices(backgroundScope) { now }
         var attempts = 0
-        fun request() = directory.supportsAacp(left, true, null, { null }) {
+        fun request() = directory.supportsAacp(left, true, null, ControlReport.UNKNOWN) {
             attempts++
             if (attempts == 1) throw SecurityException("revoked")
             true

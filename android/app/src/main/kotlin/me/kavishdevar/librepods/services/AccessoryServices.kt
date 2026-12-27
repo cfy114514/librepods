@@ -5,8 +5,10 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.os.ParcelUuid
+import android.os.Parcelable
 import android.os.SystemClock
 import androidx.annotation.MainThread
+import androidx.annotation.WorkerThread
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -20,6 +22,27 @@ import me.kavishdevar.librepods.core.bluetooth.MacAddress
 
 internal enum class ControlReport { AVAILABLE, NOT_LISTED, UNKNOWN }
 
+private val aacp = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
+
+internal fun controlReport(services: Array<out Parcelable>?): ControlReport = when {
+    services.isNullOrEmpty() -> ControlReport.UNKNOWN
+    services.any { it == aacp } -> ControlReport.AVAILABLE
+    else -> ControlReport.NOT_LISTED
+}
+
+internal fun Intent.controlReport() = controlReport(
+    IntentCompat.getParcelableArrayExtra(this, BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
+)
+
+/** Null means the owner may not use this pair. An empty cache can still be queried. */
+@WorkerThread
+@SuppressLint("MissingPermission")
+internal fun Context.readPairedServices(pair: BluetoothDevice, confirmed: Boolean): ControlReport? {
+    if (!hasBluetoothAccess() || pair.bondState != BluetoothDevice.BOND_BONDED) return null
+    if (confirmed) return ControlReport.AVAILABLE
+    return controlReport(pair.uuids)
+}
+
 /** Resolve only bonded accessories. A Bluetooth name or an audio profile alone is insufficient. */
 internal class AccessoryServices(
     private val main: CoroutineScope,
@@ -29,9 +52,6 @@ internal class AccessoryServices(
         val answered = CompletableDeferred<ControlReport>()
     }
     private val pending = mutableMapOf<MacAddress, Query>()
-    private val aacp = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
-
-    private fun advertisesControl(services: Array<ParcelUuid>?) = services?.contains(aacp) == true
 
     // Android may send the result before BluetoothDevice.getUuids() reflects it. A failed
     // ACTION_UUID must end this request, never synchronously start another SDP query.
@@ -39,8 +59,8 @@ internal class AccessoryServices(
     fun supportsAacp(
         address: MacAddress,
         attached: Boolean,
-        result: Intent?,
-        cached: () -> Array<ParcelUuid>?,
+        result: ControlReport?,
+        cached: ControlReport,
         fetch: suspend (current: () -> Boolean) -> Boolean
     ): Boolean {
         if (result != null) {
@@ -50,21 +70,15 @@ internal class AccessoryServices(
                 forget(address)
                 return false
             }
-            val reported = IntentCompat.getParcelableArrayExtra(result, BluetoothDevice.EXTRA_UUID, ParcelUuid::class.java)
-            val report = when {
-                reported?.any { it == aacp } == true || advertisesControl(cached()) -> ControlReport.AVAILABLE
-                reported.isNullOrEmpty() -> ControlReport.UNKNOWN
-                else -> ControlReport.NOT_LISTED
-            }
+            val report = if (cached == ControlReport.AVAILABLE) cached else result
             pending.remove(address)?.answered?.complete(report)
             return report == ControlReport.AVAILABLE
         }
-        val services = cached()
-        if (advertisesControl(services)) {
+        if (cached == ControlReport.AVAILABLE) {
             pending.remove(address)?.answered?.complete(ControlReport.AVAILABLE)
             return true
         }
-        if (services.isNullOrEmpty() && attached) {
+        if (cached == ControlReport.UNKNOWN && attached) {
             // Use the next connection event to recover from lost broadcasts, without a timer.
             val time = now()
             if (main.isActive && active(address, time) == null) {
@@ -107,12 +121,10 @@ internal class AccessoryServices(
         current: () -> Boolean,
         onCached: () -> Unit,
     ): ControlReport {
-        val known = withContext(Dispatchers.IO) {
-            if (!context.hasBluetoothAccess() || pair.bondState != BluetoothDevice.BOND_BONDED) null
-            else advertisesControl(pair.uuids)
-        } ?: return ControlReport.UNKNOWN
+        val known = withContext(Dispatchers.IO) { context.readPairedServices(pair, false) }
+            ?: return ControlReport.UNKNOWN
         if (!current()) return ControlReport.UNKNOWN
-        if (known) {
+        if (known == ControlReport.AVAILABLE) {
             onCached()
             return ControlReport.AVAILABLE
         }

@@ -43,9 +43,18 @@ internal class AccessoryRegistry<T : Any>(
     val loading = _loading.asStateFlow()
     private val _readFailed = MutableStateFlow(false)
     val readFailed = _readFailed.asStateFlow()
+    private var discovering = false
+
+    @MainThread fun contains(address: MacAddress) = address in tracked
+
+    @MainThread fun discovering(active: Boolean) {
+        if (discovering == active) return
+        discovering = active
+        refresh()
+    }
 
     private fun refresh() {
-        _loading.value = tracked.values.any { it.phase == Phase.LOADING }
+        _loading.value = discovering || tracked.values.any { it.phase == Phase.LOADING }
         _readFailed.value = tracked.values.any { it.phase == Phase.FAILED }
     }
 

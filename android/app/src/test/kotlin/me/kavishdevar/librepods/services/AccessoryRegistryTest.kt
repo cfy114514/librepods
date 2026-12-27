@@ -4,6 +4,8 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -54,6 +56,29 @@ class AccessoryRegistryTest {
         scope.runCurrent()
         assertEquals(listOf("load A", "publish A", "connect A"), events)
         assertFalse(registry.loading.value)
+    }
+
+    @Test fun startupNeverSignalsReadyBetweenTheBondSnapshotServicesAndRoom() {
+        val loading = mutableListOf<Boolean>()
+        val observer = scope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
+            registry.loading.collect { loading += it }
+        }
+        val inventory = AccessoryInventory<String>(
+            main = scope, current = { true }, loading = registry::discovering, known = registry::contains,
+            read = { _, _ -> ControlReport.AVAILABLE },
+            deliver = { name, _, _, _ -> registry.discover(address, AccessoryDiscovery.BONDED) { name } },
+            failed = { throw it }, io = dispatcher
+        )
+        inventory.refresh({ mapOf(address to "A") }, registry::reconcile)
+        assertTrue(registry.loading.value)
+        scope.runCurrent()
+        assertEquals(listOf("load A"), events)
+        assertTrue(registry.loading.value)
+        available.complete(Unit)
+        scope.runCurrent()
+        assertEquals(listOf("load A", "publish A"), events)
+        assertEquals(listOf(false, true, false), loading)
+        observer.cancel()
     }
 
     @Test fun delayedServicesCanCompleteInitialDiscoveryButCannotReopenAKnownPair() {
