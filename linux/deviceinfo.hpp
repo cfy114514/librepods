@@ -209,16 +209,24 @@ public:
 
     EarDetection *getEarDetection() const { return m_earDetection; }
 
-    void resetConnection()
+    // The control socket can close while BlueZ still has the audio link.
+    // Keep its address until BlueZ disconnects so retries can be cancelled.
+    void clearReports()
     {
         m_reportedNoiseMode.reset();
         m_battery->reset();
         setNoiseControlMode(NoiseControlMode::Off);
-        setBluetoothAddress({});
+        setAdaptiveNoiseLevel(defaultAdaptiveLevel);
         getEarDetection()->reset();
         setConversationalAwareness(false);
         setHearingAidEnabled(false);
         setOneBudANCMode(false);
+    }
+
+    void resetConnection()
+    {
+        clearReports();
+        setBluetoothAddress({});
     }
 
     void prepareConnection(const QString &address)
@@ -299,7 +307,8 @@ private:
     std::optional<NoiseControlMode> m_reportedNoiseMode;
     bool m_conversationalAwareness = false;
     bool m_hearingAidEnabled = false;
-    int m_adaptiveNoiseLevel = 50;
+    static constexpr int defaultAdaptiveLevel = 50;
+    int m_adaptiveNoiseLevel = defaultAdaptiveLevel;
     QString m_deviceName;
     Battery *m_battery;
     QByteArray m_magicAccIRK;

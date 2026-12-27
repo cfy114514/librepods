@@ -549,10 +549,8 @@ private slots:
     {
         if (!socket)
             return;
-        mediaController->setConnectedDeviceMacAddress({});
         auto *previous = socket;
         socket = nullptr;
-        updateSystemBattery();
         m_attempt->retire();
         m_attempt = nullptr;
         previous->disconnect();
@@ -680,20 +678,28 @@ private slots:
             else
                 LOG_ERROR("Failed to connect after " << attempt->retries() << " retries");
         };
+        connect(localSocket, &QBluetoothSocket::stateChanged, attempt, [attempt](QBluetoothSocket::SocketState state) {
+            if (state == QBluetoothSocket::SocketState::UnconnectedState)
+                attempt->disconnected();
+        });
         connect(localSocket, &QBluetoothSocket::disconnected, attempt, [this, attempt, queueRetry]() {
             if (!attempt->active())
                 return;
-            mediaController->setConnectedDeviceMacAddress({});
+            attempt->disconnected();
             updateBleScan();
             queueRetry();
-            emit airPodsStatusChanged();
         });
         connect(localSocket, &QBluetoothSocket::connected, attempt, [this, attempt]() {
             if (!attempt->active())
                 return;
-            attempt->connected();
+            attempt->connected([this]() {
+                mediaController->setConnectedDeviceMacAddress({});
+                m_deviceInfo->clearReports();
+                emit airPodsStatusChanged();
+            });
             m_bleManager->stopScan();
             m_deviceInfo->getBattery()->reset();
+            m_deviceInfo->getEarDetection()->reset();
             mediaController->setConnectedDeviceMacAddress(m_deviceInfo->bluetoothAddress());
             sendHandshake();
             scheduleA2dp(2000);
@@ -921,6 +927,7 @@ private slots:
                 closeAccessorySocket();
                 LOG_INFO("Disconnected from AirPods");
                 monitor->requestConnection(m_deviceInfo->bluetoothAddress(), false);
+                updateBleScan();
                 isConnectedLocally = false;
                 CrossDevice.isAvailable = true;
             }

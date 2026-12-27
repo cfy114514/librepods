@@ -35,17 +35,28 @@ public:
         return active() && accepted == packet.size();
     }
 
-    void connected()
+    void connected(std::function<void()> onDisconnect = {})
     {
         m_timer.stop();
         m_retry = {};
         m_retries = 0;
+        m_onDisconnect = std::move(onDisconnect);
+    }
+
+    // Qt can signal both a state change and a disconnect. Run cleanup once
+    // per established link, never on a failed retry while BLE is active.
+    void disconnected()
+    {
+        if (auto cleanup = std::exchange(m_onDisconnect, {}))
+            cleanup();
     }
 
     void retire()
     {
         m_active = false;
-        connected();
+        m_timer.stop();
+        m_retry = {};
+        disconnected();
     }
 
     bool retry(int limit, std::function<void(int)> callback, int delayMs = -1)
@@ -68,6 +79,7 @@ public:
 private:
     QTimer m_timer;
     std::function<void(int)> m_retry;
+    std::function<void()> m_onDisconnect;
     int m_retries;
     bool m_active = true;
 };

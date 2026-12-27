@@ -52,6 +52,55 @@ private slots:
         QVERIFY(!device.reportedNoiseMode());
     }
 
+    void controlDisconnectClearsReportsButKeepsTheAudioLink()
+    {
+        DeviceInfo device;
+        const auto address = QStringLiteral("02:00:00:00:00:01");
+        device.prepareConnection(address);
+        device.setDeviceName("Desk");
+        device.setModel(AirPodsModel::AirPodsPro3);
+        device.receiveNoiseControlMode(NoiseControlMode::Adaptive);
+        device.setConversationalAwareness(true);
+        device.setHearingAidEnabled(true);
+        device.setOneBudANCMode(true);
+        device.getEarDetection()->overrideEarDetectionStatus(true, false);
+        QVERIFY(device.getBattery()->parsePacket(report("010401410101")));
+        QVERIFY(device.getBattery()->isLeftPodCharging());
+        QSignalSpy tray(&device, &DeviceInfo::trayBatteryChanged);
+
+        device.clearReports();
+        QCOMPARE(device.bluetoothAddress(), address);
+        QCOMPARE(device.lastAddress(), address);
+        QCOMPARE(device.deviceName(), "Desk");
+        QCOMPARE(device.model(), AirPodsModel::AirPodsPro3);
+        QVERIFY(!device.reportedNoiseMode());
+        QVERIFY(!device.adaptiveModeActive());
+        QVERIFY(!device.conversationalAwareness());
+        QVERIFY(!device.hearingAidEnabled());
+        QVERIFY(!device.oneBudANCMode());
+        QVERIFY(!device.getEarDetection()->oneOrMorePodsInEar());
+        QCOMPARE(device.getBattery()->accessoryLevel(), -1);
+        QVERIFY(device.batteryStatus().isEmpty());
+        QCOMPARE(tray.size(), 1);
+        QCOMPARE(tray.first().at(1).toInt(), -1);
+        QVERIFY(!tray.first().at(2).toBool());
+
+        device.resetConnection();
+        QVERIFY(device.bluetoothAddress().isEmpty());
+        QCOMPARE(device.lastAddress(), address);
+        QCOMPARE(tray.size(), 1);
+    }
+
+    void newAccessoryCannotInheritTheAdaptiveLevel()
+    {
+        DeviceInfo device;
+        const int defaultLevel = device.adaptiveNoiseLevel();
+        device.prepareConnection("02:00:00:00:00:01");
+        device.setAdaptiveNoiseLevel(17);
+        device.prepareConnection("02:00:00:00:00:02");
+        QCOMPARE(device.adaptiveNoiseLevel(), defaultLevel);
+    }
+
     void recognizesMaxAndKeepsSavedModelNumbers()
     {
         QCOMPARE(int(AirPodsModel::AirPods4ANC), 10);

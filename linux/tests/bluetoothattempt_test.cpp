@@ -41,6 +41,30 @@ private slots:
         QCOMPARE(attempt.retries(), 0);
     }
 
+    void linkCleanupBelongsOnlyToOneEstablishedSocket()
+    {
+        BluetoothAttempt attempt(this);
+        int calls = 0;
+        attempt.disconnected();
+        attempt.connected([&]() {
+            ++calls;
+            attempt.disconnected(); // Immediate follow-up signal from close().
+        });
+        attempt.disconnected();
+        QCOMPARE(calls, 1);
+        attempt.disconnected();
+        attempt.retire();
+        QCOMPARE(calls, 1);
+
+        BluetoothAttempt replacement(this);
+        replacement.connected([&]() { ++calls; });
+        attempt.disconnected();
+        QCOMPARE(calls, 1);
+        replacement.retire(); // Local handoff, no disconnect signal required.
+        replacement.disconnected();
+        QCOMPARE(calls, 2);
+    }
+
     void duplicateErrorsQueueOnlyOneRetry()
     {
         BluetoothAttempt attempt(this);
