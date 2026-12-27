@@ -52,7 +52,11 @@ fun ConnectionSettings(
 
         styledToggle(
             label = stringResource(R.string.disconnect_when_not_wearing),
-            description = stringResource(R.string.disconnect_when_not_wearing_description),
+            description = if (automaticEarDetectionEnabled) {
+                stringResource(R.string.disconnect_when_not_wearing_description)
+            } else {
+                stringResource(R.string.disconnect_when_not_wearing_inactive, stringResource(R.string.ear_detection))
+            },
             checked = disconnectWhenNotWearing,
             onCheckedChange = onDisconnectWhenNotWearingChanged
         )

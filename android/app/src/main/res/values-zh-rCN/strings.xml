@@ -98,8 +98,9 @@
     <string name="widget">小组件</string>
     <string name="show_phone_battery_in_widget">在小组件中显示手机电量</string>
     <string name="show_phone_battery_in_widget_description">在小组件中与 AirPods 电量一同显示手机电量。</string>
-    <string name="disconnect_when_not_wearing">未佩戴时断开 AirPods</string>
-    <string name="disconnect_when_not_wearing_description">你仍然可以通过应用控制它们 - 这只是断开音频连接。</string>
+    <string name="disconnect_when_not_wearing">摘下耳机时断开音频</string>
+    <string name="disconnect_when_not_wearing_description">在支持此功能的手机上，重新戴上耳机时只恢复由本应用断开的音频连接。</string>
+    <string name="disconnect_when_not_wearing_inactive">开启“%1$s”后，此设置才会生效。</string>
     <string name="advanced_options">高级选项</string>
     <string name="act_as_an_apple_device">模拟为 Apple 设备</string>
     <string name="act_as_an_apple_device_description">启用多设备连接和辅助功能，例如自定义通透模式（放大、音调、环境降噪、对话增强和均衡器）</string>

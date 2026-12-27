@@ -96,8 +96,9 @@
     <string name="widget">ウィジェット</string>
     <string name="show_phone_battery_in_widget">ウィジェットにスマートフォンのバッテリーを表示</string>
     <string name="show_phone_battery_in_widget_description">AirPodsのバッテリーと並べて、スマートフォンのバッテリー残量をウィジェットに表示します</string>
-    <string name="disconnect_when_not_wearing">未装着時にAirPodsを切断</string>
-    <string name="disconnect_when_not_wearing_description">アプリからの操作は引き続き可能で、オーディオ接続のみを切断します。</string>
+    <string name="disconnect_when_not_wearing">取り外したときにオーディオを切断</string>
+    <string name="disconnect_when_not_wearing_description">対応するスマートフォンでは、再び装着すると、アプリが切断したオーディオ接続だけが復元されます。</string>
+    <string name="disconnect_when_not_wearing_inactive">「%1$s」がオンのときだけ有効です。</string>
     <string name="advanced_options">詳細オプション</string>
     <string name="act_as_an_apple_device">Appleデバイスとして振る舞う</string>
     <string name="act_as_an_apple_device_description">マルチデバイス接続や、外部音取り込みモードのカスタマイズ（増幅、トーン、環境ノイズ除去、会話を強調、イコライザ）などのアクセシビリティ機能を有効にします。</string>

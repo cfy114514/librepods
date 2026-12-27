@@ -98,8 +98,9 @@
     <string name="widget">Виджет</string>
     <string name="show_phone_battery_in_widget">Показывать заряд телефона в виджете</string>
     <string name="show_phone_battery_in_widget_description">Показывает в виджете заряд телефона рядом с зарядом AirPods.</string>
-    <string name="disconnect_when_not_wearing">Отключать звук при снятии AirPods</string>
-    <string name="disconnect_when_not_wearing_description">Отключается только аудио. Управлять AirPods через приложение по-прежнему можно.</string>
+    <string name="disconnect_when_not_wearing">Отключать аудио при снятии наушников</string>
+    <string name="disconnect_when_not_wearing_description">На совместимых телефонах при повторном надевании восстанавливаются только аудиосоединения, разорванные приложением.</string>
+    <string name="disconnect_when_not_wearing_inactive">Действует, только если включена функция «%1$s».</string>
     <string name="advanced_options">Дополнительные параметры</string>
     <string name="act_as_an_apple_device">Представляться устройством Apple</string>
     <string name="act_as_an_apple_device_description">Позволяет подключаться к нескольким устройствам и использовать функции универсального доступа, в том числе настройки режима «Прозрачность»: усиление, тон, подавление окружающего шума, усиление общения и эквалайзер.</string>

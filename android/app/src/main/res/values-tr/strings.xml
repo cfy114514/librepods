@@ -96,8 +96,9 @@
     <string name="widget">Widget</string>
     <string name="show_phone_battery_in_widget">Widget\'ta telefon pilini göster</string>
     <string name="show_phone_battery_in_widget_description">Widget\'ta AirPods piliyle birlikte telefonunuzun pil seviyesini göster</string>
-    <string name="disconnect_when_not_wearing">Takmadığınızda AirPods\'u bağlantıyı kes</string>
-    <string name="disconnect_when_not_wearing_description">Uygulama ile hala kontrol edebileceksiniz - bu sadece sesi keser.</string>
+    <string name="disconnect_when_not_wearing">Çıkarınca ses bağlantısını kes</string>
+    <string name="disconnect_when_not_wearing_description">Desteklenen telefonlarda kulaklığı tekrar taktığınızda yalnızca uygulamanın kestiği ses bağlantıları geri yüklenir.</string>
+    <string name="disconnect_when_not_wearing_inactive">Yalnızca “%1$s” açıkken geçerlidir.</string>
     <string name="advanced_options">Gelişmiş Seçenekler</string>
     <string name="act_as_an_apple_device">Apple cihazı gibi davran</string>
     <string name="act_as_an_apple_device_description">Çoklu cihaz bağlantısını ve Şeffaflık modunu özelleştirme (güçlendirme, ton, ortam gürültüsü azaltma, konuşma güçlendirme ve EQ) gibi Erişilebilirlik özelliklerini etkinleştirir</string>

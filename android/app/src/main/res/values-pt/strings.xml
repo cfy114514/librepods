@@ -96,8 +96,9 @@
     <string name="widget">Widget</string>
     <string name="show_phone_battery_in_widget">Mostrar bateria do telefone no widget</string>
     <string name="show_phone_battery_in_widget_description">Exiba o nível de bateria do seu telefone no widget junto com a bateria dos AirPods</string>
-    <string name="disconnect_when_not_wearing">Desconectar AirPods quando não estiver usando</string>
-    <string name="disconnect_when_not_wearing_description">Você ainda poderá controlá-los com o aplicativo - isso apenas desconecta o áudio.</string>
+    <string name="disconnect_when_not_wearing">Desconectar o áudio ao retirar os AirPods</string>
+    <string name="disconnect_when_not_wearing_description">Em celulares compatíveis, ao colocar os AirPods de volta, só as conexões de áudio interrompidas pelo app são restauradas.</string>
+    <string name="disconnect_when_not_wearing_inactive">Só funciona quando a opção “%1$s” está ativada.</string>
     <string name="advanced_options">Opções Avançadas</string>
     <string name="act_as_an_apple_device">Agir como um dispositivo Apple</string>
     <string name="act_as_an_apple_device_description">Habilita conectividade multi-dispositivo e recursos de Acessibilidade como personalização do modo de transparência (amplificação, tom, redução de ruído ambiental, amplificação de conversa e equalizador)</string>

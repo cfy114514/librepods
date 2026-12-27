@@ -98,8 +98,9 @@
     <string name="widget">小工具</string>
     <string name="show_phone_battery_in_widget">在小工具中顯示手機電量</string>
     <string name="show_phone_battery_in_widget_description">在小工具中同時顯示手機電量與 AirPods 電量</string>
-    <string name="disconnect_when_not_wearing">未配戴時中斷 AirPods 連線</string>
-    <string name="disconnect_when_not_wearing_description">你仍可使用應用程式控制它們，此選項僅會中斷音訊連線。</string>
+    <string name="disconnect_when_not_wearing">取下耳機時中斷音訊連線</string>
+    <string name="disconnect_when_not_wearing_description">在支援此功能的手機上，重新戴上耳機時只會恢復本 App 中斷的音訊連線。</string>
+    <string name="disconnect_when_not_wearing_inactive">開啟「%1$s」後，此設定才會生效。</string>
     <string name="advanced_options">進階選項</string>
     <string name="act_as_an_apple_device">作為 Apple 裝置</string>
     <string name="act_as_an_apple_device_description">啟用多裝置連線及輔助使用功能，例如自訂通透模式（增強、音色、環境噪音抑制、對話增強及 EQ）。</string>

@@ -96,8 +96,9 @@
     <string name="widget">Widget</string>
     <string name="show_phone_battery_in_widget">Telefonakku im Widget anzeigen</string>
     <string name="show_phone_battery_in_widget_description">Zeigt den Akkustand deines Telefons im Widget neben dem Akkustand der AirPods an</string>
-    <string name="disconnect_when_not_wearing">AirPods trennen, wenn nicht getragen</string>
-    <string name="disconnect_when_not_wearing_description">Du kannst sie weiterhin über die App steuern – das hier trennt nur die Audioverbindung.</string>
+    <string name="disconnect_when_not_wearing">Audio beim Abnehmen trennen</string>
+    <string name="disconnect_when_not_wearing_description">Auf unterstützten Geräten werden beim Einsetzen nur die von der App getrennten Audioverbindungen wiederhergestellt.</string>
+    <string name="disconnect_when_not_wearing_inactive">Gilt nur, wenn „%1$s“ aktiviert ist.</string>
     <string name="advanced_options">Erweiterte Optionen</string>
     <string name="act_as_an_apple_device">Als Apple-Gerät ausgeben</string>
     <string name="act_as_an_apple_device_description">Aktiviert die Mehrgeräte-Verbindung und Bedienungshilfen wie das Anpassen des Transparenzmodus (Verstärkung, Klang, Umgebungsgeräusch-Reduzierung, Gesprächsverstärker und EQ)</string>

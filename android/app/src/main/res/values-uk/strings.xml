@@ -96,8 +96,9 @@
     <string name="widget">Віджет</string>
     <string name="show_phone_battery_in_widget">Показати заряд телефону у віджеті</string>
     <string name="show_phone_battery_in_widget_description">Відображати рівень заряду вашого телефону у віджеті разом із зарядом AirPods</string>
-    <string name="disconnect_when_not_wearing">Відʼєднати AirPods, коли ви їх не носите</string>
-    <string name="disconnect_when_not_wearing_description">Ви все ще зможете керувати ними через додаток — це просто відʼєднує аудіо.</string>
+    <string name="disconnect_when_not_wearing">Від’єднувати аудіо, коли знімаю навушники</string>
+    <string name="disconnect_when_not_wearing_description">На сумісних телефонах, коли ви знову надягаєте навушники, відновлюються лише ті аудіоз’єднання, які розірвав застосунок.</string>
+    <string name="disconnect_when_not_wearing_inactive">Діє, лише коли ввімкнено функцію «%1$s».</string>
     <string name="advanced_options">Розширені Налаштування</string>
     <string name="act_as_an_apple_device">Діяти як пристрій Apple</string>
     <string name="act_as_an_apple_device_description">Увімкнює багатопристроєву з\'єднаність та функції доступності, такі як налаштування режиму проникності (підсилення, тон, зменшення навколишнього шуму, підсилення розмови та еквалайзер)</string>

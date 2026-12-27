@@ -96,8 +96,9 @@
     <string name="widget">Widget</string>
     <string name="show_phone_battery_in_widget">Hiển thị pin điện thoại trong widget</string>
     <string name="show_phone_battery_in_widget_description">Hiển thị pin điện thoại trong widget cùng với pin AirPods</string>
-    <string name="disconnect_when_not_wearing">Ngắt kết nối AirPods khi không đeo</string>
-    <string name="disconnect_when_not_wearing_description">Bạn vẫn có thể điều khiển chúng bằng ứng dụng - điều này chỉ ngắt kết nối âm thanh.</string>
+    <string name="disconnect_when_not_wearing">Ngắt kết nối âm thanh khi tháo tai nghe</string>
+    <string name="disconnect_when_not_wearing_description">Trên điện thoại được hỗ trợ, khi bạn đeo lại tai nghe, chỉ những kết nối âm thanh mà ứng dụng đã ngắt mới được khôi phục.</string>
+    <string name="disconnect_when_not_wearing_inactive">Chỉ có hiệu lực khi bật “%1$s”.</string>
     <string name="advanced_options">Tùy chọn nâng cao</string>
     <string name="act_as_an_apple_device">Hoạt động như thiết bị Apple</string>
     <string name="act_as_an_apple_device_description">Bật kết nối đa thiết bị và các tính năng Trợ năng như tùy chỉnh chế độ xuyên âm (khuếch đại, âm sắc, giảm tiếng ồn môi trường, tăng cường hội thoại và EQ)</string>
