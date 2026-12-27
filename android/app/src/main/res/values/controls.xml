@@ -199,4 +199,6 @@
     <string name="devices_check_no_audio">No paired audio device was connected. Connect your AirPods for media or calls, then try again.</string>
     <string name="devices_check_no_service">Audio is connected, but no device reported the AirPods control service. Reconnect your AirPods in Bluetooth settings and try again.</string>
     <string name="devices_check_incomplete">Couldn’t finish the check. Make sure Bluetooth is on and Nearby devices access is allowed.</string>
+    <string name="hrm_access_manage">Manage Health Connect access</string>
+    <string name="hrm_access_detail">Heart rate can be saved to Health Connect even when local history is off.</string>
 </resources>

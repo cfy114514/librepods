@@ -1,5 +1,8 @@
 package me.kavishdevar.librepods.presentation.utils
 
+import android.content.Intent
+import android.health.connect.HealthConnectManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
@@ -61,6 +65,26 @@ internal fun rememberHealthWritePermission(onResult: () -> Unit = {}): HealthWri
         } catch (_: RuntimeException) {
             available = false
             completed()
+        }
+    }
+}
+
+/** Prefer the app-specific page on Android 14+. Standalone Health Connect on
+ * Android 13 and some OEMs only expose the provider settings home. */
+internal fun openHealthAccess(packageName: String, launch: (Intent) -> Unit): Boolean {
+    val actions = buildList {
+        if (Build.VERSION.SDK_INT >= 34) {
+            add(Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
+                .putExtra(Intent.EXTRA_PACKAGE_NAME, packageName))
+        }
+        add(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+    }
+    return actions.any {
+        try {
+            launch(it)
+            true
+        } catch (_: RuntimeException) {
+            false
         }
     }
 }

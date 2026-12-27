@@ -162,4 +162,6 @@
     <string name="devices_check_no_audio">Eşlenmiş bir ses cihazı bağlı değildi. AirPods’u medya veya aramalar için bağlayıp tekrar deneyin.</string>
     <string name="devices_check_no_service">Ses bağlantısı var ancak hiçbir cihaz AirPods denetim hizmetini bildirmedi. Bluetooth ayarlarından AirPods’u yeniden bağlayıp tekrar deneyin.</string>
     <string name="devices_check_incomplete">Kontrol tamamlanamadı. Bluetooth’u açın ve yakındaki cihazlara erişime izin verin.</string>
+    <string name="hrm_access_manage">Health Connect erişimini yönet</string>
+    <string name="hrm_access_detail">Yerel geçmiş kapalıyken de kalp atış hızı Health Connect’e kaydedilebilir.</string>
 </resources>

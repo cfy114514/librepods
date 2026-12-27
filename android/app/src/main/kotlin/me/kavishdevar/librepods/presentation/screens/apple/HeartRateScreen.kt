@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,9 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.components.primitives.rememberPreferenceEdit
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.utils.HealthWritePermission
 import me.kavishdevar.librepods.presentation.utils.clockTime
+import me.kavishdevar.librepods.presentation.utils.openHealthAccess
 import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
@@ -164,32 +168,11 @@ fun HeartRateScreen(
                 )
             }
 
-            AnimatedVisibility(visible = healthPermissions.available && !healthPermissions.granted) {
-                StyledListItem(
-                    contentText = stringResource(R.string.permission_healthconnect),
-                    onClick = { healthPermissions.request() },
-                    supportingText = stringResource(R.string.permission_description_healthconnect),
-                    leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceContainerLow,
-                                    MaterialShapes.SoftBurst.normalized()
-                                        .toShape()
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = LocalIcons.current.VitalSigns,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    },
-                    orientation = StyledListItemOrientation.Vertical
-                )
+            val context = LocalContext.current
+            HealthConnectAccess(healthPermissions) {
+                if (!openHealthAccess(context.packageName, context::startActivity)) {
+                    Toast.makeText(context, R.string.translation_settings_unavailable, Toast.LENGTH_SHORT).show()
+                }
             }
 
             StyledToggle(
@@ -248,6 +231,29 @@ fun HeartRateScreen(
             Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
+}
+
+@Composable
+internal fun HealthConnectAccess(access: HealthWritePermission, manage: () -> Unit) {
+    if (!access.available) return
+    StyledListItem(
+        contentText = stringResource(
+            if (access.granted) R.string.hrm_access_manage else R.string.permission_healthconnect
+        ),
+        onClick = if (access.granted) manage else access.request,
+        supportingText = stringResource(
+            if (access.granted) R.string.hrm_access_detail else R.string.permission_description_healthconnect
+        ),
+        leadingContent = {
+            Icon(
+                imageVector = if (access.granted) LocalIcons.current.Settings else LocalIcons.current.VitalSigns,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+        },
+        orientation = StyledListItemOrientation.Vertical
+    )
 }
 
 @Composable

@@ -166,4 +166,6 @@
     <string name="devices_check_no_audio">Жоден сполучений аудіопристрій не був підключений. Підключіть AirPods для медіа чи дзвінків і повторіть спробу.</string>
     <string name="devices_check_no_service">Звук підключено, але жоден пристрій не повідомив про службу керування AirPods. Знову підключіть AirPods у налаштуваннях Bluetooth і повторіть спробу.</string>
     <string name="devices_check_incomplete">Не вдалося завершити перевірку. Увімкніть Bluetooth і дозвольте доступ до пристроїв поблизу.</string>
+    <string name="hrm_access_manage">Керування доступом до Health Connect</string>
+    <string name="hrm_access_detail">Пульс можна зберігати в Health Connect, навіть коли локальну історію вимкнено.</string>
 </resources>

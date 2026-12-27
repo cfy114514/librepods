@@ -164,4 +164,6 @@
     <string name="devices_check_no_audio">Nenhum dispositivo de áudio pareado estava conectado. Conecte os AirPods para mídia ou chamadas e tente de novo.</string>
     <string name="devices_check_no_service">O áudio está conectado, mas nenhum dispositivo informou o serviço de controle dos AirPods. Reconecte os AirPods nas configurações de Bluetooth e tente de novo.</string>
     <string name="devices_check_incomplete">Não foi possível concluir a verificação. Ative o Bluetooth e permita o acesso a dispositivos por perto.</string>
+    <string name="hrm_access_manage">Gerenciar acesso ao Health Connect</string>
+    <string name="hrm_access_detail">A frequência cardíaca pode ser salva no Health Connect mesmo com o histórico local desativado.</string>
 </resources>

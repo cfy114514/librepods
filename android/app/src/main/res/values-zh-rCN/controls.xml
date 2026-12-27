@@ -196,4 +196,6 @@
     <string name="devices_check_no_audio">没有已连接的配对音频设备。请为 AirPods 启用媒体音频或通话音频，然后重试。</string>
     <string name="devices_check_no_service">音频已连接，但未检测到 AirPods 控制服务。请在蓝牙设置中重新连接 AirPods，然后重试。</string>
     <string name="devices_check_incomplete">检查未完成。请确认蓝牙已开启，并允许应用访问附近的设备。</string>
+    <string name="hrm_access_manage">管理健康连接权限</string>
+    <string name="hrm_access_detail">即使关闭本机历史记录，应用仍有权将心率写入健康连接。</string>
 </resources>

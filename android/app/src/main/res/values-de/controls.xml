@@ -162,4 +162,6 @@
     <string name="devices_check_no_audio">Kein gekoppeltes Audiogerät war verbunden. Verbinde deine AirPods für Medien oder Anrufe und versuche es erneut.</string>
     <string name="devices_check_no_service">Eine Audioverbindung besteht, aber kein Gerät meldet den AirPods-Steuerdienst. Verbinde deine AirPods in den Bluetooth-Einstellungen erneut und versuche es noch einmal.</string>
     <string name="devices_check_incomplete">Prüfung unvollständig. Aktiviere Bluetooth und erlaube den Zugriff auf Geräte in der Nähe.</string>
+    <string name="hrm_access_manage">Zugriff auf Health Connect verwalten</string>
+    <string name="hrm_access_detail">Auch bei ausgeschaltetem lokalem Verlauf darf die App die Herzfrequenz in Health Connect speichern.</string>
 </resources>

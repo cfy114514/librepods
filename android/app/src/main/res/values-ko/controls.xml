@@ -162,4 +162,6 @@
     <string name="devices_check_no_audio">페어링된 오디오 기기가 연결되어 있지 않았습니다. 미디어 또는 통화용으로 AirPods을 연결한 후 다시 시도하세요.</string>
     <string name="devices_check_no_service">오디오는 연결되어 있지만 AirPods 제어 서비스를 알린 기기가 없습니다. Bluetooth 설정에서 AirPods을 다시 연결한 후 다시 시도하세요.</string>
     <string name="devices_check_incomplete">확인을 완료하지 못했습니다. Bluetooth를 켜고 주변 기기 접근을 허용하세요.</string>
+    <string name="hrm_access_manage">헬스 커넥트 액세스 관리</string>
+    <string name="hrm_access_detail">기기 내 기록을 꺼도 심박수를 헬스 커넥트에 저장할 수 있습니다.</string>
 </resources>

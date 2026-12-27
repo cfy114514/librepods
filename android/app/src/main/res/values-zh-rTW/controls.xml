@@ -196,4 +196,6 @@
     <string name="devices_check_no_audio">沒有已連線的配對音訊裝置。請為 AirPods 啟用媒體或通話音訊，然後再試一次。</string>
     <string name="devices_check_no_service">音訊已連線，但未偵測到 AirPods 控制服務。請在藍牙設定中重新連接 AirPods，然後再試一次。</string>
     <string name="devices_check_incomplete">檢查未完成。請確認已開啟藍牙，並允許應用程式存取附近的裝置。</string>
+    <string name="hrm_access_manage">管理 Health Connect 權限</string>
+    <string name="hrm_access_detail">即使關閉本機記錄，應用程式仍可將心率寫入 Health Connect。</string>
 </resources>

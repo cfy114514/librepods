@@ -164,4 +164,6 @@
     <string name="devices_check_no_audio">Aucun appareil audio associé n’était connecté. Connectez vos AirPods pour les médias ou les appels, puis réessayez.</string>
     <string name="devices_check_no_service">La connexion audio est active, mais aucun appareil n’a signalé le service de contrôle des AirPods. Reconnectez les AirPods dans les paramètres Bluetooth et réessayez.</string>
     <string name="devices_check_incomplete">Vérification incomplète. Activez le Bluetooth et autorisez l’accès aux appareils à proximité.</string>
+    <string name="hrm_access_manage">Gérer l’accès à Santé Connect</string>
+    <string name="hrm_access_detail">La fréquence cardiaque peut être enregistrée dans Santé Connect même si l’historique local est désactivé.</string>
 </resources>

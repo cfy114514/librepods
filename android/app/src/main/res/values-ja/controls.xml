@@ -162,4 +162,6 @@
     <string name="devices_check_no_audio">ペアリング済みのオーディオ機器が接続されていませんでした。メディア再生または通話用に AirPods を接続し、もう一度お試しください。</string>
     <string name="devices_check_no_service">音声は接続されていますが、AirPods の制御サービスを通知したデバイスはありません。Bluetooth 設定で AirPods を接続し直して、もう一度お試しください。</string>
     <string name="devices_check_incomplete">確認を完了できませんでした。Bluetooth をオンにして、付近のデバイスへのアクセスを許可してください。</string>
+    <string name="hrm_access_manage">ヘルスコネクトへのアクセスを管理</string>
+    <string name="hrm_access_detail">端末の履歴がオフでも、心拍数はヘルスコネクトに保存できます。</string>
 </resources>

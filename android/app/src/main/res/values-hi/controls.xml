@@ -199,4 +199,6 @@
     <string name="devices_check_no_audio">कोई भी जोड़ा गया ऑडियो डिवाइस कनेक्ट नहीं था। मीडिया या कॉल के लिए अपने AirPods कनेक्ट करें और फिर कोशिश करें।</string>
     <string name="devices_check_no_service">ऑडियो कनेक्ट है, लेकिन किसी डिवाइस ने AirPods की कंट्रोल सेवा की जानकारी नहीं दी। ब्लूटूथ सेटिंग में AirPods दोबारा कनेक्ट करें और फिर कोशिश करें।</string>
     <string name="devices_check_incomplete">जाँच पूरी नहीं हुई। ब्लूटूथ चालू करें और आस-पास के डिवाइस का ऐक्सेस दें।</string>
+    <string name="hrm_access_manage">Health Connect का ऐक्सेस मैनेज करें</string>
+    <string name="hrm_access_detail">स्थानीय इतिहास बंद होने पर भी हृदय गति को Health Connect में सेव किया जा सकता है।</string>
 </resources>
