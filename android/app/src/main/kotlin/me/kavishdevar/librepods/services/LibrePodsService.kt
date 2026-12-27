@@ -96,7 +96,6 @@ import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.core.devices.LidHistory
 import me.kavishdevar.librepods.core.devices.format
 import me.kavishdevar.librepods.core.devices.hasSameState
-import me.kavishdevar.librepods.core.devices.isUsable
 import me.kavishdevar.librepods.data.ListeningTarget
 import me.kavishdevar.librepods.data.WidgetDevice
 import me.kavishdevar.librepods.data.app.LibrePodsIntents
@@ -114,8 +113,6 @@ import me.kavishdevar.librepods.presentation.widgets.WidgetUpdates
 import me.kavishdevar.librepods.presentation.widgets.batteryViews
 import me.kavishdevar.librepods.presentation.widgets.phoneReading
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
-import me.kavishdevar.librepods.presentation.widgets.listeningIcon
-import me.kavishdevar.librepods.presentation.widgets.listeningLabel
 import me.kavishdevar.librepods.utils.AudioOwner
 import me.kavishdevar.librepods.utils.EarPresence
 import me.kavishdevar.librepods.utils.MediaController
@@ -256,17 +253,18 @@ class LibrePodsService: Service() {
 
     private fun CoroutineScope.observeListeningTarget(device: AppleDevice) {
         launch {
-            combine(device.state, device.metadata, device.connectionState) { state, metadata, connection ->
-                if (connection == ConnectionState.CONNECTED) {
-                    listeningTarget(device.macAddress, device.aacp.sessionId, metadata, state)
+            device.displayChanges {
+                if (connectionState.value == ConnectionState.CONNECTED) {
+                    listeningTarget(macAddress, aacp.sessionId, metadata.value, state.value)
                 } else null
-            }.distinctUntilChanged().collect { target ->
-                if (devices.value[device.macAddress] !== device) return@collect
-                _listeningTargets.update {
-                    if (target == null) it - device.macAddress else it + (device.macAddress to target)
+            }.collect { target ->
+                withContext(Dispatchers.Main.immediate) {
+                    if (devices.value[device.macAddress] !== device) return@withContext
+                    _listeningTargets.update {
+                        if (target == null) it - device.macAddress else it + (device.macAddress to target)
+                    }
+                    widgetRefresh.request()
                 }
-                widgetRefresh.request()
-                if (target != null) updateDeviceNotification(device)
             }
         }
     }
@@ -577,9 +575,14 @@ class LibrePodsService: Service() {
         if (started && intent != null) {
             when (intent.action) {
                 LibrePodsIntents.ACTION_CONNECT -> {
-                    val macAddress = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)?.let { runCatching { MacAddress(it) }.getOrNull() }
-                    val device = devices.value[macAddress]
-                    device?.let(::requestConnection)
+                    val tappedAt = SystemClock.elapsedRealtime()
+                    intent.connectFromNotice(
+                        find = { devices.value[it] as? AppleDevice },
+                        allowed = {
+                            serviceCoroutineScope.isActive && bluetoothEnabled.value && !media.callBlocked(tappedAt)
+                        },
+                        connect = { pair, current -> connectFromUser(pair, nearby = true, current) }
+                    )
                 }
                 LibrePodsIntents.ACTION_STOP_RECORDING -> {
                     val address = intent.getStringExtra(LibrePodsIntents.Extras.MAC_ADDRESS)
@@ -813,7 +816,6 @@ class LibrePodsService: Service() {
         connectionIsland.forget(mac)
         media.release(mac)
         closeCard(device)
-        updateDeviceNotification(device)
     }
 
     private fun discoverFromAudio(pair: BluetoothDevice) {
@@ -1032,6 +1034,7 @@ class LibrePodsService: Service() {
             observeStorage(device)
             observeProximity(device)
             observeListeningTarget(device)
+            observeDeviceNotices(device)
             observeTimer((application as LibrePodsApplication).sleepTimers, device, listeningTargets) {
                 devices.value[device.macAddress] === device && serviceCoroutineScope.isActive
             }
@@ -1062,7 +1065,7 @@ class LibrePodsService: Service() {
         encKeyMap.remove(mac)
         bleManager.forget(mac)
         device.aacp.stopMonitoring()
-        getSystemService(NotificationManager::class.java).cancel(mac.toNotificationId())
+        getSystemService(NotificationManager::class.java).showDeviceNotice(mac, null)
         refreshCallGestures()
         updateWidgets()
     }
@@ -1102,7 +1105,6 @@ class LibrePodsService: Service() {
 
     private fun CoroutineScope.observeConnectionState(device: AppleDevice) {
         launch {
-            var previousConnectionState = ConnectionState.DISCONNECTED
             // A fast reconnect can conflate DISCONNECTED and CONNECTED in a
             // StateFlow. Include the generation to replace a previous session's UI.
             val changes = combine(device.connectionState, device.connectionNumber) { state, generation -> state to generation }
@@ -1115,10 +1117,6 @@ class LibrePodsService: Service() {
                     refreshIsland(device)
                 }
                 widgetRefresh.request()
-
-                if (previousConnectionState != state) updateDeviceNotification(device)
-
-                previousConnectionState = state
             }
         }
     }
@@ -1171,11 +1169,6 @@ class LibrePodsService: Service() {
                             activeCard?.takeIf { it.owner === device }?.session?.updateBatteries(device.state.value.battery)
                         }
                     }
-                }
-                if (batteryChanged) updateDeviceNotification(device)
-
-                if (state.recordingState != previousState.recordingState) {
-                    withContext(Dispatchers.Main.immediate) { updateDeviceNotification(device) }
                 }
                 previousState = state
             }
@@ -1258,88 +1251,24 @@ class LibrePodsService: Service() {
         }
     }
 
-    fun updateDeviceNotification(
-        device: Device<*, *, *>
-    ) {
-        if (devices.value[device.macAddress] !== device) return
-        val notificationManager = getSystemService(NotificationManager::class.java)
-
-        val notificationIntent = Intent(this, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            notificationIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notificationId = device.macAddress.toNotificationId()
-
-        if (device.connectionState.value == ConnectionState.CONNECTED || device.connectionState.value == ConnectionState.AVAILABLE) {
-            when (device) {
-                is AppleDevice -> {
-                    Log.d(
-                        TAG,
-                        "Updating notification for Apple device ${device.macAddress.toRedactedString()}"
-                    )
-
-                    val updatedNotificationBuilder =
-                        NotificationCompat.Builder(this, "device_${device.macAddress}")
-                            .setSmallIcon(R.drawable.ic_airpods)
-                            .setContentTitle(device.metadata.value.name)
-                            .setContentText(device.state.value.battery.filter { it.isUsable() }.joinToString(" ") { "${it.component.name[0]}: ${it.level}%" })
-                            .setContentIntent(pendingIntent)
-                            .setCategory(Notification.CATEGORY_STATUS)
-                            .setPriority(NotificationCompat.PRIORITY_LOW)
-                            .setOngoing(true)
-                    val session = device.aacp.sessionId
-                    fun addButton(icon: Int, label: Int, mode: Int? = null) {
-                        val request = Intent(this, LibrePodsService::class.java).apply {
-                            identifier = "notification/${device.macAddress.value}/$session/${mode ?: 0}"
-                            putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                            if (mode == null) {
-                                action = LibrePodsIntents.ACTION_CONNECT
-                            } else {
-                                action = LibrePodsIntents.ACTION_SET_ANC_MODE
-                                putExtra(LibrePodsIntents.Extras.ANC_MODE, mode)
-                                putExtra(LibrePodsIntents.Extras.SESSION, session)
-                            }
+    private fun CoroutineScope.observeDeviceNotices(device: AppleDevice) {
+        launch {
+            val manager = getSystemService(NotificationManager::class.java)
+            val address = device.macAddress
+            device.displayChanges(AppleDevice::notice).collect { notice ->
+                val notification = notice?.let { deviceNotification(it) }
+                // Build off the main thread. Order the final post with retirement and removal.
+                withContext(Dispatchers.Main.immediate) {
+                    if (devices.value[address] !== device) return@withContext
+                    try {
+                        if (notice == null || notice.stillTargets(device)) {
+                            manager.showDeviceNotice(address, notification)
                         }
-                        updatedNotificationBuilder.addAction(icon, getString(label), PendingIntent.getService(
-                            this, notificationId, request, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                        ))
+                    } catch (_: SecurityException) {
+                        Log.w(TAG, "Device notification permission revoked")
                     }
-                    if (device.connectionState.value == ConnectionState.CONNECTED) {
-                        val state = device.state.value
-                        val recording = state.recordingState.recording
-                        if (recording != null && state.recordingState.isRecording) {
-                            val stop = Intent(this, LibrePodsService::class.java).apply {
-                                action = LibrePodsIntents.ACTION_STOP_RECORDING
-                                identifier = "stop/${recording.uuid}"
-                                putExtra(LibrePodsIntents.Extras.MAC_ADDRESS, device.macAddress.value)
-                                putExtra(LibrePodsIntents.Extras.SESSION, session)
-                                putExtra(LibrePodsIntents.Extras.RECORDING, recording.uuid.toString())
-                            }
-                            updatedNotificationBuilder.setContentText(getString(R.string.recorder_active))
-                                .setWhen(recording.createdAt.toEpochMilliseconds())
-                                .setUsesChronometer(true)
-                                .addAction(R.drawable.ic_power, getString(R.string.recorder_stop),
-                                    PendingIntent.getService(this, notificationId, stop, PendingIntent.FLAG_IMMUTABLE))
-                        } else {
-                            val target = listeningTarget(device.macAddress, session, device.metadata.value, state)
-                            for (mode in target.modes) addButton(listeningIcon(mode), listeningLabel(mode), mode)
-                        }
-                    } else {
-                        addButton(R.drawable.ic_power, R.string.connect)
-                    }
-
-                    val updatedNotification = updatedNotificationBuilder.build()
-
-                    notificationManager.notify(notificationId, updatedNotification)
                 }
             }
-
-        } else {
-            notificationManager.cancel(notificationId)
         }
     }
 
