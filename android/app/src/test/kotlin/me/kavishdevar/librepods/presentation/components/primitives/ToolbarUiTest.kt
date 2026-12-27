@@ -38,6 +38,7 @@ import me.kavishdevar.librepods.data.app.AccessibilitySettings
 import me.kavishdevar.librepods.data.app.Design
 import me.kavishdevar.librepods.data.app.DesignSystem
 import me.kavishdevar.librepods.presentation.ComposeScreenTest
+import me.kavishdevar.librepods.presentation.assertReadableText
 import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import org.junit.Assert.assertEquals
@@ -110,6 +111,17 @@ class ToolbarUiTest : ComposeScreenTest() {
                     assertSpace()
                 }
             }
+        }
+    }
+
+    @Test fun appleToolbarIconsStaySharpAtLargeType() = verifyAppleIcons(2f)
+
+    @Test fun glassControlsKeepTheForegroundSharpAtNormalType() = verifyAppleIcons(1f)
+
+    private fun verifyAppleIcons(scale: Float) {
+        show(DesignSystem.Apple, scale)
+        for (label in listOf(host.get().getString(R.string.back), "Play")) {
+            compose.onNodeWithContentDescription(label, useUnmergedTree = true).assertReadableText(label)
         }
     }
 

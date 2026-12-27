@@ -131,7 +131,9 @@ fun StyledIconButton(
             val isDarkTheme = MaterialTheme.colorScheme.surfaceContainer.luminance() < 0.5f
             val tintColor = if (surfaceColor.isSpecified) surfaceColor else MaterialTheme.colorScheme.surfaceContainerHigh
 
-            val background = if (LocalGlassEffects.current) {
+            // Content would sample the button itself and blur the foreground icon.
+            // Only apply glass when a separate backdrop is available.
+            val background = if (LocalGlassEffects.current && hazeInput != HazeInput.Content) {
                 val style = if (isDarkTheme) GlassStyle.regular else GlassStyle.clear
                 Modifier.hazeGlass(
                     input = hazeInput,
