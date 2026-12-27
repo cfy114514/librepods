@@ -10,4 +10,5 @@
     <string name="nearby_steady">Сигнал стабільний</string>
     <string name="nearby_paused">Пошук призупинено. Увімкніть екран, щоб продовжити.</string>
     <string name="nearby_quiet_headset">У режимі сну навушники можуть не передавати сигнал, навіть якщо вони поруч.</string>
+    <string name="nearby_last_signal">Останній сигнал о %1$s</string>
 </resources>

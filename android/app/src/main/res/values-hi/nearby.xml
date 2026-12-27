@@ -10,4 +10,5 @@
     <string name="nearby_steady">सिग्नल स्थिर है</string>
     <string name="nearby_paused">खोज रुकी हुई है। जारी रखने के लिए स्क्रीन चालू करें।</string>
     <string name="nearby_quiet_headset">हेडफ़ोन आस-पास हों, तब भी स्लीप मोड में सिग्नल भेजना बंद कर सकते हैं।</string>
+    <string name="nearby_last_signal">पिछला सिग्नल %1$s पर मिला</string>
 </resources>

@@ -10,4 +10,5 @@
     <string name="nearby_steady">Tín hiệu ổn định</string>
     <string name="nearby_paused">Đã tạm dừng tìm kiếm. Bật màn hình để tiếp tục.</string>
     <string name="nearby_quiet_headset">Khi ở chế độ ngủ, tai nghe có thể ngừng phát tín hiệu dù đang ở gần.</string>
+    <string name="nearby_last_signal">Tín hiệu gần nhất lúc %1$s</string>
 </resources>

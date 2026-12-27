@@ -10,4 +10,5 @@
     <string name="nearby_steady">Segnale stabile</string>
     <string name="nearby_paused">Ricerca in pausa. Riattiva lo schermo per continuare.</string>
     <string name="nearby_quiet_headset">In modalità di riposo le cuffie potrebbero non trasmettere il segnale anche se sono vicine.</string>
+    <string name="nearby_last_signal">Ultimo segnale alle %1$s</string>
 </resources>

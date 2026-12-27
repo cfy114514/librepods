@@ -16,6 +16,10 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbySignalTest {
     private val Int.ms get() = this * 1_000_000L
+    private val epoch = 1_700_000_000_000L
+    private fun SignalHistory.accept(dbm: Int, time: Long) = accept(NearbySample(dbm, time, epoch))
+    private fun NearbySignals.earbuds(dbm: Int, time: Long) = earbuds(dbm, time, epoch + time / 1_000_000)
+    private fun NearbySignals.case(dbm: Int, time: Long) = case(dbm, time, epoch + time / 1_000_000)
     private fun sample(dbm: Int) = NearbySignal(dbm, Trend.SAMPLING)
 
     @Test fun aReflectionCannotReverseAConsistentTrend() {
@@ -88,13 +92,13 @@ class NearbySignalTest {
         assertEquals(sample(-70), seen.last().earbuds)
         advanceTimeBy(1)
         runCurrent()
-        assertEquals(NearbyReadings(case = sample(-55)), seen.last())
+        assertEquals(NearbyReadings(case = sample(-55), lastEarbudsAtMillis = epoch), seen.last())
         signals.earbuds(-30, 0)
         runCurrent()
         assertNull(seen.last().earbuds)
         advanceTimeBy(4_900)
         runCurrent()
-        assertEquals(NearbyReadings(), seen.last())
+        assertEquals(NearbyReadings(lastEarbudsAtMillis = epoch, lastCaseAtMillis = epoch + 4_900), seen.last())
     }
 
     @Test fun repeatedValidStrengthExtendsFreshnessWithoutDuplicatesOrCrossTalk() = runTest {
@@ -113,8 +117,31 @@ class NearbySignalTest {
         assertEquals(listOf(NearbyReadings(), NearbyReadings(earbuds = sample(-62))), seen)
         advanceTimeBy(1)
         runCurrent()
-        assertEquals(NearbyReadings(), seen.last())
+        assertEquals(NearbyReadings(lastEarbudsAtMillis = epoch + 4_000), seen.last())
         assertEquals(3, seen.size)
+    }
+
+    @Test fun lastSignalUsesRadioTimeAndSurvivesOnlyTheCurrentSearch() = runTest {
+        val signals = NearbySignals { testScheduler.currentTime * 1_000_000L }
+        val seen = mutableListOf<NearbyReadings>()
+        val search = backgroundScope.launch { signals.readings.toList(seen) }
+        advanceTimeBy(10_000)
+        signals.case(-67, 6_000.ms)
+        signals.earbuds(-40, 9_000.ms)
+        runCurrent()
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(NearbyReadings(lastEarbudsAtMillis = epoch + 9_000, lastCaseAtMillis = epoch + 6_000), seen.last())
+        signals.case(127, 15_000.ms)
+        signals.earbuds(-39, 15_000.ms)
+        runCurrent()
+        assertEquals(NearbyReadings(earbuds = sample(-39), lastCaseAtMillis = epoch + 6_000), seen.last())
+        search.cancel()
+        runCurrent()
+        val next = mutableListOf<NearbyReadings>()
+        backgroundScope.launch { signals.readings.toList(next) }
+        runCurrent()
+        assertEquals(listOf(NearbyReadings()), next)
     }
 
     @Test fun reopeningDoesNotReplayOldSamplesOrRetainThePreviousTrend() = runTest {

@@ -10,4 +10,5 @@
     <string name="nearby_steady">Signal stable</string>
     <string name="nearby_paused">Recherche en pause. Rallumez l’écran pour continuer.</string>
     <string name="nearby_quiet_headset">En veille, le casque peut cesser d’émettre même s’il est tout près.</string>
+    <string name="nearby_last_signal">Dernier signal à %1$s</string>
 </resources>

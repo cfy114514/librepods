@@ -10,4 +10,5 @@
     <string name="nearby_steady">信号平稳</string>
     <string name="nearby_paused">扫描已暂停，点亮屏幕后会继续。</string>
     <string name="nearby_quiet_headset">头戴式耳机进入休眠后，即使就在附近，也可能停止发送信号。</string>
+    <string name="nearby_last_signal">上次收到信号的时间 %1$s</string>
 </resources>

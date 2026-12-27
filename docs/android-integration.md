@@ -91,7 +91,7 @@ If the app opens a connected device’s settings, go back to the device list. Ch
 
 Walk a few steps and pause. More bars and a less negative reading mean a stronger signal. For example, −48 dBm is stronger than −73 dBm. Compare each meter with its own earlier reading. Walls, body position and the transmitter affect signal strength, so the display cannot tell you a distance or direction.
 
-The earbuds and a compatible case can broadcast independently. AirPods Max have one meter. After five seconds without a fresh report from a component, its meter goes back to waiting. Some models go quiet when asleep or only broadcast briefly. Android may also delay reports.
+The earbuds and a compatible case can broadcast independently. AirPods Max have one meter. After five seconds without a fresh report from a component, its meter clears the bars and shows when the phone last heard that component during this search. The time uses Android’s scan timestamp, even when the phone receives a batch later. Pausing or leaving the screen clears these signal times. Some models go quiet when asleep or only broadcast briefly.
 
 The **Last reported battery** card below the meters can help when a device is quiet. Each component shows the time of its own battery report, including a real 0%. These times can come from a Bluetooth advertisement or a control connection. They do not tell you when audio disconnected or where the device was. The card uses the same per-device history switch and age limit as the device list and works when scanning is unavailable.
 

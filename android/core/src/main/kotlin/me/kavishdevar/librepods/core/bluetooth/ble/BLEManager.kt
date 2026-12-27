@@ -712,7 +712,7 @@ class BLEManager(
         val plaintext = decrypt(data, 11, key) ?: return
         markSeen(publicMac, received)
         batches?.active(received)
-        device.recordSignal(rssi, received, chargingCase = false)
+        device.recordSignal(rssi, received, observedAt, chargingCase = false)
 
         val status = data[5].toInt() and 0xFF
         val lid = data[8].toInt() and 0xFF
@@ -777,7 +777,7 @@ class BLEManager(
             val plaintext = decrypt(data, 3, key) ?: continue
             if (!isValidCasePlaintext(plaintext)) continue
             batches?.active(received)
-            device.recordSignal(rssi, received, chargingCase = true)
+            device.recordSignal(rssi, received, observedAt, chargingCase = true)
             val batteries = plaintext.readBleBatteries(
                 BatterySource.CASE_ADVERT, observedAt, case = 3, left = 4, right = 5
             )

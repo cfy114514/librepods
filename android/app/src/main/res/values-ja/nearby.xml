@@ -10,4 +10,5 @@
     <string name="nearby_steady">変化なし</string>
     <string name="nearby_paused">検索を一時停止しました。画面をオンにすると再開します。</string>
     <string name="nearby_quiet_headset">ヘッドフォンが近くにあっても、スリープ中は電波を発信しないことがあります。</string>
+    <string name="nearby_last_signal">最後の受信時刻 %1$s</string>
 </resources>

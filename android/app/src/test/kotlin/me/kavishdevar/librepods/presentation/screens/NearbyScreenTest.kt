@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -36,6 +37,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [Config.OLDEST_SDK, 37], qualifiers = "w360dp-h760dp-hdpi")
@@ -115,6 +118,40 @@ class NearbyScreenTest : ComposeScreenTest() {
         change { visible.value = true }
         subscribers(1)
         compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w360dp-h760dp-hdpi")
+    fun expirationShowsOnlyTheLastRadioTimeAndNeverRestoresItAfterPause() {
+        show(name = "书房的 AirPods")
+        val stamp = LocalDateTime.of(2026, 6, 12, 10, 18, 47)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val strong = NearbySignal(-64, Trend.STRONGER)
+        send(strong, strong)
+        option(R.string.buds).performScrollTo().performClick()
+        val prefix = host.get().getString(R.string.nearby_last_signal, "").trim()
+        val time = compose.onNodeWithText(prefix, substring = true, useUnmergedTree = true)
+        time.assertDoesNotExist()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+        change {
+            assertTrue(reports.value.tryEmit(NearbyReadings(case = strong, lastEarbudsAtMillis = stamp)))
+        }
+        time.performScrollTo().assertIsDisplayed()
+        val text = time.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        assertTrue(text, "10:18:47" in text)
+        compose.onNodeWithText("-64 dBm").assertExists()
+        assertEquals(0, ticks())
+        snapshot("nearby-signal-gap")
+        send(strong)
+        time.assertDoesNotExist()
+        change { assertTrue(reports.value.tryEmit(NearbyReadings(lastCaseAtMillis = stamp))) }
+        time.assertExists()
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+        host.pause()
+        compose.waitForIdle()
+        host.resume()
+        compose.waitForIdle()
+        time.assertDoesNotExist()
+        option(R.string.off).assertIsSelected()
     }
 
     @Test fun hapticsFollowOnlyNewGainsForTheChosenSource() {

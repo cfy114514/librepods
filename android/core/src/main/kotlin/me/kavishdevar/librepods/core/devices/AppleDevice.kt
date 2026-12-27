@@ -58,9 +58,10 @@ class AppleDevice(
     private val signals = lazy { NearbySignals() }
     val nearbyReadings get() = signals.value.readings
 
-    internal fun recordSignal(dbm: Int, timeNanos: Long, chargingCase: Boolean) {
+    internal fun recordSignal(dbm: Int, timeNanos: Long, observedAt: Long, chargingCase: Boolean) {
         if (!signals.isInitialized()) return
-        if (chargingCase) signals.value.case(dbm, timeNanos) else signals.value.earbuds(dbm, timeNanos)
+        if (chargingCase) signals.value.case(dbm, timeNanos, observedAt)
+        else signals.value.earbuds(dbm, timeNanos, observedAt)
     }
 
     private val _connectionNumber = MutableStateFlow(0)

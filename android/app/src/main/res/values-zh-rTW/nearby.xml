@@ -10,4 +10,5 @@
     <string name="nearby_steady">訊號穩定</string>
     <string name="nearby_paused">掃描已暫停，喚醒螢幕後會繼續。</string>
     <string name="nearby_quiet_headset">耳罩式耳機進入睡眠模式後，即使就在附近，也可能停止發送訊號。</string>
+    <string name="nearby_last_signal">上次收到訊號的時間 %1$s</string>
 </resources>

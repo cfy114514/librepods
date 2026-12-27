@@ -10,4 +10,5 @@
     <string name="nearby_steady">Steady</string>
     <string name="nearby_paused">Scanning paused. Wake the screen to resume.</string>
     <string name="nearby_quiet_headset">Sleeping headphones may stop broadcasting, even when they’re nearby.</string>
+    <string name="nearby_last_signal">Last signal at %1$s</string>
 </resources>

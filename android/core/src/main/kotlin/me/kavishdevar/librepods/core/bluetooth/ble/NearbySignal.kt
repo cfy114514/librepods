@@ -16,17 +16,25 @@ data class NearbySignal(val dbm: Int, val trend: Trend) {
     enum class Trend { SAMPLING, STRONGER, STEADY, WEAKER }
 }
 
-data class NearbyReadings(val earbuds: NearbySignal? = null, val case: NearbySignal? = null)
+data class NearbyReadings(
+    val earbuds: NearbySignal? = null,
+    val case: NearbySignal? = null,
+    /** Only after a signal expires. Local observation times for this search, never stored. */
+    val lastEarbudsAtMillis: Long? = null,
+    val lastCaseAtMillis: Long? = null
+)
 
 internal const val SIGNAL_LIFETIME_NS = 5_000_000_000L
 
-private data class Sample(val dbm: Int, val time: Long)
+internal data class NearbySample(val dbm: Int, val time: Long, val observedAt: Long)
+private data class MeterReading(val live: NearbySignal? = null, val lastSeen: Long? = null)
 
 /** Two short medians avoid turning an individual reflection or a burst into a direction change. */
 internal class SignalHistory {
-    private val samples = ArrayDeque<Sample>(6)
+    private val samples = ArrayDeque<NearbySample>(6)
 
-    fun accept(dbm: Int, time: Long): NearbySignal? {
+    fun accept(sample: NearbySample): NearbySignal? {
+        val (dbm, time) = sample
         if (dbm !in -126..-1 || time < 0L) return null
         samples.lastOrNull()?.let { previous ->
             val elapsed = time - previous.time
@@ -37,7 +45,7 @@ internal class SignalHistory {
         while (samples.isNotEmpty() && (samples.size == 6 || time - samples.first().time > 8_000_000_000L)) {
             samples.removeFirst()
         }
-        samples.addLast(Sample(dbm, time))
+        samples.addLast(sample)
         val current = if (samples.size >= 3) median(samples.size - 3) else dbm
         val trend = when {
             samples.size < 6 -> NearbySignal.Trend.SAMPLING
@@ -64,37 +72,41 @@ internal class NearbySignals(private val now: () -> Long = SystemClock::elapsedR
     private val buds = Meter()
     private val chargingCase = Meter()
 
-    val readings: Flow<NearbyReadings> = combine(buds.readings, chargingCase.readings, ::NearbyReadings)
+    val readings: Flow<NearbyReadings> = combine(buds.readings, chargingCase.readings) { buds, case ->
+        NearbyReadings(buds.live, case.live, buds.lastSeen, case.lastSeen)
+    }
 
-    fun earbuds(dbm: Int, time: Long) = buds.offer(dbm, time)
-    fun case(dbm: Int, time: Long) = chargingCase.offer(dbm, time)
+    fun earbuds(dbm: Int, time: Long, observedAt: Long) = buds.offer(dbm, time, observedAt)
+    fun case(dbm: Int, time: Long, observedAt: Long) = chargingCase.offer(dbm, time, observedAt)
 
     private inner class Meter {
-        private val samples = MutableSharedFlow<Sample>(
+        private val samples = MutableSharedFlow<NearbySample>(
             extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST
         )
 
-        fun offer(dbm: Int, time: Long) {
-            if (samples.subscriptionCount.value != 0) samples.tryEmit(Sample(dbm, time))
+        fun offer(dbm: Int, time: Long, observedAt: Long) {
+            if (samples.subscriptionCount.value != 0) samples.tryEmit(NearbySample(dbm, time, observedAt))
         }
 
-        val readings: Flow<NearbySignal?> = channelFlow {
+        val readings: Flow<MeterReading> = channelFlow {
             val started = now()
             val history = SignalHistory()
-            send(null)
+            send(MeterReading())
             samples.mapNotNull { sample ->
                 val age = now() - sample.time
                 if (sample.time < started || age !in 0L until SIGNAL_LIFETIME_NS) return@mapNotNull null
-                val signal = history.accept(sample.dbm, sample.time) ?: return@mapNotNull null
-                signal to sample.time
-            }.collectLatest { (signal, time) ->
+                val signal = history.accept(sample) ?: return@mapNotNull null
+                signal to sample
+            }.collectLatest { (signal, sample) ->
                 // A batch can arrive near expiry. Never give a delayed report a new five seconds.
-                val remaining = SIGNAL_LIFETIME_NS - (now() - time)
+                val remaining = SIGNAL_LIFETIME_NS - (now() - sample.time)
                 if (remaining > 0) {
-                    send(signal)
+                    // Do not include time in live values. Repeated strengths
+                    // extend freshness without redrawing either meter.
+                    send(MeterReading(live = signal))
                     delay((remaining + 999_999L) / 1_000_000L)
                 }
-                send(null)
+                send(MeterReading(lastSeen = sample.observedAt.takeIf { it > 0 }))
             }
         }.distinctUntilChanged()
     }

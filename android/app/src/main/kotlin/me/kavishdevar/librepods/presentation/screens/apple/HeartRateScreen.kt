@@ -1,6 +1,5 @@
 package me.kavishdevar.librepods.presentation.screens.apple
 
-import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -24,11 +23,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,12 +44,10 @@ import me.kavishdevar.librepods.presentation.components.primitives.StyledToggle
 import me.kavishdevar.librepods.presentation.components.primitives.rememberPreferenceEdit
 import me.kavishdevar.librepods.presentation.design.LocalDesign
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.utils.clockTime
 import me.kavishdevar.librepods.presentation.utils.rememberHealthWritePermission
 import me.kavishdevar.librepods.presentation.viewmodel.AppleUiState
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @Composable
@@ -258,16 +252,7 @@ fun HeartRateScreen(
 
 @Composable
 private fun LiveHeartRate(sample: HeartRateSample) {
-    val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
-    val use24 = DateFormat.is24HourFormat(LocalContext.current)
-    val formatter = remember(locale, zone, use24) {
-        val pattern = DateFormat.getBestDateTimePattern(locale, if (use24) "Hms" else "hms")
-        DateTimeFormatter.ofPattern(pattern, locale).withZone(zone)
-    }
-    val time = remember(formatter, sample.timestamp) {
-        formatter.format(Instant.ofEpochMilli(sample.timestamp.toEpochMilliseconds()))
-    }
+    val time = clockTime(sample.timestamp.toEpochMilliseconds())
 
     StyledListItem(
         onClick = null,

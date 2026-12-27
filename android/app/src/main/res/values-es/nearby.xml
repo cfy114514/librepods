@@ -10,4 +10,5 @@
     <string name="nearby_steady">Señal estable</string>
     <string name="nearby_paused">Búsqueda en pausa. Enciende la pantalla para continuar.</string>
     <string name="nearby_quiet_headset">En reposo, los auriculares pueden dejar de emitir señal aunque estén cerca.</string>
+    <string name="nearby_last_signal">Última señal a las %1$s</string>
 </resources>

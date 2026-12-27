@@ -72,6 +72,7 @@ import me.kavishdevar.librepods.core.devices.DeviceComponent
 import me.kavishdevar.librepods.data.DisplayBattery
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
+import me.kavishdevar.librepods.presentation.utils.clockTime
 
 @Composable
 internal fun NearbyRoute(device: AppleDevice, navigateBack: (() -> Unit)?) {
@@ -200,9 +201,11 @@ private fun LiveMeters(spec: AirPodsSpec, readings: Flow<NearbyReadings>) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SignalMeter(Modifier.weight(1f), headphones, earLabel, current.earbuds, colors.primary)
+            SignalMeter(Modifier.weight(1f), headphones, earLabel,
+                current.earbuds, current.lastEarbudsAtMillis, colors.primary)
             if (showCase) {
-                SignalMeter(Modifier.weight(1f), caseIcon, R.string.case_alt, current.case, colors.tertiary)
+                SignalMeter(Modifier.weight(1f), caseIcon, R.string.case_alt,
+                    current.case, current.lastCaseAtMillis, colors.tertiary)
             }
         }
     }
@@ -253,6 +256,7 @@ private fun SignalMeter(
     icon: ImageVector,
     @StringRes label: Int,
     signal: NearbySignal?,
+    lastSeen: Long?,
     accent: Color
 ) {
     val colors = MaterialTheme.colorScheme
@@ -303,6 +307,9 @@ private fun SignalMeter(
                 Text(stringResource(trend), style = MaterialTheme.typography.bodyLarge)
                 if (signal != null) {
                     Text("${signal.dbm} dBm", color = accent, style = MaterialTheme.typography.titleMedium)
+                } else if (lastSeen != null) {
+                    Text(stringResource(R.string.nearby_last_signal, clockTime(lastSeen)),
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

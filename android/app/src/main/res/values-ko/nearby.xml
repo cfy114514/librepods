@@ -10,4 +10,5 @@
     <string name="nearby_steady">신호가 일정함</string>
     <string name="nearby_paused">검색이 일시 중지되었어요. 화면을 켜면 다시 시작해요.</string>
     <string name="nearby_quiet_headset">헤드폰이 가까이 있어도 절전 모드에서는 신호를 보내지 않을 수 있어요.</string>
+    <string name="nearby_last_signal">마지막 신호 수신 시각 %1$s</string>
 </resources>

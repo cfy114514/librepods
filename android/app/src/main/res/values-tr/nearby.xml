@@ -10,4 +10,5 @@
     <string name="nearby_steady">Sinyal sabit</string>
     <string name="nearby_paused">Arama duraklatıldı. Devam etmek için ekranı açın.</string>
     <string name="nearby_quiet_headset">Uyku modundaki kulaklıklar yakınınızda olsa bile sinyal göndermeyebilir.</string>
+    <string name="nearby_last_signal">Son sinyal %1$s</string>
 </resources>

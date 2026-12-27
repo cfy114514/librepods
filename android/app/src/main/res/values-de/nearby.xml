@@ -10,4 +10,5 @@
     <string name="nearby_steady">Signal bleibt gleich</string>
     <string name="nearby_paused">Suche pausiert. Schalte das Display ein, um weiterzusuchen.</string>
     <string name="nearby_quiet_headset">Im Ruhezustand senden die Kopfhörer möglicherweise kein Signal, selbst wenn sie in der Nähe sind.</string>
+    <string name="nearby_last_signal">Letztes Signal um %1$s</string>
 </resources>

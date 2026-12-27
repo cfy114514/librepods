@@ -10,4 +10,5 @@
     <string name="nearby_steady">Sinal estável</string>
     <string name="nearby_paused">Busca pausada. Ligue a tela para continuar.</string>
     <string name="nearby_quiet_headset">No modo de repouso, os fones podem parar de emitir sinal mesmo se estiverem por perto.</string>
+    <string name="nearby_last_signal">Último sinal às %1$s</string>
 </resources>

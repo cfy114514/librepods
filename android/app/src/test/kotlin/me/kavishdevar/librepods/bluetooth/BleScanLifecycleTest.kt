@@ -585,6 +585,26 @@ class BleScanLifecycleTest {
         assertEquals(listOf(NearbyReadings()), next)
     }
 
+    @Test fun finderAndBatteryUseTheSameRadioTimeForADelayedReport() {
+        manager.start()
+        val callback = scanner.scanCallbacks.single()
+        val seen = mutableListOf<NearbyReadings>()
+        val visible = scope.launch { device.nearbyReadings.toList(seen) }
+        scope.runCurrent()
+        val earlier = SystemClock.elapsedRealtimeNanos()
+        elapse(3_000)
+        callback.onScanResult(0, result(buds(), earlier, rssi = -61))
+        scope.runCurrent()
+        val time = device.state.value.battery.single { it.component == BatteryComponent.LEFT }.timestamp
+        assertTrue(System.currentTimeMillis() - time >= 3_000)
+        elapse(1_999)
+        assertEquals(-61, seen.last().earbuds?.dbm)
+        assertNull(seen.last().lastEarbudsAtMillis)
+        elapse(1)
+        assertEquals(NearbyReadings(lastEarbudsAtMillis = time), seen.last())
+        visible.cancel()
+    }
+
     @Test fun unprovisionedAndForgottenDevicesDoNotHoldTheRadio() {
         manager.updateEncKeyMap(emptyMap())
         manager.start()
