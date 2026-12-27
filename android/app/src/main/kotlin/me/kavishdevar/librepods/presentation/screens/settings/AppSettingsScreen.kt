@@ -20,7 +20,6 @@ package me.kavishdevar.librepods.presentation.screens.settings
 
 import android.content.Intent
 import android.os.Build
-import android.os.Process
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +85,6 @@ import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.utils.XposedState
 import me.kavishdevar.librepods.utils.androidSdkLabel
 import java.util.concurrent.TimeUnit
-import kotlin.system.exitProcess
 
 @Composable
 fun AppSettingsScreen(
@@ -390,12 +388,7 @@ fun AppSettingsScreen(
         message = stringResource(R.string.reset_app_settings_description),
         confirmText = stringResource(R.string.reset),
         dismissText = stringResource(R.string.cancel),
-        onConfirm = {
-            viewModel.resetAppSettings {
-                Process.killProcess(Process.myPid())
-                exitProcess(0)
-            }
-        },
+        onConfirm = viewModel::resetAppSettings,
         onDismiss = viewModel::resetDialogDismissed,
         backdrop = backdrop
     )

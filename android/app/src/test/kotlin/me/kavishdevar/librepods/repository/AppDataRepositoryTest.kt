@@ -76,6 +76,34 @@ class AppDataRepositoryTest {
         assertTrue(repo.settings.value.debugMode)
     }
 
+    @Test fun resetReplacesPendingEditsAndCanBeRetriedWithoutClearingOnboarding() {
+        val writing = CompletableDeferred<Unit>()
+        val before = AppStateEntity(hasCompletedOnboarding = true, firstSuccessfulConnectionTime = 42L)
+        load = { before }
+        val writes = mutableListOf<AppSettingsEntity>()
+        persist = {
+            writing.await()
+            if (it == AppSettingsEntity()) error("Disk full")
+            writes.add(it)
+        }
+        val repo = repository()
+        repo.updateSettings { it.copy(bleReportDelay = 100L) }
+        repo.updateSettings { it.copy(bleReportDelay = 500L) }
+        repo.resetAppSettings()
+        writing.complete(Unit)
+        assertEquals(100L, writes.single().bleReportDelay)
+        assertTrue(repo.saveFailed.value)
+        assertEquals(AppSettingsEntity(), repo.settings.value)
+        assertEquals(1, errors.size)
+        persist = { writes.add(it) }
+        repo.retry()
+        assertFalse(repo.saveFailed.value)
+        assertEquals(2, writes.size)
+        assertEquals(AppSettingsEntity(), writes.last())
+        assertEquals(before, repo.state.value)
+        assertTrue(savedStates.isEmpty())
+    }
+
     @Test fun failedWriteRetainsCurrentValueUntilRetry() {
         persist = { error("No space") }
         val repo = repository()

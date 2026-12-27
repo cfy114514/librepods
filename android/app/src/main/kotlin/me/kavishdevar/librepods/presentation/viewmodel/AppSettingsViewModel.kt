@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import me.kavishdevar.librepods.billing.BillingManager
@@ -26,6 +27,7 @@ data class AppUiState(
 
 class AppSettingsViewModel(
     private val appDataRepository: AppDataRepository,
+    premium: StateFlow<Boolean> = BillingManager.provider.isPremium,
 ) : ViewModel() {
 
     private val vendorSetting = XposedRemotePrefProvider.vendorSetting
@@ -40,7 +42,7 @@ class AppSettingsViewModel(
 
     val uiState = combine(
         appData,
-        BillingManager.provider.isPremium,
+        premium,
         vendorSetting.displayed,
         LibrePodsAccessibilityService.instance,
         _showResetDialog
@@ -59,7 +61,7 @@ class AppSettingsViewModel(
         AppUiState(
             state = appDataRepository.state.value,
             settings = appDataRepository.settings.value,
-            isPremium = BillingManager.provider.isPremium.value,
+            isPremium = premium.value,
             vendorIdHook = vendorSetting.displayed.value,
             accessibilityServiceAvailable = LibrePodsAccessibilityService.instance.value != null,
             showResetDialog = _showResetDialog.value
@@ -86,9 +88,10 @@ class AppSettingsViewModel(
         _showResetDialog.value = false
     }
 
-    fun resetAppSettings(onComplete: () -> Unit = {}) {
+    fun resetAppSettings() {
+        if (!_showResetDialog.compareAndSet(true, false)) return
+        // The repository applies the defaults immediately and writes them asynchronously.
+        // Keep the app alive to finish that write or offer a retry if storage fails.
         appDataRepository.resetAppSettings()
-        _showResetDialog.value = false
-        onComplete()
     }
 }
