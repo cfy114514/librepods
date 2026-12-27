@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
 import me.kavishdevar.librepods.core.devices.AirPodsSpecs
 import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.core.devices.BatteryComponent
@@ -37,6 +38,16 @@ internal class ProximityCardPreview(private val window: ProximityCardWindow) {
             onConnect = { session?.updateConnectionState(true) }
         )
         return showing
+    }
+
+    fun showFor(name: String, spec: AirPodsSpec, batteries: Set<Battery>, connected: Boolean): Boolean {
+        session = window.show(name, batteries, spec, airPodsConnected = connected)
+        return showing
+    }
+
+    fun updateDevice(batteries: Set<Battery>, connected: Boolean) {
+        session?.updateBatteries(batteries)
+        session?.updateConnectionState(connected)
     }
 
     fun hide() {

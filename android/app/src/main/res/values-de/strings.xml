@@ -233,7 +233,7 @@
     <string name="color">Farbe</string>
     <string name="blur_and_glass_effects">Weichzeichnung und Glaseffekte</string>
     <string name="blur_content_behind_top_bar">Inhalt hinter der oberen Leiste weichzeichnen</string>
-    <string name="overlay_settings">Einblendungen</string>
+    <string name="overlay_settings">Pop-ups</string>
     <string name="island_popup">Insel-Popup</string>
     <string name="island_popup_description">Erscheint beim Einsetzen der AirPods. Du kannst die Insel beim Tragen sichtbar lassen oder nach ein paar Sekunden ausblenden.</string>
     <string name="more_settings">Weitere Einstellungen</string>

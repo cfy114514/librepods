@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Her iki kulaklığı da kutuya koyun, ardından telefonun yakınında kapağı kapatıp yeniden açın.</string>
+    <string name="case_test_one">En az bir kulaklığı kutuya koyun, ardından telefonun yakınında kapağı kapatıp yeniden açın.</string>
+    <string name="case_open_seen">Açık kutu algılandı. Tekrar denemek için kapağı kapatıp açın.</string>
+    <string name="case_need_pairing">LibrePods henüz bu kutuyu tanımıyor. Önce kulaklıkları LibrePods’a bağlayın.</string>
+    <string name="case_preview">Önizleme · %1$s</string>
+</resources>

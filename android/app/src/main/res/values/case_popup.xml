@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Put both earbuds in the case, then close and reopen it near your phone.</string>
+    <string name="case_test_one">Put at least one earbud in the case, then close and reopen it near your phone.</string>
+    <string name="case_open_seen">Open case detected. Close and reopen it to try again.</string>
+    <string name="case_need_pairing">LibrePods can’t identify this case yet. Connect these earbuds to LibrePods first.</string>
+    <string name="case_preview">Preview · %1$s</string>
+</resources>

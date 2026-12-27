@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">將兩隻耳機都放回充電盒，靠近手機，闔上盒蓋再打開。</string>
+    <string name="case_test_one">將至少一隻耳機放回充電盒，靠近手機，闔上盒蓋再打開。</string>
+    <string name="case_open_seen">已偵測到開蓋。闔上盒蓋再打開，即可重新測試。</string>
+    <string name="case_need_pairing">LibrePods 目前無法辨識這個充電盒。請先將這副耳機連線至 LibrePods。</string>
+    <string name="case_preview">預覽 · %1$s</string>
+</resources>

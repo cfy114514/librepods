@@ -1,5 +1,45 @@
 # Popup behavior and verification
 
+## Android 2.x
+
+To test a case popup, open the earbud settings and choose **Overlays**. Switch on
+**Proximity card**. The text below the switch follows the phone’s scan state and
+the latest lid report for this pair. **Customize** controls whether both earbuds
+must be in the case. **Size and Position** opens the layout editor. Appearance
+and placement apply across accessories. Each pair keeps its own popup switch.
+
+The in-page sample uses the selected model and available battery readings. It
+needs no permission. Tap **Display over other apps** to open system settings if
+Android requires access. Returning only refreshes the permission state. With
+access, tap **Show card** to check placement. This preview never connects the
+earbuds. It closes when you leave the page and cannot replace a real case card.
+A headset such as AirPods Max offers the island controls only.
+
+For the live check, put the required earbuds in the case, then close and reopen
+it near the phone. An open-lid indication confirms that LibrePods recognised the
+advertisement. A window also needs permission and an available display. If
+LibrePods cannot identify the case, connect the earbuds to LibrePods first.
+Check Bluetooth, nearby device access and the scan status if the text does not
+change. A preview alone does not test Bluetooth reception.
+
+The service remembers a three-bit opening counter for each pair during a phone
+boot. Losing sight of a pair can dismiss the card. A short scan gap, a repeated
+advertisement or restarting the service should leave a dismissed card closed.
+A reported close followed by an open, or a changed opening counter, can trigger
+a fresh card. The counter wraps after eight changes. Missing a full cycle can
+hide an opening. Switching on a disabled popup or granting access does not
+replay an old event. If Android rejects window creation, the service releases
+the session and suppresses repeated attempts for that opening. A later service
+instance can try again when it receives a fresh report.
+
+Automated coverage includes `CasePopupTest`, `CaseOpeningsTest`, `CardSessionTest`,
+`ServiceOverlaysTest`, `DevicePresentationTest` and `BleScanLifecycleTest`. On a
+phone, also check real lid transitions, background limits, process death and
+separate openings of two paired cases. The 1.x harness below exercises different
+code.
+
+## Legacy Android 1.x
+
 The bottom popup responds to an observed lid opening from the selected AirPods'
 authenticated BLE advertisements. It requires the existing overlay permission and
 the bottom-popup setting. An ordinary control-channel reconnect alone does not

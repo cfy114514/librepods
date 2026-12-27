@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Metti entrambi gli auricolari nella custodia, poi chiudila e riaprila vicino al telefono.</string>
+    <string name="case_test_one">Metti almeno un auricolare nella custodia, poi chiudila e riaprila vicino al telefono.</string>
+    <string name="case_open_seen">Custodia aperta rilevata. Chiudila e riaprila per riprovare.</string>
+    <string name="case_need_pairing">LibrePods non riconosce ancora la custodia. Prima connetti gli auricolari a LibrePods.</string>
+    <string name="case_preview">Anteprima · %1$s</string>
+</resources>

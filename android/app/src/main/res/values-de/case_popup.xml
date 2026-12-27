@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Lege beide Ohrhörer ins Case. Schließe und öffne es dann in der Nähe des Smartphones.</string>
+    <string name="case_test_one">Lege mindestens einen Ohrhörer ins Case. Schließe und öffne es dann in der Nähe des Smartphones.</string>
+    <string name="case_open_seen">Offenes Case erkannt. Schließe und öffne es für einen neuen Versuch.</string>
+    <string name="case_need_pairing">LibrePods erkennt dieses Case noch nicht. Verbinde zuerst die Ohrhörer mit LibrePods.</string>
+    <string name="case_preview">Vorschau · %1$s</string>
+</resources>

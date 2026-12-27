@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Đặt cả hai tai nghe vào hộp, sau đó đóng và mở lại nắp gần điện thoại.</string>
+    <string name="case_test_one">Đặt ít nhất một tai nghe vào hộp, sau đó đóng và mở lại nắp gần điện thoại.</string>
+    <string name="case_open_seen">Đã phát hiện hộp đang mở. Đóng và mở lại nắp để thử lại.</string>
+    <string name="case_need_pairing">LibrePods chưa nhận diện được hộp này. Trước tiên, hãy kết nối tai nghe với LibrePods.</string>
+    <string name="case_preview">Xem trước · %1$s</string>
+</resources>

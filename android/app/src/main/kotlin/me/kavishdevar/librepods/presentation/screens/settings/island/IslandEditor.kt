@@ -24,6 +24,7 @@ import me.kavishdevar.librepods.presentation.overlays.islandMinimum
 import me.kavishdevar.librepods.presentation.screens.settings.OverlayEditor
 import me.kavishdevar.librepods.presentation.screens.settings.OverlayPreviewAction
 import me.kavishdevar.librepods.presentation.screens.settings.OverlaySample
+import me.kavishdevar.librepods.presentation.screens.settings.rememberOverlayAccess
 import me.kavishdevar.librepods.presentation.screens.settings.rememberOverlayViewport
 
 internal enum class IslandPage(@StringRes val title: Int) {
@@ -91,7 +92,7 @@ internal fun IslandEditor(
         },
         action = {
             OverlayPreviewAction(
-                preview.usingAccessibilityService, showing, R.string.show_island, R.string.hide_island,
+                rememberOverlayAccess(preview.usingAccessibilityService), showing, R.string.show_island, R.string.hide_island,
                 show = {
                     edit.flush()
                     preview.updateSettings(settings.copy(islandSettings = edit.value))

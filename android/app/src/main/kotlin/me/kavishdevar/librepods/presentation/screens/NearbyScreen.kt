@@ -97,6 +97,16 @@ internal fun NearbyRoute(device: AppleDevice, navigateBack: (() -> Unit)?) {
     }
 }
 
+internal fun scanMessage(enabled: Boolean, status: ScanStatus?): Int? = when {
+    !enabled -> R.string.devices_bluetooth_off
+    status == null -> R.string.support_service
+    status == ScanStatus.STARTING -> R.string.connection_health_starting
+    status == ScanStatus.RETRYING -> R.string.support_scan_retry
+    status == ScanStatus.PAUSED -> R.string.nearby_paused
+    status != ScanStatus.LISTENING -> R.string.support_scan_unavailable
+    else -> null
+}
+
 @Composable
 internal fun NearbyScreen(
     name: String,
@@ -108,15 +118,7 @@ internal fun NearbyScreen(
     history: List<DisplayBattery> = emptyList(),
     openBluetooth: () -> Unit
 ) {
-    val message = when {
-        !enabled -> R.string.devices_bluetooth_off
-        status == null -> R.string.support_service
-        status == ScanStatus.STARTING -> R.string.connection_health_starting
-        status == ScanStatus.RETRYING -> R.string.support_scan_retry
-        status == ScanStatus.PAUSED -> R.string.nearby_paused
-        status != ScanStatus.LISTENING -> R.string.support_scan_unavailable
-        else -> null
-    }
+    val message = scanMessage(enabled, status)
     StyledScaffold(title = stringResource(R.string.find_nearby), navigateBack = navigateBack) { top, bottom ->
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())

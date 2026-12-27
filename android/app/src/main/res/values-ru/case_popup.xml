@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Положите оба наушника в футляр, закройте и снова откройте его рядом с телефоном.</string>
+    <string name="case_test_one">Положите хотя бы один наушник в футляр, закройте и снова откройте его рядом с телефоном.</string>
+    <string name="case_open_seen">Обнаружен открытый футляр. Закройте и снова откройте его, чтобы повторить проверку.</string>
+    <string name="case_need_pairing">LibrePods пока не распознаёт этот футляр. Сначала подключите наушники к LibrePods.</string>
+    <string name="case_preview">Просмотр · %1$s</string>
+</resources>

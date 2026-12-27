@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">両方のイヤホンをケースに入れ、スマートフォンの近くでふたを閉じてから開いてください。</string>
+    <string name="case_test_one">片方以上のイヤホンをケースに入れ、スマートフォンの近くでふたを閉じてから開いてください。</string>
+    <string name="case_open_seen">ケースが開いたことを検出しました。もう一度試すにはふたを閉じてから開いてください。</string>
+    <string name="case_need_pairing">まだこのケースを識別できません。まずイヤホンを LibrePods に接続してください。</string>
+    <string name="case_preview">プレビュー · %1$s</string>
+</resources>

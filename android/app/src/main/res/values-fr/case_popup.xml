@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Placez les deux écouteurs dans le boîtier, puis fermez-le et rouvrez-le près du téléphone.</string>
+    <string name="case_test_one">Placez au moins un écouteur dans le boîtier, puis fermez-le et rouvrez-le près du téléphone.</string>
+    <string name="case_open_seen">Boîtier ouvert détecté. Fermez-le et rouvrez-le pour réessayer.</string>
+    <string name="case_need_pairing">LibrePods ne reconnaît pas encore ce boîtier. Connectez d’abord les écouteurs à LibrePods.</string>
+    <string name="case_preview">Aperçu · %1$s</string>
+</resources>

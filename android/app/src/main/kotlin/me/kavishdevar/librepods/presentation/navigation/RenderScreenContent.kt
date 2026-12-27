@@ -437,7 +437,7 @@ private fun RenderDeviceScreen(
             OverlaySettingsRoute(
                 viewModel = model(),
                 navigateBack = navigateBack,
-                navigateToAppSettings = { navigate(Screen.AppSettings) }
+                navigate = navigate
             )
         }
 

@@ -11,7 +11,7 @@
     <string name="show_prox_card">Karte anzeigen</string>
     <string name="show_island">Insel anzeigen</string>
     <string name="hide_island">Insel ausblenden</string>
-    <string name="proximity_card">Näherungskarte</string>
+    <string name="proximity_card">Case-Popup</string>
     <string name="proximity_card_description">Zeigt eine Karte, wenn du das Ladecase in der Nähe deines Smartphones öffnest.</string>
     <string name="show_close_button">Schließen-Taste anzeigen</string>
     <string name="show_connect_button">Verbinden-Taste anzeigen</string>

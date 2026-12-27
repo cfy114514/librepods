@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">将两只耳机都放回充电盒，靠近手机，合上盒盖再打开。</string>
+    <string name="case_test_one">将至少一只耳机放回充电盒，靠近手机，合上盒盖再打开。</string>
+    <string name="case_open_seen">已检测到开盖。合上盒盖再打开，即可重新测试。</string>
+    <string name="case_need_pairing">LibrePods 暂时无法识别这个充电盒。请先将这副耳机连接到 LibrePods。</string>
+    <string name="case_preview">预览 · %1$s</string>
+</resources>

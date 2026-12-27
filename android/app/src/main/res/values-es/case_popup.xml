@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Pon los dos auriculares en el estuche, ciérralo y vuelve a abrirlo cerca del teléfono.</string>
+    <string name="case_test_one">Pon al menos un auricular en el estuche, ciérralo y vuelve a abrirlo cerca del teléfono.</string>
+    <string name="case_open_seen">Estuche abierto detectado. Ciérralo y vuelve a abrirlo para repetir la prueba.</string>
+    <string name="case_need_pairing">LibrePods aún no reconoce este estuche. Conecta primero los auriculares a LibrePods.</string>
+    <string name="case_preview">Vista previa · %1$s</string>
+</resources>

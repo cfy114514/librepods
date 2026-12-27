@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">양쪽 이어버드를 케이스에 넣고 휴대전화 근처에서 뚜껑을 닫았다가 다시 여세요.</string>
+    <string name="case_test_one">이어버드를 한쪽 이상 케이스에 넣고 휴대전화 근처에서 뚜껑을 닫았다가 다시 여세요.</string>
+    <string name="case_open_seen">열린 케이스를 감지했어요. 다시 시도하려면 케이스를 닫았다가 여세요.</string>
+    <string name="case_need_pairing">아직 이 케이스를 인식할 수 없어요. 먼저 이어버드를 LibrePods에 연결하세요.</string>
+    <string name="case_preview">미리보기 · %1$s</string>
+</resources>

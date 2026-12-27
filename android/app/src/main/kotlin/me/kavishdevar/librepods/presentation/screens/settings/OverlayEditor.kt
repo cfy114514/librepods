@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens.settings
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
@@ -62,11 +63,53 @@ internal fun rememberOverlayViewport(): OverlayViewport {
     return remember(context, LocalConfiguration.current) { context.overlayViewport() }
 }
 
+internal class OverlayAccess(private val context: Context, private val usingAccessibility: Boolean) {
+    var allowed by mutableStateOf(canShow())
+        private set
+
+    private fun canShow() = usingAccessibility || Settings.canDrawOverlays(context)
+
+    fun refresh() {
+        allowed = canShow()
+    }
+
+    /** Permission may change between composition and the tap. */
+    fun request(): Boolean {
+        refresh()
+        if (allowed) return true
+        try {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
+        } catch (_: RuntimeException) {
+            Toast.makeText(context, R.string.permission_overlay_unavailable, Toast.LENGTH_LONG).show()
+        }
+        return false
+    }
+}
+
+@Composable
+internal fun rememberOverlayAccess(usingAccessibility: Boolean): OverlayAccess {
+    val context = LocalContext.current
+    val access = remember(context, usingAccessibility) { OverlayAccess(context, usingAccessibility) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { access.refresh() }
+    return access
+}
+
+@Composable
+internal fun OverlayButton(@StringRes label: Int, onClick: () -> Unit) {
+    StyledButton(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        materialButtonStyle = MaterialButtonStyle.Outlined
+    ) {
+        Text(stringResource(label), textAlign = TextAlign.Center)
+    }
+}
+
 /** The in-page sample works without any system permission. Only the explicit
  * full-size action can open system settings or display a floating window. */
 @Composable
 internal fun OverlayPreviewAction(
-    usingAccessibility: Boolean,
+    access: OverlayAccess,
     showing: Boolean,
     @StringRes showLabel: Int,
     @StringRes hideLabel: Int,
@@ -74,32 +117,17 @@ internal fun OverlayPreviewAction(
     hide: () -> Unit
 ) {
     val context = LocalContext.current
-    var granted by remember(context) { mutableStateOf(Settings.canDrawOverlays(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = Settings.canDrawOverlays(context) }
     val label = when {
         showing -> hideLabel
-        usingAccessibility || granted -> showLabel
+        access.allowed -> showLabel
         else -> R.string.permission_overlay
     }
-    StyledButton(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = {
-            if (showing) {
-                hide()
-            } else if (usingAccessibility || Settings.canDrawOverlays(context)) {
-                if (!show()) Toast.makeText(context, R.string.overlay_preview_failed, Toast.LENGTH_LONG).show()
-            } else {
-                granted = false
-                try {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
-                } catch (_: RuntimeException) {
-                    Toast.makeText(context, R.string.permission_overlay_unavailable, Toast.LENGTH_LONG).show()
-                }
-            }
-        },
-        materialButtonStyle = MaterialButtonStyle.Outlined
-    ) {
-        Text(stringResource(label), textAlign = TextAlign.Center)
+    OverlayButton(label) {
+        if (showing) {
+            hide()
+        } else if (access.request() && !show()) {
+            Toast.makeText(context, R.string.overlay_preview_failed, Toast.LENGTH_LONG).show()
+        }
     }
 }
 
@@ -189,7 +217,7 @@ internal fun OverlayEditor(
 }
 
 @Composable
-private fun PreviewSurface(modifier: Modifier, preview: @Composable () -> Unit) {
+internal fun PreviewSurface(modifier: Modifier, preview: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val tint = colors.primary.copy(alpha = 0.12f).compositeOver(colors.background)
     Column(modifier.clip(RoundedCornerShape(24.dp)).background(tint)) {

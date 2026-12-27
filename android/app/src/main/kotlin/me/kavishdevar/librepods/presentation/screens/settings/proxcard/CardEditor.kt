@@ -6,16 +6,20 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.devices.AirPodsSpec
+import me.kavishdevar.librepods.core.devices.Battery
 import me.kavishdevar.librepods.data.app.ProximityCardSettings
 import me.kavishdevar.librepods.data.app.withCardAppearance
 import me.kavishdevar.librepods.data.app.withCardGeometry
 import me.kavishdevar.librepods.presentation.components.primitives.rememberPreferenceEdit
+import me.kavishdevar.librepods.presentation.overlays.OverlayViewport
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardContent
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardState
 import me.kavishdevar.librepods.presentation.overlays.centerCard
 import me.kavishdevar.librepods.presentation.screens.settings.OverlayEditor
 import me.kavishdevar.librepods.presentation.screens.settings.OverlayPreviewAction
 import me.kavishdevar.librepods.presentation.screens.settings.OverlaySample
+import me.kavishdevar.librepods.presentation.screens.settings.rememberOverlayAccess
 import me.kavishdevar.librepods.presentation.screens.settings.rememberOverlayViewport
 import me.kavishdevar.librepods.presentation.viewmodel.AppSettingsViewModel
 
@@ -40,34 +44,15 @@ internal fun CardEditor(
 ) {
     val edit = rememberPreferenceEdit(stored, 180L, geometry, save)
     val viewport = rememberOverlayViewport()
-    val config = LocalConfiguration.current
     val card = viewport.card(edit.value)
-    val centered = config.centerCard(card)
-    val offset = if (centered) 0f else card.offsetY
-    val width = card.width.toInt()
-    val window = if (card.useMaterialStyle) {
-        Constraints(minWidth = width, maxWidth = width, maxHeight = (viewport.height - offset).toInt())
-    } else {
-        Constraints.fixed(width, card.height.toInt())
-    }
+    val centered = LocalConfiguration.current.centerCard(card)
     OverlayEditor(
         title = if (geometry) R.string.size_and_position else R.string.customize,
         navigateBack = navigateBack,
-        preview = {
-            OverlaySample(window, offsetY = -offset) {
-                ProximityCardContent(
-                    name = ProximityCardPreview.spec.displayName,
-                    batteries = ProximityCardPreview.levels,
-                    settings = card.copy(useVideo = false),
-                    cardState = ProximityCardState.VISIBLE,
-                    onConnect = {}, onClosed = {},
-                    spec = ProximityCardPreview.spec
-                )
-            }
-        },
+        preview = { CardSample(viewport, card) },
         action = {
             OverlayPreviewAction(
-                preview.usingAccessibility, preview.showing, R.string.show_prox_card, R.string.hide_prox_card,
+                rememberOverlayAccess(preview.usingAccessibility), preview.showing, R.string.show_prox_card, R.string.hide_prox_card,
                 show = {
                     edit.flush()
                     preview.show()
@@ -85,6 +70,36 @@ internal fun CardEditor(
         } else {
             CardAppearanceControls(card) { transform -> edit.change(transform(edit.value)) }
         }
+    }
+}
+
+@Composable
+internal fun CardSample(
+    viewport: OverlayViewport,
+    card: ProximityCardSettings,
+    spec: AirPodsSpec = ProximityCardPreview.spec,
+    batteries: Set<Battery> = ProximityCardPreview.levels,
+    connected: Boolean = false,
+    name: String = spec.displayName
+) {
+    val centered = LocalConfiguration.current.centerCard(card)
+    val offset = if (centered) 0f else card.offsetY
+    val width = card.width.toInt()
+    val window = if (card.useMaterialStyle) {
+        Constraints(minWidth = width, maxWidth = width, maxHeight = (viewport.height - offset).toInt())
+    } else {
+        Constraints.fixed(width, card.height.toInt())
+    }
+    OverlaySample(window, offsetY = -offset) {
+        ProximityCardContent(
+            name = name,
+            batteries = batteries,
+            settings = card.copy(useVideo = false),
+            cardState = ProximityCardState.VISIBLE,
+            onConnect = {}, onClosed = {},
+            spec = spec,
+            airPodsConnected = connected
+        )
     }
 }
 

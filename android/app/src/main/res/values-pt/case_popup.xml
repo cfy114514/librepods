@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="case_test_both">Coloque os dois fones no estojo, feche-o e abra-o novamente perto do celular.</string>
+    <string name="case_test_one">Coloque pelo menos um fone no estojo, feche-o e abra-o novamente perto do celular.</string>
+    <string name="case_open_seen">Estojo aberto detectado. Feche e abra o estojo para tentar de novo.</string>
+    <string name="case_need_pairing">O LibrePods ainda não reconhece este estojo. Primeiro conecte os fones ao LibrePods.</string>
+    <string name="case_preview">Prévia · %1$s</string>
+</resources>
