@@ -16,6 +16,9 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
+    data class FindNearby(override val macAddress: MacAddress) : DeviceScreen
+
+    @Serializable
     data class Rename(
         override val macAddress: MacAddress
     ): DeviceScreen

@@ -60,6 +60,7 @@ private fun Modifier.place(pane: PaneBounds) =
 internal fun List<Screen>.selectedSection(): Screen =
     asReversed().firstNotNullOfOrNull { page ->
         when (page) {
+            is Screen.FindNearby -> Screen.DeviceList
             is DeviceScreen -> Screen.AppleScreen(page.macAddress)
             Screen.AppSettings -> Screen.AppSettings
             else -> null

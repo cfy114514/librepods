@@ -1,0 +1,165 @@
+package me.kavishdevar.librepods.presentation.screens
+
+import android.app.Application
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlinx.coroutines.flow.MutableSharedFlow
+import me.kavishdevar.librepods.R
+import me.kavishdevar.librepods.core.bluetooth.ble.BLEManager.ScanStatus
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbyReadings
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbySignal
+import me.kavishdevar.librepods.core.bluetooth.ble.NearbySignal.Trend
+import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AirPodsSpecs
+import me.kavishdevar.librepods.data.app.DesignSystem
+import me.kavishdevar.librepods.presentation.ComposeScreenTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [Config.OLDEST_SDK, 37], qualifiers = "w360dp-h760dp-hdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NearbyScreenTest : ComposeScreenTest() {
+    private val scan = mutableStateOf<ScanStatus?>(ScanStatus.LISTENING)
+    private val enabled = mutableStateOf(true)
+    private val visible = mutableStateOf(true)
+    private val reports = mutableStateOf(MutableSharedFlow<NearbyReadings>(extraBufferCapacity = 1))
+    private var left = 0
+    private var settings = 0
+
+    private fun show(
+        design: DesignSystem = DesignSystem.Material,
+        model: AirPodsModel = AirPodsModel.AIRPODS_PRO_3,
+        fontScale: Float = 1f,
+        name: String = "Jun’s AirPods"
+    ) {
+        render(design, fontScale) {
+            if (visible.value) {
+                NearbyScreen(name, AirPodsSpecs.getSpec(model), reports.value, enabled.value, scan.value,
+                    navigateBack = { visible.value = false; left++ }, openBluetooth = { settings++ })
+            }
+        }
+    }
+
+    private fun change(action: () -> Unit) {
+        compose.runOnIdle(action)
+        compose.waitForIdle()
+    }
+
+    private fun send(buds: NearbySignal?, case: NearbySignal? = null) = change {
+        assertTrue(reports.value.tryEmit(NearbyReadings(buds, case)))
+    }
+
+    private fun subscribers(count: Int) = compose.runOnIdle {
+        assertEquals(count, reports.value.subscriptionCount.value)
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w360dp-h760dp-hdpi")
+    fun metersExpireIndependentlyAndLeavingStopsTheOnlySubscription() {
+        show(name = "书房的 AirPods")
+        subscribers(1)
+        row(R.string.buds).assertIsDisplayed()
+        row(R.string.case_alt).assertIsDisplayed()
+        send(NearbySignal(-46, Trend.STRONGER), NearbySignal(-76, Trend.WEAKER))
+        compose.onNodeWithText("-46 dBm").assertIsDisplayed()
+        compose.onNodeWithText("-76 dBm").assertIsDisplayed()
+        row(R.string.nearby_stronger).assertIsDisplayed()
+        row(R.string.nearby_weaker).assertIsDisplayed()
+        snapshot("nearby-both")
+        send(null, NearbySignal(-77, Trend.STEADY))
+        compose.onNodeWithText("-46 dBm").assertDoesNotExist()
+        compose.onNodeWithText("-76 dBm").assertDoesNotExist()
+        row(R.string.nearby_waiting).assertIsDisplayed()
+        row(R.string.nearby_steady).assertIsDisplayed()
+        compose.onNodeWithContentDescription(host.get().getString(R.string.back)).performClick()
+        assertEquals(1, left)
+        subscribers(0)
+        send(NearbySignal(-19, Trend.STRONGER))
+        change { visible.value = true }
+        subscribers(1)
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun pausingAndReplacingTheDeviceClearReadingsEvenWithTheSameDisplayName() {
+        show()
+        subscribers(1)
+        send(NearbySignal(-48, Trend.SAMPLING))
+        row(R.string.nearby_measuring).assertIsDisplayed()
+        host.pause()
+        compose.waitForIdle()
+        subscribers(0)
+        send(NearbySignal(-56, Trend.WEAKER))
+        host.resume()
+        compose.waitForIdle()
+        subscribers(1)
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+        send(NearbySignal(-61, Trend.STRONGER))
+        val previous = reports.value
+        change { reports.value = MutableSharedFlow(extraBufferCapacity = 1) }
+        assertEquals(0, previous.subscriptionCount.value)
+        subscribers(1)
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun unavailableBluetoothOffersRecoveryAndDoesNotKeepTheLastSignal() {
+        show()
+        send(null, NearbySignal(-41, Trend.STRONGER))
+        change { enabled.value = false }
+        subscribers(0)
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+        row(R.string.devices_bluetooth_off).assertIsDisplayed()
+        row(R.string.connection_health_bluetooth_settings).performClick()
+        assertEquals(1, settings)
+        for ((state, hint) in listOf(
+            null to R.string.support_service,
+            ScanStatus.STOPPED to R.string.support_scan_unavailable,
+            ScanStatus.RETRYING to R.string.support_scan_retry,
+            ScanStatus.PAUSED to R.string.nearby_paused,
+            ScanStatus.UNAVAILABLE to R.string.support_scan_unavailable
+        )) {
+            change {
+                enabled.value = true
+                scan.value = state
+            }
+            subscribers(0)
+            row(hint).assertIsDisplayed()
+            row(R.string.buds).assertDoesNotExist()
+        }
+        change { scan.value = ScanStatus.LISTENING }
+        subscribers(1)
+        compose.onNodeWithText("dBm", substring = true).assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "de-w320dp-h604dp-night-hdpi")
+    fun maxUsesOneMeterAndLargeTextCanReachTheExplanation() {
+        show(DesignSystem.Apple, AirPodsModel.AIRPODS_MAX_USBC, 2f, "Kopfhörer im Wohnzimmer")
+        send(NearbySignal(-105, Trend.STEADY), NearbySignal(-66, Trend.STRONGER))
+        row(R.string.case_alt).assertDoesNotExist()
+        compose.onNodeWithText("-66 dBm").assertDoesNotExist()
+        row(R.string.headphones).assertIsDisplayed()
+        compose.onNodeWithText("-105 dBm").performScrollTo().assertIsDisplayed()
+        snapshot("nearby-max-large")
+        row(R.string.nearby_quiet).assertDoesNotExist()
+        row(R.string.nearby_quiet_headset).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "fr-w800dp-h460dp-land-night-hdpi")
+    fun widePanelKeepsBothReadingsSideBySide() {
+        show(DesignSystem.Apple)
+        send(NearbySignal(-61, Trend.STEADY), NearbySignal(-89, Trend.SAMPLING))
+        val buds = row(R.string.buds).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val case = row(R.string.case_alt).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(buds.right <= case.left)
+        assertEquals(buds.top, case.top, 1f)
+        snapshot("nearby-wide")
+    }
+}

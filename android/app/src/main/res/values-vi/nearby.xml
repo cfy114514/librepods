@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Tìm ở gần</string>
+    <string name="nearby_guidance">Di chuyển chậm và quan sát các vạch. Tín hiệu mạnh hơn có thể cho thấy bạn đang đến gần. Tường và cơ thể bạn cũng ảnh hưởng đến tín hiệu.</string>
+    <string name="nearby_quiet">Thiết bị vẫn có thể ở gần dù không có tín hiệu. Một số mẫu chỉ phát tín hiệu trong chốc lát hoặc khi bạn mở hộp sạc.</string>
+    <string name="nearby_waiting">Đang chờ tín hiệu</string>
+    <string name="nearby_measuring">Đang đo…</string>
+    <string name="nearby_stronger">Tín hiệu mạnh lên</string>
+    <string name="nearby_weaker">Tín hiệu yếu đi</string>
+    <string name="nearby_steady">Tín hiệu ổn định</string>
+    <string name="nearby_paused">Đã tạm dừng tìm kiếm. Bật màn hình để tiếp tục.</string>
+    <string name="nearby_quiet_headset">Khi ở chế độ ngủ, tai nghe có thể ngừng phát tín hiệu dù đang ở gần.</string>
+</resources>

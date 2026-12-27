@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">근처에서 찾기</string>
+    <string name="nearby_guidance">막대를 보면서 천천히 움직이세요. 신호가 강해지면 기기에 가까워지고 있을 수 있어요. 벽이나 몸도 신호에 영향을 줄 수 있어요.</string>
+    <string name="nearby_quiet">신호가 없어도 기기가 근처에 있을 수 있어요. 일부 모델은 잠시 동안만 또는 케이스를 열 때만 신호를 보내요.</string>
+    <string name="nearby_waiting">신호 대기 중</string>
+    <string name="nearby_measuring">측정 중…</string>
+    <string name="nearby_stronger">신호가 강해짐</string>
+    <string name="nearby_weaker">신호가 약해짐</string>
+    <string name="nearby_steady">신호가 일정함</string>
+    <string name="nearby_paused">검색이 일시 중지되었어요. 화면을 켜면 다시 시작해요.</string>
+    <string name="nearby_quiet_headset">헤드폰이 가까이 있어도 절전 모드에서는 신호를 보내지 않을 수 있어요.</string>
+</resources>

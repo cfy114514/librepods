@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.devices.AirPodsModel
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AppleState
@@ -67,6 +69,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
     private val rows = mutableStateOf<List<AppleDevice>>(emptyList())
     private val access = mutableStateOf<Map<MacAddress, Reconnect>>(emptyMap())
     private val opened = mutableListOf<MacAddress>()
+    private val searched = mutableListOf<MacAddress>()
     private val toggles = mutableListOf<Triple<AppleDevice, ConnectionState, Long>>()
     private var settingsRequests = 0
 
@@ -83,6 +86,7 @@ class DeviceListUiTest : AccessoryScreenTest() {
                 guideAction = {},
                 navigateToAppSettings = { settingsRequests++ },
                 navigateToDevice = { opened.add(it) },
+                navigateToFinder = { searched.add(it) },
                 navigateToHeartRateScreen = { error("Unexpected heart rate navigation") },
                 toggleConnection = { device, state, session -> toggles.add(Triple(device, state, session)) }
             )
@@ -90,6 +94,31 @@ class DeviceListUiTest : AccessoryScreenTest() {
     }
 
     private fun icon(id: Int) = compose.onNodeWithContentDescription(host.get().getString(id))
+
+    @Test @Config(qualifiers = "zh-rCN-w360dp-h720dp-hdpi")
+    fun findWorksOfflineWithoutConnectingAndDisappearsIfPairingDataIsLost() {
+        val pair = device("客厅", connection = ConnectionState.DISCONNECTED)
+        fun saved(size: Int) = pair.loadInitialState(
+            AppleState(magicKeys = mapOf(MagicKeyType.ENC_KEY to ByteArray(size))),
+            pair.settings.value, pair.metadata.value
+        )
+        saved(15)
+        show(DesignSystem.Material, pair)
+        row(R.string.find_nearby).assertDoesNotExist()
+        compose.runOnIdle { saved(16) }
+        val action = row(R.string.find_nearby)
+        action.assertIsDisplayed()
+        compose.onNodeWithContentDescription(host.get().getString(R.string.find_nearby) + " · 客厅")
+            .assertHasClickAction()
+        snapshot("nearby-list")
+        action.performClick()
+        assertEquals(listOf(pair.macAddress), searched)
+        assertEquals(emptyList<MacAddress>(), opened)
+        assertEquals(0, toggles.size)
+        assertEquals(ConnectionState.DISCONNECTED, pair.connectionState.value)
+        compose.runOnIdle { saved(0) }
+        action.assertDoesNotExist()
+    }
 
     @Test @Config(sdk = [37], qualifiers = "zh-rCN-w320dp-h720dp-xhdpi")
     fun exactAssociationEnablesTheRowAndIconAndFailureAllowsRetryAfterAnotherLoss() {

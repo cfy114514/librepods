@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Cerca nelle vicinanze</string>
+    <string name="nearby_guidance">Muoviti lentamente e osserva le barre. Se il segnale aumenta, potresti essere più vicino al dispositivo. Anche i muri e il tuo corpo influiscono sul segnale.</string>
+    <string name="nearby_quiet">Il dispositivo potrebbe essere vicino anche in assenza di segnale. Alcuni modelli trasmettono solo per pochi istanti o quando apri la custodia.</string>
+    <string name="nearby_waiting">In attesa del segnale</string>
+    <string name="nearby_measuring">Misurazione…</string>
+    <string name="nearby_stronger">Segnale in aumento</string>
+    <string name="nearby_weaker">Segnale in calo</string>
+    <string name="nearby_steady">Segnale stabile</string>
+    <string name="nearby_paused">Ricerca in pausa. Riattiva lo schermo per continuare.</string>
+    <string name="nearby_quiet_headset">In modalità di riposo le cuffie potrebbero non trasmettere il segnale anche se sono vicine.</string>
+</resources>

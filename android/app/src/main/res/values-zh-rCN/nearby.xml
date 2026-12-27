@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">在附近查找</string>
+    <string name="nearby_guidance">慢慢移动，观察信号条。信号变强可能表示你在靠近。墙壁和身体也会影响信号。</string>
+    <string name="nearby_quiet">没有信号不代表设备离得远。部分型号只会短暂广播，或仅在打开充电盒时广播。</string>
+    <string name="nearby_waiting">等待信号</string>
+    <string name="nearby_measuring">测量中…</string>
+    <string name="nearby_stronger">信号变强</string>
+    <string name="nearby_weaker">信号变弱</string>
+    <string name="nearby_steady">信号平稳</string>
+    <string name="nearby_paused">扫描已暂停，点亮屏幕后会继续。</string>
+    <string name="nearby_quiet_headset">头戴式耳机进入休眠后，即使就在附近，也可能停止发送信号。</string>
+</resources>

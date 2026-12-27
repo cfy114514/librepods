@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Find nearby</string>
+    <string name="nearby_guidance">Move slowly and watch the bars. A stronger signal may mean you’re getting closer. Walls and your body can affect the signal.</string>
+    <string name="nearby_quiet">No signal doesn’t mean the device is far away. Some models only broadcast briefly or when you open the case.</string>
+    <string name="nearby_waiting">Waiting for a signal</string>
+    <string name="nearby_measuring">Measuring…</string>
+    <string name="nearby_stronger">Getting stronger</string>
+    <string name="nearby_weaker">Getting weaker</string>
+    <string name="nearby_steady">Steady</string>
+    <string name="nearby_paused">Scanning paused. Wake the screen to resume.</string>
+    <string name="nearby_quiet_headset">Sleeping headphones may stop broadcasting, even when they’re nearby.</string>
+</resources>

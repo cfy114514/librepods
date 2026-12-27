@@ -17,6 +17,8 @@ import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.data.StemShortcutSide
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.screens.DeviceListScreen
+import me.kavishdevar.librepods.presentation.screens.NearbyRoute
+import me.kavishdevar.librepods.presentation.screens.canFindNearby
 import me.kavishdevar.librepods.presentation.screens.OpenSourceLicensesScreen
 import me.kavishdevar.librepods.presentation.screens.PurchaseScreen
 import me.kavishdevar.librepods.presentation.screens.ReleaseNotesScreen
@@ -101,6 +103,11 @@ internal fun RenderScreenContent(
                 },
                 devices = devices,
                 navigateToAppSettings = { navigate(Screen.AppSettings) },
+                navigateToFinder = { address ->
+                    if ((devices[address] as? AppleDevice)?.state?.value?.canFindNearby == true) {
+                        navigate(Screen.FindNearby(address))
+                    }
+                },
                 navigateToDevice = { macAddress ->
                     when (devices[macAddress]) {
                         is AppleDevice -> navigate(Screen.AppleScreen(macAddress))
@@ -254,6 +261,7 @@ private fun RenderDeviceScreen(
     fun navigateToPurchase() = navigate(Screen.Purchase)
 
     when (screen) {
+        is Screen.FindNearby -> NearbyRoute(device, navigateBack)
         is Screen.AppleScreen -> {
             AppleSettingsRoute(
                 viewModel = model(),

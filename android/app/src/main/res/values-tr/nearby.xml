@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Yakında ara</string>
+    <string name="nearby_guidance">Yavaşça hareket ederek çubukları izleyin. Sinyal güçleniyorsa cihaza yaklaşıyor olabilirsiniz. Duvarlar ve vücudunuz da sinyali etkiler.</string>
+    <string name="nearby_quiet">Sinyal olmasa bile cihaz yakında olabilir. Bazı modeller yalnızca kısa süreliğine veya kutuyu açtığınızda sinyal gönderir.</string>
+    <string name="nearby_waiting">Sinyal bekleniyor</string>
+    <string name="nearby_measuring">Ölçülüyor…</string>
+    <string name="nearby_stronger">Sinyal güçleniyor</string>
+    <string name="nearby_weaker">Sinyal zayıflıyor</string>
+    <string name="nearby_steady">Sinyal sabit</string>
+    <string name="nearby_paused">Arama duraklatıldı. Devam etmek için ekranı açın.</string>
+    <string name="nearby_quiet_headset">Uyku modundaki kulaklıklar yakınınızda olsa bile sinyal göndermeyebilir.</string>
+</resources>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -64,6 +67,7 @@ fun DeviceListScreen(
     navigateToAppSettings: () -> Unit,
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
+    navigateToFinder: (MacAddress) -> Unit,
     splitPane: Boolean = false,
     releaseNotice: (@Composable () -> Unit)? = null
 ) {
@@ -106,6 +110,7 @@ fun DeviceListScreen(
         navigateToAppSettings = navigateToAppSettings,
         navigateToDevice = navigateToDevice,
         navigateToHeartRateScreen = navigateToHeartRateScreen,
+        navigateToFinder = navigateToFinder,
         toggleConnection = { device, state, owner -> active?.toggleConnection(device, state, owner) }
     )
 }
@@ -122,6 +127,7 @@ internal fun DeviceListContent(
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
+    navigateToFinder: (MacAddress) -> Unit,
     reconnects: Map<MacAddress, Reconnect> = emptyMap(),
     releaseNotice: (@Composable () -> Unit)? = null
 ) {
@@ -175,8 +181,8 @@ internal fun DeviceListContent(
             items(devices, key = { it.macAddress.value }) { device ->
                 // A service restart may replace the object behind an unchanged address.
                 key(device) {
-                    DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, toggleConnection,
-                        reconnects[device.macAddress])
+                    DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, navigateToFinder,
+                        toggleConnection, reconnects[device.macAddress])
                 }
             }
         }
@@ -189,6 +195,7 @@ private fun DeviceRow(
     isPremium: Boolean,
     navigateToDevice: (MacAddress) -> Unit,
     navigateToHeartRateScreen: (MacAddress) -> Unit,
+    navigateToFinder: (MacAddress) -> Unit,
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
     reconnect: Reconnect?
 ) {
@@ -230,6 +237,26 @@ private fun DeviceRow(
             },
             orientation = StyledListItemOrientation.Vertical
         )
+
+        if (row.canFind) {
+            val label = stringResource(R.string.find_nearby)
+            StyledListItem(
+                content = {
+                    Text(
+                        label,
+                        Modifier.semantics { contentDescription = "$label · $name" },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                onClick = { navigateToFinder(device.macAddress) },
+                leadingContent = {
+                    Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Icon(LocalIcons.current.ChevronRight, null, Modifier.size(18.dp))
+                }
+            )
+        }
 
         if (state == ConnectionState.CONNECTED) {
             DeviceQuickControls(device, spec, row, owner, isPremium, navigateToHeartRateScreen)

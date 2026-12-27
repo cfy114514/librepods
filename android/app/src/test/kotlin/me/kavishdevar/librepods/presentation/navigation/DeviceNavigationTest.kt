@@ -7,7 +7,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.navigation3.runtime.NavBackStack
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.MagicKeyType
 import me.kavishdevar.librepods.core.devices.AirPodsModel
+import me.kavishdevar.librepods.core.devices.AppleState
+import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
 import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
@@ -107,6 +110,34 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         assertEquals(Screen.DeviceList, stack.single())
         update { stack.add(Screen.AppleScreen(first.macAddress)) }
         update { stack.add(Screen.Accessibility(first.macAddress)) }
+        update { devices.value = emptyMap() }
+        assertEquals(Screen.DeviceList, stack.single())
+    }
+
+    @Test fun finderStaysThroughAudioLossAndRestorationButEndsWhenTheDeviceIsForgotten() {
+        val saved = AppleState(magicKeys = mapOf(MagicKeyType.ENC_KEY to ByteArray(16)))
+        val pair = device("Home", state = saved)
+        devices.value = mapOf(pair.macAddress to pair)
+        show()
+        val finder = Screen.FindNearby(pair.macAddress)
+        update {
+            stack.removeAt(stack.lastIndex)
+            stack.add(finder)
+        }
+        assertEquals(Screen.DeviceList, stack.selectedSection())
+        update { pair.adapterOff() }
+        assertEquals(ConnectionState.DISCONNECTED, pair.connectionState.value)
+        assertEquals(finder, stack.last())
+        update { visible.value = false }
+        update { visible.value = true }
+        assertEquals(finder, stack.last())
+        update { pair.loadInitialState(AppleState(), pair.settings.value, pair.metadata.value) }
+        assertEquals(Screen.DeviceList, stack.single())
+        update {
+            pair.loadInitialState(saved, pair.settings.value, pair.metadata.value)
+            stack.add(finder)
+        }
+        assertEquals(finder, stack.last())
         update { devices.value = emptyMap() }
         assertEquals(Screen.DeviceList, stack.single())
     }

@@ -83,7 +83,8 @@ class AdaptiveDeviceUiTest : AccessoryScreenTest() {
                                 devices.value.values.filterIsInstance<AppleDevice>(),
                                 split, true, null, false, {},
                                 { stack.add(Screen.AppSettings) }, { stack.add(Screen.AppleScreen(it)) },
-                                { stack.add(Screen.HeartRate(it)) }, { _, _, _ -> writes++ }
+                                { stack.add(Screen.HeartRate(it)) }, { _, _, _ -> writes++ },
+                                { stack.add(Screen.FindNearby(it)) }
                             )
                             is Screen.AppleScreen -> {
                                 val device = devices.value[screen.macAddress] as AppleDevice

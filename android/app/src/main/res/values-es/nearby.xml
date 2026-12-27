@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Buscar cerca</string>
+    <string name="nearby_guidance">Muévete despacio y observa las barras. Si la señal aumenta, puede que te estés acercando. Las paredes y tu cuerpo también afectan a la señal.</string>
+    <string name="nearby_quiet">Puede que el dispositivo esté cerca aunque no haya señal. Algunos modelos solo emiten durante unos instantes o al abrir el estuche.</string>
+    <string name="nearby_waiting">Esperando señal</string>
+    <string name="nearby_measuring">Midiendo…</string>
+    <string name="nearby_stronger">Señal más fuerte</string>
+    <string name="nearby_weaker">Señal más débil</string>
+    <string name="nearby_steady">Señal estable</string>
+    <string name="nearby_paused">Búsqueda en pausa. Enciende la pantalla para continuar.</string>
+    <string name="nearby_quiet_headset">En reposo, los auriculares pueden dejar de emitir señal aunque estén cerca.</string>
+</resources>

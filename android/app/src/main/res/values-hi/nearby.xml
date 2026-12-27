@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">आस-पास खोजें</string>
+    <string name="nearby_guidance">धीरे-धीरे चलें और सिग्नल की पट्टियाँ देखें। सिग्नल तेज़ होने का मतलब हो सकता है कि आप पास आ रहे हैं। दीवारें और आपका शरीर भी सिग्नल पर असर डालते हैं।</string>
+    <string name="nearby_quiet">सिग्नल न मिलने पर भी डिवाइस पास हो सकता है। कुछ मॉडल थोड़ी देर के लिए या केस खोलने पर ही सिग्नल भेजते हैं।</string>
+    <string name="nearby_waiting">सिग्नल का इंतज़ार है</string>
+    <string name="nearby_measuring">माप जारी है…</string>
+    <string name="nearby_stronger">सिग्नल बढ़ रहा है</string>
+    <string name="nearby_weaker">सिग्नल घट रहा है</string>
+    <string name="nearby_steady">सिग्नल स्थिर है</string>
+    <string name="nearby_paused">खोज रुकी हुई है। जारी रखने के लिए स्क्रीन चालू करें।</string>
+    <string name="nearby_quiet_headset">हेडफ़ोन आस-पास हों, तब भी स्लीप मोड में सिग्नल भेजना बंद कर सकते हैं।</string>
+</resources>

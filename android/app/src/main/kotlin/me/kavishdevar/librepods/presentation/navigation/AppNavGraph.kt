@@ -8,11 +8,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.NavBackStack
+import kotlinx.coroutines.flow.first
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.core.devices.Device
+import me.kavishdevar.librepods.presentation.screens.canFindNearby
 import me.kavishdevar.librepods.presentation.viewmodel.AppleViewModel
 import me.kavishdevar.librepods.shortcuts.supportsCameraRemote
 
@@ -69,6 +71,16 @@ internal fun ObserveDeviceRoute(
         // A restored screen may precede the service or its asynchronous database read.
         LaunchedEffect(route, ready) {
             if (ready) stack.leaveDevice(route.macAddress)
+        }
+        return
+    }
+    if (route is Screen.FindNearby) {
+        // Losing the audio link is a reason to keep looking. Losing the pairing isn't.
+        LaunchedEffect(route, device, ready) {
+            if (ready) {
+                device.state.first { !it.canFindNearby }
+                if (stack.lastOrNull() == route) stack.leaveDevice(route.macAddress)
+            }
         }
         return
     }

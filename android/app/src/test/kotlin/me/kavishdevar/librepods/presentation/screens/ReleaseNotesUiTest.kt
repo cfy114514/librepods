@@ -63,7 +63,7 @@ class ReleaseNotesUiTest : ComposeScreenTest() {
                 when (page) {
                     Screen.DeviceList -> DeviceListContent(
                         emptyList(), false, false, null, false, {},
-                        { stack.navigateFrom(page, Screen.AppSettings) }, {}, {}, { _, _, _ -> },
+                        { stack.navigateFrom(page, Screen.AppSettings) }, {}, {}, { _, _, _ -> }, {},
                         releaseNotice = if (!pending) null else { { ReleaseNotice(open, ::acknowledge) } }
                     )
                     Screen.AppSettings -> AppInfoCard(open)

@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">在附近尋找</string>
+    <string name="nearby_guidance">慢慢移動並觀察訊號格數。訊號變強時，你可能更靠近裝置了。牆壁和身體也會影響訊號。</string>
+    <string name="nearby_quiet">沒有訊號不代表裝置在遠處。部分機型只會短暫廣播，或僅在打開充電盒時廣播。</string>
+    <string name="nearby_waiting">等待訊號</string>
+    <string name="nearby_measuring">測量中…</string>
+    <string name="nearby_stronger">訊號變強</string>
+    <string name="nearby_weaker">訊號變弱</string>
+    <string name="nearby_steady">訊號穩定</string>
+    <string name="nearby_paused">掃描已暫停，喚醒螢幕後會繼續。</string>
+    <string name="nearby_quiet_headset">耳罩式耳機進入睡眠模式後，即使就在附近，也可能停止發送訊號。</string>
+</resources>

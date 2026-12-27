@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">近くを探す</string>
+    <string name="nearby_guidance">バーを見ながらゆっくり移動してください。電波が強くなれば、近づいている可能性があります。壁や体も電波の強さに影響します。</string>
+    <string name="nearby_quiet">電波が届かなくても、近くにある場合があります。機種によっては、短時間だけ、またはケースを開けたときだけ電波を発信します。</string>
+    <string name="nearby_waiting">電波を待っています</string>
+    <string name="nearby_measuring">測定中…</string>
+    <string name="nearby_stronger">強くなっています</string>
+    <string name="nearby_weaker">弱くなっています</string>
+    <string name="nearby_steady">変化なし</string>
+    <string name="nearby_paused">検索を一時停止しました。画面をオンにすると再開します。</string>
+    <string name="nearby_quiet_headset">ヘッドフォンが近くにあっても、スリープ中は電波を発信しないことがあります。</string>
+</resources>

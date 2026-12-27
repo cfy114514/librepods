@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Buscar por perto</string>
+    <string name="nearby_guidance">Mova-se devagar e observe as barras. Um sinal mais forte pode indicar que você está se aproximando. As paredes e seu corpo também afetam o sinal.</string>
+    <string name="nearby_quiet">Mesmo sem sinal, o dispositivo pode estar perto. Alguns modelos só transmitem por alguns instantes ou ao abrir o estojo.</string>
+    <string name="nearby_waiting">Aguardando sinal</string>
+    <string name="nearby_measuring">Medindo…</string>
+    <string name="nearby_stronger">Sinal mais forte</string>
+    <string name="nearby_weaker">Sinal mais fraco</string>
+    <string name="nearby_steady">Sinal estável</string>
+    <string name="nearby_paused">Busca pausada. Ligue a tela para continuar.</string>
+    <string name="nearby_quiet_headset">No modo de repouso, os fones podem parar de emitir sinal mesmo se estiverem por perto.</string>
+</resources>

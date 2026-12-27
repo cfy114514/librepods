@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Gerät suchen</string>
+    <string name="nearby_guidance">Bewege dich langsam und beobachte die Balken. Ein stärkeres Signal kann bedeuten, dass du näher kommst. Auch Wände und dein Körper beeinflussen das Signal.</string>
+    <string name="nearby_quiet">Auch Geräte in der Nähe können ohne Signal bleiben. Manche Modelle senden nur kurz oder nur bei geöffnetem Ladecase.</string>
+    <string name="nearby_waiting">Warten auf ein Signal</string>
+    <string name="nearby_measuring">Messung läuft…</string>
+    <string name="nearby_stronger">Signal wird stärker</string>
+    <string name="nearby_weaker">Signal wird schwächer</string>
+    <string name="nearby_steady">Signal bleibt gleich</string>
+    <string name="nearby_paused">Suche pausiert. Schalte das Display ein, um weiterzusuchen.</string>
+    <string name="nearby_quiet_headset">Im Ruhezustand senden die Kopfhörer möglicherweise kein Signal, selbst wenn sie in der Nähe sind.</string>
+</resources>

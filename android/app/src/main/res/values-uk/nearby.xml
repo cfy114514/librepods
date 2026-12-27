@@ -1,0 +1,12 @@
+<resources>
+    <string name="find_nearby">Знайти поблизу</string>
+    <string name="nearby_guidance">Рухайтеся повільно й стежте за смужками. Якщо сигнал посилюється, можливо, ви наближаєтеся. Стіни й ваше тіло теж впливають на сигнал.</string>
+    <string name="nearby_quiet">Навіть без сигналу пристрій може бути поруч. Деякі моделі передають сигнал лише ненадовго або коли ви відкриваєте футляр.</string>
+    <string name="nearby_waiting">Очікування сигналу</string>
+    <string name="nearby_measuring">Вимірювання…</string>
+    <string name="nearby_stronger">Сигнал посилюється</string>
+    <string name="nearby_weaker">Сигнал слабшає</string>
+    <string name="nearby_steady">Сигнал стабільний</string>
+    <string name="nearby_paused">Пошук призупинено. Увімкніть екран, щоб продовжити.</string>
+    <string name="nearby_quiet_headset">У режимі сну навушники можуть не передавати сигнал, навіть якщо вони поруч.</string>
+</resources>
