@@ -237,6 +237,64 @@ class ControlHandshakeReplayTest : AccessoryScreenTest() {
         }
     }
 
+    @Test fun writingAModeNeverReplacesTheLastHeadphoneReport() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Quiet", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        val id = ControlCommandIdentifier.LISTENING_MODE
+        fun mode() = peer.state.value.controlStates[id]?.singleOrNull()?.toInt()
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            val session = peer.aacp.sessionId
+            peer.afterSensorReads(2)
+            assertTrue(peer.aacp.selectListeningMode(3, session, cycleFrom = 2))
+            assertArrayEquals(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 3, 0, 0, 0), output.poll(1, TimeUnit.SECONDS))
+            assertEquals("The accessory has not confirmed transparency", 2, mode())
+            // An old tile assuming the choice already took effect must not advance it again.
+            assertFalse(peer.aacp.selectListeningMode(4, session, cycleFrom = 3))
+            assertTrue(output.isEmpty())
+            peer.afterSensorReads(3)
+            assertEquals(3, mode())
+            assertTrue(peer.linkLost(peer.aacp.linkId))
+            assertNull(mode())
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            assertFalse(peer.aacp.selectListeningMode(2, session))
+            assertNull(mode())
+        } finally {
+            peer.linkLost(peer.aacp.linkId)
+            Link.capture = null
+        }
+    }
+
+    @Test fun malformedModeCannotReplaceAReportOrCompleteAControlCheck() = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Replay", connection = ConnectionState.DISCONNECTED, startupDispatcher = StandardTestDispatcher(clock))
+        val output = LinkedBlockingQueue<ByteArray>()
+        Link.capture = output
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            peer.afterSensorReads(3)
+            assertTrue(peer.aacp.requestControlUpdates(peer.aacp.sessionId))
+            assertEquals(15, output.poll(5, TimeUnit.SECONDS)?.get(4)?.toInt())
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 0, 0, 0, 0))
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 5, 0, 0, 0))
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 9, 0, 13, 2, 4, 0, 0))
+            Link.incoming.add(byteArrayOf(4, 0, 4, 0, 4, 0, 1, 4, 1, 79, 2, 1))
+            withTimeout(5_000) { peer.state.first { state -> state.battery.any { it.level == 79 } } }
+            assertArrayEquals(byteArrayOf(3), peer.state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE])
+            assertEquals(ControlUpdateStatus.WAITING, peer.aacp.controlUpdates.value?.status)
+            peer.afterSensorReads(2)
+            withTimeout(5_000) { peer.aacp.controlUpdates.first { it?.status == ControlUpdateStatus.RECEIVED } }
+            assertEquals(2, peer.state.value.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.single()?.toInt())
+        } finally {
+            peer.linkLost(peer.aacp.linkId)
+            Link.capture = null
+        }
+    }
+
     @Test fun microphoneChangesRequireAReportOnTheSameControlSocket() = runBlocking {
         val clock = TestCoroutineScheduler()
         Link.clock = clock

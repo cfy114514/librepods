@@ -457,8 +457,12 @@ class AACPManager(
             MessageOpcode.CONTROL_COMMAND -> {
                 val controlCommandPacket = ControlCommandPacket.parse(packet)
                 val controlCommand = controlCommandPacket.controlCommand
-                if (controlCommand.identifier == ControlCommandIdentifier.MIC_MODE &&
-                    MicrophoneMode.from(controlCommand) == null) {
+                val valid = when (controlCommand.identifier) {
+                    ControlCommandIdentifier.MIC_MODE -> MicrophoneMode.from(controlCommand) != null
+                    ControlCommandIdentifier.LISTENING_MODE -> controlCommand.value.singleOrNull()?.toInt() in 1..4
+                    else -> true
+                }
+                if (!valid) {
                     // An unknown mode cannot satisfy a refresh or justify a shorter startup.
                     reports?.invalid()
                     return
@@ -752,6 +756,10 @@ class AACPManager(
     private fun writeControl(id: ControlCommandIdentifier, value: ByteArray, owner: BluetoothSocket): Boolean {
         val packet = ControlCommandPacket.create(ControlCommand(id, value))
         if (!sendPacket(packet, owner)) return false
+        // The accessory may decline a mode (e.g. with only one earbud in).
+        // A successful flush is not a report. It can even race a different
+        // physical selection that has already arrived on the reader.
+        if (id == ControlCommandIdentifier.LISTENING_MODE) return true
         synchronized(lifecycleLock) {
             if (socket !== owner) return false
             device.updateState { it.copy(controlStates = it.controlStates + (id to value)) }
