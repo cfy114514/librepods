@@ -141,9 +141,10 @@ settings.
 
 - **System** shows a battery percentage from another BlueZ source. This works
   even with battery sharing off.
-- **Last reported** shows the most recent control reading for up to five
-  minutes while that pair stays connected to BlueZ. This temporary copy
-  lives in memory and clears on disconnection, sleep or exit.
+- **Last reported** shows each part for five minutes from its own latest
+  control report while that pair stays connected to BlueZ. A repeated
+  percentage counts as a fresh report for that part. This temporary copy lives
+  in memory and clears on disconnection, sleep or exit.
 - **No battery report** means neither source has a reading for that pair.
 
 ### Nearby and saved battery readings

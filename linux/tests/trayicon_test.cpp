@@ -1,10 +1,30 @@
 #include "trayiconmanager.h"
+#include "deviceinfo.hpp"
 #include <QApplication>
 #include <QMenu>
 #include <QPointer>
 #include <QtTest>
 
+Q_LOGGING_CATEGORY(librepods, "librepods")
+
 namespace {
+void observe(TrayIconManager &manager, DeviceInfo &device)
+{
+    QObject::connect(device.getBattery(), &Battery::controlReportReceived, &manager,
+                     [&](const Battery::Readings &updates) {
+        manager.rememberControlReport(device.bluetoothAddress(), updates);
+    });
+    QObject::connect(&device, &DeviceInfo::trayBatteryChanged, &manager,
+                     [&](const QString &text, int level, bool charging) {
+        manager.updateBatteryStatus(text, level, charging, device.bluetoothAddress());
+    });
+}
+
+QByteArray report(const QByteArray &hex)
+{
+    return AirPodsPackets::Parse::BATTERY_STATUS + QByteArray::fromHex(hex);
+}
+
 QRect paintedArea(const QImage &image)
 {
     QRect area;
@@ -60,6 +80,8 @@ private slots:
         manager.setConnectedAccessories(devices);
         manager.selectAccessory("b");
         manager.updateBatteryStatus("Left: 67%, Right: 85%", 67, true, "b");
+        manager.rememberControlReport("b", {{Battery::Component::Left, {67, Battery::BatteryStatus::Charging}},
+                                             {Battery::Component::Right, {85, Battery::BatteryStatus::Discharging}}});
         const auto key = tray->icon().cacheKey();
         const auto expected = "Train · Active\nLeft: 67%, Right: 85% · Charging\nOffice\nSystem: 0%";
         QCOMPARE(tray->toolTip(), expected);
@@ -116,9 +138,11 @@ private slots:
         QVERIFY(!tray->toolTip().contains("34%"));
         manager.selectAccessory("a");
         manager.updateBatteryStatus("Left: 82%", 82, true, "a");
+        manager.rememberControlReport("a", {{Battery::Component::Left, {82, Battery::BatteryStatus::Charging}}});
         now += 299999;
         manager.selectAccessory("b");
         manager.updateBatteryStatus("Left: 14%", 14, false, "b");
+        manager.rememberControlReport("b", {{Battery::Component::Left, {14, Battery::BatteryStatus::Discharging}}});
         QVERIFY(tray->toolTip().contains("Last reported: Left: 82%"));
         const auto icon = tray->icon().cacheKey();
         ++now;
@@ -130,6 +154,82 @@ private slots:
         QVERIFY(tray->toolTip().contains("Last reported: Left: 14%"));
         manager.clearRecentReports();
         QVERIFY(!tray->toolTip().contains("14%"));
+    }
+
+    void recentReadingsAgePerComponent_data()
+    {
+        QTest::addColumn<QByteArray>("update");
+        QTest::addColumn<QString>("remaining");
+        QTest::newRow("same left level") << QByteArray("010401430201") << QString("Left: 67%");
+        QTest::newRow("changed right level") << QByteArray("010201000201") << QString("Right: 0%");
+        QTest::newRow("case only") << QByteArray("010801240501") << QString("Case: 36%");
+    }
+
+    void recentReadingsAgePerComponent()
+    {
+        QFETCH(QByteArray, update);
+        QFETCH(QString, remaining);
+        qint64 now = 1;
+        TrayIconManager manager(nullptr, [&] { return now; });
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        const ConnectedAccessories devices{{"a", {"Desk"}}, {"b", {"Home"}}};
+        DeviceInfo device;
+        observe(manager, device);
+        manager.setConnectedAccessories(devices);
+        manager.selectAccessory("a");
+        device.prepareConnection("a");
+        QVERIFY(device.getBattery()->parsePacket(report("03040143020102015502010801230101")));
+        now += 299'000;
+        QVERIFY(device.getBattery()->parsePacket(report(update)));
+        now += 1'001;
+        manager.selectAccessory("b");
+        manager.updateBatteryStatus("Left: 14%", 14, false, "b");
+        const auto icon = tray->icon().cacheKey();
+        QCOMPARE(tray->toolTip(), "Home · Active\nLeft: 14%\nDesk\nLast reported: " + remaining);
+        now += 298'999;
+        manager.setConnectedAccessories(devices);
+        QVERIFY(tray->toolTip().endsWith("Desk\nNo battery report"));
+        QCOMPARE(tray->icon().cacheKey(), icon);
+    }
+
+    void onlyAddressedControlReportsCanPopulateTheCache()
+    {
+        TrayIconManager manager;
+        auto *tray = manager.findChild<QSystemTrayIcon *>();
+        QVERIFY(tray);
+        DeviceInfo device;
+        observe(manager, device);
+        manager.setConnectedAccessories({{"a", {"Desk"}}, {"b", {"Home"}}});
+        manager.selectAccessory("a");
+        device.prepareConnection("a");
+        auto *battery = device.getBattery();
+        // A BLE callback already in flight may arrive during the handshake.
+        QByteArray broadcast(16, char(0xff));
+        broadcast[1] = char(81);
+        QVERIFY(battery->parseEncryptedPacket(broadcast, true, false, false));
+        manager.rememberControlReport({}, {{Battery::Component::Left, {74, Battery::BatteryStatus::Charging}}});
+        manager.rememberControlReport("b", {{Battery::Component::Left, {79, Battery::BatteryStatus::Charging}}});
+        manager.selectAccessory("b");
+        QCOMPARE(tray->toolTip(), "Home\nNo battery report\nDesk\nNo battery report");
+        manager.selectAccessory("a");
+        QVERIFY(battery->parsePacket(report("02040143020108012f0101")));
+        QVERIFY(!battery->parsePacket(report("010401ff0201")));
+        QVERIFY(battery->parsePacket(report("010401ff0401")));
+        manager.selectAccessory("b");
+        QVERIFY(tray->toolTip().endsWith("Desk\nLast reported: Case: 47%"));
+        manager.selectAccessory("a");
+        QVERIFY(battery->parsePacket(report("010101160201")));
+        manager.selectAccessory("b");
+        QVERIFY(tray->toolTip().endsWith("Desk\nLast reported: Headset: 22%"));
+        manager.selectAccessory("a");
+        QVERIFY(battery->parsePacket(report("010801640201")));
+        manager.selectAccessory("b");
+        QVERIFY(tray->toolTip().endsWith("Desk\nLast reported: Case: 100%"));
+        manager.selectAccessory("a");
+        QVERIFY(battery->parsePacket(report("010801ff0001")));
+        manager.selectAccessory("b");
+        QVERIFY(tray->toolTip().endsWith("Desk\nNo battery report"));
     }
 
     void duplicateAndUntrustedNamesRemainDistinctPlainText()

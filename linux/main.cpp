@@ -197,6 +197,11 @@ private:
         updateControls();
         connect(trayManager, &TrayIconManager::conversationalAwarenessToggled, this, &AirPodsTrayApp::setConversationalAwareness);
         connect(m_deviceInfo, &DeviceInfo::bluetoothAddressChanged, trayManager, &TrayIconManager::selectAccessory);
+        connect(m_deviceInfo->getBattery(), &Battery::controlReportReceived, trayManager,
+                [this](const Battery::Readings &updates) {
+            if (areAirpodsConnected())
+                trayManager->rememberControlReport(m_deviceInfo->bluetoothAddress(), updates);
+        });
         connect(m_deviceInfo, &DeviceInfo::trayBatteryChanged, trayManager,
                 [this](const QString &status, int level, bool charging) {
             const auto source = areAirpodsConnected() ? m_deviceInfo->bluetoothAddress() : QString{};

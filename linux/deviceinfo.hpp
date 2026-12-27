@@ -324,18 +324,24 @@ public:
         setHearingAidEnabled(settings.value("DeviceInfo/hearingAidEnabled", false).toBool());
     }
 
+    static QString batterySummary(const Battery::Readings &readings)
+    {
+        using Part = Battery::Component;
+        QStringList parts;
+        if (readings.contains(Part::Headset))
+            parts << tr("Headset: %1%").arg(readings.value(Part::Headset).level);
+        if (readings.contains(Part::Left))
+            parts << tr("Left: %1%").arg(readings.value(Part::Left).level);
+        if (readings.contains(Part::Right))
+            parts << tr("Right: %1%").arg(readings.value(Part::Right).level);
+        if (readings.contains(Part::Case))
+            parts << tr("Case: %1%").arg(readings.value(Part::Case).level);
+        return parts.join(", ");
+    }
+
     void updateBatteryStatus()
     {
-        QStringList parts;
-        if (m_battery->isHeadsetAvailable())
-            parts << tr("Headset: %1%").arg(m_battery->getHeadsetLevel());
-        if (m_battery->isLeftPodAvailable())
-            parts << tr("Left: %1%").arg(m_battery->getLeftPodLevel());
-        if (m_battery->isRightPodAvailable())
-            parts << tr("Right: %1%").arg(m_battery->getRightPodLevel());
-        if (m_battery->isCaseAvailable())
-            parts << tr("Case: %1%").arg(m_battery->getCaseLevel());
-        setBatteryStatus(parts.join(", "));
+        setBatteryStatus(batterySummary(m_battery->currentReadings()));
         const auto displayed = m_battery->displayReading();
         emit trayBatteryChanged(m_batteryStatus, displayed.level, displayed.charging);
     }

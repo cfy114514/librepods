@@ -91,6 +91,7 @@ public:
     };
 
     using Readings = QMap<Component, BatteryState>;
+    const Readings &currentReadings() const { return states; }
 
     // Apply a report atomically. Partial reports update only the components present.
     bool parsePacket(const QByteArray &packet)
@@ -153,6 +154,12 @@ public:
         publish(next, first);
         if (!readings.isEmpty())
             emit readingsReceived(readings);
+        // Only explicit removals clear a remembered part. Omitted parts keep
+        // their own deadline. BLE broadcasts never refresh this cache.
+        for (auto part : std::as_const(seen))
+            if (!readings.contains(part))
+                readings.insert(part, {});
+        emit controlReportReceived(readings);
         return true;
     }
 
@@ -275,6 +282,7 @@ public:
 signals:
     // Only the valid components of this packet, even when levels repeat.
     void readingsReceived(const Readings &readings);
+    void controlReportReceived(const Readings &updates);
     void batteryStatusChanged();
     void primaryChanged();
 

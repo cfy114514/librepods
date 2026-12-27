@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "connectedaccessory.hpp"
+#include "battery.hpp"
 #include "enums.h"
 
 class QMenu;
@@ -30,6 +31,7 @@ public:
     void updateBatteryStatus(const QString &status, int level, bool charging = false,
                              const QString &controlAddress = {});
     void clearRecentReports();
+    void rememberControlReport(const QString &address, const Battery::Readings &updates);
 
     void updateAvailableControls(bool connected, bool noiseControl, bool adaptiveAudio, bool offAllowed);
 
@@ -65,13 +67,13 @@ private slots:
 
 private:
     struct RecentReport {
-        QString text;
+        Battery::BatteryState reading;
         qint64 until;
     };
     Clock m_now;
     QTimer m_expiry;
     ConnectedAccessories m_devices;
-    QMap<QString, RecentReport> m_recent;
+    QMap<QString, QMap<Battery::Component, RecentReport>> m_recent;
     QString m_selected;
     QString m_status;
     QSystemTrayIcon *trayIcon;

@@ -145,7 +145,7 @@ if(BUILD_TESTING)
     bundle_translations(translations-test)
     add_test(NAME translations COMMAND translations-test)
 
-    add_executable(tray-icon-test tests/trayicon_test.cpp trayiconmanager.cpp trayiconmanager.h enums.h)
+    add_executable(tray-icon-test tests/trayicon_test.cpp trayiconmanager.cpp trayiconmanager.h enums.h battery.hpp deviceinfo.hpp eardetection.hpp)
     target_include_directories(tray-icon-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(tray-icon-test PRIVATE Qt6::Widgets Qt6::Test)
     qt_add_resources(tray-icon-test "tray_icons" PREFIX "/icons" FILES assets/airpods.png)

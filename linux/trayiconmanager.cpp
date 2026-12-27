@@ -1,4 +1,5 @@
 #include "trayiconmanager.h"
+#include "deviceinfo.hpp"
 
 #include <QSystemTrayIcon>
 #include <QMenu>
@@ -216,6 +217,31 @@ void TrayIconManager::clearRecentReports()
     updateTooltip();
 }
 
+void TrayIconManager::rememberControlReport(const QString &address, const Battery::Readings &updates)
+{
+    if (address.isEmpty() || address != m_selected || !m_devices.contains(address) || updates.isEmpty())
+        return;
+
+    using Status = Battery::BatteryStatus;
+    using Part = Battery::Component;
+    auto &parts = m_recent[address];
+    if (updates.contains(Part::Headset))
+        parts.clear();
+    else
+        parts.remove(Part::Headset);
+    const auto deadline = m_now() + 5 * 60 * 1000;
+    for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
+        if (it->status == Status::Disconnected || it->status == Status::Unknown)
+            parts.remove(it.key());
+        else
+            parts.insert(it.key(), {it.value(), deadline});
+    }
+    // The selected pair's live text takes priority. An existing timer can
+    // recheck extended deadlines without restarting it on every report.
+    if (parts.isEmpty() || m_status.isEmpty() || !m_expiry.isActive())
+        updateTooltip();
+}
+
 void TrayIconManager::updateBatteryStatus(const QString &status, int level, bool charging,
                                          const QString &controlAddress)
 {
@@ -229,9 +255,6 @@ void TrayIconManager::updateBatteryStatus(const QString &status, int level, bool
     // to another pair, even between a BlueZ connection and the handshake.
     if (!m_devices.isEmpty() && !m_devices.contains(controlAddress))
         return;
-    if (!controlAddress.isEmpty() && m_devices.contains(controlAddress))
-        m_recent.insert(controlAddress, {status, m_now() + 5 * 60 * 1000});
-
     const bool repaint = m_batteryLevel != level || m_charging != charging;
     m_status = status;
     m_batteryLevel = level;
@@ -260,13 +283,22 @@ void TrayIconManager::updateTooltip()
     const auto now = m_now();
     qint64 next = 0;
     for (auto it = m_recent.begin(); it != m_recent.end();) {
-        if (it->until <= now || !m_devices.contains(it.key())) {
-            it = m_recent.erase(it);
-        } else {
-            if (!next || it->until < next)
-                next = it->until;
-            ++it;
+        auto &parts = it.value();
+        if (!m_devices.contains(it.key()))
+            parts.clear();
+        for (auto part = parts.begin(); part != parts.end();) {
+            if (part->until <= now) {
+                part = parts.erase(part);
+            } else {
+                if (!next || part->until < next)
+                    next = part->until;
+                ++part;
+            }
         }
+        if (parts.isEmpty())
+            it = m_recent.erase(it);
+        else
+            ++it;
     }
     if (next)
         m_expiry.start(int(next - now));
@@ -305,7 +337,11 @@ void TrayIconManager::updateTooltip()
             } else if (it->systemBattery >= 0 && it->systemBattery <= 100) {
                 reading = tr("System: %1%").arg(it->systemBattery);
             } else if (m_recent.contains(address)) {
-                reading = tr("Last reported: %1").arg(m_recent.value(address).text);
+                Battery::Readings parts;
+                const auto recent = m_recent.value(address);
+                for (auto part = recent.cbegin(); part != recent.cend(); ++part)
+                    parts.insert(part.key(), part->reading);
+                reading = tr("Last reported: %1").arg(DeviceInfo::batterySummary(parts));
             } else {
                 reading = tr("No battery report");
             }
