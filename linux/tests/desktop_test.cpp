@@ -225,6 +225,8 @@ private slots:
         QTest::addColumn<QString>("language");
         QTest::newRow("Italian") << QStringLiteral("it_IT");
         QTest::newRow("Turkish") << QStringLiteral("tr_TR");
+        QTest::newRow("Korean") << QStringLiteral("ko_KR");
+        QTest::newRow("Simplified Chinese") << QStringLiteral("zh_CN");
         QTest::newRow("Traditional Chinese") << QStringLiteral("zh_TW");
     }
 

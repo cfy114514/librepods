@@ -13,7 +13,14 @@ private slots:
         QTest::addColumn<QString>("connected");
         QTest::newRow("Italian") << QStringLiteral("it_IT") << QStringLiteral("Connesso");
         QTest::newRow("Turkish") << QStringLiteral("tr_TR") << QStringLiteral("Bağlı");
+        QTest::newRow("Korean") << QStringLiteral("ko_KR") << QStringLiteral("연결됨");
+        QTest::newRow("Simplified Chinese") << QStringLiteral("zh_CN") << QStringLiteral("已连接");
         QTest::newRow("Traditional Chinese") << QStringLiteral("zh_TW") << QStringLiteral("已連線");
+        QTest::newRow("Singapore") << QStringLiteral("zh_SG") << QStringLiteral("已连接");
+        QTest::newRow("Hong Kong") << QStringLiteral("zh_HK") << QStringLiteral("已連線");
+        QTest::newRow("Macao") << QStringLiteral("zh_MO") << QStringLiteral("已連線");
+        QTest::newRow("Explicit script") << QStringLiteral("zh_Hant_CN") << QStringLiteral("已連線");
+        QTest::newRow("Simplified script") << QStringLiteral("zh_Hans_TW") << QStringLiteral("已连接");
     }
 
     void bundledLanguages()
@@ -39,6 +46,20 @@ private slots:
         QVERIFY(!translator.translate("TrayIconManager", "Quit").isEmpty());
         QVERIFY(!translator.translate("TrayIconManager", "Charging").isEmpty());
         QVERIFY(!translator.translate("AirPodsTrayApp", "AirPods Disconnected").isEmpty());
+    }
+
+    void exactRegionalOverrideWinsOverBundledScriptFallback()
+    {
+        QTemporaryDir overrides;
+        QVERIFY(overrides.isValid());
+        // A different existing translation lets us distinguish which file was read.
+        QVERIFY(QFile::copy(QStringLiteral(":/i18n/librepods_ko_KR.qm"),
+                           overrides.filePath(QStringLiteral("librepods_zh_HK.qm"))));
+        QTranslator translator;
+        QVERIFY(Translations::load(translator, QLocale("zh_HK"), {overrides.path()}));
+        QCOMPARE(translator.translate("Main", "Connected"), QStringLiteral("연결됨"));
+        QVERIFY(Translations::load(translator, QLocale("zh_MO"), {overrides.path()}));
+        QCOMPARE(translator.translate("Main", "Connected"), QStringLiteral("已連線"));
     }
 
     void unsupportedLanguageKeepsSourceText()

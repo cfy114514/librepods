@@ -85,7 +85,7 @@ for this set of tests. If you only want to build the binaries, use
 To inspect the real Qt views with simulated device reports, point
 `LIBREPODS_TEST_IMAGE_DIR` at an existing directory. The desktop test saves
 PNG screenshots of the controls, disconnected window, battery history and
-settings, including narrow windows with larger text in three languages.
+settings, including narrow windows with larger text in five languages.
 
 ```bash
 mkdir -p build/linux/screens
@@ -103,6 +103,14 @@ includes both executables, the application launcher, its icon and translations.
 For a desktop shortcut, you can also use the absolute path to `librepods-ctl`.
 
 ## Qt desktop settings
+
+The desktop app follows your system language. It includes Italian, Korean,
+Simplified Chinese, Traditional Chinese and Turkish translations, with English
+as the default. Chinese locales such as Hong Kong and Singapore use the matching
+script when there is no exact regional translation. To try a custom translation,
+put the matching file (for example, `librepods_zh_HK.qm`) in
+`~/.local/share/librepods/translations/` or under your `XDG_DATA_HOME` and
+restart the app. A translations folder beside the executable takes priority.
 
 Press **Tab** to move between controls. When the listening modes have focus,
 use **Left** and **Right** to step through them, **Up** and **Down** to switch

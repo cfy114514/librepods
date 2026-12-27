@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="zh_CN">
+<context>
+    <name>Main</name>
+    <message>
+        <source>Connected</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <source>Disconnected</source>
+        <translation>已断开连接</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Noise Cancellation</source>
+        <translation>降噪</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>通透模式</translation>
+    </message>
+    <message>
+        <source>Adaptive</source>
+        <translation>自适应</translation>
+    </message>
+    <message>
+        <source>Adaptive noise level</source>
+        <translation>自适应降噪等级</translation>
+    </message>
+    <message>
+        <source>Conversational Awareness</source>
+        <translation>对话感知</translation>
+    </message>
+    <message>
+        <source>Hearing Aid</source>
+        <translation>助听功能</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Pause when removing AirPods</source>
+        <translation>取下 AirPods 时暂停</translation>
+    </message>
+    <message>
+        <source>One Removed</source>
+        <translation>取下一只时</translation>
+    </message>
+    <message>
+        <source>Both Removed</source>
+        <translation>两只都取下时</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>从不</translation>
+    </message>
+    <message>
+        <source>Cross-Device Connectivity with Android</source>
+        <translation>与 Android 跨设备连接</translation>
+    </message>
+    <message>
+        <source>Auto-Start on Login</source>
+        <translation>登录时自动启动</translation>
+    </message>
+    <message>
+        <source>Start Hidden (Tray Only)</source>
+        <translation>启动时隐藏窗口（仅显示托盘图标）</translation>
+    </message>
+    <message>
+        <source>Preferred audio codec</source>
+        <translation>首选音频编解码器</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>Share battery level with BlueZ</source>
+        <translation>与 BlueZ 共享电量</translation>
+    </message>
+    <message>
+        <source>Enable System Notifications</source>
+        <translation>启用系统通知</translation>
+    </message>
+    <message>
+        <source>Use theme color for tray battery</source>
+        <translation>托盘电量使用主题色</translation>
+    </message>
+    <message>
+        <source>One Bud ANC Mode</source>
+        <translation>单耳降噪</translation>
+    </message>
+    <message>
+        <source>Enable ANC when using one AirPod
+(More noise reduction, but uses more battery)</source>
+        <translation>只戴一只 AirPod 时启用降噪
+（降噪效果更好，但会增加耗电）</translation>
+    </message>
+    <message>
+        <source>Bluetooth retry attempts</source>
+        <translation>蓝牙重试次数</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>重命名</translation>
+    </message>
+    <message>
+        <source>Change Phone MAC</source>
+        <translation>更改手机 MAC 地址</translation>
+    </message>
+    <message>
+        <source>Show Magic Cloud Keys QR</source>
+        <translation>显示 Magic Cloud 密钥二维码</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>返回</translation>
+    </message>
+    <message>
+        <source>Remember battery levels for 7 days</source>
+        <translation>保留电量记录 7 天</translation>
+    </message>
+    <message>
+        <source>Waiting for a battery report…</source>
+        <translation>正在等待耳机上报电量…</translation>
+    </message>
+    <message>
+        <source>Recent Bluetooth broadcast</source>
+        <translation>最近收到的蓝牙广播</translation>
+    </message>
+    <message>
+        <source>Open the case nearby or connect your AirPods to refresh battery levels.</source>
+        <translation>请在附近打开充电盒或连接 AirPods 以刷新电量。</translation>
+    </message>
+    <message>
+        <source>Connect your AirPods in Bluetooth settings to see battery levels and controls.</source>
+        <translation>在蓝牙设置中连接 AirPods 后，即可查看电量并调整设置。</translation>
+    </message>
+    <message>
+        <source>Only the latest level and time for each part are saved on this computer. Turn this off to clear them.</source>
+        <translation>这台电脑只保存各部件最近一次上报的电量和时间。关闭此选项即可清除记录。</translation>
+    </message>
+</context>
+<context>
+    <name>TrayIconManager</name>
+    <message>
+        <source>Charging</source>
+        <translation>正在充电</translation>
+    </message>
+    <message>
+        <source>Battery Status: </source>
+        <translation>电池状态： </translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>设置</translation>
+    </message>
+    <message>
+        <source>Toggle Conversational Awareness</source>
+        <translation>切换对话感知</translation>
+    </message>
+    <message>
+        <source>Adaptive</source>
+        <translation>自适应</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>通透模式</translation>
+    </message>
+    <message>
+        <source>Noise Cancellation</source>
+        <translation>降噪</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>退出</translation>
+    </message>
+</context>
+<context>
+    <name>AirPodsTrayApp</name>
+    <message>
+        <source>AirPods Disconnected</source>
+        <translation>AirPods 已断开连接</translation>
+    </message>
+    <message>
+        <source>Your AirPods have been disconnected</source>
+        <translation>你的 AirPods 已断开连接</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistoryCard</name>
+    <message>
+        <source>Last reported battery</source>
+        <translation>上次记录的电量</translation>
+    </message>
+</context>
+<context>
+    <name>BatteryHistory</name>
+    <message>
+        <source>Left earbud</source>
+        <translation>左耳机</translation>
+    </message>
+    <message>
+        <source>Right earbud</source>
+        <translation>右耳机</translation>
+    </message>
+    <message>
+        <source>Charging case</source>
+        <translation>充电盒</translation>
+    </message>
+    <message>
+        <source>Headphones</source>
+        <translation>头戴式耳机</translation>
+    </message>
+</context>
+</TS>
