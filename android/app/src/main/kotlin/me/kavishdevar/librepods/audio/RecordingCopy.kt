@@ -1,5 +1,6 @@
 package me.kavishdevar.librepods.audio
 
+import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
@@ -52,7 +53,10 @@ internal fun writeRecordingCopy(
         val block = denoise?.blockFrames ?: 8192
         val pcm = ByteArray(block * format.frameBytes)
         checkActive()
-        openOutput().buffered(64 * 1024).use { output ->
+        // Own the destination directly. A buffered stream's close() would
+        // retry a partially failed write or flush more data after cancellation.
+        openOutput().use { destination ->
+            val output = BufferedOutputStream(destination, 64 * 1024)
             output.write(header)
             var written = 0L
             var percent = 0
@@ -94,6 +98,7 @@ internal fun writeRecordingCopy(
             denoise?.push(pcm, 0, send)
             if (written != total || channel.size() != expectedSize) throw IOException("Incomplete recording")
             checkActive()
+            output.flush()
         }
     }
     // The destination can fail or be cancelled while flushing or closing.

@@ -163,6 +163,25 @@ class RecordingCopyTest {
         }
     }
 
+    @Test fun failedBatchesAreNeverReplayedWhenTheDestinationCloses() {
+        val file = take(64_000, 1, ByteArray(200_000))
+        var writes = 0
+        var closed = false
+        val destination = object : OutputStream() {
+            override fun write(b: Int) = error("Unbuffered write")
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                writes++
+                throw IOException("Storage full after a partial write")
+            }
+            override fun close() { closed = true }
+        }
+        assertThrows(IOException::class.java) {
+            writeRecordingCopy(file, file.length(), RecordingCopyMode.ORIGINAL, { destination })
+        }
+        assertEquals(1, writes)
+        assertTrue(closed)
+    }
+
     @Test fun cancellationDuringAnalysisOrWritingStopsBeforeCompletion() {
         val file = take(64_000, 1, ByteArray(512_000))
         val original = file.readBytes()
