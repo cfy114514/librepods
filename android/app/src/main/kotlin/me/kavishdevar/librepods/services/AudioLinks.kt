@@ -19,6 +19,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.AudioProfileListener
+import me.kavishdevar.librepods.data.HealthAudioProfile
+import me.kavishdevar.librepods.data.HealthProfileEvidence
+import me.kavishdevar.librepods.data.HealthProfileState.CONNECTED
+import me.kavishdevar.librepods.data.HealthProfileState.CONNECTING
+import me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTED
+import me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTING
 
 /**
  * A Bluetooth ACL link may exist for SDP, BLE or the control socket alone. Only audio
@@ -28,9 +34,11 @@ import me.kavishdevar.librepods.core.devices.AudioProfileListener
 internal class AudioLinks(
     private val main: CoroutineScope,
     private val session: (MacAddress) -> Long?,
+    private val clock: () -> Long,
+    private val observed: (MacAddress, HealthAudioProfile, HealthProfileEvidence) -> Unit = { _, _, _ -> },
     private val released: (MacAddress, Long) -> Unit,
 ) {
-    private val states = mapOf(A2DP to mutableMapOf<MacAddress, Int>(), HEADSET to mutableMapOf())
+    private val states = listOf(A2DP, HEADSET).associateWith { mutableMapOf<MacAddress, HealthProfileEvidence>() }
     private val sampled = mutableSetOf<Int>()
     private val parked = mutableMapOf<MacAddress, Long>()
     // A null timer means grace has elapsed but at least one initial snapshot is outstanding.
@@ -41,14 +49,27 @@ internal class AudioLinks(
     @Volatile private var generation = 0L
     private var onDiscovered: ((BluetoothDevice) -> Unit)? = null
 
-    fun attached(address: MacAddress): Boolean = states.values.any { it[address] == STATE_CONNECTED }
+    private fun report(address: MacAddress, profile: Int, evidence: HealthProfileEvidence) {
+        observed(address, if (profile == A2DP) HealthAudioProfile.MEDIA else HealthAudioProfile.CALLS, evidence)
+    }
 
-    fun attached(address: MacAddress, profile: Int): Boolean = states[profile]?.get(address) == STATE_CONNECTED
+    /** The profile snapshot or a broadcast may precede device discovery. Replay only actual
+     * connections, never the absence of a peer from the snapshot or a forget() marker. */
+    fun reportConnections(address: MacAddress) {
+        for ((id, peers) in states) {
+            val evidence = peers[address] ?: continue
+            if (evidence.state == CONNECTED) report(address, id, evidence)
+        }
+    }
+
+    fun attached(address: MacAddress): Boolean = states.values.any { it[address]?.state == CONNECTED }
+
+    fun attached(address: MacAddress, profile: Int): Boolean = states[profile]?.get(address)?.state == CONNECTED
 
     // AudioManager can still name a disconnected A2DP output. Veto a resume
     // on known profile loss, but a missing startup query is not proof of loss.
-    fun mayResumeA2dp(address: MacAddress): Boolean = when (states.getValue(A2DP)[address]) {
-        STATE_CONNECTED -> true
+    fun mayResumeA2dp(address: MacAddress): Boolean = when (states.getValue(A2DP)[address]?.state) {
+        CONNECTED -> true
         null -> A2DP !in sampled
         else -> false
     }
@@ -56,7 +77,10 @@ internal class AudioLinks(
     // A live call route does not imply that the media route is up, or vice versa.
     // Leave an in-flight second profile alone when the first is already usable.
     fun needsAudioRequest(address: MacAddress): Boolean = !attached(address) ||
-        states.values.any { it[address] != STATE_CONNECTED && it[address] != STATE_CONNECTING }
+        states.values.any { peers ->
+            val state = peers[address]?.state
+            state != CONNECTED && state != CONNECTING
+        }
 
     fun discovery(address: MacAddress, fromProfile: Boolean) = when {
         !attached(address) -> AccessoryDiscovery.BONDED
@@ -96,7 +120,7 @@ internal class AudioLinks(
         parked.remove(address)
         // Mark this address absent even if a startup snapshot is still in flight.
         states.forEach { (id, peers) ->
-            if (id in sampled) peers.remove(address) else peers[address] = STATE_DISCONNECTED
+            if (id in sampled) peers.remove(address) else peers[address] = HealthProfileEvidence(DISCONNECTED, clock())
         }
     }
 
@@ -112,12 +136,17 @@ internal class AudioLinks(
 
     fun changed(address: MacAddress, profile: Int, status: Int) {
         val known = states[profile] ?: return
-        val absent = known[address]?.let { it == STATE_DISCONNECTED } ?: (profile in sampled)
-        when (status) {
-            STATE_CONNECTED, STATE_CONNECTING, STATE_DISCONNECTING -> known[address] = status
-            STATE_DISCONNECTED -> if (profile in sampled) known.remove(address) else known[address] = status
+        val absent = known[address]?.let { it.state == DISCONNECTED } ?: (profile in sampled)
+        val state = when (status) {
+            STATE_CONNECTED -> CONNECTED
+            STATE_CONNECTING -> CONNECTING
+            STATE_DISCONNECTED -> DISCONNECTED
+            STATE_DISCONNECTING -> DISCONNECTING
             else -> return
         }
+        val evidence = HealthProfileEvidence(state, clock())
+        if (state == DISCONNECTED && profile in sampled) known.remove(address) else known[address] = evidence
+        report(address, profile, evidence)
         // Only redundant loss broadcasts preserve the deadline. A real transition
         // (including the first answer for an unknown profile) starts a fresh grace period.
         if (!absent || status != STATE_DISCONNECTED) clear(address)
@@ -152,18 +181,26 @@ internal class AudioLinks(
         // Missing is not disconnected until that profile's startup snapshot arrives.
         if (states.any { (id, peers) -> id !in sampled && address !in peers }) return
         checks.remove(address)
-        if (states.values.all { (it[address] ?: STATE_DISCONNECTED) == STATE_DISCONNECTED }) {
+        if (states.values.all { (it[address]?.state ?: DISCONNECTED) == DISCONNECTED }) {
             released(address, owner)
         }
     }
 
-    internal fun seed(profile: Int, connected: List<MacAddress>): List<MacAddress> {
+    internal fun seed(
+        profile: Int,
+        connected: List<MacAddress>,
+        observedAt: Long = clock()
+    ): List<MacAddress> {
         val known = states[profile] ?: return emptyList()
         if (!sampled.add(profile)) return emptyList()
         // Broadcasts received since binding are newer than the initial profile list.
-        val fresh = connected.filter { known.putIfAbsent(it, STATE_CONNECTED) == null }
-        known.values.removeAll { it == STATE_DISCONNECTED }
-        fresh.forEach(::clear)
+        val evidence = HealthProfileEvidence(CONNECTED, observedAt)
+        val fresh = connected.filter { known.putIfAbsent(it, evidence) == null }
+        known.values.removeAll { it.state == DISCONNECTED }
+        for (address in fresh) {
+            clear(address)
+            report(address, profile, evidence)
+        }
         checks.toList().forEach { (address, check) -> finishCheck(address, check) }
         return fresh
     }
@@ -185,11 +222,15 @@ internal class AudioLinks(
 
         @SuppressLint("MissingPermission")
         override fun use(owner: AudioLinks, proxy: BluetoothProfile) {
+            // A slow Binder call or a busy main thread must not renew the observation.
+            val observedAt = owner.clock()
             val connected = proxy.connectedDevices.orEmpty().associateBy { MacAddress(it.address) }
             owner.main.launch {
                 if (!current(owner)) return@launch
                 val discover = owner.onDiscovered ?: return@launch
-                for (address in owner.seed(requested, connected.keys.toList())) discover(connected.getValue(address))
+                for (address in owner.seed(requested, connected.keys.toList(), observedAt)) {
+                    discover(connected.getValue(address))
+                }
             }
         }
     }

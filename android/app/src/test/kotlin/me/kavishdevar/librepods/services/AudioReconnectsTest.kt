@@ -24,7 +24,9 @@ class AudioReconnectsTest {
     private val a = MacAddress("AA:BB:CC:DD:EE:01")
     private val b = MacAddress("AA:BB:CC:DD:EE:02")
     private val other = MacAddress("AA:BB:CC:DD:EE:03")
-    private val links = AudioLinks(scope, { null }) { _, _ -> error("No live control session") }
+    private val links = AudioLinks(scope, { null }, scope.testScheduler::currentTime) { _, _ ->
+        error("No live control session")
+    }
     private val audio = AudioReconnects(scope, links)
     private val cards get() = audio.cards.value
     private val launches = mutableListOf<MacAddress>()

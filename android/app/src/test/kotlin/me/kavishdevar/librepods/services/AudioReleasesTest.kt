@@ -92,7 +92,7 @@ class AudioReleasesTest {
         val scope = TestScope()
         try {
             val releases = load()
-            val links = AudioLinks(scope, { if (it == a) 2L else 3L }) { address, _ ->
+            val links = AudioLinks(scope, { if (it == a) 2L else 3L }, scope.testScheduler::currentTime) { address, _ ->
                 releases.remember(address, true)
             }
             links.seed(BluetoothProfile.A2DP, listOf(a))

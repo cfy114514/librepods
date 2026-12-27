@@ -13,6 +13,7 @@ import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.AudioProfiles
 import me.kavishdevar.librepods.core.devices.ConnectionState
 import me.kavishdevar.librepods.data.HealthAudioProfile
+import me.kavishdevar.librepods.data.HealthProfileEvidence
 import me.kavishdevar.librepods.data.HealthProfileState
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.After
@@ -100,8 +101,9 @@ class AudioProfileLifecycleTest {
     @After fun stop() = device.aacp.stopMonitoring()
 
     @Test fun turningTheRadioOffRetiresEvenFreshHealthEvidence() {
-        device.aacp.profileChanged(HealthAudioProfile.MEDIA, BluetoothProfile.STATE_CONNECTED)
-        device.aacp.profileChanged(HealthAudioProfile.CALLS, BluetoothProfile.STATE_CONNECTED)
+        val connected = HealthProfileEvidence(HealthProfileState.CONNECTED, android.os.SystemClock.elapsedRealtime())
+        device.aacp.profileChanged(HealthAudioProfile.MEDIA, connected)
+        device.aacp.profileChanged(HealthAudioProfile.CALLS, connected)
         val before = device.aacp.healthSnapshot()
         assertEquals(2, before.profiles.size)
         assertTrue(before.profiles.values.all { it.state == HealthProfileState.CONNECTED })

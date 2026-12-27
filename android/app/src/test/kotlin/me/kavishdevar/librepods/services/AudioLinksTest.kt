@@ -11,6 +11,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.data.HealthAudioProfile
+import me.kavishdevar.librepods.data.HealthProfileEvidence
+import me.kavishdevar.librepods.data.HealthProfileState
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,7 +24,58 @@ class AudioLinksTest {
     private val b = MacAddress("AA:BB:CC:DD:EE:02")
     private val active = mutableMapOf(a to 10L, b to 11L)
     private val released = mutableListOf<Pair<MacAddress, Long>>()
-    private val links = AudioLinks(scope, active::get) { address, id -> released += address to id }
+    private val reports = mutableListOf<Triple<MacAddress, HealthAudioProfile, HealthProfileEvidence>>()
+    private val links = AudioLinks(
+        scope, active::get, scope.testScheduler::currentTime,
+        observed = { mac, kind, evidence -> reports.add(Triple(mac, kind, evidence)) }
+    ) { address, id -> released += address to id }
+
+    @Test fun profileBeforeDiscoveryKeepsItsOriginalAgeAndPeer() {
+        scope.advanceTimeBy(4_000)
+        links.changed(a, HEADSET, STATE_CONNECTED)
+        links.seed(A2DP, listOf(a, a, b), observedAt = 300)
+        links.seed(HEADSET, listOf(a), observedAt = 200)
+        val calls = Triple(a, HealthAudioProfile.CALLS, HealthProfileEvidence(HealthProfileState.CONNECTED, 4_000))
+        val media = Triple(a, HealthAudioProfile.MEDIA, HealthProfileEvidence(HealthProfileState.CONNECTED, 300))
+        assertEquals(listOf(calls, media, media.copy(first = b)), reports)
+        reports.clear()
+        scope.advanceTimeBy(180_000)
+        links.reportConnections(a)
+        assertEquals(listOf(media, calls), reports)
+        reports.clear()
+        links.reportConnections(b)
+        assertEquals(listOf(media.copy(first = b)), reports)
+    }
+
+    @Test fun absentForgottenOrResetConnectionsProduceNoInventedEvidence() {
+        links.forget(a)
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, emptyList())
+        links.changed(b, A2DP, -1)
+        links.changed(b, -1, STATE_CONNECTED)
+        links.reportConnections(a)
+        links.reportConnections(b)
+        assertTrue(reports.isEmpty())
+        links.changed(a, A2DP, STATE_CONNECTED)
+        links.changed(b, HEADSET, STATE_CONNECTED)
+        reports.clear()
+        links.forget(a)
+        links.reportConnections(a)
+        links.reset()
+        links.reportConnections(b)
+        assertTrue(reports.isEmpty())
+    }
+
+    @Test fun lateInitialQueryCannotReplaceEvenASameTickBroadcast() {
+        links.changed(a, A2DP, STATE_DISCONNECTED)
+        links.changed(a, HEADSET, STATE_CONNECTING)
+        links.seed(A2DP, listOf(a))
+        links.seed(HEADSET, listOf(a))
+        links.reportConnections(a)
+        assertEquals(listOf(HealthProfileState.DISCONNECTED, HealthProfileState.CONNECTING),
+            reports.map { it.third.state })
+        assertFalse(links.attached(a))
+    }
 
     @Test fun onlyEvidenceAboutThisMediaProfileCanVetoAResume() {
         assertTrue(links.mayResumeA2dp(a))

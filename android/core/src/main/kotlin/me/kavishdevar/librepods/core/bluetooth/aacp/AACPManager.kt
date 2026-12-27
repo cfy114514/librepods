@@ -18,6 +18,8 @@
 
 package me.kavishdevar.librepods.core.bluetooth.aacp
 
+import me.kavishdevar.librepods.data.HealthAudioProfile
+import me.kavishdevar.librepods.data.HealthProfileEvidence
 import me.kavishdevar.librepods.data.hasActiveCall
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RoutingReply
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.SmartRouting
@@ -149,16 +151,9 @@ class AACPManager(
             }
         }
 
-    fun profileChanged(profile: me.kavishdevar.librepods.data.HealthAudioProfile, state: Int) {
+    fun profileChanged(profile: HealthAudioProfile, evidence: HealthProfileEvidence) {
         val selection = health.selection() ?: return
-        val observed = when (state) {
-            android.bluetooth.BluetoothProfile.STATE_CONNECTED -> me.kavishdevar.librepods.data.HealthProfileState.CONNECTED
-            android.bluetooth.BluetoothProfile.STATE_DISCONNECTED -> me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTED
-            android.bluetooth.BluetoothProfile.STATE_CONNECTING -> me.kavishdevar.librepods.data.HealthProfileState.CONNECTING
-            android.bluetooth.BluetoothProfile.STATE_DISCONNECTING -> me.kavishdevar.librepods.data.HealthProfileState.DISCONNECTING
-            else -> return
-        }
-        health.profileChanged(selection, profile, observed)
+        health.profileChanged(selection, profile, evidence.state, evidence.observedAt)
     }
 
     @Volatile private var stopped = false

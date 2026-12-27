@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothProfile.HEADSET
 import android.bluetooth.BluetoothProfile.STATE_DISCONNECTED
 import android.content.Context
 import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,12 +15,18 @@ import kotlinx.coroutines.cancel
 import me.kavishdevar.librepods.bluetooth.AudioProfileLifecycleTest.Adapter
 import me.kavishdevar.librepods.bluetooth.AudioProfileLifecycleTest.Profile
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
+import me.kavishdevar.librepods.core.devices.AppleDevice
+import me.kavishdevar.librepods.core.devices.ConnectionState
+import me.kavishdevar.librepods.data.HealthPlatformEvidence
+import me.kavishdevar.librepods.data.HealthRowKind
+import me.kavishdevar.librepods.data.HealthStatus
+import me.kavishdevar.librepods.data.connectionHealthReport
+import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import me.kavishdevar.librepods.services.AudioLinks
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -27,7 +34,7 @@ import org.robolectric.shadow.api.Shadow
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ControlsTestRunner::class)
 @Config(sdk = [33, 37], application = Application::class, shadows = [Adapter::class])
 class InitialAudioProfilesTest {
     private val app = RuntimeEnvironment.getApplication()
@@ -37,10 +44,73 @@ class InitialAudioProfilesTest {
     private val device = adapter.getRemoteDevice(address.value)
     private val main = Looper.getMainLooper()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val links = AudioLinks(scope, { null }) { _, _ -> fail("unexpected link loss") }
+    private var published: AppleDevice? = null
+    private val links = AudioLinks(
+        scope, { null }, SystemClock::elapsedRealtime,
+        observed = { mac, profile, evidence ->
+            assertSame(main.thread, Thread.currentThread())
+            published?.takeIf { it.macAddress == mac }?.aacp?.profileChanged(profile, evidence)
+        }
+    ) { _, _ -> fail("unexpected link loss") }
     private val found = mutableListOf<String>()
 
-    @After fun stop() = scope.cancel()
+    @After fun stop() {
+        scope.cancel()
+        published?.aacp?.stopMonitoring()
+    }
+
+    private fun publish() {
+        published = AppleDevice(app, adapter, device, ConnectionState.DISCONNECTED)
+        links.reportConnections(address)
+    }
+
+    private fun health(kind: HealthRowKind): HealthStatus {
+        val now = SystemClock.elapsedRealtime()
+        return connectionHealthReport(address.value, checkNotNull(published).aacp.healthSnapshot(),
+            HealthPlatformEvidence(now, bluetoothPermission = true, bluetoothEnabled = true), now
+        ).rows.single { it.kind == kind }.status
+    }
+
+    @Test fun knownDeviceConsumesOnlyPositiveEvidenceFromTheTwoExistingQueries() {
+        val bindings = boot()
+        publish()
+        val media = Profile(connected = { listOf(device) })
+        val calls = Profile()
+        bindings.getValue(A2DP).deliver(media)
+        awaitClose(media)
+        bindings.getValue(HEADSET).deliver(calls)
+        awaitClose(calls)
+        assertEquals(HealthStatus.CONNECTED, health(HealthRowKind.MEDIA))
+        assertEquals(HealthStatus.UNKNOWN, health(HealthRowKind.CALLS))
+        assertEquals(HealthStatus.UNKNOWN, health(HealthRowKind.CONTROL))
+        links.changed(address, A2DP, STATE_DISCONNECTED)
+        assertEquals(HealthStatus.DISCONNECTED, health(HealthRowKind.MEDIA))
+        assertTrue(radio.acquired.isEmpty())
+    }
+
+    @Test fun aSlowReadAndLateDiscoveryDoNotTurnAStaleConnectionIntoAFreshOne() {
+        val binding = boot().getValue(HEADSET)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = Profile(connected = {
+            started.countDown()
+            check(release.await(5, SECONDS))
+            listOf(device)
+        })
+        try {
+            binding.deliver(calls)
+            assertTrue(started.await(5, SECONDS))
+            shadowOf(main).idleFor(80, SECONDS)
+        } finally {
+            release.countDown()
+        }
+        awaitClose(calls)
+        shadowOf(main).idleFor(41, SECONDS)
+        publish()
+        assertEquals(HealthStatus.STALE, health(HealthRowKind.CALLS))
+        assertEquals(HealthStatus.UNKNOWN, health(HealthRowKind.MEDIA))
+        assertTrue(radio.acquired.isEmpty())
+    }
 
     private fun boot(): Map<Int, AudioProfileLifecycleTest.Binding> {
         links.start(app, adapter) {

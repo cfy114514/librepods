@@ -254,6 +254,10 @@ class LibrePodsService: Service() {
                 }
             }
         },
+        clock = SystemClock::elapsedRealtime,
+        observed = { address, profile, evidence ->
+            (devices.value[address] as? AppleDevice)?.aacp?.profileChanged(profile, evidence)
+        },
         released = ::onDeviceDisconnected
     )
     private val reconnects = AudioReconnects(mainScope, audioLinks)
@@ -801,6 +805,7 @@ class LibrePodsService: Service() {
                 when (action) {
                     android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
                     android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED -> {
+                        if (!bluetoothEnabled.value) return
                         val address = MacAddress(bluetoothDevice.address)
                         val status = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                         val mediaProfile = action == android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED
@@ -808,10 +813,6 @@ class LibrePodsService: Service() {
                         reconnects.changed(address, profileId, status) { discoverFromAudio(bluetoothDevice) }
                         if (!audioLinks.attached(address)) registry.disconnected(address)
                         val device = devices.value[address] as? AppleDevice ?: return
-                        val profile = if (mediaProfile)
-                            me.kavishdevar.librepods.data.HealthAudioProfile.MEDIA
-                        else me.kavishdevar.librepods.data.HealthAudioProfile.CALLS
-                        device.aacp.profileChanged(profile, status)
                         if (mediaProfile && status == BluetoothProfile.STATE_CONNECTED) {
                             if (device.connectionState.value == ConnectionState.CONNECTED &&
                                 device.state.value.componentState.any { it.status == ComponentStatus.IN_EAR }) {
@@ -920,6 +921,7 @@ class LibrePodsService: Service() {
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         _devices.update { it + (device.macAddress to device) }
+        audioLinks.reportConnections(device.macAddress)
         with(scope) {
             observeStorage(device)
             observeProximity(device)
