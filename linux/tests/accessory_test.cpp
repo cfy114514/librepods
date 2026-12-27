@@ -27,6 +27,54 @@ class AccessoryTest : public QObject
 {
     Q_OBJECT
 private slots:
+    void controlConstantsUseTheWireCommandId()
+    {
+        using namespace AirPodsPackets;
+        QCOMPARE(ConversationalAwareness::HEADER, QByteArray::fromHex("04000400090028"));
+        QCOMPARE(ConversationalAwareness::ENABLED, QByteArray::fromHex("0400040009002801000000"));
+        QCOMPARE(ConversationalAwareness::DISABLED, QByteArray::fromHex("0400040009002802000000"));
+        QCOMPARE(AllowOffOption::HEADER, QByteArray::fromHex("04000400090034"));
+        QCOMPARE(OneBudANCMode::ENABLED, QByteArray::fromHex("0400040009001b01000000"));
+        QCOMPARE(NoiseControl::HEADER, QByteArray::fromHex("0400040009000d"));
+    }
+
+    void controlsNeverInterpretADifferentReportOrPartialTail()
+    {
+        using namespace AirPodsPackets;
+        const auto off = QByteArray::fromHex("0400040009003402000000");
+        const auto ca = QByteArray::fromHex("0400040009002801000000");
+        QVERIFY(!ConversationalAwareness::parseState(off));
+        QVERIFY(!AllowOffOption::parseState(ca));
+        QVERIFY(!NoiseControl::parseMode(ca));
+        for (int length : {8, 11}) {
+            QVERIFY(ConversationalAwareness::parseState(ca.left(length)) == true);
+            QVERIFY(AllowOffOption::parseState(off.left(length)) == false);
+        }
+        for (int length : {0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 12}) {
+            const auto bytes = (ca + "x").left(length);
+            QVERIFY(!ConversationalAwareness::parseState(bytes));
+        }
+    }
+
+    void noiseControlsAcceptOnlyReportedValuesOnTheCorrectCommand()
+    {
+        using namespace AirPodsPackets;
+        for (int value = 0; value <= 255; ++value) {
+            const auto packet = ControlCommand::createCommand(0x0D, value);
+            for (int length : {8, 11}) {
+                const auto mode = NoiseControl::parseMode(packet.left(length));
+                QCOMPARE(mode.has_value(), value >= 1 && value <= 4);
+                if (mode)
+                    QCOMPARE(int(*mode), value - 1);
+                QVERIFY(!AllowOffOption::parseState(packet.left(length)));
+                const auto enabled = AllowOffOption::parseState(ControlCommand::createCommand(0x34, value).left(length));
+                QCOMPARE(enabled.has_value(), value == 1 || value == 2);
+                if (enabled)
+                    QCOMPARE(*enabled, value == 1);
+            }
+        }
+    }
+
     void onlyCurrentReportsSelectANoiseControl()
     {
         DeviceInfo device;

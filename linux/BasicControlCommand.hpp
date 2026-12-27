@@ -1,4 +1,7 @@
+#pragma once
+
 #include <QByteArray>
+#include <optional>
 
 // Control Command Header
 namespace ControlCommand
@@ -18,9 +21,11 @@ namespace ControlCommand
         return packet;
     }
 
-    inline std::optional<char> parseActive(const QByteArray &data)
+    // Reports of a single value arrive either compact or with all four slots.
+    inline std::optional<quint8> parseActive(const QByteArray &data, quint8 id)
     {
-        if (!data.startsWith(ControlCommand::HEADER))
+        if ((data.size() != 8 && data.size() != 11) || !data.startsWith(HEADER) ||
+            quint8(data.at(6)) != id)
             return std::nullopt;
 
         return static_cast<quint8>(data.at(7));
@@ -42,10 +47,9 @@ struct BasicControlCommand
         return ControlCommand::createCommand(ID, data1, data2, data3, data4);
     }
 
-    // Basically returns the byte at the index 7
     static std::optional<bool> parseState(const QByteArray &data)
     {
-        switch (ControlCommand::parseActive(data).value_or(0x00))
+        switch (getValue(data).value_or(0x00))
         {
         case 0x01: // Enabled
             return true;
@@ -56,9 +60,9 @@ struct BasicControlCommand
         }
     }
 
-    static std::optional<char> getValue(const QByteArray &data)
+    static std::optional<quint8> getValue(const QByteArray &data)
     {
-        return ControlCommand::parseActive(data);
+        return ControlCommand::parseActive(data, ID);
     }
 };
 

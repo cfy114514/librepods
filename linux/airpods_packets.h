@@ -4,7 +4,6 @@
 
 #include <QByteArray>
 #include <optional>
-#include <climits>
 
 #include "enums.h"
 #include "BasicControlCommand.hpp"
@@ -40,12 +39,9 @@ namespace AirPodsPackets
 
         inline std::optional<NoiseControlMode> parseMode(const QByteArray &data)
         {
-            char mode = ControlCommand::parseActive(data).value_or(CHAR_MAX) - 1;
-            if (mode < static_cast<quint8>(NoiseControlMode::MinValue) ||
-                mode > static_cast<quint8>(NoiseControlMode::MaxValue))
-            {
+            const int mode = int(ControlCommand::parseActive(data, 0x0D).value_or(0)) - 1;
+            if (mode < int(NoiseControlMode::MinValue) || mode > int(NoiseControlMode::MaxValue))
                 return std::nullopt;
-            }
             return static_cast<NoiseControlMode>(mode);
         }
     }

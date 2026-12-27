@@ -805,7 +805,7 @@ private slots:
             }
         }
         // Noise Control Mode
-        else if (data.size() == 11 && data.startsWith(AirPodsPackets::NoiseControl::HEADER))
+        else if (data.startsWith(AirPodsPackets::NoiseControl::HEADER))
         {
             if (auto value = AirPodsPackets::NoiseControl::parseMode(data))
             {
