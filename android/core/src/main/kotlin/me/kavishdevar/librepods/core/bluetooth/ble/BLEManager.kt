@@ -254,6 +254,9 @@ class BLEManager(
 
         override fun onBatchScanResults(results: List<ScanResult?>?) {
             results?.filterNotNull()?.sortedBy { it.timestampNanos }?.forEach { onScanResult(0, it) }
+            synchronized(this@BLEManager) {
+                if (current === this) batches?.batchDelivered()
+            }
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -291,6 +294,23 @@ class BLEManager(
         stopScan()
     }
 
+    private fun applyPowerProfile(awake: Boolean) {
+        val before = profile()
+        interactive = awake
+        if (restart?.isActive == true) {
+            // Handler delays can pause in deep sleep. Keep the original
+            // elapsed-time deadline even if the scan profile didn't change.
+            val remaining = restartAt - SystemClock.elapsedRealtime()
+            if (remaining > 0L) {
+                armRestart(remaining)
+                return
+            }
+            restart?.cancel()
+            restart = null
+        } else if (before == profile()) return
+        startScan()
+    }
+
     private fun monitorScreen() {
         if (screenReceiver != null) return
         val receiver = object : BroadcastReceiver() {
@@ -323,21 +343,7 @@ class BLEManager(
                         if (!awake && standbyDelay > 0L) delay(standbyDelay)
                         changeScan {
                             if (!isActive || !requested || screenReceiver !== owner || isInteractive() != awake) return@launch
-                            val before = profile()
-                            interactive = awake
-                            if (restart?.isActive == true) {
-                                if (!awake) return@launch
-                                // Coroutine delays can pause in deep sleep. Keep the original
-                                // elapsed-time deadline, even if the scan profile didn't change.
-                                val remaining = restartAt - SystemClock.elapsedRealtime()
-                                if (remaining > 0L) {
-                                    armRestart(remaining)
-                                    return@launch
-                                }
-                                restart?.cancel()
-                                restart = null
-                            } else if (before == profile()) return@launch
-                            startScan()
+                            applyPowerProfile(awake)
                         }
                     }
                 }
@@ -450,9 +456,13 @@ class BLEManager(
         private var lastSignal = -1L
         private var idleSince = SystemClock.elapsedRealtimeNanos()
         private var slowRequestAt = 0L
+        private var overdueStandby: Job? = null
         private var job = start()
 
-        fun stop() = job.cancel()
+        fun stop() {
+            job.cancel()
+            overdueStandby?.cancel()
+        }
 
         // Called under the same monitor as registration changes and the flush below.
         fun active(received: Long) {
@@ -469,6 +479,32 @@ class BLEManager(
         fun resetIdle() {
             idleSince = SystemClock.elapsedRealtimeNanos()
             if (displayOn) resumeFastDelivery()
+        }
+
+        // Sleep can suspend both the grace timer and a quota retry. Use the next
+        // existing batch callback or check, including an empty system batch. No
+        // alarm or additional polling, and no registration on the callback thread.
+        private fun standbyDue(): Boolean {
+            if (displayOn) return false
+            val now = SystemClock.elapsedRealtime()
+            return if (interactive) now - interactiveSince >= SCREEN_OFF_GRACE_MS
+            else restart?.isActive == true && now >= restartAt
+        }
+
+        fun batchDelivered() {
+            if (!standbyDue() || overdueStandby?.isActive == true) return
+            overdueStandby = scope.launch {
+                synchronized(this@BLEManager) {
+                    if (isActive && current === callback) finishStandbyIfDue()
+                }
+            }
+        }
+
+        private fun finishStandbyIfDue() {
+            if (!standbyDue() || isInteractive()) return
+            powerChange?.cancel()
+            powerChange = null
+            changeScan { applyPowerProfile(awake = false) }
         }
 
         private fun shouldSlow(): Boolean {
@@ -495,6 +531,8 @@ class BLEManager(
             while (isActive) {
                 delay(wait)
                 synchronized(this@BLEManager) {
+                    if (!isActive || current !== callback) return@launch
+                    finishStandbyIfDue()
                     if (!isActive || current !== callback) return@launch
                     wait = if (shouldSlow()) QUIET_INTERVAL_MS else interval
                     slowRequestAt = if (wait > interval) SystemClock.uptimeMillis() + wait else 0L

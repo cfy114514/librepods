@@ -177,6 +177,70 @@ class BleScanLifecycleTest {
     }
 
     @Config(shadows = [CountingScanner::class])
+    @Test fun firstBatchCheckAfterDeepSleepEntersStandbyInsteadOfFlushingInTheDark() {
+        manager.start()
+        val bound = scanner as CountingScanner
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(10))
+        elapse(250L)
+        assertEquals(0, bound.requests)
+        val standby = scanner.activeScans.single().scanSettings()!!
+        assertEquals(ScanSettings.SCAN_MODE_LOW_POWER, standby.scanMode)
+        assertEquals(0L, standby.reportDelayMillis)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+    }
+
+    @Test fun overdueBatchesCoalesceAndNeverRegisterAfterStopOrWake() {
+        manager.start()
+        val first = scanner.scanCallbacks.single()
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(2))
+        fun jobs() = scope.coroutineContext[Job]!!.children.count { it.isActive }
+        val normal = jobs()
+        repeat(1_000) { first.onBatchScanResults(emptyList()) }
+        assertEquals(normal + 1, jobs())
+        screen(true)
+        assertSame(first, scanner.scanCallbacks.single())
+        screen(false)
+        // A full wake / sleep transition has now applied low power. Start a new
+        // interactive registration and let the same callback race a stop.
+        screen(true)
+        val second = scanner.scanCallbacks.single()
+        screen(false)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(2))
+        second.onBatchScanResults(emptyList())
+        manager.stop()
+        assertEquals(0, jobs())
+        scope.runCurrent()
+        assertTrue(scanner.activeScans.isEmpty())
+    }
+
+    @Test fun anEmptyPlatformBatchCanFinishStandbyAfterTheRegistrationBudgetRecoversInSleep() {
+        repeat(4) {
+            manager.start()
+            manager.stop()
+        }
+        manager.start()
+        val fifth = scanner.scanCallbacks.single()
+        screen(false)
+        elapse(16_000L)
+        assertSame(fifth, scanner.scanCallbacks.single())
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(10))
+        fifth.onBatchScanResults(emptyList())
+        scope.runCurrent()
+        val standby = scanner.scanCallbacks.single()
+        assertNotSame(fifth, standby)
+        assertEquals(0L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+        assertFalse(scope.coroutineContext[Job]!!.children.any { it.isActive })
+        screen(true)
+        val awake = scanner.scanCallbacks.single()
+        fifth.onBatchScanResults(emptyList())
+        elapse(31_000L)
+        assertSame(awake, scanner.scanCallbacks.single())
+        assertEquals(250L, scanner.activeScans.single().scanSettings()!!.reportDelayMillis)
+    }
+
+    @Config(shadows = [CountingScanner::class])
     @Test fun waitingForTheRegistrationBudgetInTheDarkDoesNotRestoreFastDelivery() {
         repeat(4) {
             manager.start()
