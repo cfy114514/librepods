@@ -1,15 +1,15 @@
 package me.kavishdevar.librepods.presentation.activities
 
-import androidx.compose.runtime.mutableIntStateOf
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,39 +38,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.kavishdevar.librepods.LibrePodsApplication
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
 import me.kavishdevar.librepods.core.devices.Device
-import me.kavishdevar.librepods.data.app.Design
-import me.kavishdevar.librepods.data.app.NightTheme
 import me.kavishdevar.librepods.database.widget.WidgetConfigEntity
 import me.kavishdevar.librepods.presentation.components.primitives.StyledButton
 import me.kavishdevar.librepods.presentation.components.primitives.StyledList
 import me.kavishdevar.librepods.presentation.components.primitives.StyledScaffold
 import me.kavishdevar.librepods.presentation.components.primitives.styledListItem
-import me.kavishdevar.librepods.presentation.design.LibrePodsTheme
 import me.kavishdevar.librepods.presentation.icons.LocalIcons
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.presentation.widgets.NoiseControlWidget
 import me.kavishdevar.librepods.repository.LoadStatus
+import me.kavishdevar.librepods.services.hasBluetoothAccess
 import me.kavishdevar.librepods.services.startAccessoryService
 
 class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
-    private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-
-    val appDataRepository by lazy { (application as LibrePodsApplication).appDataRepository }
-    val widgetConfigRepository by lazy { (application as LibrePodsApplication).widgetConfigRepository }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setResult(RESULT_CANCELED)
 
-        appWidgetId = intent.getIntExtra(
+        val appWidgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
@@ -83,109 +79,118 @@ class NoiseControlWidgetConfigurationActivity: ComponentActivity() {
             return
         }
 
+        enableEdgeToEdge()
+        val app = application as LibrePodsApplication
+        val preferences = app.appDataRepository
+        val widgets = app.widgetConfigRepository
         setContent {
-            val settings by appDataRepository.settings.collectAsState()
-            val status by appDataRepository.status.collectAsState()
-            val service by (application as LibrePodsApplication).activeService.collectAsState()
-            var needsSetup by remember { mutableStateOf(false) }
+            val settings by preferences.settings.collectAsStateWithLifecycle()
+            val status by preferences.status.collectAsStateWithLifecycle()
+            val service by app.activeService.collectAsStateWithLifecycle()
+            var started by remember(status) { mutableStateOf<Boolean?>(null) }
             LifecycleResumeEffect(status) {
-                needsSetup = status != LoadStatus.LOADING && !startAccessoryService()
-                onPauseOrDispose { }
+                if (status == LoadStatus.READY) started = startAccessoryService()
+                onPauseOrDispose { started = null }
             }
 
-            val darkTheme = when (settings.nightMode) {
-                NightTheme.Dark -> true
-                NightTheme.Light -> false
-                NightTheme.System -> isSystemInDarkTheme()
+            // A service already running when permission is revoked must not
+            // expose its old device list while the activity returns from setup.
+            val current = service.takeIf { started == true }
+            val devices = key(current) { current?.devices?.collectAsStateWithLifecycle()?.value }.orEmpty()
+            val loading = key(current) { current?.loadingDevices?.collectAsStateWithLifecycle()?.value } == true
+            val failed = key(current) { current?.deviceReadFailed?.collectAsStateWithLifecycle()?.value } == true
+            val bluetooth = key(current) { current?.bluetoothEnabled?.collectAsStateWithLifecycle()?.value } == true
+            var delayed by remember(current, started) { mutableStateOf(false) }
+            LaunchedEffect(current, started) {
+                if (started == true && current == null) {
+                    delay(8_000)
+                    delayed = true
+                }
             }
 
-            LibrePodsTheme(
-                design = Design(
-                    system = settings.designSystem,
-                    iconStyle = settings.iconStyle
-                ),
-                darkTheme = darkTheme
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    service?.let {
-                        val devices by it.devices.collectAsState()
-
-                        val configs by widgetConfigRepository.widgetConfigs.collectAsState()
-                        var failed by remember { mutableStateOf(false) }
-                        var retry by remember { mutableIntStateOf(0) }
-                        var saving by remember { mutableStateOf(false) }
-                        LaunchedEffect(configs == null, retry) {
-                            if (configs == null) {
-                                failed = false
-                                try {
-                                    widgetConfigRepository.configs()
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    failed = true
-                                }
-                            }
-                        }
-                        val loaded = configs
-                        if (loaded == null) {
-                            if (failed) {
-                                Text(stringResource(R.string.widget_read_failed))
-                                StyledButton(onClick = { retry++ }) { Text(stringResource(R.string.storage_retry)) }
-                            } else Text(stringResource(R.string.widget_waiting))
-                        } else {
-                            val saved = loaded.firstOrNull { it.appWidgetId == appWidgetId }?.macAddress
-                            var choice by rememberSaveable(appWidgetId) { mutableStateOf<String?>(null) }
-                            // Null means untouched. The empty selection explicitly unpins a battery widget.
-                            val selected = if (choice == null) saved else choice?.takeIf(String::isNotEmpty)?.let(::MacAddress)
-                            WidgetDevicePickerContent(
-                                battery = battery,
-                                devices = devices,
-                                pickedDevice = selected,
-                                saving = saving,
-                                onDevicePicked = { if (!saving) choice = it?.value.orEmpty() },
-                                onDoneClicked = {
-                                    if (!saving && (selected?.let { it in devices } ?: battery)) {
-                                        saving = true
-                                        lifecycleScope.launch {
-                                            try {
-                                                if (manager.getAppWidgetInfo(appWidgetId)?.provider != provider) {
-                                                    finish()
-                                                    return@launch
-                                                }
-                                                if (selected == null) widgetConfigRepository.delete(listOf(appWidgetId))
-                                                else widgetConfigRepository.setWidgetConfig(WidgetConfigEntity(appWidgetId, selected))
-                                                val ids = intArrayOf(appWidgetId)
-                                                val widget = if (battery) BatteryWidget() else NoiseControlWidget()
-                                                widget.onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, ids)
-                                                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
-                                                finish()
-                                            } catch (e: CancellationException) {
-                                                throw e
-                                            } catch (_: Exception) {
-                                                Toast.makeText(application, R.string.widget_write_failed, Toast.LENGTH_LONG).show()
-                                            } finally {
-                                                saving = false
-                                            }
-                                        }
-                                    }
-                                },
-                                onCancelClicked = { finish() }
-                            )
-                        }
-                    } ?: run {
-                        if (needsSetup) {
-                            StyledButton(onClick = {
-                                startActivity(Intent(this@NoiseControlWidgetConfigurationActivity, MainActivity::class.java))
-                            }) { Text(stringResource(R.string.widget_setup_required)) }
-                        } else Text(
-                            text = stringResource(R.string.widget_waiting),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+            val configs by widgets.widgetConfigs.collectAsStateWithLifecycle()
+            var configError by remember { mutableStateOf(false) }
+            var retry by remember { mutableIntStateOf(0) }
+            var saving by remember { mutableStateOf(false) }
+            var choice by rememberSaveable(appWidgetId) { mutableStateOf<String?>(null) }
+            LaunchedEffect(current, configs == null, retry) {
+                if (current != null && configs == null) {
+                    configError = false
+                    try {
+                        widgets.configs()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        configError = true
                     }
                 }
+            }
+
+            val page = when {
+                status == LoadStatus.FAILED -> WidgetPage.SettingsError
+                status != LoadStatus.READY || started == null -> WidgetPage.Waiting
+                started == false || delayed -> WidgetPage.Setup
+                current == null -> WidgetPage.Waiting
+                configs == null && configError -> WidgetPage.ConfigError
+                configs == null -> WidgetPage.Waiting
+                else -> widgetDevicePage(battery, devices.isNotEmpty(), loading, failed, bluetooth)
+            }
+            WidgetConfigurationWindow(
+                settings, page,
+                onAction = {
+                    when (it) {
+                        WidgetPage.Setup -> startActivity(Intent(this, MainActivity::class.java))
+                        WidgetPage.Pair, WidgetPage.BluetoothOff ->
+                            runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                                .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                        WidgetPage.SettingsError -> preferences.retry()
+                        WidgetPage.ConfigError -> retry++
+                        WidgetPage.DevicesError -> current?.retryDeviceLoad()
+                        else -> Unit
+                    }
+                },
+                onCancel = ::finish
+            ) {
+                val saved = configs?.firstOrNull { it.appWidgetId == appWidgetId }?.macAddress
+                // Null means untouched. The empty selection explicitly unpins a battery widget.
+                val selected = if (choice == null) saved else choice?.takeIf(String::isNotEmpty)?.let(::MacAddress)
+                WidgetDevicePickerContent(
+                    battery = battery,
+                    devices = devices,
+                    pickedDevice = selected,
+                    saving = saving,
+                    onDevicePicked = { if (!saving) choice = it?.value.orEmpty() },
+                    onDoneClicked = save@{
+                        if (saving || current == null || app.activeService.value !== current ||
+                            !hasBluetoothAccess()) return@save
+                        if (selected == null && !battery) return@save
+                        if (selected != null && (devices[selected] == null ||
+                                devices[selected] !== current.devices.value[selected])) return@save
+                        saving = true
+                        lifecycleScope.launch {
+                            try {
+                                if (manager.getAppWidgetInfo(appWidgetId)?.provider != provider) {
+                                    finish()
+                                    return@launch
+                                }
+                                if (selected == null) widgets.delete(listOf(appWidgetId))
+                                else widgets.setWidgetConfig(WidgetConfigEntity(appWidgetId, selected))
+                                val widget = if (battery) BatteryWidget() else NoiseControlWidget()
+                                widget.onUpdate(this@NoiseControlWidgetConfigurationActivity, manager, intArrayOf(appWidgetId))
+                                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+                                finish()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                Toast.makeText(application, R.string.widget_write_failed, Toast.LENGTH_LONG).show()
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                    onCancelClicked = ::finish,
+                    retryMissingDevices = if (failed) current?.let { it::retryDeviceLoad } else null
+                )
             }
         }
     }
@@ -199,10 +204,11 @@ internal fun WidgetDevicePickerContent(
     saving: Boolean,
     onDevicePicked: (MacAddress?) -> Unit,
     onDoneClicked: () -> Unit,
-    onCancelClicked: () -> Unit
+    onCancelClicked: () -> Unit,
+    retryMissingDevices: (() -> Unit)? = null
 ) {
     StyledScaffold(
-        title = stringResource(R.string.configure_widget),
+        title = widgetTitle(),
         navigateBack = null
     ) { topPadding, bottomPadding ->
         Column(
@@ -213,6 +219,10 @@ internal fun WidgetDevicePickerContent(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(modifier = Modifier.size(topPadding))
+            if (retryMissingDevices != null) {
+                Text(stringResource(R.string.devices_load_failed), color = MaterialTheme.colorScheme.onSurface)
+                StyledButton(onClick = retryMissingDevices) { Text(stringResource(R.string.storage_retry)) }
+            }
             if (devices.isEmpty() && !battery) {
                 Text(
                     text = stringResource(R.string.widget_no_devices),
@@ -244,7 +254,7 @@ internal fun WidgetDevicePickerContent(
                         )
                     }
                     devices.forEach { device ->
-                        val metadata by device.value.metadata.collectAsState()
+                        val metadata = key(device.value) { device.value.metadata.collectAsStateWithLifecycle().value }
 
                         styledListItem(
                             contentText = metadata.name,
