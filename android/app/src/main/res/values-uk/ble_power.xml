@@ -15,4 +15,6 @@
     <string name="low_latency">Мала затримка</string>
     <string name="ble_scan_mode_low_latency_description">Найвища частота пошуку</string>
     <string name="ble_report_delay">Затримка звіту (мс)</string>
+    <string name="ble_slow_idle_checks">Рідше перевіряти за відсутності сигналу</string>
+    <string name="ble_slow_idle_checks_help">Якщо протягом 30 секунд немає сигналу від спарених пристроїв, перевірка відбувається раз на секунду до наступного сигналу. Вікно під час відкриття футляра може з’являтися трохи пізніше.</string>
 </resources>

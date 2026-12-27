@@ -15,4 +15,6 @@
     <string name="low_latency">Baixa latência</string>
     <string name="ble_scan_mode_low_latency_description">A maior frequência de busca</string>
     <string name="ble_report_delay">Atraso no envio (ms)</string>
+    <string name="ble_slow_idle_checks">Verificar com menos frequência sem sinal</string>
+    <string name="ble_slow_idle_checks_help">Após 30 segundos sem sinal dos dispositivos pareados, a verificação é feita uma vez por segundo até o próximo sinal. O aviso do estojo pode demorar um pouco mais para aparecer.</string>
 </resources>

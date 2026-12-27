@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">Restore BLE defaults</string>
     <string name="ble_pause_summary">Nearby scanning pauses when the screen is off</string>
     <string name="ble_standby_summary">Low-power scanning when the screen is off</string>
+    <string name="ble_slow_idle_checks">Check less often when idle</string>
+    <string name="ble_slow_idle_checks_help">After 30 seconds without a signal from a paired device, check once a second until the next signal. The case popup may appear a little later.</string>
 </resources>

@@ -55,6 +55,7 @@ class DatabaseUpgradeTest {
                 ) VALUES (0, 'Dark', 'Apple', ?, X'BFFF', 1, 0, 2, 750, 0, X'BFFF', X'BFFF')""",
                 arrayOf(seed?.value?.toLong())
             )
+            if (version == 5) sqlite.execSQL("UPDATE AppSettingsEntity SET blePauseWhenScreenOff = 1")
             sqlite.execSQL(
                 """INSERT INTO AppStateEntity (
                     id, isPremium, hasCompletedOnboarding, lastVersionShown, hasConnectedToAACP,
@@ -85,8 +86,8 @@ class DatabaseUpgradeTest {
                 assertEquals(NightTheme.Dark, upgraded.nightMode)
                 assertTrue(upgraded.useHighestRefreshRate)
                 assertFalse(upgraded.swipeAnywhereForBack)
-                assertEquals(BLEManager.Options(2, 750, false), upgraded.bleOptions())
-                val paused = upgraded.copy(blePauseWhenScreenOff = true, bleReportDelay = 0L)
+                assertEquals(BLEManager.Options(2, 750, version == 5, slowIdleChecks = false), upgraded.bleOptions())
+                val paused = upgraded.copy(blePauseWhenScreenOff = true, bleReportDelay = 0L, bleSlowIdleChecks = true)
                 db.appSettingsDao().upsert(paused)
                 assertEquals(paused, db.appSettingsDao().get())
                 val state = checkNotNull(db.appStateDao().get())
@@ -102,7 +103,14 @@ class DatabaseUpgradeTest {
                 db.close()
             }
             app.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { sqlite ->
-                assertEquals(5, sqlite.version)
+                assertEquals(6, sqlite.version)
+                sqlite.rawQuery("SELECT bleSlowIdleChecks, blePauseWhenScreenOff, bleReportDelay FROM AppSettingsEntity", null)
+                    .use { rows ->
+                        assertTrue(rows.moveToFirst())
+                        assertEquals(1, rows.getInt(0))
+                        assertEquals(1, rows.getInt(1))
+                        assertEquals(0L, rows.getLong(2))
+                    }
                 sqlite.rawQuery("SELECT source, bpm FROM HeartRateSampleEntity", null).use { rows ->
                     assertTrue(rows.moveToFirst())
                     assertTrue(rows.isNull(0))
@@ -123,4 +131,5 @@ class DatabaseUpgradeTest {
     @Test fun fromSecondSchema() = runBlocking { verifyUpgrade(2, color) }
     @Test fun fromThirdSchema() = runBlocking { verifyUpgrade(3, color) }
     @Test fun fromFourthSchema() = runBlocking { verifyUpgrade(4, color) }
+    @Test fun fromFifthSchema() = runBlocking { verifyUpgrade(5, color) }
 }

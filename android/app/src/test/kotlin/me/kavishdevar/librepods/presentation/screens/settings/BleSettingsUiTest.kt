@@ -39,6 +39,7 @@ class BleSettingsUiTest : ComposeScreenTest() {
     private val slider get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
     private val pause get() = row(R.string.ble_pause_display_off)
     private val immediate get() = row(R.string.ble_immediate_reports)
+    private val idle get() = row(R.string.ble_slow_idle_checks)
     private val restore get() = row(R.string.ble_restore_defaults)
 
     private fun show(design: DesignSystem = DesignSystem.Material) {
@@ -48,6 +49,38 @@ class BleSettingsUiTest : ComposeScreenTest() {
                 stored = it
             }
         }
+    }
+
+    @Test fun idleChecksAreOptionalAndSurviveSwitchingToImmediateDelivery() {
+        show()
+        idle.performScrollTo().assertIsOff().performClick().assertIsOn()
+        snapshot("ble-idle")
+        assertEquals(listOf(Options(slowIdleChecks = true)), writes)
+        immediate.performScrollTo().performClick()
+        idle.assertDoesNotExist()
+        assertEquals(Options(reportDelay = 0L, slowIdleChecks = true), stored)
+        immediate.performScrollTo().performClick()
+        idle.performScrollTo().assertIsOn()
+        restore.performScrollTo().performClick()
+        assertEquals(4, writes.size)
+        assertEquals(Options(), stored)
+        idle.performScrollTo().assertIsOff()
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h640dp-night-xhdpi")
+    fun idleSwitchFollowsTheEffectiveSliderDelayAndCommitsPendingEdits() {
+        stored = Options(reportDelay = 1_000L)
+        show(DesignSystem.Apple)
+        idle.assertDoesNotExist()
+        val progress = checkNotNull(slider.fetchSemanticsNode().config[SemanticsActions.SetProgress].action)
+        compose.runOnIdle { assertTrue(progress(500f)) }
+        idle.performScrollTo().performClick()
+        assertEquals(listOf(Options(reportDelay = 500L, slowIdleChecks = true)), writes)
+        restore.performScrollTo().assertIsDisplayed()
+        row(R.string.ble_slow_idle_checks_help).assertIsDisplayed()
+        snapshot("ble-idle-zh")
+        pause.performScrollTo().performClick().assertIsOn()
+        assertEquals(Options(reportDelay = 500L, pauseWhenScreenOff = true, slowIdleChecks = true), stored)
     }
 
     @Test fun standbyAndBatchControlsAreIndependentAndResetInOneWrite() {
@@ -122,8 +155,11 @@ class BleSettingsUiTest : ComposeScreenTest() {
             row(id).performScrollTo().assertIsDisplayed()
         }
         slider.performScrollTo().assertIsDisplayed()
+        idle.performScrollTo().assertIsDisplayed()
+        row(R.string.ble_slow_idle_checks_help).performScrollTo().assertIsDisplayed()
         restore.performScrollTo().assertIsDisplayed()
         snapshot("ble-large-after")
+        pause.performScrollTo().performClick().assertIsOn()
     }
 
     @Test fun immediateDeliveryAtStartupNeverWritesTheMinimumDelay() {

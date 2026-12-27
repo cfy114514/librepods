@@ -2,8 +2,6 @@ package me.kavishdevar.librepods.presentation.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -49,7 +47,8 @@ fun BLESettingsScreenRoute(
                 it.copy(
                     bleScanMode = next.mode,
                     bleReportDelay = next.reportDelay,
-                    blePauseWhenScreenOff = next.pauseWhenScreenOff
+                    blePauseWhenScreenOff = next.pauseWhenScreenOff,
+                    bleSlowIdleChecks = next.slowIdleChecks
                 )
             }
         }
@@ -79,12 +78,12 @@ internal fun BLESettingsScreen(
     ) { topPadding, bottomPadding ->
         Column(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .verticalScroll(scrollState),
+                // Keep focus and scroll-to actions inside the unobscured viewport.
+                .padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding)
+                .verticalScroll(scrollState)
+                .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Spacer(modifier = Modifier.height(topPadding))
-
             StyledList {
                 styledToggle(
                     label = stringResource(R.string.ble_pause_display_off),
@@ -143,6 +142,16 @@ internal fun BLESettingsScreen(
                     description = stringResource(R.string.delay_milliseconds, current.reportDelay),
                     independent = true
                 )
+                if (current.canSlowIdleChecks) {
+                    StyledList {
+                        styledToggle(
+                            label = stringResource(R.string.ble_slow_idle_checks),
+                            description = stringResource(R.string.ble_slow_idle_checks_help),
+                            checked = current.slowIdleChecks,
+                            onCheckedChange = { commit(edit.value.copy(slowIdleChecks = it)) }
+                        )
+                    }
+                }
             }
             TextButton(
                 modifier = Modifier.align(Alignment.End),
@@ -154,8 +163,6 @@ internal fun BLESettingsScreen(
             ) {
                 Text(stringResource(R.string.ble_restore_defaults))
             }
-
-            Spacer(modifier = Modifier.height(bottomPadding))
         }
     }
 }

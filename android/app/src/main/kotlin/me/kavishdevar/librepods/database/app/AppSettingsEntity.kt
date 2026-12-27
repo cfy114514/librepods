@@ -75,6 +75,9 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "0")
     val blePauseWhenScreenOff: Boolean = false,
 
+    @ColumnInfo(defaultValue = "0")
+    val bleSlowIdleChecks: Boolean = false,
+
     @ColumnInfo(defaultValue = "1")
     val swipeAnywhereForBack: Boolean = true,
 
@@ -87,5 +90,5 @@ data class AppSettingsEntity(
     @ColumnInfo(defaultValue = "X'BFFF'")
     val proximityCardSettings: ProximityCardSettings = ProximityCardSettings()
 ) {
-    fun bleOptions() = BLEManager.Options(bleScanMode, bleReportDelay, blePauseWhenScreenOff)
+    fun bleOptions() = BLEManager.Options(bleScanMode, bleReportDelay, blePauseWhenScreenOff, bleSlowIdleChecks)
 }

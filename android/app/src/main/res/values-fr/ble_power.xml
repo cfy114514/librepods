@@ -15,4 +15,6 @@
     <string name="low_latency">Faible latence</string>
     <string name="ble_scan_mode_low_latency_description">Fréquence de recherche maximale</string>
     <string name="ble_report_delay">Délai de transmission (ms)</string>
+    <string name="ble_slow_idle_checks">Vérifier moins souvent en l’absence de signal</string>
+    <string name="ble_slow_idle_checks_help">Après 30 secondes sans signal des appareils associés, une vérification a lieu chaque seconde jusqu’au prochain signal. La fenêtre du boîtier peut s’afficher un peu plus tard.</string>
 </resources>

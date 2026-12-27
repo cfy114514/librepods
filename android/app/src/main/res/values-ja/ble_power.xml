@@ -15,4 +15,6 @@
     <string name="low_latency">低遅延</string>
     <string name="ble_scan_mode_low_latency_description">最も高い頻度でスキャンします</string>
     <string name="ble_report_delay">報告の遅延（ミリ秒）</string>
+    <string name="ble_slow_idle_checks">信号がないときは確認頻度を下げる</string>
+    <string name="ble_slow_idle_checks_help">ペアリング済みのデバイスから 30 秒間信号が届かないと、次の信号を受信するまで 1 秒に 1 回確認します。ケースを開いたときの表示が少し遅れる場合があります。</string>
 </resources>

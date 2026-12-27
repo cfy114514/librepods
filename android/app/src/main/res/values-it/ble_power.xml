@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">Ripristina le impostazioni BLE predefinite</string>
     <string name="ble_pause_summary">Ricerca di dispositivi vicini sospesa a schermo spento</string>
     <string name="ble_standby_summary">Ricerca a basso consumo a schermo spento</string>
+    <string name="ble_slow_idle_checks">Controlla meno spesso in assenza di segnale</string>
+    <string name="ble_slow_idle_checks_help">Dopo 30 secondi senza segnali dai dispositivi associati, il controllo avviene una volta al secondo fino al segnale successivo. Il popup della custodia potrebbe apparire un po’ più tardi.</string>
 </resources>

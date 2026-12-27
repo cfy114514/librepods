@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">恢复 BLE 默认设置</string>
     <string name="ble_pause_summary">熄屏时暂停扫描附近设备</string>
     <string name="ble_standby_summary">熄屏时以低功耗扫描附近设备</string>
+    <string name="ble_slow_idle_checks">空闲时降低检查频率</string>
+    <string name="ble_slow_idle_checks_help">连续 30 秒未收到已配对设备的信号时，改为每秒检查一次。收到信号后恢复原频率。开盖弹窗可能会稍晚出现。</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="low_latency">Baja latencia</string>
     <string name="ble_scan_mode_low_latency_description">La búsqueda más frecuente</string>
     <string name="ble_report_delay">Retardo de entrega (ms)</string>
+    <string name="ble_slow_idle_checks">Comprobar con menos frecuencia si no hay señal</string>
+    <string name="ble_slow_idle_checks_help">Tras 30 segundos sin señal de dispositivos vinculados, se comprueba una vez por segundo hasta recibir otra señal. El aviso del estuche puede tardar un poco más en aparecer.</string>
 </resources>

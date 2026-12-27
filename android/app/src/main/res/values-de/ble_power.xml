@@ -15,4 +15,6 @@
     <string name="low_latency">Geringe Latenz</string>
     <string name="ble_scan_mode_low_latency_description">Höchste Scanfrequenz</string>
     <string name="ble_report_delay">Meldeverzögerung (ms)</string>
+    <string name="ble_slow_idle_checks">Im Leerlauf seltener prüfen</string>
+    <string name="ble_slow_idle_checks_help">Nach 30 Sekunden ohne Signal eines gekoppelten Geräts wird bis zum nächsten Signal nur einmal pro Sekunde geprüft. Das Fenster beim Öffnen des Ladecases kann etwas später erscheinen.</string>
 </resources>

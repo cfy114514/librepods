@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">BLE की डिफ़ॉल्ट सेटिंग बहाल करें</string>
     <string name="ble_pause_summary">स्क्रीन बंद होने पर आस-पास की खोज रुकती है</string>
     <string name="ble_standby_summary">स्क्रीन बंद होने पर कम ऊर्जा वाला स्कैन</string>
+    <string name="ble_slow_idle_checks">सिग्नल न मिलने पर कम बार जाँचें</string>
+    <string name="ble_slow_idle_checks_help">अगर जोड़े गए डिवाइस से 30 सेकंड तक कोई सिग्नल नहीं मिलता, तो अगला सिग्नल मिलने तक हर सेकंड एक बार जाँच होगी। केस खोलने पर पॉप-अप थोड़ी देर से दिख सकता है।</string>
 </resources>

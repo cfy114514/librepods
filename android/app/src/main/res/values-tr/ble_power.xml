@@ -15,4 +15,6 @@
     <string name="low_latency">Düşük gecikme</string>
     <string name="ble_scan_mode_low_latency_description">En sık tarama yapılır</string>
     <string name="ble_report_delay">Bildirim gecikmesi (ms)</string>
+    <string name="ble_slow_idle_checks">Sinyal yokken daha seyrek kontrol et</string>
+    <string name="ble_slow_idle_checks_help">Eşleştirilmiş cihazlardan 30 saniye boyunca sinyal alınmazsa bir sonraki sinyale kadar saniyede bir kontrol edilir. Kutu açıldığında bildirim biraz geç görünebilir.</string>
 </resources>

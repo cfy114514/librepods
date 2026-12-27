@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">還原 BLE 預設值</string>
     <string name="ble_pause_summary">螢幕關閉時暫停掃描附近裝置</string>
     <string name="ble_standby_summary">螢幕關閉時以低耗電模式掃描</string>
+    <string name="ble_slow_idle_checks">閒置時降低檢查頻率</string>
+    <string name="ble_slow_idle_checks_help">連續 30 秒未收到已配對裝置的訊號時，改為每秒檢查一次。收到訊號後恢復原本的頻率。開蓋提示可能會稍晚出現。</string>
 </resources>

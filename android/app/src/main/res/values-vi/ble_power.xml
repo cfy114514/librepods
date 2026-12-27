@@ -15,4 +15,6 @@
     <string name="low_latency">Độ trễ thấp</string>
     <string name="ble_scan_mode_low_latency_description">Tần suất quét cao nhất</string>
     <string name="ble_report_delay">Độ trễ báo cáo (ms)</string>
+    <string name="ble_slow_idle_checks">Giảm tần suất kiểm tra khi không có tín hiệu</string>
+    <string name="ble_slow_idle_checks_help">Sau 30 giây không nhận được tín hiệu từ thiết bị đã ghép nối, ứng dụng sẽ kiểm tra mỗi giây một lần cho đến khi có tín hiệu mới. Cửa sổ bật lên khi mở hộp có thể xuất hiện muộn hơn một chút.</string>
 </resources>

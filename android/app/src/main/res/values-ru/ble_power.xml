@@ -6,4 +6,6 @@
     <string name="ble_restore_defaults">Восстановить настройки BLE</string>
     <string name="ble_pause_summary">Поиск поблизости останавливается при выключенном экране</string>
     <string name="ble_standby_summary">Экономный поиск при выключенном экране</string>
+    <string name="ble_slow_idle_checks">Реже проверять при отсутствии сигнала</string>
+    <string name="ble_slow_idle_checks_help">Если от сопряжённых устройств нет сигнала 30 секунд, проверка выполняется раз в секунду до следующего сигнала. Окно при открытии футляра может появиться чуть позже.</string>
 </resources>
