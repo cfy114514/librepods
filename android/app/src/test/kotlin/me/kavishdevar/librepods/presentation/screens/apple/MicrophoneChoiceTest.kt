@@ -30,9 +30,10 @@ class MicrophoneChoiceTest : AccessoryScreenTest() {
 
     @Test fun missingOrCachedModeMustNotClaimToBeTheLiveSelection() {
         val pair = device("AirPods Pro")
+        val metadata = pair.metadata.value
         val report = mutableStateOf(AppleState())
         render {
-            TestAppleSettings(AppleUiState(state = report.value, metadata = pair.metadata.value),
+            TestAppleSettings(AppleUiState(state = report.value, metadata = metadata),
                 pair, session = 7) { error("Opening settings must not write") }
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("microphoneState")

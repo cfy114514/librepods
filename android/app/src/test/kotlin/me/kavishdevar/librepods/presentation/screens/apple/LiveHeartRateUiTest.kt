@@ -42,10 +42,11 @@ class LiveHeartRateUiTest : AccessoryScreenTest() {
 
     @Test fun settingsDistinguishWaitingForASampleFromAlertsBeingOff() {
         val pair = device("Buds")
+        val metadata = pair.metadata.value
         live = AppleState(hrmState = BuddyState.WAITING)
         render(DesignSystem.Apple, fontScale = 1.5f) {
             TestAppleSettings(AppleUiState(
-                metadata = pair.metadata.value, state = live, settings = AppleSettings(hrmAlertEnabled = true)
+                metadata = metadata, state = live, settings = AppleSettings(hrmAlertEnabled = true)
             ), pair) { error("Unexpected edit") }
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("heart_rate")

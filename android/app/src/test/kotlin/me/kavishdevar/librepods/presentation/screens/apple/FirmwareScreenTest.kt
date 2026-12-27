@@ -30,8 +30,9 @@ class FirmwareScreenTest : AccessoryScreenTest() {
 
     @Test fun aboutShowsTheDecodedNameWithoutRequiringANetworkOrControlRequest() {
         val pair = device("Buds")
+        val metadata = info.copy(model = pair.metadata.value.model)
         render {
-            TestAppleSettings(AppleUiState(metadata = info.copy(model = pair.metadata.value.model)),
+            TestAppleSettings(AppleUiState(metadata = metadata),
                 pair, session = 7) { error("Opening settings must not write") }
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToKey("about")
