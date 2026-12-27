@@ -110,11 +110,18 @@ class AACPManager(
     val listeningChange = modeChanges.changes
     val packetTrace = diagnostics.packets
     val firstResponse = diagnostics.firstResponse
+    // firstResponse records the first success over the device lifetime. Settings
+    // that change physical controls must wait for evidence from this socket.
+    private val responding = MutableStateFlow<Long?>(null)
+    val respondingSession = responding.asStateFlow()
 
     fun setPacketTracing(enabled: Boolean) = diagnostics.configure(enabled)
 
     private fun acknowledge(packet: AACPPacket) {
-        if (diagnostics.record(packet)) ticket?.let { health.controlPacket(it) }
+        if (diagnostics.record(packet)) {
+            responding.value = sessionId
+            ticket?.let { health.controlPacket(it) }
+        }
     }
 
     // A second loss can retire an attempt without changing the visible DISCONNECTED state.
@@ -644,10 +651,11 @@ class AACPManager(
             }
 
             MessageOpcode.INFORMATION -> {
-                val informationPacket = InformationPacket.parse(packet).also(::acknowledge)
+                val informationPacket = InformationPacket.parse(packet)
 
                 reports?.identify(informationPacket.metadata)
                 device.updateMetadata(informationPacket::applyTo)
+                acknowledge(informationPacket)
             }
 
             MessageOpcode.CUSTOM_EQ -> {
@@ -964,11 +972,12 @@ class AACPManager(
         expected: Long,
         stillRequested: () -> Boolean
     ): Boolean = withWriter(false) { owner ->
-        if (sessionId != expected || device.connectionState.value != ConnectionState.CONNECTED ||
-            !stillRequested()) return false
+        fun valid() = sessionId == expected && responding.value == expected &&
+            device.connectionState.value == ConnectionState.CONNECTED && stillRequested()
+        if (!valid()) return false
         val id = ControlCommandIdentifier.RAW_GESTURES_CONFIG
-        session.supersede(id)
-        writeControl(id, byteArrayOf(gestures.mask), owner)
+        val packet = ControlCommandPacket.create(ControlCommand(id, byteArrayOf(gestures.mask)))
+        sendPacket(packet, owner, ::valid)
     }
 
     fun sendPhoneMediaEQ(eq: FloatArray, phone: Byte = 0x02.toByte(), media: Byte = 0x02.toByte()) {
@@ -1051,6 +1060,7 @@ class AACPManager(
         }
         val previous = socket
         transport = null
+        responding.value = null
         _sessions.value = nextControlSession()
         linkId = sessionId
         device.updateConnectionState(if (expected != null) ConnectionState.DISCONNECTING else ConnectionState.DISCONNECTED)

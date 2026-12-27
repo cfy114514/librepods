@@ -19,6 +19,40 @@ import me.kavishdevar.librepods.services.LibrePodsAccessibilityService
 import me.kavishdevar.librepods.utils.AudioOwner
 import me.kavishdevar.librepods.utils.MediaController
 
+internal suspend fun observeGestureReporting(
+    device: AppleDevice,
+    premium: StateFlow<Boolean>,
+    camera: StateFlow<CameraWindow?>,
+    callActive: StateFlow<Boolean>,
+    current: () -> Boolean
+) {
+    val calls = combine(callActive, device.state.map { it.hasActiveCall() }.distinctUntilChanged()) {
+            local, remote -> local || remote
+    }.distinctUntilChanged()
+    val requests = combine(device.settings, camera, calls) { settings, window, busy -> Triple(settings, window, busy) }
+    combine(requests, device.aacp.respondingSession, device.metadata, premium) {
+            (settings, window, busy), session, metadata, paid ->
+        if (session == null || device.aacp.sessionId != session) null
+        else settings.requestedGestures(metadata.model, paid, window, busy)?.let { session to it }
+    }.distinctUntilChanged().collectLatest { config ->
+        if (config == null) return@collectLatest
+        val (session, gestures) = config
+        // A retry must neither target a new socket nor undo an intervening call or camera change.
+        for (attempt in 0..2) {
+            if (attempt != 0) delay(250L * attempt)
+            if (!current() || device.aacp.sessionId != session ||
+                device.connectionState.value != ConnectionState.CONNECTED) return@collectLatest
+            val sent = device.aacp.sendRawGesturesConfig(gestures, session) {
+                current() && gestures == device.settings.value.requestedGestures(
+                    device.metadata.value.model, premium.value, camera.value,
+                    callActive.value || device.state.value.hasActiveCall()
+                )
+            }
+            if (sent) return@collectLatest
+        }
+    }
+}
+
 internal suspend fun observeStems(
     device: AppleDevice,
     media: MediaController,
@@ -26,33 +60,7 @@ internal suspend fun observeStems(
 ) = coroutineScope {
     val premium = BillingManager.provider.isPremium
     val camera = LibrePodsAccessibilityService.cameraWindow
-    launch {
-        val calls = combine(media.callActive, device.state.map { it.hasActiveCall() }.distinctUntilChanged()) {
-                local, remote -> local || remote
-        }.distinctUntilChanged()
-        val requests = combine(device.settings, camera, calls) { settings, window, busy -> Triple(settings, window, busy) }
-        combine(requests, device.connectionState, device.metadata, premium, device.connectionNumber) {
-                (settings, window, busy), state, metadata, paid, number ->
-            if (state != ConnectionState.CONNECTED || device.connectionNumber.value != number) null
-            else settings.requestedGestures(metadata.model, paid, window, busy)?.let { device.aacp.sessionId to it }
-        }.distinctUntilChanged().collectLatest { config ->
-            if (config == null) return@collectLatest
-            val (session, gestures) = config
-            // A retry must neither target a new socket nor undo an intervening call or camera change.
-            for (attempt in 0..2) {
-                if (attempt != 0) delay(250L * attempt)
-                if (!current() || device.aacp.sessionId != session ||
-                    device.connectionState.value != ConnectionState.CONNECTED) return@collectLatest
-                val sent = device.aacp.sendRawGesturesConfig(gestures, session) {
-                    current() && gestures == device.settings.value.requestedGestures(
-                        device.metadata.value.model, premium.value, camera.value,
-                        media.callActive.value || device.state.value.hasActiveCall()
-                    )
-                }
-                if (sent) return@collectLatest
-            }
-        }
-    }
+    launch { observeGestureReporting(device, premium, camera, media.callActive, current) }
 
     device.events.filterIsInstance<AppleEvent.StemPress>().collect { event ->
         fun connected() = current() && device.aacp.sessionId == event.session &&
