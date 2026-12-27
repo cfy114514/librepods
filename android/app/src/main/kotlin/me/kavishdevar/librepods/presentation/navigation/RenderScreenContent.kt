@@ -45,7 +45,6 @@ import me.kavishdevar.librepods.presentation.screens.apple.VersionScreen
 import me.kavishdevar.librepods.presentation.screens.apple.sleepTimerSummary
 import me.kavishdevar.librepods.presentation.screens.live.LiveListenScreen
 import me.kavishdevar.librepods.presentation.screens.live.LiveTranslationScreen
-import me.kavishdevar.librepods.presentation.screens.onboarding.OnboardingScreen
 import me.kavishdevar.librepods.presentation.screens.settings.AppAccessibilitySettingsRoute
 import me.kavishdevar.librepods.presentation.screens.settings.AppSettingsScreen
 import me.kavishdevar.librepods.presentation.screens.settings.BLESettingsScreenRoute
@@ -81,8 +80,7 @@ internal fun RenderScreenContent(
     models: DeviceModelScope,
     createModel: (AppleDevice) -> AppleViewModel,
     showReleaseNotes: Boolean,
-    updatesShown: () -> Unit,
-    onboardingComplete: () -> Unit
+    updatesShown: () -> Unit
 ) {
     val navigate: (Screen) -> Unit = { target -> backStack.navigateFrom(screen, target) }
     fun navigateToPurchase() = navigate(Screen.Purchase)
@@ -91,10 +89,6 @@ internal fun RenderScreenContent(
     }
 
     when (screen) {
-        Screen.Onboarding -> {
-            OnboardingScreen { onboardingComplete() }
-        }
-
         Screen.DeviceList -> {
             DeviceListScreen(
                 splitPane = splitPane,

@@ -7,14 +7,6 @@ import me.kavishdevar.librepods.data.CallAction
 
 @Serializable
 sealed interface Screen: NavKey {
-    val showTopBar: Boolean
-        get() = true
-
-    @Serializable
-    data object Onboarding: Screen {
-        override val showTopBar: Boolean = false
-    }
-
     @Serializable
     data object DeviceList: Screen
 

@@ -36,6 +36,11 @@ class NavigationRestoreTest {
         assertNull(screenBackStackSaver.restore(encodeToSavedState(NavBackStack<Screen>())))
     }
 
+    @Test fun restoredDetailsWithoutADeviceListCannotBecomeTheRoot() {
+        val orphan = NavBackStack<Screen>(Screen.AppleScreen(address), Screen.Accessibility(address))
+        assertNull(screenBackStackSaver.restore(encodeToSavedState(orphan)))
+    }
+
     @Test fun legacySideLabelsFallBackToTheEntryScreenWithoutGuessingASide() {
         for (label in listOf("Left", "左", "Right", "右")) {
             val legacy = NavBackStack<LegacyScreen>(LegacyScreen.LongPress(address, label))

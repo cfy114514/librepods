@@ -1,7 +1,9 @@
 package me.kavishdevar.librepods.presentation.navigation
 
 import android.app.Application
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.navigation3.runtime.NavBackStack
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -11,6 +13,7 @@ import me.kavishdevar.librepods.presentation.AccessoryScreenTest
 import me.kavishdevar.librepods.presentation.screens.apple.ControlsTestRunner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,16 +26,24 @@ class DeviceNavigationTest : AccessoryScreenTest() {
     private val ready = mutableStateOf(true)
     private val onboarding = mutableStateOf(false)
     private val visible = mutableStateOf(true)
-    private lateinit var stack: NavBackStack<Screen>
+    private var currentStack: NavBackStack<Screen>? = null
+    private val stack get() = checkNotNull(currentStack)
+    private lateinit var draft: MutableState<String>
     private lateinit var peers: List<ConnectedAccessory>
 
     private fun show() {
         renderRaw {
             val holder = rememberSaveableStateHolder()
             if (visible.value) holder.SaveableStateProvider("activity") {
-                peers = connectedAccessories(devices.value)
-                stack = rememberDeviceNavigation(onboarding.value, ready.value, devices, peers)
-                ObserveDeviceRoute(stack, devices.value, ready.value)
+                DeviceNavigation(
+                    onboarding.value, ready.value, devices,
+                    setup = { currentStack = null }
+                ) { active, connected ->
+                    currentStack = active
+                    peers = connected
+                    draft = rememberSaveable { mutableStateOf("") }
+                    ObserveDeviceRoute(active, devices.value, ready.value)
+                }
             }
         }
     }
@@ -48,7 +59,7 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         ready.value = false
         onboarding.value = true
         show()
-        assertEquals(Screen.Onboarding, stack.single())
+        assertNull(currentStack)
         update { onboarding.value = false }
         assertEquals(Screen.DeviceList, stack.single())
         update { ready.value = true }
@@ -60,6 +71,29 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         update { ready.value = false }
         update { ready.value = true }
         assertEquals(Screen.DeviceList, stack.single())
+    }
+
+    @Test fun revokingAccessWhileTheActivityIsGoneDiscardsItsSavedPrivateStack() {
+        val first = device("Home")
+        ready.value = false
+        show()
+        update {
+            stack.add(Screen.AppleScreen(first.macAddress))
+            stack.add(Screen.Accessibility(first.macAddress))
+            draft.value = "Home"
+        }
+        update { visible.value = false }
+        update { visible.value = true }
+        assertEquals("Home", draft.value)
+        assertEquals(Screen.Accessibility(first.macAddress), stack.last())
+        update { visible.value = false }
+        update { onboarding.value = true }
+        update { visible.value = true }
+        assertNull(currentStack)
+
+        update { onboarding.value = false }
+        assertEquals(listOf(Screen.DeviceList), stack.toList())
+        assertEquals("", draft.value)
     }
 
     @Test fun manualDeviceChoiceSurvivesTheOtherAccessoryLeaving() {
@@ -95,7 +129,7 @@ class DeviceNavigationTest : AccessoryScreenTest() {
         }
         assertEquals(Screen.AppleScreen(first.macAddress), stack.last())
         update { onboarding.value = true }
-        assertEquals(Screen.Onboarding, stack.single())
+        assertNull(currentStack)
         update { onboarding.value = false }
         assertEquals(Screen.DeviceList, stack.single())
     }

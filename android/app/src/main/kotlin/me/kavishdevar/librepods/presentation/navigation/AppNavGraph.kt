@@ -24,7 +24,6 @@ internal fun AppNavGraph(
     connected: List<ConnectedAccessory>,
     showReleaseNotes: Boolean = false,
     updatesShown: () -> Unit = {},
-    onboardingComplete: () -> Unit = {},
 ) {
     val devices by devicesState
     val application = LocalContext.current.applicationContext as LibrePodsApplication
@@ -52,8 +51,7 @@ internal fun AppNavGraph(
                 models = models,
                 createModel = createModel,
                 showReleaseNotes = showReleaseNotes,
-                updatesShown = updatesShown,
-                onboardingComplete = onboardingComplete
+                updatesShown = updatesShown
             )
         }
     }
