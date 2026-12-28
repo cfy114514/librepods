@@ -1,8 +1,11 @@
 package me.kavishdevar.librepods.bluetooth
 
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -17,7 +20,9 @@ import me.kavishdevar.librepods.core.bluetooth.aacp.packet.CustomEqPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.packet.RTBuddyPacket
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.ControlCommandIdentifier
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.CustomEq
+import me.kavishdevar.librepods.core.bluetooth.aacp.types.MessageOpcode
 import me.kavishdevar.librepods.core.bluetooth.aacp.types.SensorDataWxBuddyPayload
+import me.kavishdevar.librepods.core.data.recording.Recording
 import me.kavishdevar.librepods.core.devices.AppleDevice
 import me.kavishdevar.librepods.core.devices.BatteryComponent
 import me.kavishdevar.librepods.core.devices.BatteryStatus
@@ -26,6 +31,48 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ControlHandshakeReplayTest : ControlReplayFixture() {
+    @Test fun aFullMicrophoneReportFitsEvenWithoutANegotiatedSize() =
+        replayMicrophoneReport(receiveSize = 0, units = 16)
+
+    @Test fun aLargerNegotiatedPacketCanCarryMoreThanFourKiBOfAudio() =
+        replayMicrophoneReport(receiveSize = 8192, units = 64)
+
+    private fun replayMicrophoneReport(receiveSize: Int, units: Int) = runBlocking {
+        val clock = TestCoroutineScheduler()
+        Link.clock = clock
+        val peer = device("Recorder", connection = ConnectionState.DISCONNECTED,
+            startupDispatcher = StandardTestDispatcher(clock))
+        Link.receiveSize = receiveSize
+        try {
+            assertTrue(peer.connect(peer.aacp.sessionId))
+            val recording = Recording(Uuid.random(), File("replay.wav"), Clock.System.now())
+            assertTrue(peer.aacp.startRecording(recording, peer.aacp.sessionId))
+            val input = withTimeout(5_000) { peer.aacp.recordingInputs.receive() }
+            // Model the 1,302-byte report from upstream #1046 with 16 timestamped
+            // access units and a separate control message on the same link.
+            val packet = ByteArray(22 + units * 80)
+            byteArrayOf(4, 0, 4, 0, MessageOpcode.MICROPHONE_STREAM.value, 0, 1, 0).copyInto(packet)
+            repeat(units) { index ->
+                val offset = 22 + index * 80
+                packet[offset] = index.toByte()
+                packet[offset + 4] = 75
+                packet.fill(index.toByte(), offset + 5, offset + 80)
+            }
+            Link.incoming.add(packet)
+            peer.afterSensorReads(2)
+            repeat(units) { index ->
+                val frame = input.frames.tryReceive().getOrThrow()
+                assertEquals(index.toUInt(), frame.timestamp)
+                assertArrayEquals(ByteArray(75) { index.toByte() }, frame.accessUnit)
+            }
+            assertTrue(input.frames.tryReceive().isFailure)
+            assertNull(input.error)
+        } finally {
+            Link.receiveSize = 0
+            peer.linkLost(peer.aacp.linkId)
+        }
+    }
+
     @Test fun ownershipLossSurvivesBurstsButCannotCrossAPhysicalReconnect() = runBlocking {
         val clock = TestCoroutineScheduler()
         Link.clock = clock

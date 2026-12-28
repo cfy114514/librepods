@@ -366,7 +366,10 @@ class AACPManager(
         }
         scope.launch(startupDispatcher) { initialize(owner) }
         scope.launch {
-            val buffer = ByteArray(1024)
+            // Microphone reports can contain 16 access units in one 1,302-byte
+            // packet. Their tails have no standalone header. Read the entire
+            // L2CAP packet, even when Android reports an unknown receive size.
+            val buffer = ByteArray(owner.maxReceivePacketSize.coerceIn(4096, 65_535))
             val frames = ControlFrames(
                 nowMillis = android.os.SystemClock::elapsedRealtime,
                 invalid = { startup.collecting?.invalid() }

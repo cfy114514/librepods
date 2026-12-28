@@ -36,6 +36,7 @@ abstract class ControlReplayFixture : AccessoryScreenTest() {
             @Volatile var onOutput: (() -> Unit)? = null
             @Volatile var onClose: (() -> Unit)? = null
             @Volatile var onConnect: (() -> Unit)? = null
+            @Volatile var receiveSize = 0
             @Volatile var capture: LinkedBlockingQueue<ByteArray>? = null
         }
 
@@ -76,6 +77,7 @@ abstract class ControlReplayFixture : AccessoryScreenTest() {
             open = true
         }
         @Implementation fun isConnected(): Boolean = open
+        @Implementation fun getMaxReceivePacketSize(): Int = receiveSize
         @Implementation fun getInputStream(): InputStream = source
         @Implementation fun getOutputStream(): OutputStream {
             onOutput?.invoke()
