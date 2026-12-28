@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,8 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -176,23 +181,28 @@ internal fun DeviceListContent(
             }
         )
     ) { topPadding, bottomPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = topPadding + 20.dp, bottom = bottomPadding + 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            if (prompt != null) item(key = "guide") {
-                DeviceListGuide(prompt, showCompatibilityWarning, audioCheck, checkAudio, guideAction)
-            }
-            if (releaseNotice != null) item(key = "release") { releaseNotice() }
-            items(devices, key = { it.macAddress.value }) { device ->
-                // A service restart may replace the object behind an unchanged address.
-                key(device) {
-                    DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, navigateToFinder,
-                        toggleConnection, reconnects[device.macAddress])
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Measure this pane rather than the whole display on foldables. The outer
+            // gutters and the two icon slots otherwise leave very little room for type.
+            val compact = maxWidth < 176.dp + 112.dp * LocalDensity.current.fontScale
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = topPadding + 20.dp, bottom = bottomPadding + 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                if (prompt != null) item(key = "guide") {
+                    DeviceListGuide(prompt, showCompatibilityWarning, audioCheck, checkAudio, guideAction)
+                }
+                if (releaseNotice != null) item(key = "release") { releaseNotice() }
+                items(devices, key = { it.macAddress.value }) { device ->
+                    // A service restart may replace the object behind an unchanged address.
+                    key(device) {
+                        DeviceRow(device, isPremium, navigateToDevice, navigateToHeartRateScreen, navigateToFinder,
+                            toggleConnection, reconnects[device.macAddress], compact)
+                    }
                 }
             }
         }
@@ -207,7 +217,8 @@ private fun DeviceRow(
     navigateToHeartRateScreen: (MacAddress) -> Unit,
     navigateToFinder: (MacAddress) -> Unit,
     toggleConnection: (AppleDevice, ConnectionState, Long) -> Unit,
-    reconnect: Reconnect?
+    reconnect: Reconnect?,
+    compact: Boolean
 ) {
     val observed = device.connectionState.collectAsStateWithLifecycle().value
     val state = if (reconnect == Reconnect.Pending &&
@@ -224,6 +235,12 @@ private fun DeviceRow(
     val connectable = state == ConnectionState.AVAILABLE ||
         (state == ConnectionState.DISCONNECTED && reconnect != null)
 
+    val icon: @Composable () -> Unit = {
+        DeviceConnectionIcon(name, metadata.iconName, state, connectable, toggle, compact)
+    }
+    val bluetooth: (@Composable () -> Unit)? = if (connectable) ({
+        Icon(LocalIcons.current.Bluetooth, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+    }) else null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StyledListItem(
             onClick = when {
@@ -232,12 +249,25 @@ private fun DeviceRow(
                 else -> null
             },
             content = {
-                Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                val title = MaterialTheme.typography.titleMedium
+                val color = MaterialTheme.colorScheme.onSurface
+                if (compact) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        icon()
+                        Text(name, Modifier.weight(1f), style = title, color = color)
+                        if (bluetooth != null) bluetooth()
+                        else if (state == ConnectionState.CONNECTED) {
+                            Icon(LocalIcons.current.ChevronRight, null, Modifier.size(18.dp))
+                        }
+                    }
+                } else {
+                    Text(name, style = title, color = color)
+                }
             },
-            leadingContent = { DeviceConnectionIcon(name, metadata.iconName, state, connectable, toggle) },
-            trailingContent = if (connectable) ({
-                Icon(LocalIcons.current.Bluetooth, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-            }) else null,
+            leadingContent = if (compact) null else icon,
+            trailingContent = if (compact) null else bluetooth,
+            showChevron = !compact,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DeviceRowStatus(state, row, spec, reconnect)

@@ -45,7 +45,8 @@ internal fun DeviceConnectionIcon(
     icon: String,
     state: ConnectionState,
     connectable: Boolean,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    compact: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     val background = animateColorAsState(
@@ -89,11 +90,11 @@ internal fun DeviceConnectionIcon(
         Modifier.materialConnectionShape(state, pressed) { background.value }
     }
 
-    Box(Modifier.size(72.dp).then(toggle).then(shape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(if (compact) 52.dp else 72.dp).then(toggle).then(shape), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = LocalIcons.current.fromName(icon) ?: LocalIcons.current.Headphones,
             contentDescription = if (action == null) null else name,
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(if (compact) 28.dp else 32.dp),
             tint = tint
         )
     }

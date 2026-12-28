@@ -85,6 +85,7 @@ fun StyledListItem(
     trailingContent: (@Composable () -> Unit)? = null,
     index: Int = 0,
     count: Int = 1,
+    showChevron: Boolean = true,
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
@@ -140,6 +141,7 @@ fun StyledListItem(
                 orientation = orientation,
                 leadingContent = leadingContent,
                 trailingContent = trailingContent,
+                showChevron = showChevron,
                 colors = colors
             )
         }
@@ -717,6 +719,7 @@ internal fun StyledListItemContent(
     selected: Boolean? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    showChevron: Boolean = true,
     colors: ListItemColors = if (onClick == null) {
         ListItemDefaults.segmentedColors().run {
             copy(
@@ -877,7 +880,7 @@ internal fun StyledListItemContent(
                         }
                     }
 
-                    if (trailingContent != null || onClick != null) {
+                    if (trailingContent != null || (onClick != null && (showChevron || selected != null))) {
                         Box(
                             modifier = if (trailingWidth == null) Modifier
                                 else Modifier.onSizeChanged { trailingWidth.intValue = it.width }
@@ -921,6 +924,7 @@ internal fun StyledListItemContent(
                 trailingContent != null -> trailingContent
                 onClick == null || selected == false -> null
                 selected == true -> ({ Icon(LocalIcons.current.Check, null, Modifier.size(24.dp)) })
+                !showChevron -> null
                 else -> ({
                     val inset = supportingContent != null && orientation == StyledListItemOrientation.Horizontal
                     Icon(LocalIcons.current.ChevronRight, null, Modifier.size(24.dp).padding(start = if (inset) 6.dp else 0.dp))

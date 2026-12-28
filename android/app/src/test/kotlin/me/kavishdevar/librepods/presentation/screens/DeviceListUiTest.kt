@@ -4,19 +4,27 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import kotlin.time.Instant
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.core.bluetooth.MacAddress
@@ -38,6 +46,8 @@ import me.kavishdevar.librepods.presentation.utils.LocalDebugMode
 import me.kavishdevar.librepods.services.AudioCheckStatus
 import me.kavishdevar.librepods.services.Reconnect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -364,5 +374,55 @@ class DeviceListUiTest : AccessoryScreenTest() {
             compose.onNodeWithContentDescription(part, useUnmergedTree = true).assertIsDisplayed()
         }
         snapshot("devices-large-font")
+    }
+
+    @Test @Config(qualifiers = "w280dp-h680dp-xhdpi")
+    fun compactMaterial() = verifyCover(DesignSystem.Material)
+
+    @Test @Config(qualifiers = "w280dp-h680dp-xhdpi")
+    fun compactApple() = verifyCover(DesignSystem.Apple)
+
+    private fun verifyCover(style: DesignSystem) {
+        val name = "AirPods Pro 3"
+        val peer = device(name, connection = ConnectionState.AVAILABLE, state = AppleState(battery = setOf(
+            charge(BatteryComponent.LEFT, 100, BatteryStatus.CHARGING),
+            charge(BatteryComponent.RIGHT, 0), charge(BatteryComponent.CASE, 88)
+        )))
+        show(style, peer, fontScale = 2f)
+        snapshot("devices-cover-$style")
+        fun layout(text: String): TextLayoutResult {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            return layouts.single()
+        }
+        for (value in listOf("100%", "0%", "88%")) {
+            val reading = layout(value)
+            // Intrinsic paragraph width includes rounding slack. Check the actual
+            // percent sign against both edges of its measured text box.
+            assertEquals(value.length, reading.getLineEnd(0, visibleEnd = true))
+            assertFalse(reading.didOverflowHeight || reading.isLineEllipsized(0))
+            val percent = reading.getBoundingBox(value.lastIndex)
+            assertTrue("Clipped $value", percent.left >= 0f && percent.right <= reading.size.width)
+        }
+        val title = layout(name)
+        assertTrue("Split the model name at ${title.getLineEnd(0)}", title.getLineEnd(0) >= 7)
+        compose.onNodeWithContentDescription("Left, 100%, Charging", useUnmergedTree = true).assertIsDisplayed()
+        fun tapIcon() = compose.onNodeWithContentDescription(name).assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp).performTouchInput { click() }
+        tapIcon()
+        assertEquals(peer, toggles.single().first)
+        compose.onNodeWithText(name).performClick()
+        assertEquals(2, toggles.size)
+        assertTrue(opened.isEmpty())
+
+        val connected = device(name, slot = 0)
+        compose.runOnIdle { rows.value = listOf(connected) }
+        compose.onNodeWithText(name, useUnmergedTree = true).performTouchInput { click() }
+        assertEquals(listOf(connected.macAddress), opened)
+        assertEquals(2, toggles.size)
+        tapIcon()
+        assertEquals(Triple(connected, ConnectionState.CONNECTED, connected.aacp.sessionId), toggles.last())
+        assertEquals(1, opened.size)
     }
 }
