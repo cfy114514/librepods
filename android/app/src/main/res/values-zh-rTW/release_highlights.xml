@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">關閉更新提示</string>
-    <string name="release_stem">支援的耳機可分別設定左右耳操作。試試按兩下左耳降低音量，按兩下右耳提高音量。</string>
-    <string name="release_conversation">現在可以設定為僅在雙耳配戴時，說話才會讓 LibrePods 暫停音樂或降低音量。</string>
-    <string name="release_max">AirPods Max 現在會顯示一條電量曲線。記錄到足夠的電量變化後，會顯示預估剩餘續航時間。</string>
-    <string name="release_wide_title">並排檢視</string>
-    <string name="release_wide">在寬螢幕上一邊切換裝置，一邊查看設定。摺疊螢幕上的兩個面板會避開轉軸。</string>
-    <string name="release_app_language">在設定頁面頂端切換 App 語言。本版新增義大利文、俄文和印地文。</string>
-    <string name="release_audio_control">在支援此功能的 Android 17 或更新版本手機上，連接耳機後，在裝置頁面底部允許藍牙控制。之後點一下裝置列表中的耳機圖示即可重新連接通話和媒體音訊。</string>
+    <string name="release_media_eq">先調低音量。搭配相容的播放器，分別調整左右耳的音色，再把這副耳機的曲線儲存在手機上。</string>
+    <string name="release_connection">查看音樂正從哪裡播放。如果耳機控制沒有回應，可以單獨重新連接控制通道。</string>
+    <string name="release_recordings">耳機中斷連線後，仍可在設定中播放錄音。匯出 WAV 時可為副本降噪，保留原始錄音。</string>
+    <string name="release_case">預覽彈出視窗，在手機旁打開充電盒，查看是否偵測到開蓋訊號。</string>
 </resources>

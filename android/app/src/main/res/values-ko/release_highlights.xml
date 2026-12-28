@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">업데이트 알림 닫기</string>
-    <string name="release_stem">지원되는 이어버드에서는 양쪽 동작을 따로 설정할 수 있습니다. 왼쪽을 두 번 누르면 볼륨이 줄고 오른쪽을 두 번 누르면 커지도록 설정해 보세요.</string>
-    <string name="release_conversation">이어버드를 양쪽 모두 착용할 때만 대화 중에 음악이 자동으로 멈추거나 볼륨이 줄어들도록 설정할 수 있습니다.</string>
-    <string name="release_max">AirPods Max의 배터리를 그래프 하나로 표시합니다. 배터리가 충분히 소모되면 남은 사용 시간을 대략적으로 알려 줍니다.</string>
-    <string name="release_wide_title">나란히 보기</string>
-    <string name="release_wide">넓은 화면에서는 설정 옆에서 기기를 전환할 수 있습니다. 접이식 화면에서는 두 패널이 경첩을 피해서 표시됩니다.</string>
-    <string name="release_app_language">설정 상단에서 언어를 선택하세요. 이탈리아어, 러시아어, 힌디어가 추가되었습니다.</string>
-    <string name="release_audio_control">지원되는 Android 17 이상 휴대전화에서 연결된 헤드폰 설정을 열고 블루투스 제어를 허용하세요. 기기 목록의 아이콘을 탭하면 통화 및 미디어 오디오가 다시 연결됩니다.</string>
+    <string name="release_media_eq">먼저 볼륨을 낮추세요. 호환되는 플레이어에서 좌우 균형과 각 귀의 음색을 조절하고 이 이어폰의 곡선을 휴대전화에 저장할 수 있습니다.</string>
+    <string name="release_connection">어느 기기에서 음악이 재생되는지 확인하세요. 이어폰이 반응하지 않으면 제어 채널만 다시 연결할 수 있습니다.</string>
+    <string name="release_recordings">이어폰 연결을 끊은 후에도 설정에서 녹음을 재생할 수 있습니다. 원본을 유지하면서 배경 소음을 줄인 WAV 사본을 내보낼 수 있습니다.</string>
+    <string name="release_case">팝업을 미리 보고 휴대전화 근처에서 케이스를 열었을 때 LibrePods가 감지했는지 확인하세요.</string>
 </resources>

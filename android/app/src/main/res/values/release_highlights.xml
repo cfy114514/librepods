@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Dismiss update notice</string>
-    <string name="release_stem">On supported earbuds, set actions for each ear. Try a double press on the left to turn the volume down and on the right to turn it up.</string>
-    <string name="release_conversation">You can now limit automatic pauses and volume changes to when you wear both earbuds.</string>
-    <string name="release_max">AirPods Max now show a single battery graph. Once enough charge has been used, you’ll see a rough estimate of time left.</string>
-    <string name="release_wide_title">Side by side</string>
-    <string name="release_wide">On wide screens, switch between devices beside their settings. On foldables the panels stay clear of the hinge.</string>
-    <string name="release_app_language">Choose your language at the top of Settings. Italian, Russian and Hindi are now available.</string>
-    <string name="release_audio_control">On supported Android 17 or later phones, open the connected headphones’ settings and allow Bluetooth control. Tap their icon in the device list to reconnect calls and media.</string>
+    <string name="release_media_eq">Start at low volume. Adjust balance and tone for each ear in compatible players. You can save a curve for this pair on your phone.</string>
+    <string name="release_connection">Check where music is playing. If the controls stop responding, you can retry the control connection separately.</string>
+    <string name="release_recordings">Open Settings to play saved recordings offline or export a WAV copy with less background noise. The original stays intact.</string>
+    <string name="release_case">Preview the popup and check whether LibrePods detected the case opening near your phone.</string>
 </resources>

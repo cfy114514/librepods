@@ -1,7 +1,6 @@
 package me.kavishdevar.librepods.presentation.screens
 
 import android.app.Application
-import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +81,7 @@ class ReleaseNotesUiTest : ComposeScreenTest() {
         compose.onNodeWithText(currentRelease).assertIsDisplayed()
         snapshot("release-offer")
         row(R.string.what_s_new).performClick()
-        row(R.string.stem_repeat_title).assertIsDisplayed()
+        row(R.string.media_eq).assertIsDisplayed()
         snapshot("release-overview")
         assertFalse(stack.navigateFrom(Screen.DeviceList, Screen.AppSettings))
         assertFalse(stack.navigateFrom(Screen.ReleaseNotes, Screen.ReleaseNotes))
@@ -103,15 +102,12 @@ class ReleaseNotesUiTest : ComposeScreenTest() {
         row(R.string.what_s_new).performClick()
         compose.onNodeWithText(currentRelease).assertIsDisplayed()
         snapshot("release-overview-large")
-        val highlights = buildList {
-            add(R.string.release_stem)
-            add(R.string.listening_shortcut_description)
-            add(R.string.release_conversation)
-            add(R.string.release_max)
-            if (Build.VERSION.SDK_INT >= 37) add(R.string.release_audio_control)
-            add(R.string.release_app_language)
-            add(R.string.release_wide)
-        }
+        val highlights = listOf(
+            R.string.release_media_eq,
+            R.string.release_connection,
+            R.string.release_recordings,
+            R.string.release_case
+        )
         for (label in highlights) {
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(host.get().getString(label)))
             row(label).assertIsDisplayed()
@@ -130,7 +126,7 @@ class ReleaseNotesUiTest : ComposeScreenTest() {
             CompositionLocalProvider(LocalLayoutDirection provides direction) { ReleaseNotesScreen {} }
         }
         snapshot("release-wide-dark")
-        row(R.string.release_stem).assertReadableText()
+        row(R.string.release_media_eq).assertReadableText()
         compose.onNodeWithText(currentRelease).assertReadableText()
         // Semantics return logical order even if leading digits are drawn at the end.
         fun versionImage() = compose.onNodeWithText(currentRelease).captureToImage().asAndroidBitmap()

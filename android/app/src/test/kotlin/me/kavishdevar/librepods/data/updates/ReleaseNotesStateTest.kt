@@ -17,7 +17,7 @@ class ReleaseNotesStateTest {
     }
 
     @Test fun existingInstallWithAnUnreadUpdateSurvivesPermissionRecovery() {
-        for (last in listOf(null, "1.0", "2.0.0-alpha.4")) {
+        for (last in listOf(null, "1.0", "2.0.0-alpha.4", "2.0.0-alpha.5")) {
             val prior = AppStateEntity(hasCompletedOnboarding = true, lastVersionShown = last, isPremium = true)
             assertTrue(prior.hasUnseenRelease)
             assertEquals(prior, prior.completeOnboarding())

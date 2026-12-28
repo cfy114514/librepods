@@ -1,6 +1,5 @@
 package me.kavishdevar.librepods.presentation.screens
 
-import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -89,18 +87,10 @@ internal fun ReleaseNotesScreen(navigateBack: (() -> Unit)?) {
                         }
                     }
                 }
-                item { Highlight(icons.SpeakerMax, R.string.stem_repeat_title, R.string.release_stem) }
-                item { Highlight(icons.Overlay, R.string.listening_shortcut_title, R.string.listening_shortcut_description) }
-                item { Highlight(icons.AirPodsPro3, R.string.conversation_awareness, R.string.release_conversation) }
-                item { Highlight(icons.AirPodsMax, R.string.battery_session_title, R.string.release_max) }
-                if (Build.VERSION.SDK_INT >= 37) {
-                    item { Highlight(icons.Bluetooth, R.string.allow_bluetooth_control, R.string.release_audio_control) }
-                }
-                item {
-                    Highlight(ImageVector.vectorResource(R.drawable.ic_language), R.string.app_language,
-                        R.string.release_app_language)
-                }
-                item { Highlight(icons.Settings, R.string.release_wide_title, R.string.release_wide) }
+                item { Highlight(icons.Headphones, R.string.media_eq, R.string.release_media_eq) }
+                item { Highlight(icons.Bluetooth, R.string.connection_health_title, R.string.release_connection) }
+                item { Highlight(icons.Save, R.string.recordings_saved, R.string.release_recordings) }
+                item { Highlight(icons.AirPodsPro3Case, R.string.proximity_card, R.string.release_case) }
             }
         }
     }

@@ -20,10 +20,10 @@ FOSS builds omit the Play billing and in-app review libraries. APK verification 
 
 ### Check a downloaded release
 
-[This fork’s releases](https://github.com/cfy114514/librepods/releases) include signed FOSS APKs and checksum files. For [alpha.5](releases/v2.0.0-alpha.5.md), place the two downloads in the same directory. With `ANDROID_HOME` pointing to an SDK with Build Tools 36.0.0, run the following command from `android/`.
+[This fork’s releases](https://github.com/cfy114514/librepods/releases) include signed FOSS APKs and checksum files. For [alpha.6](releases/v2.0.0-alpha.6.md), place the two downloads in the same directory. With `ANDROID_HOME` pointing to an SDK with Build Tools 36.0.0, run the following command from `android/`.
 
 ```sh
-python3 tools/verify_apk.py release "$HOME/Downloads/LibrePods-2.0.0-alpha.5-foss-release.apk" \
+python3 tools/verify_apk.py release "$HOME/Downloads/LibrePods-2.0.0-alpha.6-foss-release.apk" \
   --checksums "$HOME/Downloads/SHA256SUMS.txt"
 ```
 

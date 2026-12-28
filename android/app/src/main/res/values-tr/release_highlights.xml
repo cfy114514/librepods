@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Güncelleme bildirimini kapat</string>
-    <string name="release_stem">Desteklenen kulaklıklarda her kulak için ayrı eylem seçin. Sesi kısmak için sola, açmak için sağa iki kez basmayı deneyin.</string>
-    <string name="release_conversation">Otomatik duraklatma ve ses düzeyi değişikliklerini yalnızca iki kulaklığı da taktığınızda çalışacak şekilde ayarlayabilirsiniz.</string>
-    <string name="release_max">AirPods Max için tek bir pil grafiği gösterilir. Pil düzeyi yeterince düştüğünde tahmini kalan süreyi görebilirsiniz.</string>
-    <string name="release_wide_title">Yan yana</string>
-    <string name="release_wide">Geniş ekranlarda ayarların yanından aygıtlar arasında geçiş yapın. Katlanabilir ekranlarda paneller menteşenin dışında kalır.</string>
-    <string name="release_app_language">Ayarların üst kısmından dilini seç. Artık İtalyanca, Rusça ve Hintçe de kullanılabilir.</string>
-    <string name="release_audio_control">Android 17 ve üzeri desteklenen telefonlarda bağlı kulaklığın ayarlarından Bluetooth denetimine izin ver. Arama ve medya sesini yeniden bağlamak için cihaz listesindeki simgeye dokun.</string>
+    <string name="release_media_eq">Önce sesi kısın. Uyumlu oynatıcılarda dengeyi ve her kulağın ses tonunu ayarlayın. Bu kulaklığın eğrisini telefona kaydedebilirsiniz.</string>
+    <string name="release_connection">Müziğin hangi cihazdan çaldığını kontrol edin. Kulaklık yanıt vermiyorsa yalnızca kontrol kanalını yeniden bağlayabilirsiniz.</string>
+    <string name="release_recordings">Ayarlarda kayıtları kulaklık bağlı değilken de dinleyin veya arka plan gürültüsü azaltılmış bir WAV kopyası kaydedin. Asıl kayıt değişmez.</string>
+    <string name="release_case">Açılır kartı önizleyin ve LibrePods’un telefonun yakınında açılan kutuyu algılayıp algılamadığını kontrol edin.</string>
 </resources>

@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Descartar aviso de actualización</string>
-    <string name="release_stem">En auriculares compatibles, asigna acciones a cada lado. Prueba a pulsar dos veces el izquierdo para bajar el volumen y el derecho para subirlo.</string>
-    <string name="release_conversation">Ahora puedes limitar las pausas y los cambios de volumen automáticos a cuando lleves puestos ambos auriculares.</string>
-    <string name="release_max">Los AirPods Max muestran una sola gráfica de batería. Cuando la carga haya bajado lo suficiente, verás una estimación de la autonomía restante.</string>
-    <string name="release_wide_title">Vista en dos paneles</string>
-    <string name="release_wide">En pantallas anchas puedes cambiar de dispositivo junto a sus ajustes. En las plegables, los paneles evitan la bisagra.</string>
-    <string name="release_app_language">Elige el idioma al principio de Ajustes. Ahora también hay italiano, ruso e hindi.</string>
-    <string name="release_audio_control">En teléfonos compatibles con Android 17 o posterior, permite el control Bluetooth en los ajustes de los auriculares conectados. Toca su icono en la lista de dispositivos para volver a conectar las llamadas y el contenido multimedia.</string>
+    <string name="release_media_eq">Baja el volumen antes de empezar. Con reproductores compatibles puedes ajustar el balance y el sonido de cada oído y guardar la curva de estos auriculares en el teléfono.</string>
+    <string name="release_connection">Comprueba dónde suena la música. Si los controles dejan de responder, puedes volver a conectar solo el canal de control.</string>
+    <string name="release_recordings">Desde Ajustes puedes escuchar las grabaciones sin los auriculares y exportar una copia WAV con menos ruido de fondo. El original se conserva.</string>
+    <string name="release_case">Previsualiza la tarjeta y comprueba si LibrePods ha detectado la apertura del estuche cerca del teléfono.</string>
 </resources>

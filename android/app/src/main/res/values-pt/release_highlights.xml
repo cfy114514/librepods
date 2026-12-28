@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Dispensar aviso de atualização</string>
-    <string name="release_stem">Nos fones compatíveis, defina ações para cada lado. Experimente pressionar duas vezes à esquerda para diminuir o volume e à direita para aumentar.</string>
-    <string name="release_conversation">Agora você pode limitar as pausas e mudanças de volume automáticas a quando estiver usando os dois fones.</string>
-    <string name="release_max">Os AirPods Max mostram um único gráfico de bateria. Quando a carga cair o suficiente, você verá uma estimativa do tempo restante.</string>
-    <string name="release_wide_title">Lado a lado</string>
-    <string name="release_wide">Em telas largas, alterne entre dispositivos ao lado dos ajustes. Em telas dobráveis, os painéis evitam a dobradiça.</string>
-    <string name="release_app_language">Escolha o idioma na parte superior das configurações. Agora há suporte para italiano, russo e hindi.</string>
-    <string name="release_audio_control">Em celulares compatíveis com Android 17 ou posterior, permita o controle Bluetooth nas configurações dos fones conectados. Toque no ícone deles na lista de dispositivos para reconectar o áudio de chamadas e mídia.</string>
+    <string name="release_media_eq">Abaixe o volume antes de começar. Em players compatíveis, ajuste o balanço e o som de cada ouvido. Você pode salvar a curva desses fones no celular.</string>
+    <string name="release_connection">Confira onde a música está tocando. Se os controles pararem de responder, você pode reconectar apenas o canal de controle.</string>
+    <string name="release_recordings">Nas configurações, ouça gravações sem os fones ou exporte uma cópia WAV com menos ruído de fundo. O original fica intacto.</string>
+    <string name="release_case">Veja uma prévia do cartão e confira se o LibrePods detectou a abertura do estojo perto do celular.</string>
 </resources>

@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Update-Hinweis schließen</string>
-    <string name="release_stem">Bei unterstützten Ohrhörern kannst du die Aktionen für jedes Ohr festlegen. Zweimal links drücken für leiser, zweimal rechts für lauter.</string>
-    <string name="release_conversation">Du kannst automatische Pausen und Lautstärkeänderungen auf das Tragen beider Ohrhörer beschränken.</string>
-    <string name="release_max">Für AirPods Max gibt es jetzt eine einzelne Akkukurve. Sobald der Ladestand ausreichend gesunken ist, siehst du die geschätzte Restlaufzeit.</string>
-    <string name="release_wide_title">Nebeneinander</string>
-    <string name="release_wide">Auf breiten Bildschirmen wechselst du direkt neben den Einstellungen das Gerät. Bei Faltgeräten bleibt das Scharnier frei.</string>
-    <string name="release_app_language">Wähle deine Sprache oben in den Einstellungen. Italienisch, Russisch und Hindi sind jetzt verfügbar.</string>
-    <string name="release_audio_control">Auf unterstützten Geräten ab Android 17 kannst du die Bluetooth-Steuerung in den Einstellungen der verbundenen Kopfhörer erlauben. Tippe in der Geräteliste auf ihr Symbol, um Anrufe und Medien wieder zu verbinden.</string>
+    <string name="release_media_eq">Stelle die Lautstärke zuerst leise. Passe in kompatiblen Playern die Balance und den Klang pro Ohr an. Du kannst die Kurve für diese Kopfhörer auf dem Smartphone speichern.</string>
+    <string name="release_connection">Prüfe, wo die Musik läuft. Reagiert die Steuerung nicht, kannst du ihre Verbindung separat neu aufbauen.</string>
+    <string name="release_recordings">Spiele Aufnahmen in den Einstellungen auch ohne Kopfhörer ab. Exportiere eine WAV-Kopie mit weniger Hintergrundgeräuschen. Das Original bleibt erhalten.</string>
+    <string name="release_case">Sieh dir die Vorschau an und prüfe, ob LibrePods erkannt hat, dass du das Ladecase neben dem Smartphone geöffnet hast.</string>
 </resources>

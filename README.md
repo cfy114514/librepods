@@ -35,7 +35,7 @@ The download count and issue tracker above refer to upstream. The build badges s
 
 ## Android 2.x in this fork
 
-[Download this fork’s signed FOSS APK](https://github.com/cfy114514/librepods/releases) · [What changed in alpha.5](android/releases/v2.0.0-alpha.5.md) · [Verify the download](android/README.md#check-a-downloaded-release)
+[Download this fork’s signed FOSS APK](https://github.com/cfy114514/librepods/releases) · [What changed in alpha.6](android/releases/v2.0.0-alpha.6.md) · [Verify the download](android/README.md#check-a-downloaded-release)
 
 Android 13 or newer is required. For an in-place update, select the APK from the same publisher as your current installation. This fork’s pre-releases appear in the release list.
 

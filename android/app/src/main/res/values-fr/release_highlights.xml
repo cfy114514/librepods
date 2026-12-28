@@ -1,10 +1,7 @@
 <resources>
     <string name="release_dismiss">Masquer l’avis de mise à jour</string>
-    <string name="release_stem">Sur les écouteurs compatibles, choisissez les actions pour chaque oreille. Essayez deux pressions à gauche pour baisser le volume et à droite pour l’augmenter.</string>
-    <string name="release_conversation">Vous pouvez réserver les pauses et les changements de volume automatiques aux moments où vous portez les deux écouteurs.</string>
-    <string name="release_max">Les AirPods Max affichent une seule courbe de batterie. Dès que la charge a assez baissé, une estimation de l’autonomie restante apparaît.</string>
-    <string name="release_wide_title">Côte à côte</string>
-    <string name="release_wide">Sur grand écran, changez d’appareil à côté de ses réglages. Sur les écrans pliables, les panneaux évitent la charnière.</string>
-    <string name="release_app_language">Choisissez la langue en haut des réglages. L’italien, le russe et l’hindi sont désormais disponibles.</string>
-    <string name="release_audio_control">Sur les téléphones compatibles sous Android 17 ou ultérieur, autorisez le contrôle Bluetooth dans les réglages des écouteurs connectés. Touchez leur icône dans la liste des appareils pour rétablir le son des appels et des contenus multimédias.</string>
+    <string name="release_media_eq">Baissez d’abord le volume. Avec un lecteur compatible, réglez la balance et le son de chaque oreille. Vous pouvez enregistrer la courbe de ces écouteurs sur le téléphone.</string>
+    <string name="release_connection">Vérifiez où la musique est diffusée. Si les commandes ne répondent plus, vous pouvez rétablir leur connexion séparément.</string>
+    <string name="release_recordings">Dans les réglages, écoutez vos enregistrements sans les écouteurs ou exportez une copie WAV avec moins de bruit de fond. L’original reste intact.</string>
+    <string name="release_case">Prévisualisez la fenêtre et vérifiez si LibrePods a détecté l’ouverture du boîtier près du téléphone.</string>
 </resources>
